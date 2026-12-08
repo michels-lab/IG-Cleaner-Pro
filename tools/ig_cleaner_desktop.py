@@ -19,13 +19,15 @@ import sys
 import threading
 import time
 import secrets
+import http.client
+from tempfile import TemporaryDirectory
 
 from profile_counts_bridge import Collector, build_server
 from windows_updater import WindowsUpdater, numeric_version
 from automation_activity_ui import AUTOMATION_ACTIVITY_PANEL
 from windows_workspace_picker import (chrome_workspace_path, instance_mutex_name,
                                       instagram_robot_session_path, ui_document_path,
-                                      select_workspace)
+                                      select_workspace, workspace_is_open)
 
 
 APP_NAME = "Insta Cleaner Pro"
@@ -238,9 +240,184 @@ def stop_safely(server) -> None:
     server.server_close()
 
 
+def start_controller(server):
+    """Own the bound socket even if Thread construction, not just start, fails."""
+    try:
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        return worker
+    except Exception:
+        # serve_forever never started; shutdown() can deadlock here.
+        server.server_close()
+        raise
+
+
+def _diagnostic_get(port, token, *, origin="null", endpoint="/api/status"):
+    """Use only a direct, bounded loopback request, never system HTTP proxies."""
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+    try:
+        connection.request("GET", endpoint, headers={
+            "Origin": origin, "X-IGC-Bridge-Token": token})
+        response = connection.getresponse()
+        status = response.status
+        body = response.read(65537)
+        if len(body) > 65536:
+            raise ValueError("Unexpected diagnostic response size.")
+        value = json.loads(body)
+        if not isinstance(value, dict):
+            raise ValueError("Unexpected diagnostic response.")
+        return status, value
+    finally:
+        connection.close()
+
+
+def _diagnostic_isolated_controllers(source):
+    """Exercise BOTH native controllers and token fences with disposable data.
+
+    This checks actual loopback transport and UI preparation, not a real
+    browser login, native chooser click, Instagram action or physical upgrade.
+    No production Collector, updater, account profile, or browser is opened.
+    """
+    with TemporaryDirectory(prefix="igc-startup-check-") as directory:
+        scratch = Path(directory)
+        controllers = []
+        tokens = []
+        try:
+            for slot in ("primary", "secondary"):
+                root = scratch / slot
+                prepare_html(source, ui_document_path(root, slot, BUNDLED_HTML),
+                             automation_activity=True)
+                token = secrets.token_urlsafe(32)
+                collector = window_collector(root, root / "legacy", slot)
+                server = build_server(collector, token, 0)
+                start_controller(server)
+                controllers.append(server)
+                tokens.append(token)
+                if server.server_address[0] != "127.0.0.1":
+                    raise RuntimeError("Controller is not loopback-only.")
+            if controllers[0].server_port == controllers[1].server_port:
+                raise RuntimeError("Independent loopback listeners were not created.")
+            for i, server in enumerate(controllers):
+                port = server.server_port
+                status, data = _diagnostic_get(port, tokens[i])
+                if status != 200 or data.get("running") is not False:
+                    raise RuntimeError("Idle controller status was not verified.")
+                code, actions = _diagnostic_get(port, tokens[i], endpoint="/api/actions/status")
+                if code != 200 or actions.get("running") is not False:
+                    raise RuntimeError("Idle action controller was not verified.")
+                for token, origin in ((tokens[1-i], "null"), ("", "null"),
+                                      (tokens[i], "https://invalid.example")):
+                    code, _ = _diagnostic_get(port, token, origin=origin)
+                    if code != 403:
+                        raise RuntimeError("Controller access isolation failed.")
+        finally:
+            # Even a failure in one cleanup must not strand the other listener.
+            cleanup_error = None
+            for server in reversed(controllers):
+                try:
+                    server.shutdown()
+                except Exception as error:
+                    cleanup_error = cleanup_error or error
+                finally:
+                    try:
+                        server.server_close()
+                    except Exception as error:
+                        cleanup_error = cleanup_error or error
+            if cleanup_error is not None:
+                raise cleanup_error
+
+
+def startup_diagnostics():
+    """A copyable, local-only report with allowlisted check names and outcomes."""
+    checks = []
+    version = "unknown"
+    source = None
+
+    def check(label, action):
+        try:
+            result = action()
+            checks.append((label, "PASS"))
+            return result
+        except Exception as error:
+            # No raw exception text, URL, token, path, owner, handle or process
+            # command line. A named check is actionable without exposing data.
+            allowed = (FileNotFoundError, PermissionError, OSError,
+                       RuntimeError, ValueError, ImportError, TimeoutError)
+            kind = next((cls.__name__ for cls in allowed if type(error) is cls),
+                        "UnexpectedError")
+            checks.append((label, "FAIL (" + kind + ")"))
+            return None
+
+    def version_check():
+        value = app_version()
+        if (not isinstance(value, str) or not 0 < len(value) <= 32
+                or any(c not in "0123456789." for c in value)):
+            raise ValueError("Invalid packaged version.")
+        return value
+
+    def source_check():
+        path = bundled_html()
+        if not path.is_file() or path.stat().st_size < 100_000:
+            raise FileNotFoundError("Missing or incomplete packaged UI.")
+        return path
+
+    def chrome_check():
+        if not chrome_path().is_file():
+            raise FileNotFoundError("Chrome executable unavailable.")
+
+    def independent_paths():
+        home, legacy = app_home(), Path.home() / ".ig-cleaner-pro"
+        for mapper, root in ((chrome_workspace_path, home),
+                             (ui_document_path, home),
+                             (instagram_robot_session_path, legacy)):
+            first = mapper(root, "primary").resolve()
+            second = mapper(root, "secondary").resolve()
+            if first == second:
+                raise ValueError("Configured window paths resolve to the same location.")
+
+    version = check("Packaged version", version_check) or "unknown"
+    source = check("Bundled interface", source_check)
+    check("Chrome executable found", chrome_check)
+    check("Distinct configured window paths", independent_paths)
+    if source is None:
+        checks.append(("Disposable two-window controller and access isolation", "SKIPPED"))
+    else:
+        check("Disposable two-window controller and access isolation",
+              lambda: _diagnostic_isolated_controllers(source))
+    slots = []
+    if sys.platform == "win32":
+        for slot, label in (("primary", "Primary window"), ("secondary", "Second window")):
+            try:
+                state = "open or unavailable" if workspace_is_open(slot) else "available"
+            except Exception:
+                state = "unknown"
+            slots.append(f"{label}: {state}")
+    else:
+        slots.append("Windows slot availability: not applicable on this platform.")
+    ok = all(state == "PASS" for _, state in checks)
+    lines = ["Insta Cleaner Pro - startup diagnostics", f"Version: {version}",
+             "Result: " + ("PASS (local checks only)" if ok else "CHECK REQUIRED"),
+             "", *(label + ": " + state for label, state in checks), "", *slots,
+             "", "No Instagram login or browser was opened. No saved session or user journal was read, changed or deleted.",
+             "This does not verify actual Chrome window launch, live account identity or a completed upgrade.",
+             "Copy this dialog with Ctrl+C if support is needed."]
+    return ok, "\n".join(lines)
+
+
+def show_startup_diagnostics(report, ok):
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, report, APP_NAME, 0x40 if ok else 0x30)
+    else:
+        print(report)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Insta Cleaner Pro Windows con robot integrado")
     parser.add_argument("--healthcheck", action="store_true")
+    parser.add_argument("--diagnose-startup", action="store_true",
+                        help="Show local startup diagnostics without accessing account data.")
+    parser.add_argument("--diagnostic-quiet", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--developer", action="store_true",
                         help="Launch isolated Developer Edition; diagnostics are read-only by default, with separately consented live action tests.")
     parser.add_argument("--workspace", choices=("primary", "secondary"),
@@ -251,6 +428,13 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     phase = "package"
     try:
+        if args.diagnose_startup:
+            ok, report = startup_diagnostics()
+            if args.diagnostic_quiet:
+                print(report)
+            else:
+                show_startup_diagnostics(report, ok)
+            return 0 if ok else 1
         if args.smoke_chooser:
             phase = "chooser"
             for choice, expected in (("primary", "primary"), ("secondary", "secondary"), ("cancel", None)):
@@ -285,6 +469,12 @@ def main(argv=None) -> int:
                 assert server.server_address[0] == "127.0.0.1"
             finally:
                 server.server_close()
+            # Also exercise the new diagnostic path from the actual installed
+            # binary; its controllers use disposable scratch roots only.
+            ok, report = startup_diagnostics()
+            print(report)
+            if not ok:
+                raise RuntimeError("Installed startup diagnostics failed.")
             print("PASS: installed UI origin, Chrome, workspace and loopback server.")
             return 0
         if args.healthcheck:
@@ -333,15 +523,7 @@ def main(argv=None) -> int:
                 collector, token, 0, updater=updater,
                 developer_mode=args.developer, audit_root=legacy / "profile-counts")
             phase = "controller_start"
-            worker = threading.Thread(target=server.serve_forever, daemon=True)
-            try:
-                worker.start()
-            except Exception:
-                # A bound loopback socket must not outlive a failed startup.
-                # Thread.start failed: serve_forever never began, so calling
-                # shutdown() here would block indefinitely. Close only socket.
-                server.server_close()
-                raise
+            worker = start_controller(server)
             try:
                 # Update discovery is optional and may fail (offline Windows,
                 # blocked thread creation, denied updater cache). It must not

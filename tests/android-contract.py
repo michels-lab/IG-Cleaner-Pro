@@ -163,13 +163,13 @@ for token in ("Lo seguiste:", "Te siguió:", "Solicitud enviada:", "Última revi
 for token in ("createDoubleCheckBatch", "fetchDoubleCheckCycle", "persistDoubleCheckCycle",
               "focus_double_check_cycle", "renderDoubleCheckStats",
               "createFocusHistoryCard", "FocusInsights.detail(this, item",
-              "Confirmar Double Check", "setSingleChoiceItems(decisions"):
+              "Confirm Double Check", "setSingleChoiceItems(decisions"):
     assert token in main, f"Native Double Check/last-batch missing: {token}"
 for token in ("followingAndFollowerDatesHaveCorrectDirectionAndHistory",
               "oldDesktopBatchDatesSurviveNewSnapshotAndUnknownsStayUnknown",
               "pendingAndLastBatchUseOwnDatesAndSourceDevice"):
     assert token in focus_test, f"Missing runtime Focus insight QA: {token}"
-assert "OK \\(12 tests\\)" in (ROOT / "tools/run_android_about_ui.sh").read_text(encoding="utf-8"), "Android instrumentation must cover the full public native suite including the Developer-only test class skipped on the public flavor"
+assert "OK \\(13 tests\\)" in (ROOT / "tools/run_android_about_ui.sh").read_text(encoding="utf-8"), "Android instrumentation must cover the full public native suite including the Developer-only test class skipped on the public flavor"
 print("Android UX/Focus/privacy/About regression contract passed.")
 
 # Real Home screens must now be checked in the packaged Android runtime.
@@ -191,3 +191,8 @@ for token in ('displayInstagramLabel(instagramProfileName(row))',
 for token in ('"Cancelar"', '"Asignar datos anteriores"', '"Confirmar Double Check"',
               '"Ciclo Double Check completado"', '"Toca para abrir en Instagram"'):
     assert token not in main, f"Untranslated Android UI: {token}"
+
+# Installed runtime must exercise the real native export adapter and not merely the JDK helper.
+export_test = (ROOT / "android/app/src/androidTest/java/com/michelslab/igcleaner/NativeExportTest.java").read_text(encoding="utf-8")
+for token in ('saveBytesToDownloads', 'assertArrayEquals', 'IS_PENDING', 'assertNotEquals', 'failed export left a row'):
+    assert token in export_test, f"Native installed export regression missing: {token}"

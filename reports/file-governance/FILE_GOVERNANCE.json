@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 515,
-  "classified_files_total": 511,
-  "docs_content_inspected": 159,
+  "tracked_files_total": 516,
+  "classified_files_total": 512,
+  "docs_content_inspected": 160,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 71,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 155,
+    "document": 156,
     "index": 5,
     "installer_metadata": 1,
     "source": 56,
@@ -24,12 +24,11 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 8
   },
-  "finding_total": 9,
-  "inventory_fingerprint": "706a372f7bdc6cb90529f4c12e672f6717efacab95709af509961e9b8ec23691",
-  "evidence_fingerprint": "eb3e0656205c0a8aaed97adca9db7a7df75ff07155bcfb376086534c6b2e7820",
+  "finding_total": 8,
+  "inventory_fingerprint": "8ba0c3eaa30edfe7ab70decd5a9685e4c6714b301cba69d4b775557242f0cf72",
+  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "0b1ffbce1ad14d63bd70a63e973df7c36e8b621a"
+      "blob": "8c5003903fba40fec891d47a7d97c41b5ca6c4a7"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,14 +252,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "83ab8102bd23e4287fb43ab15cfb3d7eefd34e98"
+      "blob": "faefd4d19e98d91761061b5dad6a8ec42b1b54f4"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "99846ee4f2add3b4c16cc66a0b70a9dfa3241e3a"
+      "blob": "73ac9330bb51c4743ecd47f29bf142b4e7788357"
     },
     {
       "path": "README_SYNC.md",
@@ -890,7 +889,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "66e0b9779a49998dcf3b29756191c41822501749"
+      "blob": "9c4239c1b934006bc5cf356a5a1ddbca0ca2bcfd"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1618,7 +1617,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "a723f38791a8f872966daf72deb857afe04743e9"
+      "blob": "b6294dc559c68d8251521e419aa208ab32b1c3e4"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -1887,6 +1886,13 @@
       "blob": "75be8938643b19b5690ea9b70ae679e2fcce9d20"
     },
     {
+      "path": "docs/audits/2026-12-08-history-explorer.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "41e7fcb88ab03b77dc85eba457273011b98acb4f"
+    },
+    {
       "path": "docs/audits/2026-12-08-manual-activity-integrity.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -2010,7 +2016,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "cdd9bb236ba866397f762ed067705ceda763be81"
+      "blob": "c7adbf99ec21791d45f705138bb115de48ba244d"
     },
     {
       "path": "release/android-signing.json",
@@ -2164,21 +2170,21 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c7fc7e540f2e04647f3557d091cfd6d72ed25c5f"
+      "blob": "71234fea30929dcb48d0ff3c1628ffd41e6fa018"
     },
     {
       "path": "tests/automation-center-browser.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3fd4b4af4f8b26317cc99b5338734d4d9afd33de"
+      "blob": "a163ca9aa708112761cc90975f82e77b8c5a4cf2"
     },
     {
       "path": "tests/automation-warning-events.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f553c1011e16bf6d3803aeff882cf848c7fe1794"
+      "blob": "654504d994432b902f70e1bacd339eff3a0aaa3b"
     },
     {
       "path": "tests/automations-cold-start.test.cjs",
@@ -3137,7 +3143,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e5417e0ed36ff3e340b325fcb691738b9d767e36"
+      "blob": "6b05e22ce913c25f73e557c899318967a69112b2"
     },
     {
       "path": "tests/test_profile_counts_audit.py",
@@ -3298,7 +3304,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "7fc62f9655083887ce6a7845c17a3b27fc08e54b"
+      "blob": "d4ae94caeb746e546d1c808c85d2c1f414319a02"
     },
     {
       "path": "tools/build_standalone_desktop_html.py",
@@ -3445,7 +3451,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3a4a7d179d7bdce9cd2c8b1a047bab9f44eba208"
+      "blob": "439c82eec81157574111c7466cada6289da115c4"
     },
     {
       "path": "tools/profile_counts_audit.py",
@@ -3680,15 +3686,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "7c0a2e482fb68c91",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "5 implementation/config paths changed since this log's last commit; examples: android/app/src/main/assets/ig_cleaner_workspace.html, desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/manual-batches-no-repeat.test.cjs, tests/test_granada_english_runtime.py",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
