@@ -113,7 +113,7 @@ class Collector:
             if (not stage or stage["owner"] != owner or stage["account"] != account or
                 not secrets.compare_digest(stage["transfer"], str(request.get("transfer") or ""))):
                 raise ValueError("Import session or account mismatch.")
-            if request.get("offset") != len(stage["usernames"]):
+            if type(request.get("offset")) is not int or request["offset"] != len(stage["usernames"]):
                 raise ValueError("Import chunk is out of order; retry from the confirmed offset.")
             if len(stage["usernames"]) + len(users) > stage["total"]:
                 raise ValueError("Import chunk exceeds the declared total.")
@@ -127,17 +127,66 @@ class Collector:
             stage["usernames"].extend(normalized)
             return {"received": len(stage["usernames"]), "total": stage["total"]}
 
-    def result_path(self):
-        # No owner/usernames in filenames or URL paths.
-        identity = self.owner + "\0" + self.account
+    def result_path_for(self, owner, account):
+        # Resolve the candidate path WITHOUT changing the current job identity.
+        identity = owner + "\0" + account
         digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:32]
         return self.data_dir / ("profile-counts-" + digest + ".csv")
+
+    def result_path(self):
+        return self.result_path_for(self.owner, self.account)
+
+    def _commit_prepared_job(self, prepared, saved, *, launch, consume_stage=False):
+        """Publish a fully validated job only after its worker can be started.
+
+        Called under browser_admission and lock. Never reset old journal bytes;
+        an additive migration or newly frozen cycle remains recoverable if a
+        later thread start fails. The caller's staged import remains retryable.
+        """
+        previous = {name: getattr(self, name) for name in prepared}
+        prior_worker = self.worker
+        prior_stop, prior_login = self.stop_signal.is_set(), self.login_ready.is_set()
+        candidate = None
+        try:
+            candidate = threading.Thread(target=self._run, daemon=True) if launch else None
+            for name, value in prepared.items():
+                setattr(self, name, value)
+            self.stop_signal.clear()
+            self.login_ready.clear()
+            self.worker = candidate
+            if launch:
+                candidate.start()
+        except Exception as exc:
+            # Normally Thread.start either succeeds or raises before launch.
+            # If a worker really exists, do not expose old-owner state to it.
+            if candidate is not None and candidate.is_alive():
+                self.stop_signal.set()
+                self.pause_requested = True
+                self.status = "pausing"
+                self.message = "Worker start uncertain; pausing without replacing its workspace."
+                raise ValueError("Worker start could not be confirmed; pause before retrying.") from exc
+            for name, value in previous.items():
+                setattr(self, name, value)
+            self.worker = prior_worker
+            (self.stop_signal.set if prior_stop else self.stop_signal.clear)()
+            (self.login_ready.set if prior_login else self.login_ready.clear)()
+            raise ValueError("Could not start collection; existing workspace and staged import preserved.") from exc
+        if consume_stage:
+            self.import_stage = None
+        return self.snapshot(saved=saved)
 
     def followings_path(self):
         return self.result_path().with_suffix(".following.json")
 
-    def auto_start(self, request: dict):
-        """Called once by the local Desktop client. No CSV or start click needed."""
+    def auto_start(self, request: dict, *, resume_authorized=False):
+        """Admit a new read-only collection or the internally validated continuation."""
+        if request.get("resume_requested") and not resume_authorized:
+            raise ValueError("Resume the existing collection through Continue, not a new start.")
+        if resume_authorized and request.get("resume_requested") is not True:
+            raise ValueError("Invalid collection continuation.")
+        audit_mode = request.get("audit_mode", "first_pass")
+        if audit_mode not in ("first_pass", "oldest_first"):
+            raise ValueError("Unsupported Profile Counts audit mode.")
         owner = str(request.get("owner") or "").strip()
         account = str(request.get("account") or "").strip()
         if not owner or not account or len(owner)>200 or len(account)>120:
@@ -160,6 +209,8 @@ class Collector:
         ))
         if discover and normalized:
             raise ValueError("Choose imported profiles OR optional Instagram Following discovery.")
+        if audit_mode == "oldest_first" and discover:
+            raise ValueError("Re-audits require the already imported Following list.")
         # Pacing is retained internally; novice users do not need to see settings.
         pacing = dict(max_per_window=request.get("max_per_window", DEFAULT_COUNT),
                       window_minutes=request.get("window_minutes", DEFAULT_WINDOW_MINUTES),
@@ -186,64 +237,49 @@ class Collector:
                 if owner != self.owner or account != self.account:
                     raise ValueError("Another Instagram account is currently active. Accounts will not be mixed.")
                 return self.snapshot()
-            if self.status in ("paused", "pausing") and not request.get("resume_requested"):
+            if self.status in ("paused", "pausing"):
                 if owner != self.owner or account != self.account:
                     raise ValueError("Another account is paused; profiles will not be mixed.")
-                return self.snapshot()
-            if use_stage:
-                self.import_stage = None  # consumed only on successful job acceptance
-            self.pause_requested = False
-            self.owner, self.account = owner, account
-            self.expected_handle = expected or ""
-            audit_mode = request.get("audit_mode", "first_pass")
-            if audit_mode not in ("first_pass", "oldest_first"):
-                raise ValueError("Unsupported Profile Counts audit mode.")
-            if audit_mode == "oldest_first" and discover:
-                raise ValueError("Re-audits require the already imported Following list.")
-            self.autonomous = True
-            self.audit_mode = audit_mode
-            self.audit_cycle = None
-            self.detected_handle = ""
-            self.discover_following = discover
-            self.queue_source = "instagram" if discover else "imported"
-            self.discovery_complete = False
-            self.usernames = [] if discover else normalized
-            self.total = len(self.usernames)
-            saved = read_results(self.result_path())
-            # One-time, additive legacy migration: imported prior successes
-            # appear in dated history before any later recheck can change them.
-            seed_latest_readings(dated_history_path(self.result_path()), saved)
-            if self.audit_mode == "oldest_first":
-                cycle_file = audit_cycle_path(self.result_path())
-                # A user-reopened Windows session continues an unfinished
-                # cycle with its original frozen order. A completed cycle
-                # starts a genuinely new oldest-first pass on explicit click.
-                previous = (resume_cycle(cycle_file, self.usernames)
-                            if cycle_file.is_file() else None)
-                if request.get("resume_requested") and previous is None:
-                    raise ValueError("No previous re-audit cycle exists to resume.")
-                if request.get("resume_requested") and previous is not None:
-                    self.audit_cycle = previous
-                elif previous and len(previous["done"]) < len(previous["targets"]):
-                    self.audit_cycle = previous
+                if not resume_authorized:
+                    return self.snapshot()
+            if resume_authorized and (owner != self.owner or account != self.account or
+                                      self.status not in ("paused", "partial", "error")):
+                raise ValueError("The selected collection is no longer resumable.")
+            # Prepare disk reads and cycle validation in the candidate namespace
+            # before publishing any owner, queue, flags or counters.
+            users = [] if discover else normalized
+            candidate_path = self.result_path_for(owner, account)
+            cycle = None
+            try:
+                saved = read_results(candidate_path)
+                if audit_mode == "oldest_first":
+                    cycle_file = audit_cycle_path(candidate_path)
+                    previous = resume_cycle(cycle_file, users) if cycle_file.is_file() else None
+                    if resume_authorized and previous is None:
+                        raise ValueError("No previous re-audit cycle exists to resume.")
+                    # Validate an old manifest BEFORE any additive history write.
+                    seed_latest_readings(dated_history_path(candidate_path), saved)
+                    if resume_authorized or (previous and len(previous["done"]) < len(previous["targets"])):
+                        cycle = previous
+                    else:
+                        cycle = new_cycle(cycle_file, users, saved)
                 else:
-                    self.audit_cycle = new_cycle(cycle_file, self.usernames, saved)
-                self.progress = len(self.audit_cycle["done"])
-            else:
-                self.progress = sum(valid_saved_measurement(saved.get(u)) for u in self.usernames)
-            self.max_per_window, self.window_minutes, self.min_delay_seconds = count, minutes, delay
-            self.pause_every, self.pause_minutes = rest_count, rest_minutes
-            self.wait_until = 0
-            self.current_profile = ""
-            self.message = ("Resuming "+str(len(self.audit_cycle["done"]))+"/"+
-                            str(len(self.audit_cycle["targets"]))+" dated re-audit profiles..."
-                            if self.audit_cycle and self.audit_cycle["done"] else
-                            "Opening Instagram to verify your session...")
-            self.status = "starting"
-            self.stop_signal.clear()
-            self.worker = threading.Thread(target=self._run, daemon=True)
-            self.worker.start()
-            return self.snapshot()
+                    seed_latest_readings(dated_history_path(candidate_path), saved)
+            except OSError as exc:
+                raise ValueError("Could not prepare collection storage; existing workspace and staged import preserved.") from exc
+            progress = len(cycle["done"]) if cycle else sum(valid_saved_measurement(saved.get(u)) for u in users)
+            prepared = dict(
+                owner=owner, account=account, expected_handle=expected or "",
+                autonomous=True, audit_mode=audit_mode, audit_cycle=cycle, detected_handle="",
+                discover_following=discover, queue_source="instagram" if discover else "imported",
+                discovery_complete=False, usernames=users, total=len(users), progress=progress,
+                max_per_window=count, window_minutes=minutes, min_delay_seconds=delay,
+                pause_every=rest_count, pause_minutes=rest_minutes, wait_until=0,
+                current_profile="", pause_requested=False, status="starting",
+                message=("Resuming "+str(len(cycle["done"]))+"/"+str(len(cycle["targets"]))+" dated re-audit profiles..."
+                         if cycle and cycle["done"] else "Opening Instagram to verify your session..."),
+            )
+            return self._commit_prepared_job(prepared, saved, launch=True, consume_stage=use_stage)
 
     def start(self, request: dict, load_only: bool = False):
         usernames = request.get("usernames")
@@ -278,32 +314,31 @@ class Collector:
                 raise ValueError("Pause the live Followers/Following verification before Profile Counts.")
             if self.worker and self.worker.is_alive():
                 raise ValueError("A collection is already running. Stop it before starting another.")
-            self.owner, self.account, self.usernames = owner, account, normalized
-            self.autonomous = False
-            self.audit_mode = "first_pass"
-            self.audit_cycle = None
-            self.discover_following = False
-            self.queue_source = "imported"
-            self.detected_handle = ""
-            self.discovery_complete = False
-            self.max_per_window, self.window_minutes, self.min_delay_seconds = count, minutes, delay
-            self.pause_every, self.pause_minutes = pause_every, pause_minutes
-            self.wait_until = 0
-            self.current_profile = ""
-            saved = read_results(self.result_path())
-            seed_latest_readings(dated_history_path(self.result_path()), saved)
-            self.total = len(normalized)
-            self.progress = sum(valid_saved_measurement(saved.get(u)) for u in normalized)
-            self.message = ("Saved results restored; select Start to continue."
-                            if load_only else "Opening visible browser...")
-            self.status = "idle" if load_only else "starting"
-            self.stop_signal.clear()
-            self.pause_requested = False
-            self.login_ready.clear()
-            if not load_only:
-                self.worker = threading.Thread(target=self._run, daemon=True)
-                self.worker.start()
-            return self.snapshot()
+            if self.status in ("paused", "pausing"):
+                if owner != self.owner or account != self.account:
+                    raise ValueError("Another account is paused; profiles will not be mixed.")
+                if load_only:
+                    return self.snapshot()
+                raise ValueError("Continue the existing paused collection before starting a new one.")
+            candidate_path = self.result_path_for(owner, account)
+            try:
+                saved = read_results(candidate_path)
+                seed_latest_readings(dated_history_path(candidate_path), saved)
+            except OSError as exc:
+                raise ValueError("Could not prepare collection storage; existing workspace preserved.") from exc
+            prepared = dict(
+                owner=owner, account=account, usernames=normalized, autonomous=False,
+                audit_mode="first_pass", audit_cycle=None, discover_following=False,
+                queue_source="imported", detected_handle="", expected_handle="",
+                discovery_complete=False, max_per_window=count, window_minutes=minutes,
+                min_delay_seconds=delay, pause_every=pause_every, pause_minutes=pause_minutes,
+                wait_until=0, current_profile="", total=len(normalized),
+                progress=sum(valid_saved_measurement(saved.get(u)) for u in normalized),
+                message=("Saved results restored; select Start to continue."
+                         if load_only else "Opening visible browser..."),
+                status="idle" if load_only else "starting", pause_requested=False,
+            )
+            return self._commit_prepared_job(prepared, saved, launch=not load_only)
 
     def _update(self, status: str, message: str, progress=None):
         with self.lock:
@@ -619,7 +654,9 @@ class Collector:
 
     def continue_collection(self, request: dict):
         """Explicit user action; a paused job never resumes because the page reloads."""
-        with self.lock:
+        # Same lock order as auto_start; retain both through validation and
+        # admission so a simultaneous /load cannot change the resumed owner.
+        with self.browser_admission, self.lock:
             owner, account = str(request.get("owner") or ""), str(request.get("account") or "")
             if not owner or not account or owner != self.owner or account != self.account:
                 raise ValueError("Select the same app login and Instagram account before resuming.")
@@ -633,7 +670,9 @@ class Collector:
             request["usernames"] = [] if self.discover_following else list(self.usernames)
             request["resume_requested"] = True
             request["audit_mode"] = self.audit_mode
-        return self.auto_start(request)
+            request["use_staged_import"] = False
+            request.pop("transfer", None)
+            return self.auto_start(request, resume_authorized=True)
 
     def update_config(self, request: dict):
         """New pacing applies from the next profile; no cooldown history is erased."""
@@ -651,9 +690,10 @@ class Collector:
             self.message = "Pacing saved; settings apply from the next profile."
             return self.snapshot()
 
-    def snapshot(self):
+    def snapshot(self, *, saved=None):
         with self.lock:
-            saved = read_results(self.result_path()) if self.owner and self.account else {}
+            if saved is None:
+                saved = read_results(self.result_path()) if self.owner and self.account else {}
             good = sum(valid_saved_measurement(saved.get(u)) for u in self.usernames)
             error = sum(saved.get(u, {}).get("status") == "error" for u in self.usernames)
             unavailable = sum(saved.get(u, {}).get("status") == "unavailable" for u in self.usernames)
