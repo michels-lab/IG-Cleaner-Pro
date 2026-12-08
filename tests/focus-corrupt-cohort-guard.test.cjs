@@ -13,10 +13,11 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   }
   const storage=new Map(), alerts=[],seen=[];
   let current="A",denyRead=false,denyWrite=false,denyRemove=false,approve=false;
+  let writes=0;
   const key=k=>current+"::"+k;
   const store={
     getItem(k){if(denyRead)throw Error("SecurityError: denied read");return storage.get(key(k))??null},
-    setItem(k,v){if(denyWrite)throw Error("QuotaExceededError: denied write");storage.set(key(k),String(v))},
+    setItem(k,v){writes++;if(denyWrite)throw Error("QuotaExceededError: denied write");storage.set(key(k),String(v))},
     removeItem(k){if(denyRemove)throw Error("SecurityError: denied remove");storage.delete(key(k))}
   };
   const ctx={
@@ -146,5 +147,34 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   ctx.loadActiveFocusBatch();
   assert.equal(ctx.activeFocusBatch.rows.length,30);
   assert.equal(ctx.igcFocusUnreadableBatch,false);
+  // The packaged Desktop audit wrapper must not relabel a previous cohort
+  // or emit batch_opened on failed storage. The audit ID is persisted once.
+  if(entry.startsWith("desktop/")){
+    const events=[];
+    ctx.A={batchCtx:null};
+    ctx.device=()=>({id:"synthetic-device",type:"desktop",label:"Desktop"});
+    let next=0;ctx.uid=()=>"synthetic-batch-"+(++next);
+    ctx.clean=u=>String(u).toLowerCase();
+    ctx.add=e=>events.push(e);
+    ctx.window.setActiveFocusBatch=ctx.setActiveFocusBatch;
+    vm.runInContext(part("if(typeof window.setActiveFocusBatch==='function'&&!window.setActiveFocusBatch.__auditWrapped)",
+      "if(typeof window.openConfirmedFocusRows==='function'"),ctx);
+    const original=ctx.activeFocusBatch,bytes=storage.get("A::activeFocus");
+    denyWrite=true;
+    assert.equal(ctx.window.setActiveFocusBatch("main",cohort.rows,"rejected"),false);
+    assert.equal(ctx.activeFocusBatch,original);
+    assert.equal(storage.get("A::activeFocus"),bytes);
+    assert.equal(events.length,0);
+    assert.equal(ctx.A.batchCtx,null);
+    assert.equal(original.auditBatchId,undefined);
+    denyWrite=false;
+    const beforeWrites=writes;
+    assert.equal(ctx.window.setActiveFocusBatch("main",cohort.rows,"saved"),true);
+    assert.equal(writes-beforeWrites,1,"audit identity must be part of first write");
+    assert.equal(events.length,1);
+    assert.equal(events[0].batchId,ctx.activeFocusBatch.auditBatchId);
+    assert.equal(JSON.parse(storage.get("A::activeFocus")).auditBatchId,events[0].batchId);
+    assert.equal(ctx.A.batchCtx,null);
+  }
   console.log("PASS "+entry+": malformed Focus preserves bytes and 789 history, blocked overwrite, A-B-A, denied/owner confirmed delete");
 }

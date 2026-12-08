@@ -4666,12 +4666,15 @@ function setActiveFocusBatch(kind,rows,label){
   // defer history until the independent Pending ledger commits.
   const reviewMode=arguments[3]||'';
   const deferHistory=arguments[4]===true;
+  const auditBatchId=arguments[5];
   const previous=activeFocusBatch,previousExtra=activeExtraReviewBatch;
   activeFocusBatch={kind,label,rows:(rows||[]).map(safeBatchRow),openedAt:Date.now(),status:'opened_unconfirmed'};
   // Pending Double Check must be on disk from the FIRST cohort write. A
   // separate second write could fail, leaving a normal Pending cohort which
   // misinterprets the owner's already-reviewed second-pass decisions.
   if(reviewMode==='double'&&kind==='pending')activeFocusBatch.reviewMode='double';
+  // Audit identity must be in the first durable save, never a second risky write.
+  if(typeof auditBatchId==='string'&&auditBatchId)activeFocusBatch.auditBatchId=auditBatchId;
   activeExtraReviewBatch=activeFocusBatch;
   // Persist the unconfirmed cohort FIRST. An exhausted browser storage quota
   // must never silently turn a failed open into a saved 'open' history event.
@@ -14862,7 +14865,28 @@ document.addEventListener('click',e=>{const a=e.target?.closest?.('a[href*="inst
 
 // Wrap the app's canonical history recorder: this captures Review/Mutuals/Followers/Pending focus activity without rewriting parser logic.
 if(typeof window.recordProfileHistory==='function'&&!window.recordProfileHistory.__auditWrapped){const orig=window.recordProfileHistory;const w=function(username,event,details={}){const r=orig.apply(this,arguments);try{const d=device(),bi=batchInfo(details),map={open:'opened',reopen:'reopened',review:'reviewed',unconfirmed:'unconfirmed',snooze:'snoozed'},action=map[event];if(action==='reviewed')addReviewEvent(username,{...details,...bi});else if(action)add({username,action,deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,decision:details.decision||''})}catch{}return r};w.__auditWrapped=true;window.recordProfileHistory=w}
-if(typeof window.setActiveFocusBatch==='function'&&!window.setActiveFocusBatch.__auditWrapped){const orig=window.setActiveFocusBatch;const w=function(kind,rows,label){const d=device(),ctx={id:uid('batch'),kind,label,batchSize:(rows||[]).length,rows:(rows||[]).map(r=>({username:clean(r.username)}))};A.batchCtx=ctx;let r;try{r=orig.apply(this,arguments);if(activeFocusBatch){activeFocusBatch.auditBatchId=ctx.id;try{saveActiveFocusBatch()}catch{}}add({action:'batch_opened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:kind,batchId:ctx.id,batchLabel:label,batchSize:ctx.batchSize,meta:{usernames:ctx.rows.map(x=>x.username)}})}finally{A.batchCtx=null}return r};w.__auditWrapped=true;window.setActiveFocusBatch=w}
+if(typeof window.setActiveFocusBatch==='function'&&!window.setActiveFocusBatch.__auditWrapped){
+ const orig=window.setActiveFocusBatch;
+ const w=function(kind,rows,label){
+  const d=device(),ctx={id:uid('batch'),kind,label,batchSize:(rows||[]).length,
+   rows:(rows||[]).map(r=>({username:clean(r.username)}))};
+  const previousContext=A.batchCtx;
+  A.batchCtx=ctx;
+  try{
+   const args=Array.from(arguments);
+   args[5]=ctx.id;
+   const result=orig.apply(this,args);
+   // Failed storage restores a previous cohort. Never relabel that cohort,
+   // generate a phantom batch event or retry an unrelated write.
+   if(result===true&&activeFocusBatch?.auditBatchId===ctx.id)
+    add({action:'batch_opened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,
+     module:kind,batchId:ctx.id,batchLabel:label,batchSize:ctx.batchSize,
+     meta:{usernames:ctx.rows.map(x=>x.username)}});
+   return result;
+  }finally{A.batchCtx=previousContext}
+ };
+ w.__auditWrapped=true;window.setActiveFocusBatch=w;
+}
 if(typeof window.openConfirmedFocusRows==='function'&&!window.openConfirmedFocusRows.__auditWrapped){const orig=window.openConfirmedFocusRows;const w=function(){const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};w.__auditWrapped=true;window.openConfirmedFocusRows=w}
 if(typeof window.reopenSafeFocusBatch==='function'&&!window.reopenSafeFocusBatch.__auditWrapped){const orig=window.reopenSafeFocusBatch;const w=function(){const b=activeExtraReviewBatch||activeFocusBatch,d=device();if(b?.rows?.length){for(const r of b.rows)add({username:r.username,action:'reopened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:b.kind,batchId:b.auditBatchId||'',batchLabel:b.label,batchSize:b.rows.length})}const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};w.__auditWrapped=true;window.reopenSafeFocusBatch=w}
 if(typeof window.confirmSafeFocusReviewed==='function'&&!window.confirmSafeFocusReviewed.__auditWrapped){const orig=window.confirmSafeFocusReviewed;const w=function(){const b=activeExtraReviewBatch||activeFocusBatch;if(!b?.rows?.length)return orig.apply(this,arguments);const snap={kind:b.kind,label:b.label,id:b.auditBatchId||uid('batch'),rows:b.rows.map(r=>({username:clean(r.username)})),before:new Map()};for(const r of b.rows){const u=clean(r.username),m=b.kind==='pending'?pendingReviewedMeta?.[u]:reviewedMeta?.[u];snap.before.set(u,Number(m?.reviewedAt||0))}const ret=orig.apply(this,arguments);setTimeout(async()=>{const reviewed=[];for(const r of snap.rows){const u=r.username,m=snap.kind==='pending'?pendingReviewedMeta?.[u]:reviewedMeta?.[u],after=Number(m?.reviewedAt||0);if(after&&after>=snap.before.get(u)){reviewed.push(u);await addReviewEvent(u,{kind:snap.kind,label:snap.label,batchId:snap.id,batchSize:snap.rows.length,decision:m?.decision||m?.reviewReason||''})}}if(reviewed.length){const d=device();await add({action:'batch_completed',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:snap.kind,batchId:snap.id,batchLabel:snap.label,batchSize:reviewed.length,meta:{usernames:reviewed}})}},20);return ret};w.__auditWrapped=true;window.confirmSafeFocusReviewed=w}
