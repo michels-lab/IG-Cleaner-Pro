@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import threading
 import tempfile
@@ -39,7 +40,7 @@ def numeric_version(value: str) -> tuple[int, int]:
 
 
 def release_setup(release: dict, current: str) -> dict | None:
-    if release.get("draft") or release.get("prerelease"):
+    if not isinstance(release, dict) or release.get("draft") is not False or release.get("prerelease") is not False:
         raise ValueError("Update feed is not a published stable release.")
     tag = str(release.get("tag_name") or "")
     if numeric_version(tag) <= numeric_version("v" + current):
@@ -67,8 +68,13 @@ def release_setup(release: dict, current: str) -> dict | None:
     expected_bytes = setup.get("size")
     if type(expected_bytes) is not int or not 1_000_000 <= expected_bytes <= MAX_SETUP_BYTES:
         raise ValueError("Unexpected Setup asset size.")
+    asset_digest = setup.get("digest")
+    if asset_digest is not None:
+        if not isinstance(asset_digest, str) or not asset_digest.startswith("sha256:") or not SHA.fullmatch(asset_digest[7:]):
+            raise ValueError("Invalid official Setup asset digest.")
+        asset_digest = asset_digest[7:].lower()
     return dict(version=tag[1:],tag=tag,name=name,download_url=setup["browser_download_url"],
-                sums_url=sums["browser_download_url"],size=expected_bytes,
+                sums_url=sums["browser_download_url"],size=expected_bytes,asset_digest=asset_digest,
                 notes=str(release.get("body") or "")[:6000],
                 release_url=f"https://github.com/{REPO}/releases/tag/{tag}")
 
@@ -124,6 +130,42 @@ def _zip_member_sha256(archive: zipfile.ZipFile, name: str) -> str:
     return digest.hexdigest()
 
 
+def _unique_json(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate key in update evidence.")
+        result[key] = value
+    return result
+
+
+def _archive_name_key(name: str) -> str:
+    """Windows restore paths must not have ambiguous or special components."""
+    if not isinstance(name, str):
+        raise ValueError("Update backup contains an invalid entry name.")
+    parts = name.split("/")
+    if (len(parts) < 2 or parts[0] not in ("app", "robot")
+            or any(not part or part in (".", "..") or part.endswith((".", " "))
+                   or re.search(r'[<>:"\\\\|?*\x00-\x1f]', part)
+                   or re.fullmatch(r"(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\..*)?", part, re.I)
+                   for part in parts)):
+        raise ValueError("Update backup contains an unsafe or invalid entry.")
+    return "/".join(part.casefold() for part in parts)
+
+
+def _validate_archive_names(names):
+    keys = set()
+    for name in names:
+        key = _archive_name_key(name)
+        if key in keys:
+            raise ValueError("Update backup contains ambiguous Windows entry names.")
+        keys.add(key)
+    for key in keys:
+        parts = key.split("/")
+        if any("/".join(parts[:i]) in keys for i in range(1, len(parts))):
+            raise ValueError("Update backup has conflicting file and directory names.")
+
+
 def verify_restore_point(backup: Path) -> None:
     """Fail closed if an update backup is missing, truncated or internally inconsistent.
 
@@ -135,11 +177,11 @@ def verify_restore_point(backup: Path) -> None:
             names = archive.namelist()
             if len(names) != len(set(names)):
                 raise ValueError("Update backup contains duplicate archive entries.")
-            info = json.loads(archive.read("BACKUP-INFO.json"))
-            manifest = json.loads(archive.read("BACKUP-CHECKSUMS.json"))
-            if not isinstance(info, dict) or info.get("schema") != 2:
+            info = json.loads(archive.read("BACKUP-INFO.json"), object_pairs_hook=_unique_json)
+            manifest = json.loads(archive.read("BACKUP-CHECKSUMS.json"), object_pairs_hook=_unique_json)
+            if not isinstance(info, dict) or type(info.get("schema")) is not int or info["schema"] != 2:
                 raise ValueError("Update backup has an unsupported integrity schema.")
-            if not isinstance(manifest, dict) or manifest.get("schema") != 1:
+            if not isinstance(manifest, dict) or type(manifest.get("schema")) is not int or manifest["schema"] != 1:
                 raise ValueError("Update backup has no valid integrity manifest.")
             files = manifest.get("files")
             if not isinstance(files, dict):
@@ -147,65 +189,121 @@ def verify_restore_point(backup: Path) -> None:
             expected = {"BACKUP-INFO.json", "BACKUP-CHECKSUMS.json"} | set(files)
             if set(names) != expected:
                 raise ValueError("Update backup entry list differs from its manifest.")
+            _validate_archive_names(files)
             for name, digest in files.items():
-                if not isinstance(name, str):
-                    raise ValueError("Update backup contains an invalid entry name.")
-                parts = name.split("/")
-                if ("\\" in name
-                    or len(parts) < 2 or parts[0] not in ("app", "robot")
-                    or any(part in ("", ".", "..") for part in parts)
-                    or not isinstance(digest, str) or not SHA.fullmatch(digest)):
+                if not isinstance(digest, str) or not SHA.fullmatch(digest):
                     raise ValueError("Update backup contains an unsafe or invalid entry.")
+                member = archive.getinfo(name)
+                if member.is_dir() or stat.S_ISLNK(member.external_attr >> 16):
+                    raise ValueError("Update backup contains an unsafe archive entry.")
                 if _zip_member_sha256(archive, name) != digest.lower():
                     raise ValueError("Update backup failed file integrity verification.")
     except (OSError, zipfile.BadZipFile, KeyError, TypeError, json.JSONDecodeError) as exc:
         raise ValueError("Update backup could not be verified.") from exc
 
 
+def _is_linked(info):
+    # Python versions without Path.is_junction still expose Windows reparse
+    # attributes through lstat. Do not traverse any reparse-point directory.
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) &
+        getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400))
+
+
+def _source_fingerprint(path: Path):
+    info = path.lstat()
+    if _is_linked(info) or not stat.S_ISREG(info.st_mode):
+        raise ValueError("Update backup source is not a regular local file.")
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _directory_available(path: Path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    if _is_linked(info) or not stat.S_ISDIR(info.st_mode):
+        raise ValueError("Update backup root is not a regular local directory.")
+    return True
+
+
+def _restore_inventory(local_app_home: Path, robot_results: Path):
+    inventory = {}
+    if _directory_available(local_app_home):
+        for relative in (Path("IG-Cleaner-Pro.html"),
+                         Path("second-window") / "IG-Cleaner-Pro.html"):
+            # A linked optional secondary directory is not an allowed origin.
+            if len(relative.parts) > 1:
+                parent = local_app_home / relative.parent
+                try:
+                    if not _directory_available(parent):
+                        continue
+                except ValueError:
+                    continue
+            path = local_app_home / relative
+            try:
+                info = path.lstat()
+            except FileNotFoundError:
+                continue
+            if not _is_linked(info) and stat.S_ISREG(info.st_mode):
+                inventory[(Path("app") / relative).as_posix()] = (path, _source_fingerprint(path))
+    if _directory_available(robot_results):
+        def traversal_error(error):
+            raise error
+        for directory, dirs, files in os.walk(robot_results, topdown=True, followlinks=False,
+                                                onerror=traversal_error):
+            root = Path(directory)
+            # Prune Windows junctions/reparse points BEFORE descent.
+            dirs[:] = [name for name in sorted(dirs)
+                       if not _is_linked((root / name).lstat())]
+            for filename in sorted(files):
+                path = root / filename
+                if path.suffix.lower() not in (".csv", ".json", ".done"):
+                    continue
+                info = path.lstat()
+                if _is_linked(info) or not stat.S_ISREG(info.st_mode):
+                    continue
+                name = (Path("robot") / path.relative_to(robot_results)).as_posix()
+                inventory[name] = (path, _source_fingerprint(path))
+    _validate_archive_names(inventory)
+    return inventory
+
+
 def create_restore_point(destination: Path, local_app_home: Path, robot_results: Path, version: str) -> Path:
-    """Snapshot local UI/robot files without browser cookies; verify before publishing."""
+    """Verify a stable inventory of local UI/robot files before publishing backup.
+
+    Detect ordinary concurrent writes, replacements and new/removed evidence.
+    This is not a filesystem snapshot or protection against a hostile local
+    process intentionally rewriting the files and metadata.
+    """
+    numeric_version("v" + version)
+    inventory = _restore_inventory(local_app_home, robot_results)
     destination.mkdir(parents=True, exist_ok=True)
+    if not _directory_available(destination):
+        raise ValueError("Update backup destination is unavailable.")
     timestamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
     backup = destination / f"IG-Cleaner-Pro-State-{version}-{timestamp}.zip"
-    temp = backup.with_suffix(".zip.partial")
+    fd, temp_name = tempfile.mkstemp(prefix=".restore-", suffix=".partial", dir=destination)
+    os.close(fd)
+    temp = Path(temp_name)
     try:
         with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as zipf:
             meta = {"schema": 2, "app_version": version, "utc_created": timestamp,
                     "contents": "local UI file and robot result CSV/JSON journals only",
                     "excluded": "Chrome sessions/cookies, raw Instagram uploads, browser localStorage"}
             zipf.writestr("BACKUP-INFO.json", json.dumps(meta))
-            entries = {}
-            # Include BOTH known UI origins, never scan browser profile directories.
-            for relative in (Path("IG-Cleaner-Pro.html"),
-                             Path("second-window") / "IG-Cleaner-Pro.html"):
-                ui = local_app_home / relative
-                if (ui.is_file() and not ui.is_symlink()
-                        and not any((local_app_home.joinpath(*relative.parts[:i])).is_symlink()
-                                    for i in range(1, len(relative.parts)))
-                        and not any(getattr(local_app_home.joinpath(*relative.parts[:i]),
-                                            "is_junction", lambda: False)()
-                                    for i in range(1, len(relative.parts)))):
-                    name = (Path("app") / relative).as_posix()
-                    zipf.write(ui, arcname=name)
-                    entries[name] = None
-            if robot_results.is_dir() and not robot_results.is_symlink():
-                for path in robot_results.rglob("*"):
-                    if path.is_symlink() or not path.is_file() or path.suffix.lower() not in (".csv", ".json", ".done"):
-                        continue
-                    relative = path.relative_to(robot_results)
-                    if any((robot_results.joinpath(*relative.parts[:i])).is_symlink()
-                           for i in range(1, len(relative.parts))):
-                        continue
-                    name = (Path("robot") / relative).as_posix()
-                    zipf.write(path, arcname=name)
-                    entries[name] = None
-        # Reopen the finished archive to hash the exact saved bytes, not a file
-        # that may have changed while it was being copied.
+            for name, (path, fingerprint) in inventory.items():
+                if _source_fingerprint(path) != fingerprint:
+                    raise ValueError("Local update backup sources changed; pause active work and retry.")
+                zipf.write(path, arcname=name)
+                if _source_fingerprint(path) != fingerprint:
+                    raise ValueError("Local update backup sources changed; pause active work and retry.")
         with zipfile.ZipFile(temp, "a") as zipf:
-            for name in entries:
-                entries[name] = _zip_member_sha256(zipf, name)
+            entries = {name: _zip_member_sha256(zipf, name) for name in inventory}
             zipf.writestr("BACKUP-CHECKSUMS.json", json.dumps({"schema": 1, "files": entries}, sort_keys=True))
         verify_restore_point(temp)
+        if _restore_inventory(local_app_home, robot_results) != inventory:
+            raise ValueError("Local update backup sources changed; pause active work and retry.")
         os.replace(temp, backup)
     finally:
         temp.unlink(missing_ok=True)
@@ -271,7 +369,7 @@ class WindowsUpdater:
 
     def _check(self):
         try:
-            release = json.loads(_fetch_text(RELEASE_API))
+            release = json.loads(_fetch_text(RELEASE_API), object_pairs_hook=_unique_json)
             info = release_setup(release, self.current)
             if info is None:
                 with self.lock:
@@ -281,6 +379,8 @@ class WindowsUpdater:
                               progress=100,release_url=None,notes="")
                 return
             expected = parse_sums(_fetch_text(info["sums_url"]), info["name"])
+            if info["asset_digest"] is not None and info["asset_digest"] != expected:
+                raise ValueError("Official Setup asset digest disagrees with release checksums.")
             with self.lock:
                 self.candidate,self.expected_sha,self.downloaded = info, expected, None
                 self._set(status="update_available",latest=info["tag"],
