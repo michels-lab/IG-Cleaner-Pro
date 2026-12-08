@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#423 merged; #425 Windows diagnostics and #426 Android Focus exact CI pending; #427 native export transaction source + JDK 9/9, full CI pending",
-  "last_source_merge": "c129eb6bd6172fd18507f800bb840c94f29e84eb",
+  "phase": "#425 Windows diagnostics integrated; #426 English Focus contract repaired; #427 installed export fixture and native identity-scoped backup/delete safeguards; exact CI pending",
+  "last_source_merge": "52b16d0df708ebb489b8f1182afae03261265a57",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Converge #425/#426/#427 against exact current main, require all relevant checks before merges, verify native Android export on installed device; five physical P0 milestones and #416 remain pending; do not publish v120.84 before acceptance gates.",
+  "next_step": "Converge #426 and #427 after exact CI, reconcile shared android-contract.py assertions (English Focus + native account labels + 13 installed tests), keep five physical P0 milestones and #416 pending; no v120.84 publication until applicable gates pass.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -870,5 +870,60 @@
     "physical_acceptance": false,
     "open_pr_before": 2,
     "open_pr_after": 3
+  },
+  "granada_native_account_scope_20261208": {
+    "date": "2026-12-08",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "merged": {
+      "pr": 425,
+      "head": "036134421bd1c260ed1ab58ef6897045ac6e1e3a",
+      "merge": "52b16d0df708ebb489b8f1182afae03261265a57",
+      "checks": "4/4 exact-head workflows SUCCESS, including installed Windows; compared main delta documentation/file-governance only",
+      "runs": [
+        48171004215,
+        48171004269,
+        48171004378,
+        48171004414
+      ]
+    },
+    "focus": {
+      "pr": 426,
+      "previous": "9a8559bc9b60cf4783bf86d260c5f63898617494",
+      "failed_job": 147848880521,
+      "failed_run": 48171068006,
+      "root_cause": "tests/android-contract.py still required obsolete Spanish Focus display labels; Android build and 3 other workflows SUCCESS",
+      "head": "0e8334b03fb8b2c127940ac8a33c493928700344",
+      "scope": "Preserve original runtime assertions; update English evidence tokens, add mixed-snapshot, frozen dates, invalid review and follower coverage contract; reconcile with Windows merge",
+      "runs": [
+        48173022239,
+        48173022019,
+        48173021901,
+        48173021949
+      ],
+      "status": "new exact CI pending"
+    },
+    "android": {
+      "pr": 427,
+      "previous": "a1f6642ddd87e5dad2b179a905d39e5f4e01305d",
+      "runtime_candidate": "adca76b870d3dc22e48513d5068bade8b32c0359",
+      "head": "e27a8f4eac7fd7e1bd78c04155efa3bf7cd5599a",
+      "scope": "Actual installed MediaStore fixture tests two exact independent binary payloads with duplicate filenames, queries pending rows, and verifies cleanup of failed exports; native profile and whole-cloud export/delete confirmations carry immutable original owner/profile/identity epoch, page guards, pre-mutation guards, no new deletion operation",
+      "direct_validation": "NativeAccountScope JDK 8/8 PASS, exact Git blob hashes a64a2d30fb67c0bbeb2a55db03806b05e70e9515 and 59c3d0cf4c252f83213881e87035ce143f712076 matched locally; prior transaction 9/9 separately recorded",
+      "runs": [
+        48173557044,
+        48173557011,
+        48173556936,
+        48173557149
+      ],
+      "status": "exact combined CI / installed MediaStore pending"
+    },
+    "open_pr_before": 3,
+    "open_pr_after": 2,
+    "stable": "v120.83",
+    "release_hold": true,
+    "owner_acceptance": false
   }
 }
