@@ -376,7 +376,7 @@
     ],
     "heads": [
       "3485bbe336bf980a4500627e29c1569c0dcc27c9",
-      "ee3f9ccaff4bf376dbb2edaf5a5899274006c1eb"
+      "959667628bea1de8efc769fb93a5ef4ab1bcdda2"
     ],
     "status": "independent candidates; exact-head CI pending",
     "release": "v120.83 stable, v120.84 held"
@@ -773,15 +773,19 @@
     },
     "startup": {
       "pr": 425,
-      "head": "ee3f9ccaff4bf376dbb2edaf5a5899274006c1eb",
+      "head": "959667628bea1de8efc769fb93a5ef4ab1bcdda2",
       "scope": "Standalone Start-menu diagnostic report: packaged UI/version/Chrome, distinct configured paths, two disposable loopback controllers and token/Origin isolation, advisory slots, guarded thread construction, installed smoke path and Python regressions",
-      "validation": "implemented; exact CI pending; no local Python or real Chrome/account result claimed",
+      "validation": "CI restarted on exact head after static contract repair; full tests pending.",
       "runs": [
-        48167872461,
-        48167872316,
-        48167872467
+        48168803754,
+        48168803788,
+        48168803719
       ],
-      "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/ee3f9ccaff4bf376dbb2edaf5a5899274006c1eb/docs/audits/2026-12-08-windows-startup-diagnostics.md"
+      "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/959667628bea1de8efc769fb93a5ef4ab1bcdda2/docs/audits/2026-12-08-windows-startup-diagnostics.md",
+      "previous_head": "ee3f9ccaff4bf376dbb2edaf5a5899274006c1eb",
+      "previous_failed_run": 48167872859,
+      "previous_failed_job": 147837546044,
+      "failure": "Obsolete global count of exactly two window_collector calls failed because new scratch diagnostic is a third caller. AST-scoped assertions enforce both real startup paths and disposable diagnostic independently; actual isolation tests retained."
     },
     "open_pr_before": 2,
     "open_pr_after": 2,
