@@ -1,0 +1,5 @@
+# Android native Focus context integrity — 2026-12-08
+
+Independent from Windows PRs #423/#425. Native FocusInsights was omitted from the English UI gate and old Desktop Pending rows use `timestamp`, not necessarily `dateMain`; previous display could lose a frozen request date. The detail also mixed saved-batch and synchronized dates as if they represented a single chronology and assumed missing follower coverage was conclusive. This candidate translates generated labels (not stored data), distinguishes saved batch from synchronized dates, suppresses cross-snapshot ordering, restores pending timestamps, rejects invalid review times and keeps missing/partial evidence explicit. No storage, sync, account selection, batch admission, browser or Instagram mutations.
+
+Three existing instrumented tests extended without changing total instrumentation count; static English contract now covers FocusInsights. Exact-head Android build, installed emulator and full CI pending; physical device/Instagram acceptance not claimed. P0 7/12 (58%) unchanged. Stable v120.83; v120.84 held. Related #24/#360/#142.

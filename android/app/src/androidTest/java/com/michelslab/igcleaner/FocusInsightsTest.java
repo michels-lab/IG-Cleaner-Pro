@@ -38,13 +38,13 @@ public final class FocusInsightsTest {
                                 .put("reviewed", 1)));
         String detail = FocusInsights.detail(ctx, item, "main", following, followers,
                 new HashMap<>(), state);
-        assertTrue(detail.contains("Lo seguiste: "));
-        assertTrue(detail.contains("Te siguió: "));
-        assertTrue(detail.contains("hace "));
-        assertTrue(detail.contains("Tú lo seguiste primero"));
-        assertTrue(detail.contains("Última revisión:"));
-        assertTrue(detail.contains("Decisión: keep"));
-        assertTrue(detail.contains("2 aperturas"));
+        assertTrue(detail.contains("You followed: "));
+        assertTrue(detail.contains("Followed you: "));
+        assertTrue(detail.contains("ago"));
+        assertTrue(detail.contains("You followed first"));
+        assertTrue(detail.contains("Last review:"));
+        assertTrue(detail.contains("Decision: keep"));
+        assertTrue(detail.contains("2 opens"));
         assertTrue(detail.contains("Revisar relación"));
     }
 
@@ -57,18 +57,27 @@ public final class FocusInsightsTest {
                 .put("context", cx);
         String date = FocusInsights.detail(ctx, old, "mutual",
                 new HashMap<>(), new HashMap<>(), new HashMap<>(), new JSONObject());
-        assertTrue(date.contains("Lo seguiste: "));
-        assertTrue(date.contains("Te siguió: "));
-        assertTrue(date.contains("Tú lo seguiste primero"));
+        assertTrue(date.contains("You followed: "));
+        assertTrue(date.contains("Followed you: "));
+        assertTrue(date.contains("You followed first"));
+        assertTrue(date.contains("(saved batch)"));
+
+        Map<String, JSONObject> currentFollowing = new HashMap<>();
+        currentFollowing.put("alpha", new JSONObject().put("timestamp", 1730000000L));
+        String mixed = FocusInsights.detail(ctx, old, "mutual", currentFollowing,
+                new HashMap<>(), new HashMap<>(), new JSONObject());
+        assertTrue(mixed.contains("Follow order: unknown across different snapshots"));
+        assertFalse(mixed.contains("You followed first"));
+        assertTrue(mixed.contains("follower coverage unknown"));
 
         JSONObject missing = new JSONObject().put("username", "beta");
         String unknown = FocusInsights.detail(ctx, missing, "main",
                 new HashMap<>(), new HashMap<>(), new HashMap<>(), new JSONObject());
-        assertTrue(unknown.contains("Lo seguiste: Sin fecha"));
-        assertTrue(unknown.contains("Te siguió: Sin fecha"));
-        assertTrue(unknown.contains("no verificable"));
+        assertTrue(unknown.contains("You followed: No date"));
+        assertTrue(unknown.contains("Followed you: No date"));
+        assertTrue(unknown.contains("not verified"));
         assertFalse(unknown.contains("1970"));
-        assertFalse(unknown.contains("Tú lo seguiste primero"));
+        assertFalse(unknown.contains("You followed first"));
         Map<String, JSONObject> partialFollowing = new HashMap<>();
         partialFollowing.put("beta", new JSONObject().put("timestamp", 1730000000L));
         JSONObject partialState = new JSONObject().put("followersEvidence",
@@ -76,7 +85,7 @@ public final class FocusInsightsTest {
         String partial = FocusInsights.detail(ctx, missing, "main", partialFollowing,
                 new HashMap<>(), new HashMap<>(), partialState);
         assertTrue("Partial HTML absence is not verified no-follow-back",
-                partial.contains("NO VERIFICABLE"));
+                partial.contains("NOT VERIFIED"));
     }
 
     @Test
@@ -86,8 +95,25 @@ public final class FocusInsightsTest {
         String detail = FocusInsights.detail(ctx,
                 new JSONObject().put("username", "request"), "pending",
                 new HashMap<>(), new HashMap<>(), pending, new JSONObject());
-        assertTrue(detail.contains("Solicitud enviada: "));
-        assertFalse(detail.contains("Lo seguiste:"));
+        assertTrue(detail.contains("Request sent: "));
+        assertFalse(detail.contains("You followed:"));
+        JSONObject oldPending = new JSONObject().put("username", "request").put("context",
+                new JSONObject().put("row", new JSONObject().put("timestamp", 1730000000L)
+                        .put("dateMain", 0L)));
+        String recovered = FocusInsights.detail(ctx, oldPending, "pending",
+                new HashMap<>(), new HashMap<>(), new HashMap<>(), new JSONObject());
+        assertTrue(recovered.contains("(saved batch)"));
+        assertFalse(recovered.contains("No date"));
+        JSONObject future = new JSONObject().put("username", "request").put("context",
+                new JSONObject().put("row", new JSONObject().put("timestamp", Long.MAX_VALUE)));
+        String invalid = FocusInsights.detail(ctx, future, "pending", new HashMap<>(),
+                new HashMap<>(), new HashMap<>(), new JSONObject());
+        assertTrue(invalid.contains("Request sent: No date"));
+        assertFalse(invalid.contains("(saved batch)"));
+        JSONObject futureReview = new JSONObject().put("pendingReviewedMeta",
+                new JSONObject().put("request", new JSONObject().put("reviewedAt", Long.MAX_VALUE)));
+        assertFalse(FocusInsights.detail(ctx, oldPending, "pending", new HashMap<>(),
+                new HashMap<>(), new HashMap<>(), futureReview).contains("Last review:"));
 
         JSONObject batch = new JSONObject().put("created_at", "2026-10-07T14:30:00Z")
                 .put("completed_at", "2026-10-08T14:30:00Z")
@@ -95,18 +121,18 @@ public final class FocusInsightsTest {
                 .put("target_size", 30)
                 .put("created_device", "desktop");
         String history = FocusInsights.batchHistory(ctx, batch);
-        assertTrue(history.contains("Última tanda:"));
-        assertTrue(history.contains("30 perfiles"));
-        assertTrue(history.contains("Completada"));
+        assertTrue(history.contains("Last batch:"));
+        assertTrue(history.contains("30 profiles"));
+        assertTrue(history.contains("Completed"));
         assertTrue(history.contains("desktop"));
-        assertTrue(history.contains("Finalizada:"));
+        assertTrue(history.contains("Finished:"));
         String desktopEvent = FocusInsights.batchHistory(ctx,
                 new JSONObject().put("status","activity")
                         .put("label","Double Check 30 · Review")
                         .put("created_device","desktop")
                         .put("created_at","2026-10-08T14:30:00Z"));
         assertTrue(desktopEvent.contains("Double Check 30"));
-        assertTrue(desktopEvent.contains("Actividad registrada"));
-        assertFalse(desktopEvent.contains("0 perfiles"));
+        assertTrue(desktopEvent.contains("Activity recorded"));
+        assertFalse(desktopEvent.contains("0 profiles"));
     }
 }

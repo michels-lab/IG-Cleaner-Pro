@@ -32,29 +32,39 @@ final class FocusInsights {
 
     static String date(Context ctx, long seconds) {
         long ts = validSeconds(seconds);
-        if (ts <= 0L) return "Sin fecha";
+        if (ts <= 0L) return "No date";
         long days = Math.max(0L, (System.currentTimeMillis() / 1000L - ts) / 86400L);
         String relative;
-        if (days == 0L) relative = "hoy";
-        else if (days == 1L) relative = "hace 1 día";
-        else if (days < 30L) relative = "hace " + days + " días";
-        else if (days < 365L) relative = "hace " + Math.max(1L, days / 30L) + " meses";
-        else relative = "hace " + (days / 365L) + " años";
+        if (days == 0L) relative = "today";
+        else if (days == 1L) relative = "1 day ago";
+        else if (days < 30L) relative = days + " days ago";
+        else if (days < 365L) {
+            long months = days / 30L;
+            relative = months + (months == 1L ? " month ago" : " months ago");
+        } else {
+            long years = days / 365L;
+            relative = years + (years == 1L ? " year ago" : " years ago");
+        }
         return DateFormat.getMediumDateFormat(ctx).format(new Date(ts * 1000L)) +
                 " · " + relative;
     }
 
     private static String dateTime(Context ctx, String iso) {
-        if (iso == null || iso.isBlank()) return "Sin fecha";
+        if (iso == null || iso.isBlank()) return "No date";
         try {
             Date value = Date.from(java.time.Instant.parse(iso));
+            if (!validReviewTime(value.getTime())) return "No date";
             return DateFormat.getMediumDateFormat(ctx).format(value) +
                     " · " + DateFormat.getTimeFormat(ctx).format(value);
-        } catch (Exception ignored) { return "Sin fecha"; }
+        } catch (Exception ignored) { return "No date"; }
+    }
+
+    private static boolean validReviewTime(long value) {
+        return value > 0L && validSeconds(value) > 0L;
     }
 
     private static String dateTimeMillis(Context ctx, long milliseconds) {
-        if (milliseconds <= 0L) return "Sin fecha";
+        if (!validReviewTime(milliseconds)) return "No date";
         long ms = milliseconds < 100000000000L ? milliseconds * 1000L : milliseconds;
         Date value = new Date(ms);
         return DateFormat.getMediumDateFormat(ctx).format(value) +
@@ -63,13 +73,13 @@ final class FocusInsights {
 
     private static String order(long following, long follower) {
         if (following <= 0L || follower <= 0L) return "";
-        if (following == follower) return "Se siguieron al mismo tiempo";
+        if (following == follower) return "You followed each other at the same time";
         long days = Math.abs(following - follower) / 86400L;
         long hours = Math.abs(following - follower) / 3600L;
-        String difference = days > 0L ? days + (days == 1L ? " día" : " días")
-                : hours > 0L ? hours + (hours == 1L ? " hora" : " horas") : "menos de una hora";
-        return (following < follower ? "Tú lo seguiste primero" : "Te siguió primero") +
-                " · diferencia de " + difference;
+        String difference = days > 0L ? days + (days == 1L ? " day" : " days")
+                : hours > 0L ? hours + (hours == 1L ? " hour" : " hours") : "less than an hour";
+        return (following < follower ? "You followed first" : "They followed first") +
+                " · difference: " + difference;
     }
 
     static String detail(Context ctx, JSONObject item, String module,
@@ -77,7 +87,7 @@ final class FocusInsights {
                          Map<String, JSONObject> followers,
                          Map<String, JSONObject> pending,
                          JSONObject workspaceState) {
-        if (item == null) return "Sin datos de perfil";
+        if (item == null) return "No profile data";
         String user = item.optString("username", "").toLowerCase(Locale.ROOT);
         JSONObject rawContext = item.optJSONObject("context");
         JSONObject row = rawContext == null ? null : rawContext.optJSONObject("row");
@@ -90,30 +100,52 @@ final class FocusInsights {
 
         // Older frozen Desktop batches already embed relationship dates even if
         // a newer snapshot no longer contains the profile.
+        boolean frozenFollowing = false, frozenFollower = false, frozenRequest = false;
         if (row != null) {
-            boolean main = "main".equals(module) || "review".equals(module);
-            if (followingAt == 0L) followingAt = validSeconds(row.optLong(main ? "dateMain" : "dateOther", 0L));
-            if (followerAt == 0L) followerAt = validSeconds(row.optLong(main ? "dateOther" : "dateMain", 0L));
-            if (requestAt == 0L && "pending".equals(module))
-                requestAt = validSeconds(row.optLong("dateMain", 0L));
+            if ("pending".equals(module)) {
+                if (requestAt == 0L) {
+                    // Desktop Pending rows store timestamp; native rows store dateMain.
+                    requestAt = validSeconds(row.optLong("timestamp", 0L));
+                    if (requestAt == 0L) requestAt = validSeconds(row.optLong("dateMain", 0L));
+                    frozenRequest = requestAt > 0L;
+                }
+            } else if ("main".equals(module) || "review".equals(module)
+                    || "followers".equals(module) || "mutual".equals(module)) {
+                boolean main = "main".equals(module) || "review".equals(module);
+                if (followingAt == 0L) {
+                    followingAt = validSeconds(row.optLong(main ? "dateMain" : "dateOther", 0L));
+                    frozenFollowing = followingAt > 0L;
+                }
+                if (followerAt == 0L) {
+                    followerAt = validSeconds(row.optLong(main ? "dateOther" : "dateMain", 0L));
+                    frozenFollower = followerAt > 0L;
+                }
+            }
         }
         List<String> lines = new ArrayList<>();
         if ("pending".equals(module)) {
-            lines.add("Solicitud enviada: " + date(ctx, requestAt));
+            lines.add("Request sent: " + date(ctx, requestAt) + (frozenRequest ? " (saved batch)" : ""));
         } else {
-            lines.add("Lo seguiste: " + date(ctx, followingAt));
-            lines.add("Te siguió: " + date(ctx, followerAt));
-            String sequence = order(followingAt, followerAt);
-            if (!sequence.isBlank()) lines.add(sequence);
-            if (followingRecord != null && followerRecord != null) lines.add("Relación: mutual (según listas sincronizadas)");
+            lines.add("You followed: " + date(ctx, followingAt) + (frozenFollowing ? " (saved batch)" : ""));
+            lines.add("Followed you: " + date(ctx, followerAt) + (frozenFollower ? " (saved batch)" : ""));
+            // Never imply a current sequence when one date belongs to another snapshot.
+            if (frozenFollowing == frozenFollower) {
+                String sequence = order(followingAt, followerAt);
+                if (!sequence.isBlank()) lines.add(sequence + (frozenFollowing ? " (saved batch)" : ""));
+            } else if (followingAt > 0L && followerAt > 0L) {
+                lines.add("Follow order: unknown across different snapshots");
+            }
+            if (followingRecord != null && followerRecord != null) lines.add("Relationship: mutual (synchronized lists)");
             else if (followingRecord != null) {
                 JSONObject evidence = workspaceState == null ? null : workspaceState.optJSONObject("followersEvidence");
-                if (evidence != null && evidence.optBoolean("partial", false))
-                    lines.add("Relación: NO VERIFICABLE · ausencia en HTML parcial");
-                else lines.add("Relación: no aparece entre tus followers sincronizados");
+                if (evidence == null)
+                    lines.add("Relationship: NOT VERIFIED · follower coverage unknown");
+                else if (evidence.optBoolean("partial", false))
+                    lines.add("Relationship: NOT VERIFIED · absent from partial HTML");
+                else lines.add("Relationship: not found in synchronized followers");
             }
-            else if (followerRecord != null) lines.add("Relación: follower (según listas sincronizadas)");
-            else lines.add("Relación actual: no verificable con los datos disponibles");
+            else if (followerRecord != null) lines.add("Relationship: follower (synchronized lists)");
+            else lines.add("Current relationship: not verified with available data");
         }
 
         JSONObject reviewedMeta = workspaceState == null ? null : workspaceState.optJSONObject("reviewedMeta");
@@ -124,16 +156,16 @@ final class FocusInsights {
         JSONObject historyMap = workspaceState == null ? null : workspaceState.optJSONObject("profileHistory");
         JSONObject history = historyMap == null ? null : historyMap.optJSONObject(user);
 
-        if (reviews != null && reviews.optLong("reviewedAt", 0L) > 0L) {
-            lines.add("Última revisión: " + dateTimeMillis(ctx, reviews.optLong("reviewedAt", 0L)));
+        if (reviews != null && validReviewTime(reviews.optLong("reviewedAt", 0L))) {
+            lines.add("Last review: " + dateTimeMillis(ctx, reviews.optLong("reviewedAt", 0L)));
             String decision = reviews.optString("decision", reviews.optString("reviewReason", ""));
-            if (!decision.isBlank()) lines.add("Decisión: " + decision);
+            if (!decision.isBlank()) lines.add("Decision: " + decision);
         } else if (!item.optString("reviewed_at", "").isBlank()) {
-            lines.add("Última revisión: " + dateTime(ctx, item.optString("reviewed_at", "")));
+            lines.add("Last review: " + dateTime(ctx, item.optString("reviewed_at", "")));
             if (!item.optString("decision", "").isBlank())
-                lines.add("Decisión: " + item.optString("decision"));
+                lines.add("Decision: " + item.optString("decision"));
         } else {
-            lines.add("Revisión: sin revisión confirmada en los datos disponibles");
+            lines.add("Review: no confirmed review in available data");
         }
 
         if (history != null) {
@@ -141,59 +173,65 @@ final class FocusInsights {
             int reopened = history.optInt("reopened", 0);
             int reviewed = history.optInt("reviewed", 0);
             if (opened > 0 || reopened > 0 || reviewed > 0)
-                lines.add("Historial: " + opened + " aperturas · " + reopened +
-                        " reaperturas · " + reviewed + " revisiones");
-            if (reviews == null && history.optLong("lastReviewed", 0L) > 0L)
-                lines.add("Última revisión registrada: " +
+                lines.add("History: " + opened + " opens · " + reopened +
+                        " reopens · " + reviewed + " reviews");
+            if (reviews == null && validReviewTime(history.optLong("lastReviewed", 0L)))
+                lines.add("Last recorded review: " +
                         dateTimeMillis(ctx, history.optLong("lastReviewed", 0L)));
         }
         if (row != null) {
-            String riskLevel = row.optString("riskLevel", "");
+            String riskLevel = switch (row.optString("riskLevel", "").toLowerCase(Locale.ROOT)) {
+                case "alto", "alta", "high" -> "High";
+                case "medio", "media", "medium" -> "Medium";
+                case "bajo", "baja", "low" -> "Low";
+                case "critica", "critical" -> "Critical";
+                default -> row.optString("riskLevel", "");
+            };
             int riskScore = row.optInt("riskScore", -1);
             if (!riskLevel.isBlank())
-                lines.add("Riesgo calculado: " + riskLevel +
-                        (riskScore >= 0 ? " · " + riskScore + " puntos" : ""));
+                lines.add("Calculated risk: " + riskLevel +
+                        (riskScore >= 0 ? " · " + riskScore + " points" : ""));
         }
         JSONObject provenance = "pending".equals(module) ? pendingRecord :
                 followingRecord != null ? followingRecord : followerRecord;
         if (provenance != null && !provenance.optString("source", "").isBlank())
-            lines.add("Origen en export: " + provenance.optString("source"));
+            lines.add("Export source: " + provenance.optString("source"));
         if (rawContext != null) {
             String historical = rawContext.optString("change", rawContext.optString("history", ""));
-            if (!historical.isBlank()) lines.add("Cambio histórico: " + historical);
+            if (!historical.isBlank()) lines.add("Historical change: " + historical);
             String evidence = rawContext.optString("evidence", "");
-            if (!evidence.isBlank()) lines.add("Evidencia: " + evidence);
+            if (!evidence.isBlank()) lines.add("Evidence: " + evidence);
             String reason = rawContext.optString("context", rawContext.optString("reason", ""));
-            if (!reason.isBlank()) lines.add("Motivo de tanda: " + reason);
+            if (!reason.isBlank()) lines.add("Batch reason: " + reason);
             if (rawContext.optBoolean("htmlUnknown", false)
                     || (row != null && row.optBoolean("htmlUnknown", false)))
-                lines.add("AVISO: relación no verificable por export HTML parcial");
+                lines.add("WARNING: relationship not verified from partial HTML export");
         }
         String status = item.optString("status", "pending");
-        if ("opened".equals(status)) lines.add("Focus: abierto, pendiente de confirmar");
-        else if ("reviewed".equals(status)) lines.add("Focus: revisión confirmada");
+        if ("opened".equals(status)) lines.add("Focus: opened, awaiting confirmation");
+        else if ("reviewed".equals(status)) lines.add("Focus: review confirmed");
         return String.join("\n", lines);
     }
 
     static String batchHistory(Context ctx, JSONObject batch) {
-        if (batch == null) return "Sin tandas registradas";
+        if (batch == null) return "No recorded batches";
         String status = batch.optString("status", "");
         String state = switch (status) {
-            case "completed" -> "Completada";
-            case "active" -> "En curso";
-            case "prepared" -> "Preparada";
-            case "cancelled" -> "Cancelada";
-            case "activity" -> "Actividad registrada";
+            case "completed" -> "Completed";
+            case "active" -> "In progress";
+            case "prepared" -> "Prepared";
+            case "cancelled" -> "Cancelled";
+            case "activity" -> "Activity recorded";
             default -> status;
         };
         String label = batch.optString("label", "");
         int size = batch.optInt("target_size", 0);
-        return "Última tanda: " + dateTime(ctx, batch.optString("created_at", "")) +
+        return "Last batch: " + dateTime(ctx, batch.optString("created_at", "")) +
                 (label.isBlank() ? "" : " · " + label) +
-                (size > 0 ? " · " + size + " perfiles" : "") +
+                (size > 0 ? " · " + size + " profiles" : "") +
                 " · " + state +
-                " · " + batch.optString("created_device", "dispositivo desconocido") +
-                ("completed".equals(status) ? "\nFinalizada: " +
+                " · " + batch.optString("created_device", "unknown device") +
+                ("completed".equals(status) ? "\nFinished: " +
                         dateTime(ctx, batch.optString("completed_at", "")) : "");
     }
 }
