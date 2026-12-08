@@ -1784,17 +1784,20 @@ public final class MainActivity extends AppCompatActivity {
                     return getContentResolver().openOutputStream(outUri);
                 }
                 @Override public void publish() throws IOException {
-                    // The provider may choose a different name when a file already exists.
-                    try (Cursor cursor = getContentResolver().query(outUri,
-                            new String[]{MediaStore.Downloads.DISPLAY_NAME}, null, null, null)) {
-                        if (cursor == null || !cursor.moveToFirst() || cursor.isNull(0))
-                            throw new IOException("Could not verify the saved download name.");
-                        actualName[0] = cursor.getString(0);
-                    }
                     ContentValues completed = new ContentValues();
                     completed.put(MediaStore.Downloads.IS_PENDING, 0);
                     if (getContentResolver().update(outUri, completed, null, null) != 1)
                         throw new IOException("Could not publish the completed download.");
+                    // MediaStore can resolve a filename collision during publication,
+                    // not insertion. Only the final published display name is valid.
+                    try (Cursor cursor = getContentResolver().query(outUri,
+                            new String[]{MediaStore.Downloads.DISPLAY_NAME, MediaStore.Downloads.IS_PENDING},
+                            null, null, null)) {
+                        if (cursor == null || !cursor.moveToFirst() || cursor.isNull(0)
+                                || cursor.getString(0).isBlank() || cursor.getInt(1) != 0)
+                            throw new IOException("Could not verify the published download name.");
+                        actualName[0] = cursor.getString(0);
+                    }
                 }
                 @Override public void abort() throws IOException {
                     if (getContentResolver().delete(outUri, null, null) != 1)
