@@ -44,8 +44,10 @@ function fixture({raw=new Map(),disk=new Map(),saved}={}){
 (async()=>{
  const f=fixture();await f.load();assert.equal(f.A.ready,true);
  f.ctrl.denySave=true;
- assert.equal(await f.startAuditFromEvents(input,"fixture","desktop",20),false);
- assert.equal(f.A.active,null);assert.equal(f.raw.has(KEY),false);assert.equal(f.opened.length,0);assert.equal(f.disk.size,0);
+ const denied=await f.startAuditFromEvents(input,"fixture","desktop",20);
+ assert.equal(f.opened.length,0,"Denied durable session must not open profiles");
+ assert.equal(f.A.active,null);assert.equal(f.raw.has(KEY),false);assert.equal(f.disk.size,0);
+ assert.equal(denied,false);
  f.ctrl.denySave=false;assert.equal(await f.startAuditFromEvents(input,"fixture","desktop",20),true);
  const active=f.A.active,bytes=f.raw.get(KEY);
  assert.equal(active.usernames.join(","),"one,two");assert.equal(f.opened.length,2);
