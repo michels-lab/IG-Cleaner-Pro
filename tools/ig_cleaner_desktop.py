@@ -58,10 +58,10 @@ def bundled_html() -> Path:
 def prepare_html(source: Path, destination: Path, *, automation_activity=False) -> Path:
     """Copy on content change, adding only the single-account activity view."""
     if not source.is_file():
-        raise FileNotFoundError("El ejecutable no incluye la interfaz de Insta Cleaner.")
+        raise FileNotFoundError("The installed executable is missing the Insta Cleaner interface.")
     incoming = source.read_bytes()
     if len(incoming) < 100_000:
-        raise ValueError("La interfaz incluida está incompleta.")
+        raise ValueError("The bundled interface is incomplete.")
     if automation_activity:
         # One statistics/history disclosure for this window's account only.
         marker = b"</body>"
@@ -106,12 +106,12 @@ def chrome_path() -> Path:
     for candidate in candidates:
         if candidate and Path(candidate).is_file():
             return Path(candidate)
-    raise FileNotFoundError("Instala Google Chrome para abrir Insta Cleaner y usar el robot de Instagram.")
+    raise FileNotFoundError("Install Google Chrome to open Insta Cleaner and use its Instagram robot.")
 
 
 def chrome_app_args(executable: Path, page: Path, workspace: Path, port: int, token: str, *, developer=False):
     if not (1 <= port <= 65535) or not token:
-        raise ValueError("El puente local no se ha inicializado.")
+        raise ValueError("The local bridge has not been initialized.")
     url = page.resolve().as_uri() + "#igc-robot=" + str(port) + "." + token + ("&igc-developer=1" if developer else "")
     return [str(executable), "--no-first-run", "--no-default-browser-check",
             "--disable-background-mode", "--user-data-dir=" + str(workspace),
@@ -130,7 +130,7 @@ def acquire_single_instance(*, developer=False, workspace='primary'):
     kernel32.CloseHandle.restype = ctypes.c_bool
     handle = kernel32.CreateMutexW(None, False, instance_mutex_name(workspace, developer=developer))
     if not handle:
-        raise OSError("No se pudo reservar la instancia de Insta Cleaner.")
+        raise OSError("The Insta Cleaner instance could not be reserved.")
     if ctypes.get_last_error() == 183:
         kernel32.CloseHandle(handle)
         raise RuntimeError("This account window is already open. Choose the other available window at startup.")
@@ -236,11 +236,11 @@ def main(argv=None) -> int:
             return 0
         if args.healthcheck:
             if not source.is_file() or source.stat().st_size < 100_000:
-                raise RuntimeError("Falta la interfaz Desktop dentro del ejecutable.")
+                raise RuntimeError("The executable is missing the Desktop interface.")
             from playwright.sync_api import sync_playwright
             with sync_playwright() as playwright:
                 if not playwright.chromium:
-                    raise RuntimeError("No se empaquetó el controlador de Chrome.")
+                    raise RuntimeError("The Chrome controller was not packaged with this app.")
             if not app_version():
                 raise RuntimeError("The governed native release metadata is missing.")
             server = build_server(Collector(app_home() / "robot-data", app_home() / "instagram-browser"),
