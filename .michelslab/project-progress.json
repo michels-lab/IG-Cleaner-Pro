@@ -1290,7 +1290,7 @@
       "implementation": "bc210557c06ba264bb0fa574860ad3f11c60d73b",
       "scope": "Frozen active audit readback, failed persistence blocks opening, strict active validation, serialized start/reopen/complete/cancel, known self-profile exclusion, explicit unverified request records, atomic completion with stable IDs, recover old partial receipts, reject conflicting history IDs, full unconfirmed scan",
       "direct": "68/68 session + 53/53 durable assertions in V8 source adapter. Baseline actually attempted 4 synthetic opens after denied save and accepted contradictory event identity. Prior exact candidate cf54f47223f9dcb6606572927632c3c9352b6bc0 general CI Node regressions PASS (job 147912925168). Rendered run 48189394561 job 147912924863 failed late robot veto fixture because sync became busy between readiness and click (chooser remained open, guard denied). Fixed fixture same-task actual DOM click without overriding production guards at f504cc99a58b87d4dff00126cc44316ca08e062a.",
-      "status": "Reconciled six candidate blobs with updater merge; six combined workflows queued/in progress.",
+      "status": "3/6 workflows success; exact combined Chromium switch fixture PASS, general CI and Profile Counts PASS; remaining installed/runtime gates in progress.",
       "runs": [
         48190293793,
         48190293461,
@@ -1299,14 +1299,20 @@
         48190293789,
         48190293410
       ],
-      "limitations": "No same-origin multi-client atomic lock, no migration of unbound legacy web storage, fallback/DB initial conflicts and cloud upsert not comprehensively redesigned. Known own profile exclusion only when registry supplies handle. No actual visits verified."
+      "limitations": "No same-origin multi-client atomic lock, no migration of unbound legacy web storage, fallback/DB initial conflicts and cloud upsert not comprehensively redesigned. Known own profile exclusion only when registry supplies handle. No actual visits verified.",
+      "render_repair_verified": {
+        "run": 48190293461,
+        "job": 147916080645,
+        "conclusion": "success",
+        "actual": "PASS real Chromium chooser supports startup sync, account change and late robot veto"
+      }
     },
     "counts_admission": {
       "pr": 437,
       "head": "0ff7acb03f521cd769b8688ed2011c9bebd1eb68",
       "implementation": "0cbf50f1dd0980e5b9b44174eed69e84a9d6d99d",
       "scope": "Candidate path and validation before state publication, retain staged import until successful thread start, rollback owner/queue/flags on denial, preserve paused scope and frozen queue, internal Continue only and same locks, reject NUL delimiter and bool offset",
-      "tests": "Five new offline Python regression methods; exact CI execution not yet confirmed",
+      "tests": "5/5 new offline regression methods PASS within 120/120 main Profile Counts Python tests; actual job 147916208838. CI general and Desktop rendered also SUCCESS.",
       "runs": [
         48190344934,
         48190344899,
@@ -1314,7 +1320,7 @@
         48190344905,
         48190344895
       ],
-      "status": "five workflows queued/in progress",
+      "status": "3/5 workflows success; Windows installed and Android About pending.",
       "limitations": "No redesign of legacy manual login verification, multi-transfer staging or external concurrent writers. No actual account actions."
     },
     "open_pr_before": 2,
