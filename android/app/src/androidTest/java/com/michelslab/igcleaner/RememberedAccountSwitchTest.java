@@ -118,6 +118,53 @@ public class RememberedAccountSwitchTest {
         }
     }
 
+    @Test public void incompleteOrForeignSessionCannotReplaceKnownGoodOwner() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        SyncApi api = new SyncApi(context);
+        AccountSessionVault vault = new AccountSessionVault(context);
+        String suffix = UUID.randomUUID() + "@example.test";
+        String one = "first." + suffix, two = "second." + suffix;
+        long expiry = System.currentTimeMillis()/1000L + 3600;
+        JSONObject a = new JSONObject().put("access_token", "access-a")
+                .put("refresh_token", "refresh-a").put("expires_at", expiry)
+                .put("user", new JSONObject().put("email", one));
+        JSONObject b = new JSONObject().put("access_token", "access-b")
+                .put("refresh_token", "refresh-b").put("expires_at", expiry)
+                .put("user", new JSONObject().put("email", two));
+        api.prepareAnotherAccount();
+        try {
+            api.saveSession(a, one, true);
+            String initial = api.webSession().toString();
+            JSONObject incomplete = new JSONObject(b.toString());
+            incomplete.remove("refresh_token");
+            assertThrows(java.io.IOException.class, () -> api.saveSession(incomplete, two, true));
+            assertThrows(java.io.IOException.class, () -> api.saveSession(b, one, true));
+            JSONObject missingOwner = new JSONObject(a.toString());
+            missingOwner.remove("user");
+            JSONObject nullPair = new JSONObject(a.toString()).put("refresh_token", JSONObject.NULL);
+            assertThrows(java.io.IOException.class, () -> api.saveSession(nullPair, one, true));
+            api.adoptWebSession(missingOwner.toString());
+            api.adoptWebSession(incomplete.toString());
+            api.adoptWebSession(b.toString());
+            assertThrows(IllegalStateException.class, () -> api.setEmail(two));
+            assertEquals(initial, api.webSession().toString());
+            SyncApi restored = new SyncApi(context);
+            assertEquals(one, restored.getEmail());
+            assertEquals("refresh-a", restored.getRefreshToken());
+            assertFalse(vault.accounts().contains(two));
+            api.saveSession(b, two, true);
+            assertEquals(two, api.getEmail());
+            assertEquals("refresh-b", api.getRefreshToken());
+            api.activateRememberedAccount(one);
+            assertEquals(one, api.getEmail());
+            assertEquals("refresh-a", api.getRefreshToken());
+        } finally {
+            api.prepareAnotherAccount();
+            vault.remove(one);
+            vault.remove(two);
+        }
+    }
+
     @Test public void mismatchCannotActivateDifferentAccount() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         AccountSessionVault vault = new AccountSessionVault(context);

@@ -100,7 +100,7 @@ public final class MainActivity extends AppCompatActivity {
     private TextView globalStatus;
     private TextView brandContext;
 
-    private WebView workspaceWebView;
+    private volatile WebView workspaceWebView;
     private ProgressBar workspaceLoading;
     private ValueCallback<Uri[]> filePathCallback;
     private static final int FILE_CHOOSER_REQUEST = 12035;
@@ -1683,7 +1683,7 @@ public final class MainActivity extends AppCompatActivity {
         settings.setUserAgentString(settings.getUserAgentString() + " IGCleanerAndroid/120.35");
 
         workspaceWebView.setBackgroundColor(getColor(R.color.ig_bg));
-        workspaceWebView.addJavascriptInterface(new WorkspaceBridge(), "AndroidBridge");
+        workspaceWebView.addJavascriptInterface(new WorkspaceBridge(workspaceWebView), "AndroidBridge");
 
         workspaceWebView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -2028,6 +2028,12 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private final class WorkspaceBridge {
+        private final WebView origin;
+        WorkspaceBridge(WebView origin) { this.origin = origin; }
+        private boolean isCurrent(long epoch) {
+            return origin == workspaceWebView && epoch == nativeAccountEpoch.get();
+        }
+
         @JavascriptInterface
         public boolean isDeveloperMode() {
             return isDeveloperEdition();
@@ -2050,7 +2056,9 @@ public final class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void selectInstagramProfile(String key, String label) {
+            long submittedEpoch = nativeAccountEpoch.get();
             mainHandler.post(() -> {
+                if (!isCurrent(submittedEpoch)) return;
                 try { changeInstagramProfile(key, label); }
                 catch (Exception ignored) { setGlobalStatus("Invalid Instagram profile"); }
             });
@@ -2060,7 +2068,10 @@ public final class MainActivity extends AppCompatActivity {
         public void syncSession(String sessionJson) {
             // JavaScriptInterface runs off the UI thread; never rotate native
             // owner/session tokens in parallel with Focus's IO mutations.
+            long submittedEpoch = nativeAccountEpoch.get();
+            if (!isCurrent(submittedEpoch)) return;
             io.execute(() -> {
+                if (!isCurrent(submittedEpoch)) return;
                 String oldOwner = api.getEmail();
                 boolean oldSession = api.hasSession();
                 api.adoptWebSession(sessionJson);
