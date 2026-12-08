@@ -134,7 +134,7 @@ class WindowsUpdaterTests(unittest.TestCase):
             self.assertEqual(m.snapshot()["status"],"error")
             self.assertIsNone(m.downloaded)
             self.assertFalse(list((root/"updates").glob("*.partial")))
-            self.assertFalse(list((root/"updates").glob("*.exe")))
+            self.assertFalse(list((root/"updates").rglob("*.exe")))
             # A third-party redirected body must also fail closed.
             m.state["status"]="update_available"
             with patch.object(wu,"urlopen",return_value=BytesResponse(original,"https://outside.invalid/setup.exe")):
@@ -191,6 +191,8 @@ class WindowsUpdaterTests(unittest.TestCase):
                         self.first=False
                         rendezvous.wait(timeout=5)
                         self_test.assertEqual(len(list((root/"updates").glob("*.partial"))),2)
+                        # Both workers must observe both files before either may finish.
+                        rendezvous.wait(timeout=5)
                     return super().read(size)
             self_test=self
             first_response=ConcurrentResponse(b"A"*1_000_100,first.candidate["download_url"])
