@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 547,
-  "classified_files_total": 543,
-  "docs_content_inspected": 183,
+  "tracked_files_total": 548,
+  "classified_files_total": 544,
+  "docs_content_inspected": 184,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 178,
+    "document": 179,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8
+    "BROKEN_RELATIVE_LINK": 8,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "5ddb077835e18861b7407524309e997452ea831187603ae49e51b2ed11721d8f",
-  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
+  "finding_total": 9,
+  "inventory_fingerprint": "c32f630d9d8907cf0d18959acb7d583dfe33a9b0cf872f7f05421db8def6eaee",
+  "evidence_fingerprint": "1c9786cc3ab6afc3aa508d40980ee9972acdcaaa60f1c5c3587233f7f4e5b9c8",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -315,7 +316,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "133686ad899807f4a39186acee888c88a25ebe82"
+      "blob": "f646417d7f15b5563db53d0208b8fe2c5a165d20"
     },
     {
       "path": "android/app/src/developer/res/values/strings.xml",
@@ -364,14 +365,14 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "ea83c7eae805db375fd0182b50141b1980d88f0b"
+      "blob": "4d267eb9b5269179abb57f7cf37cd61e16c10bd8"
     },
     {
       "path": "android/app/src/main/java/com/michelslab/igcleaner/NativeAccountScope.java",
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a64a2d30fb67c0bbeb2a55db03806b05e70e9515"
+      "blob": "4f28f2fd0c2f37a1b359be54fa7f677e0f798e9d"
     },
     {
       "path": "android/app/src/main/java/com/michelslab/igcleaner/ProfileAdapter.java",
@@ -385,7 +386,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "376b47fc2f1108d0928a4a2aa10c72e0e7458b97"
+      "blob": "506149986e20737e66a9e1a8074eb89eb16a5c16"
     },
     {
       "path": "android/app/src/main/java/com/michelslab/igcleaner/WorkspaceProfileAdapter.java",
@@ -1900,6 +1901,13 @@
       "blob": "d18f0eb560b97fa31e78228e026198376a68ee23"
     },
     {
+      "path": "docs/audits/2026-12-08-android-native-owner-storage.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "61a62fbf7cbf90357cdf63ae45d0113f36134dc5"
+    },
+    {
       "path": "docs/audits/2026-12-08-chrome-lane-collector-live-isolation.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -2324,7 +2332,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0eb60e36c93e3354e3616aedc761b129c8020e99"
+      "blob": "e27c2e9e1b993509cd3a1a0663a4bbfcc9742218"
     },
     {
       "path": "tests/android-native-english-contract.py",
@@ -2835,7 +2843,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "ab002c203508aa9b7dd5d24eef445d009bf1af97"
+      "blob": "9c339b98d0f69f6cc96ec84f2188f8e9138a78f7"
     },
     {
       "path": "tests/mutual-focus-ratio.test.cjs",
@@ -3073,7 +3081,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "34134645ece9375e8ade81a5e425b0515e257bef"
+      "blob": "3d084ee80484d43f66df0de511a5d54bd9922ad9"
     },
     {
       "path": "tests/test_android_monotonic_reviews.py",
@@ -3745,7 +3753,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "11bd2c51f2d0d3ec85690684ac325f34e1c7607b"
+      "blob": "79919f006488f43f9e74683bab44a7d3ffe56326"
     },
     {
       "path": "tools/run_android_developer_ui.sh",
@@ -3903,6 +3911,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "e6108d03d232e052",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "8 implementation/config paths changed since this log's last commit; examples: android/app/src/androidTest/java/com/michelslab/igcleaner/RememberedAccountSwitchTest.java, android/app/src/main/java/com/michelslab/igcleaner/MainActivity.java, android/app/src/main/java/com/michelslab/igcleaner/NativeAccountScope.java, android/app/src/main/java/com/michelslab/igcleaner/SyncApi.java, tests/android-contract.py, tests/multi-instagram-contract.test.cjs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
