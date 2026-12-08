@@ -145,6 +145,68 @@ class ProfileCountsReauditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "invalid"):
                 resume_cycle(p, ["one", "two"])
 
+    def test_corrupt_manifest_shapes_are_rejected_without_mutation(self):
+        with TemporaryDirectory() as temp:
+            p = audit_cycle_path(Path(temp) / "a.csv")
+            new_cycle(p, ["one", "two"], {})
+            original = json.loads(p.read_text(encoding="utf-8"))
+            malformed = [
+                "null", "[]", '"wrong-shape"',
+                json.dumps(dict(original, targets=[["one"]])),
+                json.dumps(dict(original, targets=[{"user": "one"}])),
+                json.dumps(dict(original, targets=[])),
+                json.dumps(dict(original, targets=["one", "ONE"])),
+                json.dumps(dict(original, targets=["one", 1])),
+                json.dumps(dict(original, targets=["one", "foreign"])),
+                json.dumps(original)[:-1] + ', "targets": ["one"]}',
+                '{"targets":' + '[' * 3000 + '0' + ']' * 3000 + '}',
+            ]
+            for raw in malformed:
+                with self.subTest(raw=raw[:100]):
+                    p.write_text(raw, encoding="utf-8")
+                    before = p.read_bytes()
+                    with self.assertRaises(ValueError):
+                        resume_cycle(p, ["one", "two", "ONE"])
+                    self.assertEqual(p.read_bytes(), before)
+
+    def test_torn_completion_tail_is_not_counted_as_completed(self):
+        with TemporaryDirectory() as temp:
+            p = audit_cycle_path(Path(temp) / "a.csv")
+            cycle = new_cycle(p, ["one", "two"], {})
+            mark_attempt(p, cycle, "one")
+            done_file = p.with_name(p.name + "." + cycle["cycle_id"] + ".done")
+            done_file.write_bytes(b"one\ntwo")
+            before = p.read_bytes(), done_file.read_bytes()
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                resume_cycle(p, ["one", "two"])
+            self.assertEqual((p.read_bytes(), done_file.read_bytes()), before)
+            done_file.write_bytes(b"one\ntwo\n")
+            self.assertEqual(resume_cycle(p, ["one", "two"])["done"], ["one", "two"])
+
+    def test_extreme_timezone_offsets_are_invalid_readings_not_exceptions(self):
+        with TemporaryDirectory() as temp:
+            p = dated_history_path(Path(temp) / "a.csv")
+            valid = row("valid", 0, 12, "2026-01-01T00:00:00Z")
+            append_dated_reading(p, valid)
+            before = p.read_bytes()
+            invalid = {
+                "earliest": row("earliest", 12, 3, "0001-01-01T00:00:00+23:59"),
+                "latest": row("latest", 12, 3, "9999-12-31T23:59:59-23:59"),
+            }
+            for reading in invalid.values():
+                append_dated_reading(p, reading)
+            self.assertEqual(seed_latest_readings(p, invalid), 0)
+            self.assertEqual(p.read_bytes(), before)
+            self.assertEqual(ordered_audit_targets(["valid", "earliest", "latest"],
+                                                   {"valid": valid, **invalid}),
+                             ["earliest", "latest", "valid"])
+            with p.open("a", encoding="utf-8", newline="") as stream:
+                csv.DictWriter(stream, fieldnames=COLUMNS).writerows(invalid.values())
+            historical = p.read_bytes()
+            self.assertEqual([r["status"] for r in read_dated_page(p, 0, 10)["rows"]],
+                             ["ok", "invalid_evidence", "invalid_evidence"])
+            self.assertEqual(p.read_bytes(), historical)
+
     def test_archive_legacy_and_new_snapshots_idempotently(self):
         with TemporaryDirectory() as temp:
             p = dated_history_path(Path(temp) / "a.csv")
