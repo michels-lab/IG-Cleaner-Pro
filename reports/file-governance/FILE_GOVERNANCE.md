@@ -5,7 +5,7 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 517; classified: 513; readable documents: 161; above read cap: 2; findings: 8.
+Tracked: 518; classified: 514; readable documents: 162; above read cap: 2; findings: 9.
 
 ## File roles
 
@@ -18,7 +18,7 @@ Tracked: 517; classified: 513; readable documents: 161; above read cap: 2; findi
 | config | 71 |
 | database_migration | 7 |
 | database_schema | 1 |
-| document | 157 |
+| document | 158 |
 | index | 5 |
 | installer_metadata | 1 |
 | source | 56 |
@@ -37,6 +37,7 @@ Tracked: 517; classified: 513; readable documents: 161; above read cap: 2; findi
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12083_FINAL_RECEIPT_2026-11-25.md. Next: Fix link or restore target (ID 96fe7f5aa7855aed)
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md. Next: Fix link or restore target (ID d34dbdedaafa4d6f)
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md. Next: Fix link or restore target (ID 5c362704fd56e07f)
+- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** PROJECT_LOG.md: 4 implementation/config paths changed since this log's last commit; examples: android/app/src/androidTest/java/com/michelslab/igcleaner/FocusInsightsTest.java, android/app/src/main/java/com/michelslab/igcleaner/FocusInsights.java, tests/android-contract.py, tests/android-native-english-contract.py. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID ee7a0a018f40a70b)
 
 Complete path → purpose/role/certainty list lives in FILE_GOVERNANCE.json. SUMMARY.json has counts only for master polling.
 A dated file, duplicate, or suspicious name is an **investigation candidate**, not unwanted material.
