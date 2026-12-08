@@ -3856,7 +3856,33 @@ function igcEncodeFocusBatchDictionary(batch){
       return values;
     })};
 }
+// Persisted cohorts are recovery evidence, not a trusted list of destinations.
+// Unknown future codecs and invalid identity rows must be preserved for owner
+// recovery rather than interpreted as an empty or partially valid batch.
+function igcValidateFocusCohort(batch){
+  if(!batch||typeof batch!=='object'||Array.isArray(batch)||
+     !Array.isArray(batch.rows)||!batch.rows.length)
+    throw Error('Invalid saved Focus cohort shape');
+  const seen=new Set();
+  for(const row of batch.rows){
+    if(!row||typeof row!=='object'||Array.isArray(row)||
+       typeof row.username!=='string'||!/^[A-Za-z0-9._]{1,30}$/.test(row.username))
+      throw Error('Invalid saved Focus identity');
+    const identity=row.username.toLowerCase();
+    if(seen.has(identity))throw Error('Duplicate saved Focus identity');
+    seen.add(identity);
+    // An absent/explicit-null href is supported by the older codecs. Do not
+    // invent a URL here; a non-null value must have the expected text shape.
+    if(row.href!==undefined&&row.href!==null&&typeof row.href!=='string')
+      throw Error('Invalid saved Focus destination');
+  }
+  return batch;
+}
 function igcDecodeActiveFocusBatch(saved){
+  if(!saved||typeof saved!=='object'||Array.isArray(saved)||!Array.isArray(saved.rows))
+    throw Error('Invalid saved Focus cohort shape');
+  if(Object.prototype.hasOwnProperty.call(saved,'storageFormat')&&![2,3,4].includes(saved.storageFormat))
+    throw Error('Unknown saved Focus storage format');
   if(saved.storageFormat===4){
     const dictionary=saved.dictionary;
     if(!dictionary||!Array.isArray(dictionary.strings)||!Array.isArray(dictionary.reasonLists)||
@@ -3932,6 +3958,7 @@ function saveActiveFocusBatch(){
     throw error;
   }
   if(!activeFocusBatch){localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);return}
+  igcValidateFocusCohort(activeFocusBatch);
   const usual=JSON.stringify(igcEncodeActiveFocusBatch(activeFocusBatch));
   // Keep only size, fixed storage key and format in volatile diagnostics;
   // never expose cohort values, profile handles, full URLs or browser secrets.
@@ -3972,9 +3999,7 @@ function loadActiveFocusBatch(){
   try{
     const raw=localStorage.getItem(LS_ACTIVE_FOCUS_BATCH);
     if(raw===null){activeFocusBatch=null;globalThis.igcFocusUnreadableBatch=false;return;}
-    const restored=igcDecodeActiveFocusBatch(JSON.parse(raw));
-    if(!restored||!Array.isArray(restored.rows)||!restored.rows.length)
-      throw Error('Invalid saved Focus cohort shape');
+    const restored=igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(raw)));
     activeFocusBatch=restored;
     globalThis.igcFocusUnreadableBatch=false;
   }catch(e){
