@@ -61,6 +61,63 @@ public class RememberedAccountSwitchTest {
         }
     }
 
+    @Test public void collidingLegacyOwnerKeysCannotCrossNativePreferences() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        android.content.SharedPreferences prefs = context.getSharedPreferences("igc_sync", Context.MODE_PRIVATE);
+        android.content.SharedPreferences cache = context.getSharedPreferences("igc_workspace_cache", Context.MODE_PRIVATE);
+        String suffix = UUID.randomUUID().toString() + "@example.test";
+        String one = "a0" + suffix;
+        String two = "_n" + suffix;
+        assertEquals(one.hashCode(), two.hashCode()); // Real Java 32-bit collision.
+        String old = Integer.toHexString(one.hashCode());
+        String oldSelection = "instagram_profile_" + old;
+        String oldLabel = "instagram_profile_label_" + old;
+        String oldCache = "following_" + old;
+        String keyA = NativeAccountScope.storageOwnerKey(one);
+        String keyB = NativeAccountScope.storageOwnerKey(two);
+        assertNotEquals(keyA, keyB);
+        assertEquals(keyA, NativeAccountScope.storageOwnerKey(" " + one.toUpperCase(java.util.Locale.ROOT) + " "));
+        String cacheA = NativeAccountScope.storageWorkspaceKey(one, "legacy");
+        String cacheB = NativeAccountScope.storageWorkspaceKey(two, "legacy");
+        assertNotEquals(cacheA, cacheB);
+        assertNotEquals(cacheA, NativeAccountScope.storageWorkspaceKey(one, "ig_fixture_two"));
+        prefs.edit().putString(oldSelection, "ig_unknown_owner").putString(oldLabel, "Unbound label").commit();
+        cache.edit().putString(oldCache, "[\"unbound.fixture\"]").commit();
+        SyncApi api = new SyncApi(context);
+        api.prepareAnotherAccount();
+        try {
+            api.setEmail(one);
+            assertTrue(api.needsInstagramProfileSelection());
+            assertEquals("legacy", api.getInstagramProfile());
+            assertEquals("Select Instagram profile", api.getInstagramProfileLabel());
+            assertThrows(IllegalStateException.class, () -> api.get("list_snapshots?select=*"));
+            api.setInstagramProfile("ig_fixture_one", "First fixture");
+            assertFalse(api.needsInstagramProfileSelection());
+            api.setEmail(two);
+            assertTrue(api.needsInstagramProfileSelection());
+            assertEquals("legacy", api.getInstagramProfile());
+            api.setInstagramProfile("legacy", "Second fixture");
+            assertEquals("Second fixture", api.getInstagramProfileLabel());
+            api.setEmail(one);
+            assertEquals("ig_fixture_one", api.getInstagramProfile());
+            assertEquals("First fixture", api.getInstagramProfileLabel());
+            api.setEmail(two);
+            assertEquals("legacy", api.getInstagramProfile());
+            assertEquals("Second fixture", api.getInstagramProfileLabel());
+            assertEquals("ig_unknown_owner", prefs.getString(oldSelection, ""));
+            assertEquals("Unbound label", prefs.getString(oldLabel, ""));
+            assertEquals("[\"unbound.fixture\"]", cache.getString(oldCache, ""));
+            assertFalse(cache.contains("following_" + cacheA));
+            assertFalse(cache.contains("following_" + cacheB));
+        } finally {
+            api.prepareAnotherAccount();
+            prefs.edit().remove(oldSelection).remove(oldLabel)
+                    .remove("instagram_profile_" + keyA).remove("instagram_profile_label_" + keyA)
+                    .remove("instagram_profile_" + keyB).remove("instagram_profile_label_" + keyB).commit();
+            cache.edit().remove(oldCache).commit();
+        }
+    }
+
     @Test public void mismatchCannotActivateDifferentAccount() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         AccountSessionVault vault = new AccountSessionVault(context);

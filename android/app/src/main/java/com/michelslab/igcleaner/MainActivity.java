@@ -309,7 +309,21 @@ public final class MainActivity extends AppCompatActivity {
         showMobileWorkspaceScreen("home");
     }
 
+    private boolean requireConfirmedInstagramWorkspace() {
+        if (!api.hasSession() || !api.needsInstagramProfileSelection()) return true;
+        // Old preference/cache keys lack provenance; no guessed workspace is loaded.
+        showNativeAccountScreen();
+        setGlobalStatus("ATTENTION • select your Instagram profile to restore its data");
+        mainHandler.post(() -> {
+            if (api.hasSession() && api.needsInstagramProfileSelection()
+                    && bottomNav.getSelectedItemId() != R.id.navProfile)
+                bottomNav.setSelectedItemId(R.id.navProfile);
+        });
+        return false;
+    }
+
     private void showMobileWorkspaceScreen(String initialSection) {
+        if (!requireConfirmedInstagramWorkspace()) return;
         disposeWorkspaceWebView();
         currentScreen = "workspace";
         currentBatch = null;
@@ -403,7 +417,7 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private void loadMobileWorkspace() {
-        if (!api.hasSession()) return;
+        if (!api.hasSession() || !requireConfirmedInstagramWorkspace()) return;
         setGlobalStatus("SYNCING • restoring latest state");
         if (workspaceSyncProgress != null) workspaceSyncProgress.setVisibility(View.VISIBLE);
 
@@ -601,20 +615,29 @@ public final class MainActivity extends AppCompatActivity {
     private boolean loadWorkspaceCache() {
         try {
             SharedPreferences cache = getSharedPreferences(CACHE_PREFS, MODE_PRIVATE);
+            if (!api.hasSession() || api.needsInstagramProfileSelection()) return false;
             String suffix = cacheSuffix();
             String following = cache.getString("following_" + suffix, "");
             String followers = cache.getString("followers_" + suffix, "");
             String pending = cache.getString("pending_" + suffix, "");
             String state = cache.getString("state_" + suffix, "");
             if (following.isBlank() || followers.isBlank()) return false;
-            syncedFollowing = new JSONArray(following);
-            syncedFollowers = new JSONArray(followers);
-            syncedPending = pending.isBlank() ? new JSONArray() : new JSONArray(pending);
-            pendingSnapshotPresent = cache.getBoolean("pending_present_" + suffix, !pending.isBlank());
-            pendingSnapshotCapturedAt = cache.getLong("pending_captured_at_" + suffix, 0L);
+            JSONArray restoredFollowing = new JSONArray(following);
+            JSONArray restoredFollowers = new JSONArray(followers);
+            JSONArray restoredPending = pending.isBlank() ? new JSONArray() : new JSONArray(pending);
+            JSONObject restoredState = state.isBlank() ? new JSONObject() : new JSONObject(state);
+            boolean restoredPresent = cache.getBoolean("pending_present_" + suffix, !pending.isBlank());
+            long restoredCapturedAt = cache.getLong("pending_captured_at_" + suffix, 0L);
+            boolean restoredReviews = cache.getBoolean("review_state_available_" + suffix, false);
+            // Commit all parsed fields together, never a partial cache on exception.
+            syncedFollowing = restoredFollowing;
+            syncedFollowers = restoredFollowers;
+            syncedPending = restoredPending;
+            syncedWorkspaceState = restoredState;
+            pendingSnapshotPresent = restoredPresent;
+            pendingSnapshotCapturedAt = restoredCapturedAt;
             pendingSnapshotCached = true;
-            syncedWorkspaceState = state.isBlank() ? new JSONObject() : new JSONObject(state);
-            syncedReviewStateAvailable = cache.getBoolean("review_state_available_" + suffix, false);
+            syncedReviewStateAvailable = restoredReviews;
             return true;
         } catch (Exception ignored) {
             return false;
@@ -623,6 +646,7 @@ public final class MainActivity extends AppCompatActivity {
 
     private void saveWorkspaceCache() {
         try {
+            if (!api.hasSession() || api.needsInstagramProfileSelection()) return;
             String suffix = cacheSuffix();
             getSharedPreferences(CACHE_PREFS, MODE_PRIVATE).edit()
                     .putString("following_" + suffix, syncedFollowing.toString())
@@ -643,9 +667,8 @@ public final class MainActivity extends AppCompatActivity {
 
     private void clearWorkspaceCacheForProfile(String profileKey) {
         SharedPreferences cache = getSharedPreferences(CACHE_PREFS, MODE_PRIVATE);
-        String email = api.getEmail() == null ? "" : api.getEmail().trim().toLowerCase(Locale.ROOT);
-        String owner = Integer.toHexString(email.hashCode());
-        String suffix = "legacy".equals(profileKey) ? owner : owner + "_" + profileKey;
+        if (api.getEmail().isBlank()) return;
+        String suffix = NativeAccountScope.storageWorkspaceKey(api.getEmail(), profileKey);
         cache.edit()
                 .remove("following_" + suffix)
                 .remove("followers_" + suffix)
@@ -659,9 +682,7 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private String cacheSuffix() {
-        String email = api.getEmail() == null ? "" : api.getEmail().trim().toLowerCase(Locale.ROOT);
-        String owner = Integer.toHexString(email.hashCode());
-        return "legacy".equals(api.getInstagramProfile()) ? owner : owner + "_" + api.getInstagramProfile();
+        return NativeAccountScope.storageWorkspaceKey(api.getEmail(), api.getInstagramProfile());
     }
 
     private int countPendingUnresolved(Map<String, JSONObject> pendingRows,
@@ -946,9 +967,12 @@ public final class MainActivity extends AppCompatActivity {
             Snackbar.make(content, "Sign in to your IG Cleaner account first.", Snackbar.LENGTH_LONG).show();
             return;
         }
+        final NativeAccountScope selectionScope = captureNativeAccountScope();
         runAsync(() -> {
+            requireNativeScope(selectionScope);
             JSONArray rows = api.getUnscoped(
                     "instagram_accounts?select=account_key,username,label&order=created_at.asc");
+            requireNativeScope(selectionScope);
             JSONArray slots = new JSONArray();
             JSONObject legacy = null;
             for (int i = 0; i < rows.length(); i++) {
@@ -967,28 +991,38 @@ public final class MainActivity extends AppCompatActivity {
             }
             JSONArray all = new JSONArray().put(legacy);
             for (int i = 0; i < slots.length(); i++) all.put(slots.get(i));
+            requireNativeScope(selectionScope);
             JSONArray summaries = api.getInstagramProfileSummaries();
+            requireNativeScope(selectionScope);
             String[] labels = new String[all.length()];
             for (int i = 0; i < all.length(); i++) {
                 JSONObject row = all.optJSONObject(i);
                 String key = row.optString("account_key", "legacy");
                 labels[i] = displayInstagramLabel(instagramProfileName(row))
-                        + (key.equals(api.getInstagramProfile()) ? "  ✓" : "")
+                        + (!api.needsInstagramProfileSelection() && key.equals(api.getInstagramProfile()) ? "  ✓" : "")
                         + "\n" + instagramProfileMetrics(profileForKey(summaries, key));
             }
-            mainHandler.post(() -> new MaterialAlertDialogBuilder(this)
+            mainHandler.post(() -> {
+                if (!isCurrentNativeScope(selectionScope)) return;
+                new MaterialAlertDialogBuilder(this)
                     .setTitle("Select Instagram profile")
                     // setMessage + setItems hides list rows in Material AlertDialog.
                     .setItems(labels, (dialog, which) -> {
+                        if (!isCurrentNativeScope(selectionScope)) return;
                         JSONObject selected = all.optJSONObject(which);
                         if (selected == null) return;
                         String key = selected.optString("account_key", "legacy");
                         changeInstagramProfile(key, instagramProfileName(selected));
                     })
-                    .setPositiveButton("Add Instagram profile", (dialog, which) -> addInstagramProfile())
-                    .setNeutralButton("Assign legacy data", (dialog, which) -> labelLegacyInstagramProfile())
+                    .setPositiveButton("Add Instagram profile", (dialog, which) -> {
+                        if (isCurrentNativeScope(selectionScope)) addInstagramProfile();
+                    })
+                    .setNeutralButton("Assign legacy data", (dialog, which) -> {
+                        if (isCurrentNativeScope(selectionScope)) labelLegacyInstagramProfile();
+                    })
                     .setNegativeButton("Cancel", null)
-                    .show());
+                    .show();
+            });
         }, true);
     }
 
@@ -1292,9 +1326,14 @@ public final class MainActivity extends AppCompatActivity {
         // The switch is not complete until the UI thread actually applies it.
         // A plain mainHandler.post() lets the next queued IO task start under A
         // before the UI callback switches to B (or back to A).
+        final NativeAccountScope requestedScope = captureNativeAccountScope();
         io.execute(() -> {
             try {
-                postAccountTransitionAndWait(() -> applyInstagramProfileChange(key, label));
+                requireNativeScope(requestedScope);
+                postAccountTransitionAndWait(() -> {
+                    requireNativeScope(requestedScope);
+                    applyInstagramProfileChange(key, label);
+                });
             } catch (Exception error) {
                 mainHandler.post(() -> setGlobalStatus("INSTAGRAM • switch failed safely"));
             }
@@ -1316,7 +1355,7 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private void applyInstagramProfileChange(String key, String label) {
-        if (key.equals(api.getInstagramProfile())) {
+        if (key.equals(api.getInstagramProfile()) && !api.needsInstagramProfileSelection()) {
             api.setInstagramProfile(key, label);
             setGlobalStatus("INSTAGRAM • " + displayInstagramLabel(label));
             if ("account_native".equals(currentScreen)) showNativeAccountScreen();
@@ -1387,13 +1426,20 @@ public final class MainActivity extends AppCompatActivity {
         accountEmail.setText(api.getEmail());
         label.setText(deviceLabel() + " · session remembered on this device");
         String selectedProfile = api.getInstagramProfile();
-        activeInstagramProfileLabel.setText(displayInstagramLabel(api.getInstagramProfileLabel()) + "\nLoading statistics…");
-        if (connected) {
+        boolean selectionRequired = connected && api.needsInstagramProfileSelection();
+        activeInstagramProfileLabel.setText(selectionRequired
+                ? "Select Instagram profile\nYour saved data is preserved. Confirm the workspace to restore it."
+                : displayInstagramLabel(api.getInstagramProfileLabel()) + "\nLoading statistics…");
+        if (connected && !selectionRequired) {
+            final NativeAccountScope summaryScope = captureNativeAccountScope();
             runAsync(() -> {
+                requireNativeScope(summaryScope);
                 JSONArray summaries = api.getInstagramProfileSummaries();
                 JSONObject activeSummary = profileForKey(summaries, selectedProfile);
                 mainHandler.post(() -> {
                     if (!"account_native".equals(currentScreen)
+                            || !isCurrentNativeScope(summaryScope)
+                            || api.needsInstagramProfileSelection()
                             || !selectedProfile.equals(api.getInstagramProfile())) return;
                     String name = activeSummary == null ? api.getInstagramProfileLabel()
                             : instagramProfileName(activeSummary);
@@ -1404,12 +1450,12 @@ public final class MainActivity extends AppCompatActivity {
             }, true);
         }
         selectInstagramProfile.setOnClickListener(v -> showInstagramProfileManager());
-        editInstagramUsername.setEnabled(connected);
+        editInstagramUsername.setEnabled(connected && !selectionRequired);
         editInstagramUsername.setOnClickListener(v -> editSelectedInstagramUsername());
-        backupInstagramProfile.setEnabled(connected);
+        backupInstagramProfile.setEnabled(connected && !selectionRequired);
         backupInstagramProfile.setOnClickListener(v -> exportSelectedInstagramProfileBackup(
                 api.getInstagramProfile(), api.getInstagramProfileLabel(), null));
-        deleteInstagramProfile.setEnabled(connected && !"legacy".equals(api.getInstagramProfile()));
+        deleteInstagramProfile.setEnabled(connected && !selectionRequired && !"legacy".equals(api.getInstagramProfile()));
         deleteInstagramProfile.setOnClickListener(v -> confirmDeleteInstagramProfile());
 
         passwordSignIn.setOnClickListener(v -> {
@@ -1611,6 +1657,7 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private void showWorkspaceScreen(String targetPage, String subtitle) {
+        if (!requireConfirmedInstagramWorkspace()) return;
         workspaceTargetPage = targetPage == null ? "" : targetPage;
         currentScreen = workspaceTargetPage.isBlank() ? "advanced" : "account";
         currentBatch = null;
@@ -2080,6 +2127,7 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private void showFocusScreen() {
+        if (!requireConfirmedInstagramWorkspace()) return;
         disposeWorkspaceWebView();
         currentScreen = "focus";
         setBrandContext("FOCUS");
@@ -3051,6 +3099,7 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private void showAuditScreen() {
+        if (!requireConfirmedInstagramWorkspace()) return;
         disposeWorkspaceWebView();
         currentScreen = "audit";
         setBrandContext("ACTIVITY");
@@ -3175,6 +3224,7 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private void syncNow() {
+        if (!requireConfirmedInstagramWorkspace()) return;
         if (("advanced".equals(currentScreen) || "account".equals(currentScreen))
                 && workspaceWebView != null) {
             setGlobalStatus("Syncing workspace…");

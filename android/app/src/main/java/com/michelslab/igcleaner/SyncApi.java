@@ -97,25 +97,61 @@ public final class SyncApi {
     }
 
     public String getInstagramProfile() { return activeInstagramProfile; }
+
+    private String profileOwnerKey() {
+        return NativeAccountScope.storageOwnerKey(getEmail());
+    }
+
+    /** Old hash-keyed preferences have no owner provenance. Keep them intact;
+     * require a deliberate selection instead of attributing them to this login. */
+    public boolean needsInstagramProfileSelection() {
+        if (getEmail().isBlank()) return false;
+        String currentKey = "instagram_profile_" + profileOwnerKey();
+        if (prefs.contains(currentKey)) {
+            try {
+                String stored = prefs.getString(currentKey, "");
+                return stored == null || !stored.matches("(legacy|ig_[a-z0-9_-]{8,64})");
+            } catch (ClassCastException invalid) { return true; }
+        }
+        String legacyKey = Integer.toHexString(getEmail().trim().toLowerCase(Locale.ROOT).hashCode());
+        return prefs.contains("instagram_profile_" + legacyKey);
+    }
+
+    private void restoreInstagramProfile() {
+        activeInstagramProfile = "legacy";
+        if (getEmail().isBlank() || needsInstagramProfileSelection()) return;
+        String stored = prefs.getString("instagram_profile_" + profileOwnerKey(), "legacy");
+        if (stored != null && stored.matches("(legacy|ig_[a-z0-9_-]{8,64})"))
+            activeInstagramProfile = stored;
+    }
+
     public String getInstagramProfileLabel() {
-        String label = prefs.getString("instagram_profile_label_" + profileOwnerKey(), "");
+        if (needsInstagramProfileSelection()) return "Select Instagram profile";
+        String label = getEmail().isBlank() ? "" :
+                prefs.getString("instagram_profile_label_" + profileOwnerKey(), "");
         return label == null || label.isBlank() ? ("legacy".equals(activeInstagramProfile) ? "Datos anteriores" : "Instagram") : label;
     }
-    public void setInstagramProfile(String key, String label) {
-        setInstagramProfile(key);
-        prefs.edit().putString("instagram_profile_label_" + profileOwnerKey(),
-                label == null || label.isBlank() ? "Instagram" : label).apply();
+
+    public synchronized void setInstagramProfile(String key, String label) {
+        String normalized = key == null ? "legacy" : key.trim().toLowerCase(Locale.ROOT);
+        if (!normalized.matches("(legacy|ig_[a-z0-9_-]{8,64})"))
+            throw new IllegalArgumentException("Invalid Instagram profile key");
+        String ownerKey = profileOwnerKey();
+        // Selection and label form one preference transaction.
+        prefs.edit().putString("instagram_profile_" + ownerKey, normalized)
+                .putString("instagram_profile_label_" + ownerKey,
+                        label == null || label.isBlank() ? "Instagram" : label).apply();
+        activeInstagramProfile = normalized;
     }
 
     public void setInstagramProfile(String key) {
-        String normalized = key == null ? "legacy" : key.trim().toLowerCase(Locale.ROOT);
-        if (!normalized.matches("(legacy|ig_[a-z0-9_-]{8,64})"))
-            throw new IllegalArgumentException("Instagram account key inválido");
-        activeInstagramProfile = normalized;
-        prefs.edit().putString("instagram_profile_" + profileOwnerKey(), normalized).apply();
+        setInstagramProfile(key, "legacy".equals(key) ? "Datos anteriores" : "Instagram");
     }
-    private String profileOwnerKey() {
-        return Integer.toHexString(getEmail().toLowerCase(Locale.ROOT).hashCode());
+
+    private void requireConfirmedProfile(String tableQuery) {
+        String table = tableQuery.split("\\?", 2)[0];
+        if (SCOPED_IG_TABLES.contains(table) && needsInstagramProfileSelection())
+            throw new IllegalStateException("Select your Instagram profile before restoring or changing its workspace.");
     }
 
     public String getEmail() { return email == null ? "" : email; }
@@ -185,7 +221,7 @@ public final class SyncApi {
         boolean changed = email != null && !email.isBlank() && !email.equalsIgnoreCase(next);
         email = next;
         if (changed) activeInstagramProfile = "legacy";
-        activeInstagramProfile = prefs.getString("instagram_profile_" + profileOwnerKey(), "legacy");
+        restoreInstagramProfile();
         prefs.edit().putString("email", email).apply();
     }
 
@@ -269,6 +305,7 @@ public final class SyncApi {
     }
 
     public JSONArray get(String tableQuery) throws Exception {
+        requireConfirmedProfile(tableQuery);
         return getUnscoped(scopeQuery(tableQuery, activeInstagramProfile));
     }
 
@@ -278,6 +315,7 @@ public final class SyncApi {
     }
 
     public void upsert(String table, String conflict, JSONArray rows) throws Exception {
+        requireConfirmedProfile(table);
         boolean scoped = !"legacy".equals(activeInstagramProfile) && SCOPED_IG_TABLES.contains(table);
         if (scoped) {
             table = "instagram_" + table;
@@ -303,6 +341,7 @@ public final class SyncApi {
     }
 
     public void patch(String tableQuery, JSONObject body) throws Exception {
+        requireConfirmedProfile(tableQuery);
         Map<String, String> headers = new HashMap<>();
         headers.put("Prefer", "return=minimal");
         raw("PATCH", "/rest/v1/" + scopeQuery(tableQuery, activeInstagramProfile),
@@ -310,6 +349,7 @@ public final class SyncApi {
     }
 
     public void delete(String tableQuery) throws Exception {
+        requireConfirmedProfile(tableQuery);
         deleteUnscoped(scopeQuery(tableQuery, activeInstagramProfile));
     }
 
@@ -360,9 +400,7 @@ public final class SyncApi {
         accessToken = prefs.getString("access", "");
         refreshToken = prefs.getString("refresh", "");
         expiresAt = prefs.getLong("expires_at", 0);
-        activeInstagramProfile = prefs.getString("instagram_profile_" + profileOwnerKey(), "legacy");
-        if (!activeInstagramProfile.matches("(legacy|ig_[a-z0-9_-]{8,64})"))
-            activeInstagramProfile = "legacy";
+        restoreInstagramProfile();
         // Upgrade the existing signed-in account into encrypted multi-login
         // storage without requiring an extra password prompt.
         rememberCurrentSession();
