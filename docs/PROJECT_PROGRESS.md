@@ -12,6 +12,8 @@ PR abiertos 2 → 2: uno integrado, uno nuevo independiente. Estable v120.83, v1
 
 **Validación posterior #423:** [Windows instalado](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48167493741/job/147836188926) SUCCESS 33/33 pasos; los cinco workflows y siete jobs de `3485bbe336bf980a4500627e29c1569c0dcc27c9` PASS. Main incorporó #424 en archivos distintos; verificado delta sin solapamiento y reconciliados los siete blobs sin force, [candidato combinado](https://github.com/michels-lab/IG-Cleaner-Pro/commit/f5dbec7ab1c4d49eea7b65f85f97bbee9988c4ee) sobre `df52a005a7179ef2f3600c6f762f4ad06fddb8a1`. CI combinado exacto pendiente; no merge ni release de #423.
 
+**Último corte de CI:** [#425 contrato Desktop](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48168803754/job/147840841514) SUCCESS, incluida la prueba AST corregida y aislamiento de sesiones/WAL; Desktop render y Android build PASS. Ejecución de diagnóstico nuevo en instalador aún pendiente. #423 candidato combinado [CI](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48169390671) y [Windows](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48169390618) en ejecución/cola. No nuevo merge o publicación.
+
 ---
 
 ## Granada GRANDE 8-dic-2026 — actualización integrada, History navegable y actividad manual fiable

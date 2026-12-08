@@ -378,7 +378,7 @@
       "f5dbec7ab1c4d49eea7b65f85f97bbee9988c4ee",
       "959667628bea1de8efc769fb93a5ef4ab1bcdda2"
     ],
-    "status": "History prior head 7/7 PASS; combined head and startup candidate exact CI pending",
+    "status": "History previous 7/7 PASS; combined CI pending; diagnostic corrected Desktop contract PASS, installed runtime pending",
     "release": "v120.83 stable, v120.84 held"
   },
   "last_granada_20261124_release": {
@@ -773,13 +773,20 @@
       "verified_head": "3485bbe336bf980a4500627e29c1569c0dcc27c9",
       "verified_jobs": "7/7 jobs, 5/5 workflows, Windows installer 33/33",
       "verified_windows_run": 48167493741,
-      "combined_base": "df52a005a7179ef2f3600c6f762f4ad06fddb8a1"
+      "combined_base": "df52a005a7179ef2f3600c6f762f4ad06fddb8a1",
+      "combined_runs": [
+        48169390900,
+        48169390511,
+        48169390671,
+        48169390508,
+        48169390618
+      ]
     },
     "startup": {
       "pr": 425,
       "head": "959667628bea1de8efc769fb93a5ef4ab1bcdda2",
       "scope": "Standalone Start-menu diagnostic report: packaged UI/version/Chrome, distinct configured paths, two disposable loopback controllers and token/Origin isolation, advisory slots, guarded thread construction, installed smoke path and Python regressions",
-      "validation": "CI restarted on exact head after static contract repair; full tests pending.",
+      "validation": "Desktop contract, rendered Desktop and Android build PASS on corrected exact head; new diagnostic runtime and installer remain pending",
       "runs": [
         48168803754,
         48168803788,
@@ -789,7 +796,13 @@
       "previous_head": "ee3f9ccaff4bf376dbb2edaf5a5899274006c1eb",
       "previous_failed_run": 48167872859,
       "previous_failed_job": 147837546044,
-      "failure": "Obsolete global count of exactly two window_collector calls failed because new scratch diagnostic is a third caller. AST-scoped assertions enforce both real startup paths and disposable diagnostic independently; actual isolation tests retained."
+      "failure": "Obsolete global count of exactly two window_collector calls failed because new scratch diagnostic is a third caller. AST-scoped assertions enforce both real startup paths and disposable diagnostic independently; actual isolation tests retained.",
+      "desktop_contract": {
+        "job": 147840841514,
+        "status": "SUCCESS",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48168803754/job/147840841514",
+        "scope": "AST and existing session/WAL isolation contract PASS; actual startup diagnostic runtime and installer remain pending"
+      }
     },
     "open_pr_before": 2,
     "open_pr_after": 2,
