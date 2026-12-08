@@ -869,9 +869,10 @@ class ActionBatchHistoryTests(unittest.TestCase):
                  patch("profile_actions.signed_in_handle",return_value="owner.name"), \
                  patch("profile_actions.wait_required",return_value=0), \
                  patch("profile_actions.batch_wait",return_value=0), \
+                 patch("profile_counts_pacing.time.time", return_value=1_800_000_000.0), \
                  patch("profile_actions.perform_visible_action",side_effect=real_verified_action):
                 robot._run()
-            self.assertEqual(len(observations),40)
+            self.assertEqual(len(observations), 40, robot.message)
             for batch in range(4):
                 names=["wave."+str(i) for i in range(batch*10,(batch+1)*10)]
                 expected=["https://www.instagram.com/"+name+"/" for name in names]

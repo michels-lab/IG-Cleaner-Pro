@@ -14,6 +14,24 @@ from profile_counts_bridge import Collector
 
 
 class JournalInterlockTests(unittest.TestCase):
+    def test_duplicate_acquire_preserves_handle_and_allows_release(self):
+        with tempfile.TemporaryDirectory() as directory:
+            lease = ActionLease(directory).acquire()
+            try:
+                with self.assertRaises(ActionSessionBusy):
+                    lease.acquire()
+            finally:
+                lease.release()
+            ActionLease(directory).acquire().release()
+
+    def test_unusable_journal_root_is_reported_as_failed_admission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "canonical-journal"
+            root.write_bytes(b"preserved legacy data")
+            with self.assertRaises(ActionSessionBusy):
+                ActionLease(root).acquire()
+            self.assertEqual(root.read_bytes(), b"preserved legacy data")
+
     def test_cross_process_lock_blocks_then_recovers(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "canonical-action-journal"

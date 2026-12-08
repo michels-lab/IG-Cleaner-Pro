@@ -301,6 +301,48 @@
       "note": "50% is 6/12 fixed acceptance milestones. PR #399 source merged and 5/5 checks passing; live Chrome popups/account actions remain unverified."
     }
   ],
+  "latest_granada": {
+    "date": "2026-12-08",
+    "task_id": "ig-cleaner-windows-recheck-20261208",
+    "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/419",
+    "branch": "granada-instacleaner-codex",
+    "base_main_sha": "f9b8ddfff505101feda7fe3e7e9a895a31075c6e",
+    "source_sha": "b39ac88deebc972f18dc9ab659be33d0e26628be",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "scope": "Windows Recheck journal and Chrome admission, stale cohort rejection, and same-tick visit ledger recovery",
+    "exact_head_ci": "8/8 success",
+    "tested_pr_sha": "13ff214ccfd874ef25822a40e4e88e23ba3d7c9b",
+    "windows_installed_run": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48092484780/job/147569569366",
+    "merge": "merged",
+    "merge_sha": "c0b5e00439de0c99bf5a2116f16d1ca67f203e86",
+    "merge_tree_matches_tested_pr": true,
+    "local_windows_tests": "168 actions, 86 dual, 8 historical Recheck, 6 interlock all passed; Profile Counts 101 passed, 10 skipped",
+    "latest_public_release": "v120.83",
+    "release_source_sha": "23a4759b0aae444e876f54017050f59a252720e3",
+    "release_publisher_run": 45568444602,
+    "release_assets": 9,
+    "owner_physical_acceptance": "pending",
+    "pending_issues": [371, 377, 360, 164, 172],
+    "parked_prs": [413, 418, 143],
+    "audit": "docs/audits/2026-12-08-windows-robot-recheck-isolation.md"
+  },
+  "candidate_chrome_lane_granada": {
+    "date": "2026-12-08",
+    "branch": "granada/chrome-lane-collector-live-20261208",
+    "base_main_sha": "077a0034a27ef50eaf58ec78f0989e7cdb5b54f9",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "scope": "ChromeLaneLease cross-process isolation for Collector, LiveRelationships, and DeveloperLiveProbe",
+    "local_windows_tests": "test_chrome_lane_collector_live_isolation 4/4, test_profile_counts_bridge 19/19, test_live_relationship_snapshot 9/9, test_developer_live_probe 5/5, test_robot_interlock 6/6, test_historical_recheck 8/8",
+    "ci_status": "pending_push_and_pr",
+    "latest_public_release": "v120.83",
+    "audit": "docs/audits/2026-12-08-chrome-lane-collector-live-isolation.md"
+  },
   "candidate_granada": {
     "date": "2026-11-24",
     "prs": [

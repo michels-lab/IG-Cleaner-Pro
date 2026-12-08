@@ -24,6 +24,7 @@ from profile_actions import ActionRobot, ProtectedBatchCollision
 from action_chrome_profiles import ActionChromeProfiles
 from live_relationship_snapshot import LiveRelationships
 from robot_interlock import ActionSessionBusy
+from chrome_lane_interlock import ChromeLaneLease, ChromeLaneBusy
 from dual_chrome_sessions import DualChromeSessions
 from dual_robot_lanes import DualRobotLanes
 from dual_action_preflight import DualActionPreflight
@@ -313,255 +314,279 @@ class Collector:
     def _run(self):
         browser = None
         try:
-            from playwright.sync_api import sync_playwright
-            self.session_dir.mkdir(parents=True, exist_ok=True)
-            with sync_playwright() as pw:
-                launch_args = dict(
-                    user_data_dir=str(self.session_dir),
-                    headless=False,
-                    viewport={"width": 1180, "height": 860},
-                )
-                # The Windows portable EXE ships the Playwright driver, not a
-                # 150 MB Chromium download. Prefer a locally installed Chrome
-                # when frozen; source installs can use playwright Chromium.
-                if getattr(sys, "frozen", False):
-                    browser = pw.chromium.launch_persistent_context(channel="chrome", **launch_args)
-                else:
-                    try:
-                        browser = pw.chromium.launch_persistent_context(**launch_args)
-                    except Exception:
-                        browser = pw.chromium.launch_persistent_context(channel="chrome", **launch_args)
-                # Persistent Chrome may reopen at Instagram's manual CAPTCHA or
-                # login screen. Never force Home over an active human challenge.
-                open_pages = [p for p in browser.pages if not p.is_closed()]
-                page = next((p for p in open_pages if preserve_instagram_auth_page(p)),
-                            open_pages[0] if open_pages else browser.new_page())
-                if not preserve_instagram_auth_page(page):
-                    page.goto("https://www.instagram.com/", wait_until="domcontentloaded", timeout=45_000)
-                if self.autonomous:
-                    self._update("login", "Sign in to Instagram; your account will be detected automatically.")
-                    # Instagram changes its sidebar markup and may open the
-                    # logged-in profile in another tab. Check every browser tab,
-                    # but never guess an identity from an arbitrary profile URL.
-                    login_started = time.monotonic()
-                    needs_attention_sent = False
-                    owner_profile_probed = False
-                    while not self.stop_signal.is_set():
-                        pages = [p for p in browser.pages if not p.is_closed()]
-                        if any(challenge_detected(p) for p in pages):
-                            # A real security checkpoint belongs to the user
-                            # and Instagram. Do not navigate, probe identity,
-                            # refresh, or resume collection while it is visible.
-                            # Keep Chrome open for optional HUMAN verification.
-                            # If Instagram redirects to login again, detection
-                            # remains idle until ownership is positively proven.
-                            self._update(
-                                "needs_verification",
-                                "Instagram requires manual CAPTCHA/security verification. "
-                                "The robot is waiting without navigating or changing accounts. "
-                                "If verification returns to login, do not repeatedly retry the robot; "
-                                "check Instagram account access in regular Chrome. "
-                                "You can Pause safely; saved results remain intact."
-                            )
-                            self.stop_signal.wait(3)
-                            continue
-                        identified = {u for p in pages if (u := signed_in_handle(p))}
-                        if len(identified) > 1:
-                            self._update("account_mismatch", "Different Instagram sessions were detected. Close extra accounts and retry.")
-                            return
-                        handle = next(iter(identified), None)
-                        if handle:
-                            break
-                        elapsed = time.monotonic() - login_started
-                        if (elapsed > 15 and not owner_profile_probed and
-                                self.expected_handle and not self.stop_signal.is_set() and
-                                safe_to_probe_owner_from_home(page)):
-                            # A collapsed Instagram Home can omit Profile nav.
-                            # Probe only from Home; never interrupt login/recaptcha.
-                            # Visit the *selected* own profile once and require
-                            # visible Edit profile evidence; expected alone is
-                            # never treated as proof of the signed-in account.
-                            owner_profile_probed = True
-                            try:
-                                handle = verify_selected_owner_profile(page, self.expected_handle)
-                            except Exception:
-                                handle = None  # transient/auth/navigation failures stay unverified
-                            if handle:
-                                break
-                        if elapsed > 40 and not needs_attention_sent:
-                            # Keep Chrome open so the owner can finish logging in or
-                            # reload, rather than closing the window mid-auth.
-                            self._update("needs_attention",
-                                         "Instagram is open but its logged-in profile cannot be identified. Use the Chrome window opened by Insta Cleaner and reload Instagram. Detection continues automatically.")
-                            needs_attention_sent = True
-                        self.stop_signal.wait(3)
-                    if self.stop_signal.is_set():
-                        self._update("paused", "Stopped before starting.")
-                        return
-                    self.detected_handle = handle
-                    if self.expected_handle and self.expected_handle != handle:
-                        self._update("account_mismatch",
-                                     "Instagram signed in as: @"+handle+
-                                     ". Insta Cleaner currently selected: @"+self.expected_handle+
-                                     " selected. Accounts will not be mixed.")
-                        return
-
-                    if not self.discover_following:
-                        if not self.usernames:
-                            self._update("needs_attention", "No imported Following list was provided.")
-                            return
-                        self._update(
-                            "running",
-                            f"Verified @{handle}. Reading counts for {len(self.usernames):,} "
-                            "already imported profiles; Following discovery is not required."
-                        )
-                    else:
-                        cached = read_following_cache(self.followings_path(), handle)
-                        self.usernames = cached
-                        self.total = len(cached)
-                        self._update("discovering", "Reading the Following list of @"+handle+"...")
-                        def save_batch(users, complete):
-                            retained = reconcile_following_discovery(cached, users, complete)
-                            with self.lock:
-                                self.usernames = retained
-                                self.total = len(retained)
-                                self.discovery_complete = bool(complete)
-                                self.message = ("Following profiles found: "+str(len(retained))+
-                                                (" profiles (provisional list)." if not complete else " profiles."))
-                            write_following_cache(self.followings_path(), handle, retained, complete)
-                        # A recognized owner does not guarantee Instagram exposes
-                        # a /following/ anchor. Keep Chrome open and allow the owner
-                        # to open Following manually; retry without erasing caches.
-                        while not self.stop_signal.is_set():
-                            try:
-                                users, complete = read_following_visible(
-                                    page, handle, on_batch=save_batch,
-                                    stop_signal=self.stop_signal)
-                                break
-                            except FollowingControlUnavailable as exc:
-                                self._update(
-                                    "needs_attention",
-                                    str(exc) + " Open Following on your own profile "
-                                    "in the Instagram Chrome window. Detection will retry "
-                                    "automatically; your saved counts are preserved."
-                                )
-                                self.stop_signal.wait(4)
-                        if self.stop_signal.is_set():
-                            self._update("paused", "Collection paused; saved results were preserved.")
-                            return
-                        save_batch(users, complete)
-                        # Visit the reconciled queue, not the shortened browser snapshot.
-                        users = list(self.usernames)
-                        if not users:
-                            self._update("needs_attention",
-                                         "Could not read the visible Following list. Check Instagram; no profiles will be invented.")
-                            return
-                        if self.stop_signal.is_set():
-                            self._update("paused", "Search interrupted; partial Following list saved.")
-                            return
-                        self._update("running", "Following list "+("complete" if complete else "partial")+
-                                     "; collecting visible counts...")
-                else:
-                    self._update("login", "Sign in to Instagram and select I have signed in.")
-                    while not self.stop_signal.is_set() and not self.login_ready.wait(0.25):
-                        pass
-                    if self.stop_signal.is_set():
-                        self._update("paused", "Stopped before starting.")
-                        return
-
-                saved = read_results(self.result_path())
-                visits_file = history_path(self.result_path())
-                visits = load_history(visits_file, saved)
-                rests_file = batch_path(self.result_path())
-                rests = load_batch_state(rests_file)
-                if self.audit_mode == "oldest_first":
-                    if not self.audit_cycle:
-                        raise RuntimeError("A user-confirmed re-audit cycle is required.")
-                    done = set(self.audit_cycle["done"])
-                    remaining = [u for u in self.audit_cycle["targets"] if u not in done]
-                else:
-                    remaining = [u for u in self.usernames if not valid_saved_measurement(saved.get(u))]
-                self._update("running", "Re-auditing oldest measurements..."
-                             if self.audit_mode == "oldest_first" else
-                             "Checking visible Instagram profiles...")
-                for index, username in enumerate(remaining, 1):
-                    if self.stop_signal.is_set():
-                        self._update("paused", "Paused; saved results were preserved.")
-                        return
-                    while True:
-                        waiting = max(
-                            wait_required(visits, self.max_per_window, self.window_minutes,
-                                          self.min_delay_seconds),
-                            batch_wait(rests, self.pause_every, self.pause_minutes),
-                        )
-                        if waiting <= 0:
-                            break
-                        with self.lock:
-                            self.wait_until = time.time() + waiting
-                            self.message = (f"Pausa programada: {int(waiting + 0.999)} s antes de "
-                                            f"@{username}.")
-                        if self.stop_signal.wait(waiting):
-                            self._update("paused", "Paused; saved results were preserved.")
-                            return
-                    with self.lock:
-                        self.wait_until = 0
-                        self.current_profile = username
-                    # Persist a budget event BEFORE navigating. Crashes and
-                    # blocked/login pages cannot silently reset the cooldown.
-                    visits = register_visit(visits_file, visits)
-                    try:
-                        status, counts = collect_visible_counts(page, username)
-                    finally:
-                        visits = finish_visit(visits_file, visits)
-                        rests = finish_batch_visit(rests_file, rests, self.pause_every,
-                                                   self.pause_minutes)
-                    if status in ("login_required", "blocked"):
-                        self._update("blocked", "Instagram required verification or limited requests. The job stopped without attempting to bypass restrictions.")
-                        return
-                    row = {
-                        "username": username, "followers": "", "following": "",
-                        "checked_at": iso_now(), "source": "instagram_visible_profile_browser",
-                        "status": status, "approximate": "false"
-                    }
-                    if counts:
-                        row.update(followers=str(counts[0]), following=str(counts[1]),
-                                   approximate=str(bool(counts[2])).lower())
-                    # A later blocked/failed recheck never erases the last
-                    # successful observation from the latest-results index.
-                    previous = saved.get(username, {})
-                    if not valid_saved_measurement(previous) or status == "ok":
-                        if status == "ok":
-                            append_dated_reading(dated_history_path(self.result_path()), row)
-                        saved[username] = row
-                        save_results(self.result_path(), saved)
-                    if self.audit_mode == "oldest_first":
-                        # Journal completion AFTER all durable per-profile writes.
-                        self.audit_cycle = mark_attempt(audit_cycle_path(self.result_path()),
-                                                        self.audit_cycle, username)
-                        completed = len(self.audit_cycle["done"])
-                        denominator = len(self.audit_cycle["targets"])
-                    else:
-                        completed = sum(valid_saved_measurement(saved.get(u)) for u in self.usernames)
-                        denominator = self.total
-                    self._update("running", f"@{username}: {status}. Completed {completed}/{denominator}.", completed)
+            if self.stop_signal.is_set():
+                self._update("paused", "Paused before opening Chrome.")
+                return
+            with ChromeLaneLease(self.session_dir):
                 if self.stop_signal.is_set():
-                    self._update("paused", "Paused; progress was saved.")
+                    self._update("paused", "Paused before opening Chrome.")
                     return
-                unresolved = any(not valid_saved_measurement(saved.get(u)) for u in self.usernames)
-                if self.audit_mode == "oldest_first":
-                    done = len(self.audit_cycle["done"])
-                    total = len(self.audit_cycle["targets"])
-                    self._update("complete" if done == total else "partial",
-                                 f"Re-audit completed {done}/{total} selected profiles. "
-                                 "All valid dated readings were preserved.")
-                    return
-                self._update("complete" if not unresolved and
-                             (self.queue_source == "imported" or not self.autonomous or self.discovery_complete)
-                             else "partial",
-                             "Imported profile counts processed. The import is a snapshot, not proof of live followback."
-                             if self.queue_source == "imported" else
-                             "Data collected. "+("Following complete." if self.discovery_complete else
-                             "The Following list may be incomplete and requires browser review."))
+                try:
+                    from playwright.sync_api import sync_playwright
+                    self.session_dir.mkdir(parents=True, exist_ok=True)
+                    with sync_playwright() as pw:
+                            launch_args = dict(
+                                user_data_dir=str(self.session_dir),
+                                headless=False,
+                                viewport={"width": 1180, "height": 860},
+                            )
+                            # The Windows portable EXE ships the Playwright driver, not a
+                            # 150 MB Chromium download. Prefer a locally installed Chrome
+                            # when frozen; source installs can use playwright Chromium.
+                            if getattr(sys, "frozen", False):
+                                browser = pw.chromium.launch_persistent_context(channel="chrome", **launch_args)
+                            else:
+                                try:
+                                    browser = pw.chromium.launch_persistent_context(**launch_args)
+                                except Exception:
+                                    browser = pw.chromium.launch_persistent_context(channel="chrome", **launch_args)
+                            # Persistent Chrome may reopen at Instagram's manual CAPTCHA or
+                            # login screen. Never force Home over an active human challenge.
+                            open_pages = [p for p in browser.pages if not p.is_closed()]
+                            page = next((p for p in open_pages if preserve_instagram_auth_page(p)),
+                                        open_pages[0] if open_pages else browser.new_page())
+                            if not preserve_instagram_auth_page(page):
+                                page.goto("https://www.instagram.com/", wait_until="domcontentloaded", timeout=45_000)
+                            if self.autonomous:
+                                self._update("login", "Sign in to Instagram; your account will be detected automatically.")
+                                # Instagram changes its sidebar markup and may open the
+                                # logged-in profile in another tab. Check every browser tab,
+                                # but never guess an identity from an arbitrary profile URL.
+                                login_started = time.monotonic()
+                                needs_attention_sent = False
+                                owner_profile_probed = False
+                                while not self.stop_signal.is_set():
+                                    pages = [p for p in browser.pages if not p.is_closed()]
+                                    if any(challenge_detected(p) for p in pages):
+                                        # A real security checkpoint belongs to the user
+                                        # and Instagram. Do not navigate, probe identity,
+                                        # refresh, or resume collection while it is visible.
+                                        # Keep Chrome open for optional HUMAN verification.
+                                        # If Instagram redirects to login again, detection
+                                        # remains idle until ownership is positively proven.
+                                        self._update(
+                                            "needs_verification",
+                                            "Instagram requires manual CAPTCHA/security verification. "
+                                            "The robot is waiting without navigating or changing accounts. "
+                                            "If verification returns to login, do not repeatedly retry the robot; "
+                                            "check Instagram account access in regular Chrome. "
+                                            "You can Pause safely; saved results remain intact."
+                                        )
+                                        self.stop_signal.wait(3)
+                                        continue
+                                    identified = {u for p in pages if (u := signed_in_handle(p))}
+                                    if len(identified) > 1:
+                                        self._update("account_mismatch", "Different Instagram sessions were detected. Close extra accounts and retry.")
+                                        return
+                                    handle = next(iter(identified), None)
+                                    if handle:
+                                        break
+                                    elapsed = time.monotonic() - login_started
+                                    if (elapsed > 15 and not owner_profile_probed and
+                                            self.expected_handle and not self.stop_signal.is_set() and
+                                            safe_to_probe_owner_from_home(page)):
+                                        # A collapsed Instagram Home can omit Profile nav.
+                                        # Probe only from Home; never interrupt login/recaptcha.
+                                        # Visit the *selected* own profile once and require
+                                        # visible Edit profile evidence; expected alone is
+                                        # never treated as proof of the signed-in account.
+                                        owner_profile_probed = True
+                                        try:
+                                            handle = verify_selected_owner_profile(page, self.expected_handle)
+                                        except Exception:
+                                            handle = None  # transient/auth/navigation failures stay unverified
+                                        if handle:
+                                            break
+                                    if elapsed > 40 and not needs_attention_sent:
+                                        # Keep Chrome open so the owner can finish logging in or
+                                        # reload, rather than closing the window mid-auth.
+                                        self._update("needs_attention",
+                                                     "Instagram is open but its logged-in profile cannot be identified. Use the Chrome window opened by Insta Cleaner and reload Instagram. Detection continues automatically.")
+                                        needs_attention_sent = True
+                                    self.stop_signal.wait(3)
+                                if self.stop_signal.is_set():
+                                    self._update("paused", "Stopped before starting.")
+                                    return
+                                self.detected_handle = handle
+                                if self.expected_handle and self.expected_handle != handle:
+                                    self._update("account_mismatch",
+                                                 "Instagram signed in as: @"+handle+
+                                                 ". Insta Cleaner currently selected: @"+self.expected_handle+
+                                                 " selected. Accounts will not be mixed.")
+                                    return
+
+                                if not self.discover_following:
+                                    if not self.usernames:
+                                        self._update("needs_attention", "No imported Following list was provided.")
+                                        return
+                                    self._update(
+                                        "running",
+                                        f"Verified @{handle}. Reading counts for {len(self.usernames):,} "
+                                        "already imported profiles; Following discovery is not required."
+                                    )
+                                else:
+                                    cached = read_following_cache(self.followings_path(), handle)
+                                    self.usernames = cached
+                                    self.total = len(cached)
+                                    self._update("discovering", "Reading the Following list of @"+handle+"...")
+                                    def save_batch(users, complete):
+                                        retained = reconcile_following_discovery(cached, users, complete)
+                                        with self.lock:
+                                            self.usernames = retained
+                                            self.total = len(retained)
+                                            self.discovery_complete = bool(complete)
+                                            self.message = ("Following profiles found: "+str(len(retained))+
+                                                            (" profiles (provisional list)." if not complete else " profiles."))
+                                        write_following_cache(self.followings_path(), handle, retained, complete)
+                                    # A recognized owner does not guarantee Instagram exposes
+                                    # a /following/ anchor. Keep Chrome open and allow the owner
+                                    # to open Following manually; retry without erasing caches.
+                                    while not self.stop_signal.is_set():
+                                        try:
+                                            users, complete = read_following_visible(
+                                                page, handle, on_batch=save_batch,
+                                                stop_signal=self.stop_signal)
+                                            break
+                                        except FollowingControlUnavailable as exc:
+                                            self._update(
+                                                "needs_attention",
+                                                str(exc) + " Open Following on your own profile "
+                                                "in the Instagram Chrome window. Detection will retry "
+                                                "automatically; your saved counts are preserved."
+                                            )
+                                            self.stop_signal.wait(4)
+                                    if self.stop_signal.is_set():
+                                        self._update("paused", "Collection paused; saved results were preserved.")
+                                        return
+                                    save_batch(users, complete)
+                                    # Visit the reconciled queue, not the shortened browser snapshot.
+                                    users = list(self.usernames)
+                                    if not users:
+                                        self._update("needs_attention",
+                                                     "Could not read the visible Following list. Check Instagram; no profiles will be invented.")
+                                        return
+                                    if self.stop_signal.is_set():
+                                        self._update("paused", "Search interrupted; partial Following list saved.")
+                                        return
+                                    self._update("running", "Following list "+("complete" if complete else "partial")+
+                                                 "; collecting visible counts...")
+                            else:
+                                self._update("login", "Sign in to Instagram and select I have signed in.")
+                                while not self.stop_signal.is_set() and not self.login_ready.wait(0.25):
+                                    pass
+                                if self.stop_signal.is_set():
+                                    self._update("paused", "Stopped before starting.")
+                                    return
+
+                            saved = read_results(self.result_path())
+                            visits_file = history_path(self.result_path())
+                            visits = load_history(visits_file, saved)
+                            rests_file = batch_path(self.result_path())
+                            rests = load_batch_state(rests_file)
+                            if self.audit_mode == "oldest_first":
+                                if not self.audit_cycle:
+                                    raise RuntimeError("A user-confirmed re-audit cycle is required.")
+                                done = set(self.audit_cycle["done"])
+                                remaining = [u for u in self.audit_cycle["targets"] if u not in done]
+                            else:
+                                remaining = [u for u in self.usernames if not valid_saved_measurement(saved.get(u))]
+                            self._update("running", "Re-auditing oldest measurements..."
+                                         if self.audit_mode == "oldest_first" else
+                                         "Checking visible Instagram profiles...")
+                            for index, username in enumerate(remaining, 1):
+                                if self.stop_signal.is_set():
+                                    self._update("paused", "Paused; saved results were preserved.")
+                                    return
+                                while True:
+                                    waiting = max(
+                                        wait_required(visits, self.max_per_window, self.window_minutes,
+                                                      self.min_delay_seconds),
+                                        batch_wait(rests, self.pause_every, self.pause_minutes),
+                                    )
+                                    if waiting <= 0:
+                                        break
+                                    with self.lock:
+                                        self.wait_until = time.time() + waiting
+                                        self.message = (f"Pausa programada: {int(waiting + 0.999)} s antes de "
+                                                        f"@{username}.")
+                                    if self.stop_signal.wait(waiting):
+                                        self._update("paused", "Paused; saved results were preserved.")
+                                        return
+                                with self.lock:
+                                    self.wait_until = 0
+                                    self.current_profile = username
+                                # Persist a budget event BEFORE navigating. Crashes and
+                                # blocked/login pages cannot silently reset the cooldown.
+                                visits = register_visit(visits_file, visits)
+                                try:
+                                    status, counts = collect_visible_counts(page, username)
+                                finally:
+                                    visits = finish_visit(visits_file, visits)
+                                    rests = finish_batch_visit(rests_file, rests, self.pause_every,
+                                                               self.pause_minutes)
+                                if status in ("login_required", "blocked"):
+                                    self._update("blocked", "Instagram required verification or limited requests. The job stopped without attempting to bypass restrictions.")
+                                    return
+                                row = {
+                                    "username": username, "followers": "", "following": "",
+                                    "checked_at": iso_now(), "source": "instagram_visible_profile_browser",
+                                    "status": status, "approximate": "false"
+                                }
+                                if counts:
+                                    row.update(followers=str(counts[0]), following=str(counts[1]),
+                                               approximate=str(bool(counts[2])).lower())
+                                # A later blocked/failed recheck never erases the last
+                                # successful observation from the latest-results index.
+                                previous = saved.get(username, {})
+                                if not valid_saved_measurement(previous) or status == "ok":
+                                    if status == "ok":
+                                        append_dated_reading(dated_history_path(self.result_path()), row)
+                                    saved[username] = row
+                                    save_results(self.result_path(), saved)
+                                if self.audit_mode == "oldest_first":
+                                    # Journal completion AFTER all durable per-profile writes.
+                                    self.audit_cycle = mark_attempt(audit_cycle_path(self.result_path()),
+                                                                    self.audit_cycle, username)
+                                    completed = len(self.audit_cycle["done"])
+                                    denominator = len(self.audit_cycle["targets"])
+                                else:
+                                    completed = sum(valid_saved_measurement(saved.get(u)) for u in self.usernames)
+                                    denominator = self.total
+                                self._update("running", f"@{username}: {status}. Completed {completed}/{denominator}.", completed)
+                            if self.stop_signal.is_set():
+                                self._update("paused", "Paused; progress was saved.")
+                                return
+                            unresolved = any(not valid_saved_measurement(saved.get(u)) for u in self.usernames)
+                            if self.audit_mode == "oldest_first":
+                                done = len(self.audit_cycle["done"])
+                                total = len(self.audit_cycle["targets"])
+                                self._update("complete" if done == total else "partial",
+                                             f"Re-audit completed {done}/{total} selected profiles. "
+                                             "All valid dated readings were preserved.")
+                                return
+                            self._update("complete" if not unresolved and
+                                         (self.queue_source == "imported" or not self.autonomous or self.discovery_complete)
+                                         else "partial",
+                                         "Imported profile counts processed. The import is a snapshot, not proof of live followback."
+                                         if self.queue_source == "imported" else
+                                         "Data collected. "+("Following complete." if self.discovery_complete else
+                                         "The Following list may be incomplete and requires browser review."))
+                finally:
+                    if browser is not None:
+                        try:
+                            browser.close()
+                        except Exception:
+                            pass
+                        browser = None
+        except ChromeLaneBusy:
+            if self.stop_signal.is_set():
+                self._update("paused", "Paused before opening Chrome.")
+            else:
+                self._update(
+                    "error",
+                    "This Instagram Chrome workspace is already in use or could not be reserved. "
+                    "Close the other Chrome robot and retry.",
+                )
         except Exception as exc:
             self._update("error", "Browser error: " + str(exc)[:240])
         finally:
