@@ -5,7 +5,7 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 548; classified: 544; readable documents: 184; above read cap: 2; findings: 8.
+Tracked: 550; classified: 546; readable documents: 185; above read cap: 2; findings: 9.
 
 ## File roles
 
@@ -18,11 +18,11 @@ Tracked: 548; classified: 544; readable documents: 184; above read cap: 2; findi
 | config | 74 |
 | database_migration | 7 |
 | database_schema | 1 |
-| document | 179 |
+| document | 180 |
 | index | 6 |
 | installer_metadata | 1 |
 | source | 59 |
-| test | 160 |
+| test | 161 |
 | text_metadata | 2 |
 | web_ui | 7 |
 | workflow | 12 |
@@ -37,6 +37,7 @@ Tracked: 548; classified: 544; readable documents: 184; above read cap: 2; findi
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12083_FINAL_RECEIPT_2026-11-25.md. Next: Fix link or restore target (ID 96fe7f5aa7855aed)
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md. Next: Fix link or restore target (ID d34dbdedaafa4d6f)
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md. Next: Fix link or restore target (ID 5c362704fd56e07f)
+- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** PROJECT_LOG.md: 5 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/audit-durable-history.test.cjs, tests/cloud-audit-pagination.test.cjs, tests/focus-corrupt-cohort-guard.test.cjs. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID 0d50720b27dd0e96)
 
 Complete path → purpose/role/certainty list lives in FILE_GOVERNANCE.json. SUMMARY.json has counts only for master polling.
 A dated file, duplicate, or suspicious name is an **investigation candidate**, not unwanted material.

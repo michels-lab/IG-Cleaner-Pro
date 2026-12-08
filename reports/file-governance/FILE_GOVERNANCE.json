@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 548,
-  "classified_files_total": 544,
-  "docs_content_inspected": 184,
+  "tracked_files_total": 550,
+  "classified_files_total": 546,
+  "docs_content_inspected": 185,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,21 +14,22 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 179,
+    "document": 180,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
-    "test": 160,
+    "test": 161,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8
+    "BROKEN_RELATIVE_LINK": 8,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "7e44f1448679130457678e726ec9653d69d2a2748f4160b89d031d4c1931078d",
-  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
+  "finding_total": 9,
+  "inventory_fingerprint": "212a108d0ab17eb6422e3df19ad040c5e969e4fba9d51cf91502713c0b11c6a7",
+  "evidence_fingerprint": "237db7fcfe341d49328ac9ed690e6db5e676f70ee9f471bed477371cb8a4081a",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -98,7 +99,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "5c4c2d7f625723de032c20c19bc91c856be28bad"
+      "blob": "8a1af5ccdd808d5c1505f0006c55e9d68ff93b3c"
     },
     {
       "path": ".github/workflows/desktop-rendered-ui.yml",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "ab3be82b53d02eaa45ee226cbe561ffbdceda3ff"
+      "blob": "43589f502f8b7161d154fb167bf8b877b80721a6"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -1907,6 +1908,13 @@
       "blob": "61a62fbf7cbf90357cdf63ae45d0113f36134dc5"
     },
     {
+      "path": "docs/audits/2026-12-08-audit-durable-history.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "ac98c9db7f67c5bfc2cfe0e4ae364ef965a99411"
+    },
+    {
       "path": "docs/audits/2026-12-08-chrome-lane-collector-live-isolation.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -2348,6 +2356,13 @@
       "blob": "2e2605d40a52de7790f60a16fd01253f34d44579"
     },
     {
+      "path": "tests/audit-durable-history.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "451293549077e5cfd3375dddf1dee92d4e3a9824"
+    },
+    {
       "path": "tests/auth-account-switch-browser.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
@@ -2450,7 +2465,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c65ce8fbcfb66cea408a09097b863f266e1058d3"
+      "blob": "06b7245ea490d7153efe99130019f8dfa48478ac"
     },
     {
       "path": "tests/cloud-list-snapshot-freshness.test.cjs",
@@ -2716,7 +2731,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "8daceed60cbe67a24ab09a36356a9479f2a9bae2"
+      "blob": "fcf578076465e4ac33e095065c499fb3032bf7fb"
     },
     {
       "path": "tests/focus-counters-no-rebound.test.cjs",
@@ -3910,6 +3925,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "0d50720b27dd0e96",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "5 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/audit-durable-history.test.cjs, tests/cloud-audit-pagination.test.cjs, tests/focus-corrupt-cohort-guard.test.cjs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
