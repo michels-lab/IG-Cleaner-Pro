@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#421 Focus CI privacy contract repaired; native Windows startup diagnostics and nonzero Chrome exit fix in exact-head validation; physical acceptance pending",
-  "last_source_merge": "51efc9e64650956b06ab35e87f3cc158d88a7635",
+  "phase": "#421 merged after 9/9 exact-head jobs; #422 transactional Windows updater reconciled on merged main, combined CI pending",
+  "last_source_merge": "3d62a968d519e4160266300338142ff7819ca72b",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Validate #421 exact-head workflows, integrate only if green; physical #416/#371/#377/#360/#164/#172 and release gates remain pending.",
+  "next_step": "Validate exact combined #422 CI/Windows installer; integrate only if green. Preserve v120.84 release gate; physical #371/#377/#360/#164/#172 and #416 remain pending.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -371,10 +371,10 @@
   "candidate_granada": {
     "date": "2026-12-08",
     "prs": [
-      421
+      422
     ],
-    "head": "1226d439dc0efb6abfda82c0af61b67122c58dbd",
-    "status": "six workflows queued/in progress on exact candidate; no result claimed",
+    "head": "d9564e912d5e45e3d53d65c7874c8a8b2784fc7a",
+    "status": "open, combined exact-head CI pending",
     "release": "v120.83 stable, v120.84 held"
   },
   "last_granada_20261124_release": {
@@ -545,5 +545,74 @@
     "release_hold": true,
     "owner_acceptance": false,
     "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/1226d439dc0efb6abfda82c0af61b67122c58dbd/docs/audits/2026-12-08-english-workspace-parity.md"
+  },
+  "granada_large_updater_20261208": {
+    "date": "2026-12-08",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "merged_pr": 421,
+    "merged_sha": "3d62a968d519e4160266300338142ff7819ca72b",
+    "merged_tested_head": "1226d439dc0efb6abfda82c0af61b67122c58dbd",
+    "merged_checks": "9/9 jobs SUCCESS in 6 workflows; integrated Windows installer 33/33 steps; merge delta documentation/file governance only",
+    "merged_windows_run": 48158100961,
+    "candidate_pr": 422,
+    "candidate": "d9564e912d5e45e3d53d65c7874c8a8b2784fc7a",
+    "branch": "granada/windows-update-transaction-20261208",
+    "initial_candidate": "b57f39ec970f933c52d073272f73337d1b0026f1",
+    "candidate_files": 5,
+    "scope": [
+      "same-window and cross-window updater isolation: unique temp and digest-addressed verified artifacts",
+      "late cancellation and worker/disk denial recovery",
+      "duplicate feed rejection and stale feed clearing",
+      "both UI origins in restore point without browser data",
+      "install reservation, second checksum and Inno SetupMutex",
+      "neutral Setup launcher exit state and clear user controls"
+    ],
+    "direct_validation": "Exact proposed Desktop updater render function executed in V8: preparing_install, installer_started, installer_exited, ready_to_install control transitions PASS. Python negative tests authored, no local Python result claimed.",
+    "candidate_ci": [
+      {
+        "id": 48160074476,
+        "name": "Android Developer Edition runtime",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48160074427,
+        "name": "Desktop rendered UI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48160074644,
+        "name": "Android About rendered UI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48160074416,
+        "name": "IG Cleaner Pro CI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48160074469,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48160074428,
+        "name": "Profile Counts feature tests",
+        "status": "queued",
+        "conclusion": null
+      }
+    ],
+    "latest_stable": "v120.83",
+    "next_reserved": "v120.84",
+    "release_hold": true,
+    "owner_acceptance": false,
+    "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/d9564e912d5e45e3d53d65c7874c8a8b2784fc7a/docs/audits/2026-12-08-windows-update-transaction.md"
   }
 }

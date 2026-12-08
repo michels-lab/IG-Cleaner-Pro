@@ -1,3 +1,9 @@
+## Unreleased integration — December 8, 2026 (v120.84 reserved, NOT published)
+
+Merged source: [#421](https://github.com/michels-lab/IG-Cleaner-Pro/pull/421) `3d62a968d519e4160266300338142ff7819ca72b`, 9/9 exact-head jobs. Includes Web/Android/Desktop English parity, scoped History and Focus retry/export, redacted staged Windows startup diagnostics and nonzero Chrome failure handling. Earlier integrated source #419/#420/#413/#143 remains. [#422](https://github.com/michels-lab/IG-Cleaner-Pro/pull/422) transactional updater is still an unmerged candidate; not part of stable v120.83 and not yet eligible for release. No version bump, release request or physical acceptance assertion.
+
+---
+
 ## Granada 25-nov-2026 — v120.83 FINAL publicada: reparación de arranque
 
 [Release oficial](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83), exact tagged source `23a4759b0aae444e876f54017050f59a252720e3`, [publicador #45568444602](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602) **4/4 SUCCESS**, nueve activos SHA-256. Instalador Windows y selector nativo instalado (dos botones y Cancel), actualización y conservación de datos, render visual y Android firmado en emulador aprobados. [Recibo](docs/GRANADA_V12083_FINAL_RECEIPT_2026-11-25.md). #416 aceptación física pendiente; #413 desarrollo independiente excluido. Ruta P0 **58% (7/12)**; v120.84 reservada sin autorización. No RC/beta.
