@@ -1,3 +1,9 @@
+## Unreleased integration — December 8, 2026 (#422 merged; v120.84 reserved, NOT published)
+
+[#422](https://github.com/michels-lab/IG-Cleaner-Pro/pull/422) integrated `2a8446d37b526f7729c233a189bbfc08c9ed8f6f`, exact candidate 9/9 jobs and installed Windows 33/33 steps. Transactional two-window updater, late cancellation, integrity verification and both UI origins in restore point now in source. [#423](https://github.com/michels-lab/IG-Cleaner-Pro/pull/423) native History and [#424](https://github.com/michels-lab/IG-Cleaner-Pro/pull/424) manual activity integrity are unmerged candidates, not release contents. v120.83 remains official stable; no release request/version bump or physical acceptance assertion.
+
+---
+
 ## Unreleased integration — December 8, 2026 (v120.84 reserved, NOT published)
 
 Merged source: [#421](https://github.com/michels-lab/IG-Cleaner-Pro/pull/421) `3d62a968d519e4160266300338142ff7819ca72b`, 9/9 exact-head jobs. Includes Web/Android/Desktop English parity, scoped History and Focus retry/export, redacted staged Windows startup diagnostics and nonzero Chrome failure handling. Earlier integrated source #419/#420/#413/#143 remains. [#422](https://github.com/michels-lab/IG-Cleaner-Pro/pull/422) transactional updater is still an unmerged candidate; not part of stable v120.83 and not yet eligible for release. No version bump, release request or physical acceptance assertion.

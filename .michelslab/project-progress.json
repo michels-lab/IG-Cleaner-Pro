@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#421 merged after 9/9 exact-head jobs; #422 transactional Windows updater reconciled on merged main, combined CI pending",
-  "last_source_merge": "3d62a968d519e4160266300338142ff7819ca72b",
+  "phase": "#422 integrated 9/9; #423 native History explorer and #424 manual activity integrity independent exact-head CI pending",
+  "last_source_merge": "2a8446d37b526f7729c233a189bbfc08c9ed8f6f",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Validate exact combined #422 CI/Windows installer; integrate only if green. Preserve v120.84 release gate; physical #371/#377/#360/#164/#172 and #416 remain pending.",
+  "next_step": "Verify #423 and #424 exact-head CI/installed Windows, integrate against current main after overlap review; physical #371/#377/#360/#164/#172 and #416 remain pending; hold v120.84.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -371,10 +371,14 @@
   "candidate_granada": {
     "date": "2026-12-08",
     "prs": [
-      422
+      423,
+      424
     ],
-    "head": "d9564e912d5e45e3d53d65c7874c8a8b2784fc7a",
-    "status": "open; exact-head Desktop local-app and updater 19/19 PASS; other CI pending",
+    "heads": [
+      "e2484ec89f32fa2f1302b978fe1a9890d70dd99c",
+      "f12138a99594ada8d6459a3567c13704e12aab59"
+    ],
+    "status": "two independent candidates; direct exact-source V8 passed; full CI pending",
     "release": "v120.83 stable, v120.84 held"
   },
   "last_granada_20261124_release": {
@@ -619,5 +623,112 @@
       "tests": "19/19 SUCCESS exact candidate",
       "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48160074416/job/147809975988"
     }
+  },
+  "granada_history_manual_20261208": {
+    "date": "2026-12-08",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "merged_pr": 422,
+    "merged_sha": "2a8446d37b526f7729c233a189bbfc08c9ed8f6f",
+    "merged_tested_head": "d9564e912d5e45e3d53d65c7874c8a8b2784fc7a",
+    "merged_checks": "9/9 jobs SUCCESS in six workflows, Windows installer 33/33 steps, updater 19/19 tests; merge delta documentation/file governance only",
+    "merged_windows_run": 48160074469,
+    "history": {
+      "pr": 423,
+      "head": "e2484ec89f32fa2f1302b978fe1a9890d70dd99c",
+      "initial_head": "299e34044dbbccce30c9024b6a96a8359893b73b",
+      "previous_head": "8702e3e3acaaef21d2d3e3bf93e4534a8a9e9457",
+      "previous_failure": "Windows run 48164837670/job 147826782632, stale static listener expectation; corrected to require reset and render, added invalid/future/ambiguous warning assertions",
+      "scope": "Full canonical History paging, search/outcome filters, current-account local CSV, strict dates, conflicts and untimed evidence, read-only bridge case variants, invalid-key count, conservative warning dedup",
+      "direct_validation": "Exact committed V8 source: 42 canonical rows, page 3 12, 36 verified, 1 conflict, 2 untimed, search, warning dedup, malformed-key and account mismatch rejection PASS; real browser/installed CI pending",
+      "runs": [
+        {
+          "id": 48165432736,
+          "name": "Android About rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48165432542,
+          "name": "Desktop rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48165432524,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48165432546,
+          "name": "Profile Counts feature tests",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48165432575,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/e2484ec89f32fa2f1302b978fe1a9890d70dd99c/docs/audits/2026-12-08-history-explorer.md"
+    },
+    "manual": {
+      "pr": 424,
+      "head": "f12138a99594ada8d6459a3567c13704e12aab59",
+      "scope": "Web/Android/Desktop manual recorded profile-open requests, zero preserved, missing/invalid/future/conflicting event exclusion, six windows, ID dedup, retained-log warning, no verified-open claim",
+      "direct_validation": "Exact stored source on all three platforms identical model PASS: fixture 37 current requests, 43 rolling week, 4 unknown, 0 explicit zero inflation. Node regressions and full CI pending.",
+      "runs": [
+        {
+          "id": 48165674051,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48165674006,
+          "name": "Android Developer Edition runtime",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48165674030,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48165674008,
+          "name": "Desktop rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48165674032,
+          "name": "Profile Counts feature tests",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48165674081,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/f12138a99594ada8d6459a3567c13704e12aab59/docs/audits/2026-12-08-manual-activity-integrity.md"
+    },
+    "open_pr_before": 1,
+    "open_pr_after": 2,
+    "merged": 1,
+    "new_prs": 2,
+    "latest_stable": "v120.83",
+    "next_reserved": "v120.84",
+    "release_hold": true,
+    "owner_acceptance": false
   }
 }
