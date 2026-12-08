@@ -14889,9 +14889,76 @@ if(typeof window.setActiveFocusBatch==='function'&&!window.setActiveFocusBatch._
 }
 if(typeof window.openConfirmedFocusRows==='function'&&!window.openConfirmedFocusRows.__auditWrapped){const orig=window.openConfirmedFocusRows;const w=function(){const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};w.__auditWrapped=true;window.openConfirmedFocusRows=w}
 if(typeof window.reopenSafeFocusBatch==='function'&&!window.reopenSafeFocusBatch.__auditWrapped){const orig=window.reopenSafeFocusBatch;const w=function(){const b=activeExtraReviewBatch||activeFocusBatch,d=device();if(b?.rows?.length){for(const r of b.rows)add({username:r.username,action:'reopened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:b.kind,batchId:b.auditBatchId||'',batchLabel:b.label,batchSize:b.rows.length})}const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};w.__auditWrapped=true;window.reopenSafeFocusBatch=w}
-if(typeof window.confirmSafeFocusReviewed==='function'&&!window.confirmSafeFocusReviewed.__auditWrapped){const orig=window.confirmSafeFocusReviewed;const w=function(){const b=activeExtraReviewBatch||activeFocusBatch;if(!b?.rows?.length)return orig.apply(this,arguments);const snap={kind:b.kind,label:b.label,id:b.auditBatchId||uid('batch'),rows:b.rows.map(r=>({username:clean(r.username)})),before:new Map()};for(const r of b.rows){const u=clean(r.username),m=b.kind==='pending'?pendingReviewedMeta?.[u]:reviewedMeta?.[u];snap.before.set(u,Number(m?.reviewedAt||0))}const ret=orig.apply(this,arguments);setTimeout(async()=>{const reviewed=[];for(const r of snap.rows){const u=r.username,m=snap.kind==='pending'?pendingReviewedMeta?.[u]:reviewedMeta?.[u],after=Number(m?.reviewedAt||0);if(after&&after>=snap.before.get(u)){reviewed.push(u);await addReviewEvent(u,{kind:snap.kind,label:snap.label,batchId:snap.id,batchSize:snap.rows.length,decision:m?.decision||m?.reviewReason||''})}}if(reviewed.length){const d=device();await add({action:'batch_completed',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:snap.kind,batchId:snap.id,batchLabel:snap.label,batchSize:reviewed.length,meta:{usernames:reviewed}})}},20);return ret};w.__auditWrapped=true;window.confirmSafeFocusReviewed=w}
-if(typeof window.toggleDone==='function'&&!window.toggleDone.__auditWrapped){const orig=window.toggleDone;const w=function(username,on){const u=clean(username),before=Number(reviewedMeta?.[u]?.reviewedAt||0),ret=orig.apply(this,arguments);setTimeout(()=>{const after=Number(reviewedMeta?.[u]?.reviewedAt||0);if(on&&after&&after>=before)addReviewEvent(u,{kind:'main',decision:reviewedMeta?.[u]?.reviewReason||''});if(!on&&before&&!after){const d=device();add({username:u,action:'review_removed',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:'main'})}},0);return ret};w.__auditWrapped=true;window.toggleDone=w}
-if(typeof window.markSelectedDone==='function'&&!window.markSelectedDone.__auditWrapped){const orig=window.markSelectedDone;const w=function(){let users=[];try{users=visibleSelectedRows().map(r=>clean(r.username))}catch{}const before=new Map(users.map(u=>[u,Number(reviewedMeta?.[u]?.reviewedAt||0)])),ret=orig.apply(this,arguments);setTimeout(()=>users.forEach(u=>{const after=Number(reviewedMeta?.[u]?.reviewedAt||0);if(after&&after>=Number(before.get(u)||0))addReviewEvent(u,{kind:'main',decision:reviewedMeta?.[u]?.reviewReason||''})}),0);return ret};w.__auditWrapped=true;window.markSelectedDone=w}
+// Review ledgers commit synchronously. Inspect changed records before yielding
+// to the event loop: a cancelled or rejected write must not credit old reviews,
+// and a timer must not read a different account's metadata after A-B-A.
+function igcAuditReviewMeta(kind,username){
+ return kind==='pending'?pendingReviewedMeta?.[username]:reviewedMeta?.[username];
+}
+function igcAuditReviewChanged(before,after){
+ return !!after&&after!==before&&Number(after.reviewedAt)>0&&Number(after.reviewedAt)>=Number(before?.reviewedAt||0);
+}
+function igcAuditReportAsync(promise){
+ Promise.resolve(promise).catch(error=>console.warn('Audit review event was not saved',error?.name||'StorageError'));
+}
+if(typeof window.confirmSafeFocusReviewed==='function'&&!window.confirmSafeFocusReviewed.__auditWrapped){
+ const orig=window.confirmSafeFocusReviewed;
+ const w=function(){
+  const b=activeExtraReviewBatch||activeFocusBatch;
+  if(!b?.rows?.length)return orig.apply(this,arguments);
+  const snap={kind:b.kind,label:b.label,id:b.auditBatchId||uid('batch'),
+    users:[...new Set(b.rows.map(r=>clean(r.username)).filter(Boolean))]};
+  const before=new Map(snap.users.map(u=>[u,igcAuditReviewMeta(snap.kind,u)]));
+  const ret=orig.apply(this,arguments);
+  // Even if cleanup of the active cohort fails, the decision ledger may have
+  // committed. Credit only the actual new metadata, not the return flag alone.
+  const changed=snap.users.filter(u=>igcAuditReviewChanged(before.get(u),igcAuditReviewMeta(snap.kind,u)));
+  for(const u of changed){
+   const m=igcAuditReviewMeta(snap.kind,u);
+   igcAuditReportAsync(addReviewEvent(u,{kind:snap.kind,label:snap.label,batchId:snap.id,
+    batchSize:snap.users.length,decision:m?.decision||m?.reviewReason||''}));
+  }
+  if(ret===true&&changed.length){
+   const d=device();
+   igcAuditReportAsync(add({action:'batch_completed',deviceId:d.id,deviceType:d.type,
+    deviceLabel:d.label,module:snap.kind,batchId:snap.id,batchLabel:snap.label,
+    batchSize:changed.length,meta:{usernames:changed}}));
+  }
+  return ret;
+ };
+ w.__auditWrapped=true;window.confirmSafeFocusReviewed=w;
+}
+if(typeof window.toggleDone==='function'&&!window.toggleDone.__auditWrapped){
+ const orig=window.toggleDone;
+ const w=function(username,on){
+  const u=clean(username),before=igcAuditReviewMeta('main',u);
+  const ret=orig.apply(this,arguments),after=igcAuditReviewMeta('main',u);
+  if(on&&igcAuditReviewChanged(before,after))
+   igcAuditReportAsync(addReviewEvent(u,{kind:'main',decision:after?.reviewReason||''}));
+  if(!on&&Number(before?.reviewedAt)>0&&!after){
+   const d=device();
+   igcAuditReportAsync(add({username:u,action:'review_removed',deviceId:d.id,
+    deviceType:d.type,deviceLabel:d.label,module:'main'}));
+  }
+  return ret;
+ };
+ w.__auditWrapped=true;window.toggleDone=w;
+}
+if(typeof window.markSelectedDone==='function'&&!window.markSelectedDone.__auditWrapped){
+ const orig=window.markSelectedDone;
+ const w=function(){
+  let users=[];try{users=[...new Set(visibleSelectedRows().map(r=>clean(r.username)).filter(Boolean))]}catch{}
+  const before=new Map(users.map(u=>[u,igcAuditReviewMeta('main',u)]));
+  const ret=orig.apply(this,arguments);
+  for(const u of users){
+   const after=igcAuditReviewMeta('main',u);
+   if(igcAuditReviewChanged(before.get(u),after))
+    igcAuditReportAsync(addReviewEvent(u,{kind:'main',decision:after?.reviewReason||''}));
+  }
+  return ret;
+ };
+ w.__auditWrapped=true;window.markSelectedDone=w;
+}
 
 window.igcAuditDebugState=A;
 installUi();load();

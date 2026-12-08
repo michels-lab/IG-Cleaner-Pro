@@ -4,3 +4,6 @@ P0 #371/#360. Both current source entrypoints accepted unknown future storageFor
 
 ## Audit wrapper defect
 The Desktop audit wrapper previously emitted batch_opened after a failed setActiveFocusBatch and reassigned the restored previous batch's auditBatchId, including a second storage write. Pass the audit identity into the first committed cohort, require explicit successful return and matching ID before an audit event, and restore outer context. Regression exercises actual wrapper with rejected writes, original RAM/disk bytes, no false event, and exactly one successful durable write. This is a saved-cohort event, not proof a browser tab opened.
+
+## False Reviewed and stale timer evidence
+Desktop Focus confirmation, checkbox and multi-select wrappers previously used delayed reads and accepted an unchanged previous reviewedAt via >=, including canceled/failed saves. They now capture actual per-record metadata before/after the synchronous ledger operation, credit only newly committed records, retain same-millisecond replacement support, deduplicate selection, and never report batch_completed if cleanup returned false. Regressions cover cancellation, unchanged decisions, committed review with failed cleanup, same timestamp replacement, manual/bulk and review removal. No extra external relationship actions.
