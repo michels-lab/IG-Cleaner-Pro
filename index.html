@@ -3923,6 +3923,7 @@ function igcDecodeActiveFocusBatch(saved){
   })};
 }
 function saveActiveFocusBatch(){
+  if(typeof window!=='undefined')window.igcFocusWriteAttempt=null;
   // An unreadable persisted batch is NOT an empty queue: never overwrite it
   // during a new Focus attempt, a backup import or an implicit cleanup.
   if(globalThis.igcFocusUnreadableBatch){
@@ -3936,7 +3937,7 @@ function saveActiveFocusBatch(){
   // never expose cohort values, profile handles, full URLs or browser secrets.
   const recordAttempt=(format,payload)=>{
     if(typeof window!=='undefined')window.igcFocusWriteAttempt={
-      key:LS_ACTIVE_FOCUS_BATCH,format,bytes:2*(String(LS_ACTIVE_FOCUS_BATCH).length+payload.length)
+      key:'activeFocusBatch',format,bytes:2*(String(LS_ACTIVE_FOCUS_BATCH).length+payload.length)
     };
   };
   const clearAttempt=()=>{
@@ -4029,10 +4030,10 @@ function renderActiveBatchDock(){
   return;
 }
 function igcFocusStorageDiagnostic(error,batch){
-  const code=String(error?.name||'StorageError').replace(/[^A-Za-z]/g,'').slice(0,40)||'StorageError';
+  const allowedErrors=['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED','SecurityError','FocusRecoveryRequired','InvalidStateError','NotSupportedError','StorageError','Error'];
+  const code=allowedErrors.includes(error?.name)?error.name:'StorageError';
   const attempt=typeof window!=='undefined'?window.igcFocusWriteAttempt:null;
-  const key=typeof attempt?.key==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(attempt.key)
-    ?attempt.key:'FocusBatch';
+  const key='activeFocusBatch';
   const format=attempt?.format==='v4'?'v4':(attempt?.format==='v3'?'v3':'v2');
   const attempted=Number.isSafeInteger(attempt?.bytes)&&attempt.bytes>=0
     ?attempt.bytes+' bytes':'unknown';
@@ -4050,7 +4051,7 @@ function igcFocusStorageDiagnostic(error,batch){
   }catch{}
   // No error.message or localStorage VALUES enter the report: those can contain usernames.
   return code+' · key '+key+' · format '+format+' · attempted '+attempted+
-    ' · tamaño de tanda '+batchKiB+' · almacenamiento usado '+totalMiB+' (estimated)';
+    ' · batch size '+batchKiB+' · storage used '+totalMiB+' (estimated)';
 }
 function setActiveFocusBatch(kind,rows,label){
   // Preserve the original public 3-argument signature for Desktop contracts.
@@ -10969,7 +10970,8 @@ function resetDoubleCheckCycle(show=true){
 </div><div class="safe-confirm-preview" id="safeConfirmPreview"><b>Confirmación segura:</b> revisa las pestañas antes de guardar. Nada se marca hasta que confirmes.</div><div class="safe-focus-actions">
 <button class="btn primary" id="safeFocusConfirmBtn" onclick="confirmSafeFocusReviewed()">✅ Sí pude revisar / guardar decisión</button>
 <button class="btn" id="safeFocusReopenBtn" onclick="reopenSafeFocusBatch()">🔁 Volver a abrir perfiles</button>
-<button class="btn primary" id="safeFocusRetryStorageBtn" onclick="igcRetryFailedFocus()" style="display:none">↻ Reintentar guardar y abrir</button>
+<button class="btn primary" id="safeFocusRetryStorageBtn" onclick="igcRetryFailedFocus()" style="display:none">↻ Retry save and open</button>
+<button class="btn" id="safeFocusDiagnosticBtn" onclick="igcDownloadFocusStorageDiagnostic()" style="display:none">Download storage diagnostic</button>
 <button class="btn orange" id="safeFocusNotReviewedBtn" onclick="markSafeFocusNotReviewed()">❌ No pude revisar todavía</button>
 <button class="btn orange" id="safeFocusSnooze7Btn" onclick="snoozeSafeFocusBatch(7)">⏸ Pausar 7 días</button>
 <button class="btn orange" id="safeFocusSnooze30Btn" onclick="snoozeSafeFocusBatch(30)">⏸ Pausar 30 días</button>
@@ -11265,13 +11267,34 @@ function igcSetFocusRecoveryUI(failed){
   if(confirm)confirm.disabled=!!failed;
   const retry=document.getElementById('safeFocusRetryStorageBtn');
   if(retry){retry.style.display=failed?'block':'none';retry.disabled=!failed;}
+  const diagnostic=document.getElementById('safeFocusDiagnosticBtn');
+  if(diagnostic){const available=!!failed&&!!igcFailedFocusBatch?.diagnostic;diagnostic.style.display=available?'block':'none';diagnostic.disabled=!available;}
+}
+function igcFailedFocusScopeMatches(failed){
+  const workspace=window.IGC_INSTAGRAM_PROFILES;
+  return !!failed&&(workspace?.active||'legacy')===failed.account&&
+    (workspace?.owner??null)===failed.owner&&(workspace?.generation??null)===failed.generation&&currentMode===failed.mode;
+}
+function igcDownloadFocusStorageDiagnostic(){
+  const failed=igcFailedFocusBatch;
+  if(!igcFailedFocusScopeMatches(failed)||!failed.diagnostic){
+    msg('No storage diagnostic is available for this workspace.','w');return false;
+  }
+  // Explicit local export only. No usernames, scoped keys, stored values or upload.
+  let url='',link=null;
+  try{
+    const report='IG Cleaner Pro - Focus storage diagnostic\n'+failed.diagnostic+'\nEstimated storage sizes; no account data included.\n';
+    url=URL.createObjectURL(new Blob([report],{type:'text/plain;charset=utf-8'}));
+    link=document.createElement('a');link.href=url;link.download='instacleaner-focus-storage-diagnostic.txt';
+    document.body.appendChild(link);link.click();return true;
+  }catch{msg('Could not save the storage diagnostic.','w');return false;}
+  finally{if(link)link.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),1000);}
 }
 function igcRetryFailedFocus(){
   const failed=igcFailedFocusBatch;
   if(!failed||!failed.rows?.length){msg('No hay una tanda fallida para reintentar.','w');return false;}
-  const account=window.IGC_INSTAGRAM_PROFILES?.active||'legacy';
-  if(account!==failed.account||currentMode!==failed.mode){
-    msg('Cambió la cuenta o sección: inicia un Focus nuevo para no mezclar perfiles.','w');
+  if(!igcFailedFocusScopeMatches(failed)){
+    msg('The account, session or workspace changed. Start a new Focus batch to avoid mixing profiles.','w');
     return false;
   }
   if(activeFocusBatch?.rows?.length){
@@ -11304,21 +11327,24 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
   if(setActiveFocusBatch(kind,rows,label,'',true)===false){
     igcFailedFocusBatch={
       kind,label,rows:rows.map(safeBatchRow),
-      account:window.IGC_INSTAGRAM_PROFILES?.active||'legacy',mode:currentMode
+      account:window.IGC_INSTAGRAM_PROFILES?.active||'legacy',
+      owner:window.IGC_INSTAGRAM_PROFILES?.owner??null,
+      generation:window.IGC_INSTAGRAM_PROFILES?.generation??null,
+      diagnostic:window.igcLastFocusStorageError||'',mode:currentMode
     };
     igcSetFocusRecoveryUI(true);
     const popup=document.getElementById('safeFocusPopup');
     if(popup){popup.style.display='flex';popup.classList.add('show');}
     const title=document.getElementById('safeFocusTitle');
-    if(title)title.textContent='Focus pausado · almacenamiento';
+    if(title)title.textContent='Focus paused · storage';
     const details=document.getElementById('safeFocusText');
-    if(details)details.textContent='No se guardó la tanda; NO se abrieron perfiles ni se marcaron revisiones. Exporta respaldo, libera espacio sin borrar los datos de InstaCleaner y pulsa Reintentar guardar y abrir.'+
+    if(details)details.textContent='No se guardó la tanda; NO se abrieron perfiles ni se marcaron revisiones. Exporta respaldo, libera espacio sin borrar los datos de InstaCleaner y pulsa Retry save and open.'+
       (window.igcLastFocusStorageError?' Diagnóstico: '+window.igcLastFocusStorageError:'');
     const preview=document.getElementById('safeConfirmPreview');
     if(preview)preview.textContent='Tanda sin guardar: no marques perfiles como revisados. El reintento guarda antes de abrir.';
     const list=document.getElementById('safeFocusList');
-    if(list)list.innerHTML=rows.map(row=>'<div class="safe-focus-row"><b>@'+esc(row.username)+'</b><span>Sin abrir · guardado fallido</span></div>').join('');
-    msg('Focus pausado por almacenamiento; ninguna pestaña solicitada ni revisión alterada. Usa Reintentar guardar y abrir.','e');
+    if(list)list.innerHTML=rows.map(row=>'<div class="safe-focus-row"><b>@'+esc(row.username)+'</b><span>Not opened · save failed</span></div>').join('');
+    msg('Focus pausado por almacenamiento; ninguna pestaña solicitada ni revisión alterada. Usa Retry save and open.','e');
     return false;
   }
   igcFailedFocusBatch=null;

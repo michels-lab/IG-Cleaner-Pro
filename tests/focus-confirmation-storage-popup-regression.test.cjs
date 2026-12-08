@@ -119,6 +119,23 @@ function scenario({quota=false,historyQuota=false,openThrows=false,pendingOpened
   assert.equal(x.ctx.igcFailedFocusBatch,null,
     "A confirmed durable open clears the transient failed cohort");
 }
+// A real canonical generation change invalidates even A -> B -> A, and
+// an authenticated owner change cannot reuse the previous failed cohort.
+{
+  const x=scenario({quota:true});
+  Object.assign(x.ctx.window.IGC_INSTAGRAM_PROFILES,{owner:'owner-a',generation:7});
+  assert.equal(x.ctx.openConfirmedFocusRows(x.rows,"Focus 30","main",30),false);
+  x.setStorageUnavailable(false);
+  const identity=x.ctx.window.IGC_INSTAGRAM_PROFILES;
+  identity.active='second';identity.generation++;
+  identity.active='first';identity.generation++;
+  assert.equal(x.ctx.igcRetryFailedFocus(),false);
+  assert.equal(x.trace.filter(t=>t==="window.open").length,0);
+  identity.owner='owner-b';identity.generation=7;
+  assert.equal(x.ctx.igcRetryFailedFocus(),false);
+  assert.equal(x.trace.filter(t=>t==="window.open").length,0);
+  assert.equal(x.ctx.igcDownloadFocusStorageDiagnostic(),false);
+}
 // When large per-profile history no longer fits but active batch does, the
 // owner must still see the live batch and a visible warning rather than nothing.
 {
