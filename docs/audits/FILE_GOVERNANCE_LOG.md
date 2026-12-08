@@ -1990,3 +1990,9 @@ Automatic evidence deltas, pending human triage. No deletion authority.
 - NEW — BROKEN_RELATIVE_LINK at `docs/PROJECT_PROGRESS.md` (ID 21d3a960d83f865a).
 - NEW — BROKEN_RELATIVE_LINK at `docs/UPDATE_AND_STATE_MIGRATION.md` (ID 8061313a9f06a2a1).
 - NEW — BROKEN_RELATIVE_LINK at `release/RELEASE_NOTES.md` (ID 96fe7f5aa7855aed).
+
+## 2026-12-08 20:17 UTC
+
+- All tracked 509; findings 9; inventory 923b152912a0; evidence c9cd7d1ff795. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+- Finding changes: 1 NEW; 0 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 1 new paths, 0 removed paths, 0 reclassified paths.
+- NEW — POTENTIAL_UNLOGGED_CHANGES at `PROJECT_LOG.md` (ID af796cade23a2f24).

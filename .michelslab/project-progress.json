@@ -448,16 +448,17 @@
     "verified_milestones": 7,
     "total_milestones": 12,
     "pr": 143,
-    "head": "a2d5369413d51c4df74d0771c56bfcbd6550526f",
+    "head": "d18b1660660cb1cc4c307512191e929e1ee77e3e",
     "base": "d462140715e2ab02ab0f9ce4a61be327e46adf7c",
     "branch": "granada/english-runtime-desktop-20261019",
-    "files": 7,
+    "files": 8,
     "scope": "Recover Windows runtime translations and adapt to two-window and Double Check contracts; preserve legacy storage identifiers",
-    "validation": "Targeted static invariants passed; 6 GitHub workflows started; no exact-head pass or installed acceptance claimed",
-    "ci": "pending",
+    "validation": "First candidate Desktop rendered UI and Profile Counts workflows PASS; general CI failed on stale Spanish Review label assertions, counts unchanged. Corrected test in second candidate; fresh CI required.",
+    "ci": "pending on second candidate",
     "concurrent_receipt_pr": 418,
     "concurrent_receipt_merge": "43246271fd507b6fe8f14ba82d8d875b0b069c9f",
     "latest_stable": "v120.83",
-    "owner_acceptance": false
+    "owner_acceptance": false,
+    "first_candidate": "a2d5369413d51c4df74d0771c56bfcbd6550526f"
   }
 }
