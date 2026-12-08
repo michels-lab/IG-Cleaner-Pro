@@ -38,6 +38,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 Compression=lzma2
 SolidCompression=yes
 SetupLogging=yes
+; A second account window must not launch a concurrent installer wizard.
+SetupMutex=MichelsLab_InstaCleanerPro_Setup
 CloseApplications=yes
 RestartApplications=no
 ; Same AppId and directory on every version: upgrade in place.

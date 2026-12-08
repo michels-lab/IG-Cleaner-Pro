@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import subprocess
 import threading
+import tempfile
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 import zipfile
@@ -47,7 +48,14 @@ def release_setup(release: dict, current: str) -> dict | None:
     assets = release.get("assets", [])
     if not isinstance(assets, list):
         raise ValueError("Invalid GitHub release assets.")
-    by_name = {a.get("name"): a for a in assets if isinstance(a, dict)}
+    by_name = {}
+    for asset in assets:
+        if not isinstance(asset, dict):
+            raise ValueError("Invalid GitHub release asset.")
+        asset_name = asset.get("name")
+        if not isinstance(asset_name, str) or asset_name in by_name:
+            raise ValueError("Duplicate or invalid GitHub release asset name.")
+        by_name[asset_name] = asset
     setup, sums = by_name.get(name), by_name.get("SHA256SUMS.txt")
     if setup is None or sums is None:
         raise ValueError("The stable release has no verified Windows Setup yet.")
@@ -167,11 +175,19 @@ def create_restore_point(destination: Path, local_app_home: Path, robot_results:
                     "excluded": "Chrome sessions/cookies, raw Instagram uploads, browser localStorage"}
             zipf.writestr("BACKUP-INFO.json", json.dumps(meta))
             entries = {}
-            ui = local_app_home / "IG-Cleaner-Pro.html"
-            if ui.is_file() and not ui.is_symlink():
-                name = "app/IG-Cleaner-Pro.html"
-                zipf.write(ui, arcname=name)
-                entries[name] = None
+            # Include BOTH known UI origins, never scan browser profile directories.
+            for relative in (Path("IG-Cleaner-Pro.html"),
+                             Path("second-window") / "IG-Cleaner-Pro.html"):
+                ui = local_app_home / relative
+                if (ui.is_file() and not ui.is_symlink()
+                        and not any((local_app_home.joinpath(*relative.parts[:i])).is_symlink()
+                                    for i in range(1, len(relative.parts)))
+                        and not any(getattr(local_app_home.joinpath(*relative.parts[:i]),
+                                            "is_junction", lambda: False)()
+                                    for i in range(1, len(relative.parts)))):
+                    name = (Path("app") / relative).as_posix()
+                    zipf.write(ui, arcname=name)
+                    entries[name] = None
             if robot_results.is_dir() and not robot_results.is_symlink():
                 for path in robot_results.rglob("*"):
                     if path.is_symlink() or not path.is_file() or path.suffix.lower() not in (".csv", ".json", ".done"):
@@ -209,12 +225,22 @@ class WindowsUpdater:
         self.candidate = None
         self.expected_sha = None
         self.downloaded = None
+        self.installer_process = None
         self.state = {"status":"idle","current":current,"latest":None,
                       "progress":0,"message":"Updates have not been checked yet.",
                       "release_url":None,"notes":""}
 
     def snapshot(self):
         with self.lock:
+            if self.state["status"] == "installer_started" and self.installer_process is not None:
+                try:
+                    code = self.installer_process.poll()
+                except OSError:
+                    code = None
+                if type(code) is int:
+                    self.installer_process = None
+                    self._set(status="installer_exited",
+                              message=f"Setup launcher exited (code {code}). Restart Insta Cleaner to verify the installed version; installation is not confirmed.")
             return dict(self.state)
 
     def _set(self, **fields):
@@ -225,10 +251,19 @@ class WindowsUpdater:
         with self.lock:
             if self.worker and self.worker.is_alive():
                 raise ValueError("Another updater operation is still running.")
+            self.snapshot()  # A completed/cancelled Setup launcher must not permanently lock updates.
+            if self.state["status"] in ("preparing_install", "installer_started"):
+                raise ValueError("Finish the current Windows Setup operation first.")
             self.cancel.clear()
+            previous = dict(self.state)
             self._set(status=name,message=name.replace("_"," ").capitalize(),progress=0)
-            self.worker = threading.Thread(target=target, daemon=True)
-            self.worker.start()
+            try:
+                self.worker = threading.Thread(target=target, daemon=True)
+                self.worker.start()
+            except Exception:
+                self.worker = None
+                self.state = previous
+                raise
         return self.snapshot()
 
     def check(self):
@@ -252,29 +287,39 @@ class WindowsUpdater:
                           message="A newer Windows Setup is available. Download requires your approval.",
                           release_url=info["release_url"],notes=info["notes"],progress=0)
         except Exception as exc:
-            self._set(status="unavailable",message="Could not verify official update: "+str(exc)[:250])
+            with self.lock:
+                self.candidate = self.expected_sha = self.downloaded = None
+                self._set(status="unavailable", latest=None, release_url=None, notes="",
+                          progress=0, message="Could not verify official update. Check your connection and retry.")
 
     def download(self):
         with self.lock:
             if self.state["status"] != "update_available" or not self.candidate or not self.expected_sha:
                 raise ValueError("Check for a verified newer Windows Setup before downloading.")
-        return self._start("downloading", self._download)
+            return self._start("downloading", self._download)
 
     def _download(self):
         with self.lock:
             info = dict(self.candidate)
             digest = self.expected_sha
-        target_dir = self.app_home / "updates"
-        target_dir.mkdir(parents=True, exist_ok=True)
-        destination = target_dir / info["name"]
-        pending = destination.with_suffix(".exe.partial")
+            self.downloaded = None
+        pending = None
         try:
+            target_dir = self.app_home / "updates"
+            target_dir.mkdir(parents=True, exist_ok=True)
+            # Two Windows processes must never write/unlink each other's partial
+            # download. Content-addressed final paths also isolate changed feeds.
+            verified_dir = target_dir / digest
+            verified_dir.mkdir(exist_ok=True)
+            destination = verified_dir / info["name"]
+            fd, temp_name = tempfile.mkstemp(prefix=".setup-", suffix=".partial", dir=target_dir)
+            pending = Path(temp_name)
             h = hashlib.sha256()
             received = 0
-            with urlopen(_request(info["download_url"]),timeout=45) as response:
-                if not _allowed_redirect(response):
-                    raise ValueError("Setup download redirected outside GitHub.")
-                with pending.open("wb") as file:
+            with os.fdopen(fd, "wb") as file:
+                with urlopen(_request(info["download_url"]),timeout=45) as response:
+                    if not _allowed_redirect(response):
+                        raise ValueError("Setup download redirected outside GitHub.")
                     while chunk := response.read(1024*1024):
                         if self.cancel.is_set():
                             raise InterruptedError("Download cancelled by owner.")
@@ -284,24 +329,35 @@ class WindowsUpdater:
                         h.update(chunk)
                         file.write(chunk)
                         self._set(progress=int(100*received/info["size"]))
-                    file.flush()
-                    os.fsync(file.fileno())
-            if received != info["size"] or h.hexdigest() != digest:
-                raise ValueError("Downloaded Setup size or SHA-256 does not match the official release.")
-            os.replace(pending, destination)
+                file.flush()
+                os.fsync(file.fileno())
             with self.lock:
+                # Cancellation at EOF or during fsync must still win over publish.
+                if self.cancel.is_set():
+                    raise InterruptedError("Download cancelled by owner.")
+                if received != info["size"] or h.hexdigest() != digest:
+                    raise ValueError("Downloaded Setup size or SHA-256 does not match the official release.")
+                if not destination.is_file() or _sha256(destination) != digest:
+                    os.replace(pending, destination)
                 self.downloaded = destination
                 self._set(status="ready_to_install",message="Verified Setup downloaded. Installation needs your confirmation.",progress=100)
         except InterruptedError:
             self._set(status="postponed",message="Download cancelled; no installer launched.")
-        except Exception as exc:
-            self._set(status="error",message="Update download failed: "+str(exc)[:240])
+        except Exception:
+            self._set(status="error",message="Update download failed. Check connectivity and available disk space, then retry.")
         finally:
-            pending.unlink(missing_ok=True)
+            if pending is not None:
+                try:
+                    pending.unlink(missing_ok=True)
+                except OSError:
+                    # A locked incomplete file is never a verified installer.
+                    pass
 
     def cancel_download(self):
-        self.cancel.set()
-        return self.snapshot()
+        with self.lock:
+            if self.state["status"] == "downloading":
+                self.cancel.set()
+            return self.snapshot()
 
     def install(self):
         with self.lock:
@@ -310,18 +366,31 @@ class WindowsUpdater:
             if self.state["status"] != "ready_to_install" or not self.downloaded or not self.expected_sha:
                 raise ValueError("There is no downloaded, verified Setup ready to install.")
             installer,expected = self.downloaded,self.expected_sha
-        if not running_on_windows():
-            raise RuntimeError("Windows Setup can only be launched on Windows.")
-        if _sha256(installer) != expected:
-            raise ValueError("The downloaded Setup changed after verification; installation was blocked.")
-        backup = create_restore_point(self.app_home/"backups",self.app_home,self.robot_results,self.current)
-        verify_restore_point(backup)  # Never launch Setup with an unverified pre-update snapshot.
+            previous = dict(self.state)
+            self._set(status="preparing_install", message="Verifying Setup and creating a local restore point.")
         try:
-            subprocess.Popen([str(installer)],close_fds=True)
+            if not running_on_windows():
+                raise RuntimeError("Windows Setup can only be launched on Windows.")
+            if _sha256(installer) != expected:
+                raise ValueError("The downloaded Setup changed after verification; installation was blocked.")
+            backup = create_restore_point(self.app_home/"backups",self.app_home,self.robot_results,self.current)
+            verify_restore_point(backup)
+            # A slow backup must not turn an earlier hash into permission to
+            # launch a modified executable. Revalidate immediately before spawn.
+            if _sha256(installer) != expected:
+                raise ValueError("The downloaded Setup changed after verification; installation was blocked.")
+        except Exception:
+            with self.lock:
+                self.state = previous
+            raise
+        try:
+            process = subprocess.Popen([str(installer)],close_fds=True)
         except Exception:
             self._set(status="error",message="Could not launch Windows Setup. User data and backup were preserved.")
             raise
-        self._set(status="installer_started",
-                  message="Windows Setup started. Complete or cancel its wizard; no installation success is assumed.",
-                  notes=f"Local pre-update state backup: {backup.name}")
-        return self.snapshot()
+        with self.lock:
+            self.installer_process = process
+            self._set(status="installer_started",
+                      message="Windows Setup started. Complete or cancel its wizard; no installation success is assumed.",
+                      notes=f"Local pre-update state backup: {backup.name}")
+            return self.snapshot()

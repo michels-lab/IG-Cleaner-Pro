@@ -18944,7 +18944,7 @@ function render(state){
   ' · Latest: '+String(state?.latest||'not known');
  el('igcWindowsUpdatesStatus').textContent=String(state?.message||status);
  el('igcWindowsUpdatesProgress').value=Math.max(0,Math.min(100,Number(state?.progress||0)));
- controls.check.disabled=busy||status==='checking'||status==='downloading'||status==='installer_started';
+ controls.check.disabled=busy||status==='checking'||status==='downloading'||status==='preparing_install'||status==='installer_started';
  controls.download.disabled=busy||status!=='update_available';
  controls.cancel.disabled=busy||status!=='downloading';
  controls.install.disabled=busy||status!=='ready_to_install';
