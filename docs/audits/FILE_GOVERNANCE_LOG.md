@@ -1982,3 +1982,11 @@ Automatic evidence deltas, pending human triage. No deletion authority.
 
 - All tracked 507; findings 5; inventory c9f16d9bf4c0; evidence f615da13c74e. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
 - Finding changes: 0 NEW; 0 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 2 new paths, 0 removed paths, 0 reclassified paths.
+
+## 2026-12-08 19:04 UTC
+
+- All tracked 508; findings 8; inventory fb45338cc4b7; evidence fe1c7b0554b6. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+- Finding changes: 3 NEW; 0 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 1 new paths, 0 removed paths, 0 reclassified paths.
+- NEW — BROKEN_RELATIVE_LINK at `docs/PROJECT_PROGRESS.md` (ID 21d3a960d83f865a).
+- NEW — BROKEN_RELATIVE_LINK at `docs/UPDATE_AND_STATE_MIGRATION.md` (ID 8061313a9f06a2a1).
+- NEW — BROKEN_RELATIVE_LINK at `release/RELEASE_NOTES.md` (ID 96fe7f5aa7855aed).

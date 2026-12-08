@@ -1,3 +1,21 @@
+## Granada 8-dic-2026 — recibo oficial y protección History
+
+**58% → 58% (7/12 P0).** [#418](https://github.com/michels-lab/IG-Cleaner-Pro/pull/418) integrado `43246271fd507b6fe8f14ba82d8d875b0b069c9f`, candidato `9a73d63ccc1730c1fc23d17b1bae1eef4470b9aa`, 9/9 jobs en seis workflows; delta posterior al candidato limitado a documentación. [Windows](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48136294883) y [contrato de distribución](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48136294903) PASS. En main, v120.83 es estable y su autorización consumida; v120.84 reservada sin autorización. [#413](https://github.com/michels-lab/IG-Cleaner-Pro/pull/413) candidato `53dab1596ad384d0612a5aaf561ed65aeed0e5b3`: fixture de veto tardío armado en clic tras sync inicial, render History valida identidad antes de repintar filtros y prueba negativa cambio+filtro en una misma tarea. CI pendiente; no merge ni release nuevo. Cinco gates físicos y #416 pendientes.
+
+---
+
+## Granada 8-dic-2026 — convergencia Chrome y History
+
+**58% → 58% (7/12 P0)**. [#420](https://github.com/michels-lab/IG-Cleaner-Pro/pull/420) integrado en `fd187883f5c384f8f9bf5a99cb692cf3ba586494`, candidato `d7b6638d05de8e58f38a7b48ebdd0ad5903d98a8`: 7/7 jobs en cinco workflows exitosos, árbol integrado idéntico al probado. [Windows instalado](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48106130281), [CI general](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48106130297), [Profile Counts](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48106130396), [auditoría](https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/docs/audits/2026-12-08-chrome-lane-collector-live-isolation.md). Exclusión de perfil Chrome entre procesos, Collector, LiveRelationships y probe. [#413](https://github.com/michels-lab/IG-Cleaner-Pro/pull/413) actualizado sin force y con tres archivos originales sobre main `0242607afae386fccbc592d776828f740ed5bba1`, candidato `52f73192b3404ed0ac61a456fc1178abdd92b963`, CI pendiente. [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83) confirmada en Releases API, nueve activos y 4/4 jobs del publicador; no nueva distribución. #418 recibo sigue pendiente; #416 y cinco hitos reales sin validar. Ninguna acción real en Instagram.
+
+---
+
+## Granada 25-nov-2026 — v120.83 FINAL publicada: reparación de arranque
+
+[Release oficial](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83), exact tagged source `23a4759b0aae444e876f54017050f59a252720e3`, [publicador #45568444602](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602) **4/4 SUCCESS**, nueve activos SHA-256. Instalador Windows y selector nativo instalado (dos botones y Cancel), actualización y conservación de datos, render visual y Android firmado en emulador aprobados. [Recibo](docs/GRANADA_V12083_FINAL_RECEIPT_2026-11-25.md). #416 aceptación física pendiente; #413 desarrollo independiente excluido. Ruta P0 **58% (7/12)**; v120.84 reservada sin autorización. No RC/beta.
+
+---
+
 ## Granada 25-nov-2026 — v120.83: reparación de arranque normal Windows
 
 P0 [#416](https://github.com/michels-lab/IG-Cleaner-Pro/issues/416): v120.82 falla en el selector nativo en el equipo del propietario. [#414](https://github.com/michels-lab/IG-Cleaner-Pro/pull/414) MERGED `940e657ca465580f5bcf02da01b24fefcb147dfa`, 6/6 exact-head SUCCESS; [Windows installed runtime/upgrade/data preservation PASS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45540032613/job/138956033580), incluye prueba de ambos botones reales y Cancel. ABI packed, fallback, ventanas disponibles, mismos directorios. v120.83 FINAL solicitada bajo autorización Granada para hotfix, no publicada todavía. v120.82 sigue estable publicada pero con fallo físico de arranque. #413 independiente excluido. Ruta histórica P0 58% (7/12); aceptación física pendiente. No RC/beta.
@@ -15,6 +33,8 @@ P0 [#416](https://github.com/michels-lab/IG-Cleaner-Pro/issues/416): v120.82 fal
 **58% → 58% (7/12 hitos P0).** Los guardas Windows de Recheck y la contabilidad de visitas del mismo instante se integraron en `main`, merge `c0b5e00439de0c99bf5a2116f16d1ca67f203e86`. El SHA `13ff214ccfd874ef25822a40e4e88e23ba3d7c9b` del [PR #419](https://github.com/michels-lab/IG-Cleaner-Pro/pull/419/checks) pasó 8/8 controles y el árbol integrado coincidió con el probado. [Windows Setup](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48092484780/job/147569569366) confirmó instalación, arranque, actualización, desinstalación y conservación de datos de prueba. [Auditoría y regresiones](audits/2026-12-08-windows-robot-recheck-isolation.md).
 
 GitHub confirma [v120.83 estable](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83) publicada el 25-nov-2026, con 9 activos y [4/4 jobs del publicador](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602). Este corte usa esa fuente por encima de las entradas históricas. El recibo y los metadatos de distribución siguen en [#418](https://github.com/michels-lab/IG-Cleaner-Pro/pull/418). El History fijado al perfil sigue en [#413](https://github.com/michels-lab/IG-Cleaner-Pro/pull/413).
+
+El SHA del merge de #419 pasó **6/6 workflows en `main`**. La ejecución posterior a la integración repitió las regresiones de Recheck y las pruebas instaladas de Windows. [Ejecución en `main`](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48101303444).
 
 Quedan cinco hitos en condiciones reales, cuota [#371](https://github.com/michels-lab/IG-Cleaner-Pro/issues/371), dos ventanas y sesiones [#377](https://github.com/michels-lab/IG-Cleaner-Pro/issues/377), contador Focus al recargar [#360](https://github.com/michels-lab/IG-Cleaner-Pro/issues/360), Unfollow [#164](https://github.com/michels-lab/IG-Cleaner-Pro/issues/164) y Cancel Pending [#172](https://github.com/michels-lab/IG-Cleaner-Pro/issues/172). El arranque del hotfix en el equipo del propietario [#416](https://github.com/michels-lab/IG-Cleaner-Pro/issues/416) sigue pendiente por separado.
 
