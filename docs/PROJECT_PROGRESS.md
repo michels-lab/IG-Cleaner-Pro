@@ -6,7 +6,7 @@ P0 [#416](https://github.com/michels-lab/IG-Cleaner-Pro/issues/416): v120.82 fal
 
 ## Granada 8-dic-2026 — aislamiento de Recheck en Windows
 
-**58% → 58% (7/12 hitos P0).** Los guardas Windows de Recheck y la contabilidad de visitas del mismo instante pasaron las pruebas locales en `b39ac88deebc972f18dc9ab659be33d0e26628be`. La validación de CI y la integración se registran por separado. [Auditoría y regresiones](audits/2026-12-08-windows-robot-recheck-isolation.md).
+**58% → 58% (7/12 hitos P0).** Los guardas Windows de Recheck y la contabilidad de visitas del mismo instante se integraron en `main`, merge `c0b5e00439de0c99bf5a2116f16d1ca67f203e86`. El SHA `13ff214ccfd874ef25822a40e4e88e23ba3d7c9b` del [PR #419](https://github.com/michels-lab/IG-Cleaner-Pro/pull/419/checks) pasó 8/8 controles y el árbol integrado coincidió con el probado. [Windows Setup](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48092484780/job/147569569366) confirmó instalación, arranque, actualización, desinstalación y conservación de datos de prueba. [Auditoría y regresiones](audits/2026-12-08-windows-robot-recheck-isolation.md).
 
 GitHub confirma [v120.83 estable](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83) publicada el 25-nov-2026, con 9 activos y [4/4 jobs del publicador](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602). Este corte usa esa fuente por encima de las entradas históricas. El recibo y los metadatos de distribución siguen en [#418](https://github.com/michels-lab/IG-Cleaner-Pro/pull/418). El History fijado al perfil sigue en [#413](https://github.com/michels-lab/IG-Cleaner-Pro/pull/413).
 

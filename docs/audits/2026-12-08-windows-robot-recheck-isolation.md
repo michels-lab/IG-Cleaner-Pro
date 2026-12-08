@@ -10,6 +10,8 @@ The regression runs real Windows kernel locks and both entry points with an offl
 
 ## Evidence
 
-Windows Python 3.12 passed 168 action tests, 86 dual-window/worker tests, 8 historical Recheck tests and 6 interlock tests. Profile Counts ran 111 tests with 101 passes and 10 skips. No user export, authenticated browser profile or live Instagram session was used. Installed Windows, Chromium with the release packaging, and physical two-login and live action acceptance are separate gates. The published stable v120.83 predates this work.
+Windows Python 3.12 passed 168 action tests, 86 dual-window/worker tests, 8 historical Recheck tests and 6 interlock tests. Profile Counts ran 111 tests with 101 passes and 10 skips. No user export, authenticated browser profile or live Instagram session was used.
+
+The exact [PR head](https://github.com/michels-lab/IG-Cleaner-Pro/pull/419/checks) `13ff214ccfd874ef25822a40e4e88e23ba3d7c9b` passed 8/8 checks. The [Windows job](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48092484780/job/147569569366) passed the offline Chromium regressions, installed-app launch, upgrade, uninstall and fixture preservation. GitHub integrated the same tree in `c0b5e00439de0c99bf5a2116f16d1ca67f203e86`. Physical two-login and live action acceptance remain open. The published stable v120.83 predates this work.
 
 The work is independent of the Automations History read changes in [#413](https://github.com/michels-lab/IG-Cleaner-Pro/pull/413). The release receipt, manifest, and release authorization lifecycle are tracked in [#418](https://github.com/michels-lab/IG-Cleaner-Pro/pull/418). [Progress](../PROJECT_PROGRESS.md) · [Scope decision](../product-reviews/2026-12-08-windows-robot-guardrails.md).
