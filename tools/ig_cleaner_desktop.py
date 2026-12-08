@@ -143,6 +143,56 @@ def release_single_instance(handle):
         ctypes.windll.kernel32.CloseHandle(handle)
 
 
+class ChromeProcessExit(RuntimeError):
+    """A nonzero Chrome exit is not a successful application lifecycle."""
+
+    def __init__(self, exit_code: int):
+        super().__init__("Chrome process returned a nonzero exit code.")
+        self.exit_code = exit_code
+
+
+def startup_error_message(phase: str, error: Exception) -> str:
+    """Shareable, local-only failure evidence; never copy paths, tokens or raw exceptions."""
+    hints = {
+        "package": "Check that the official installer completed.",
+        "chooser": "Restart and choose an available account window.",
+        "slot_lock": "Use the existing account window or close it before reopening.",
+        "prepare_ui": "Check the installation and available disk space.",
+        "chrome_discovery": "Check that Google Chrome is installed.",
+        "workspace_prepare": "Check that Windows allows access to the app's local storage.",
+        "controller": "Restart Insta Cleaner to initialize the local controller.",
+        "controller_start": "Restart Insta Cleaner to initialize the local controller.",
+        "chrome_launch": "Check that Chrome can open normally.",
+        "chrome_session": "Check that Chrome can open normally.",
+        "shutdown": "Close the app and restart before opening another account window.",
+        "healthcheck": "Check the official installation.",
+        "smoke": "Check the installed application.",
+    }
+    phase = phase if phase in hints else "package"
+    allowed = (ChromeProcessExit, FileNotFoundError, PermissionError, OSError,
+               RuntimeError, ValueError, ImportError)
+    kind = next((cls.__name__ for cls in allowed if type(error) is cls), "UnexpectedError")
+    details = []
+    winerror = getattr(error, "winerror", None)
+    if type(winerror) is int and -0x80000000 <= winerror <= 0xffffffff:
+        details.append(f"Windows code: 0x{winerror & 0xffffffff:08X}")
+    if isinstance(error, ChromeProcessExit):
+        details.append(f"Chrome exit code: {error.exit_code}")
+    try:
+        version = app_version()
+        if not isinstance(version, str) or not 0 < len(version) <= 32 or any(
+                char not in "0123456789." for char in version):
+            version = "unknown"
+    except Exception:
+        version = "unknown"
+    return "\n".join([
+        "Insta Cleaner could not start or complete its session.",
+        f"Version: {version}", f"Stage: {phase}", f"Error: {kind}", *details,
+        "", hints[phase], "Do not clear browser or app data.",
+        "If this repeats, copy this dialog (Ctrl+C) and share the diagnostic."
+    ])
+
+
 def alert(message: str) -> None:
     """User-visible startup errors for --windowed Windows binaries."""
     if sys.platform == "win32":
@@ -199,14 +249,17 @@ def main(argv=None) -> int:
                         help="Initialize the installed UI and local controller without Instagram.")
     parser.add_argument("--smoke-chooser", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    phase = "package"
     try:
         if args.smoke_chooser:
+            phase = "chooser"
             for choice, expected in (("primary", "primary"), ("secondary", "secondary"), ("cancel", None)):
                 if select_workspace(developer=args.developer, _smoke_choice=choice) != expected:
                     raise RuntimeError("Native account chooser smoke test selected the wrong window.")
             return 0
         source = bundled_html()
         if args.smoke_startup:
+            phase = "smoke"
             # Test the REAL installed executable's file:// and local backend
             # startup path. No sign-in, network calls, browser automation, or
             # destructive workspace resets. Used by silent Setup acceptance.
@@ -235,6 +288,7 @@ def main(argv=None) -> int:
             print("PASS: installed UI origin, Chrome, workspace and loopback server.")
             return 0
         if args.healthcheck:
+            phase = "healthcheck"
             if not source.is_file() or source.stat().st_size < 100_000:
                 raise RuntimeError("The executable is missing the Desktop interface.")
             from playwright.sync_api import sync_playwright
@@ -249,20 +303,26 @@ def main(argv=None) -> int:
             print("PASS: UI embebida, controlador Playwright y servidor local disponibles.")
             return 0
 
+        phase = "chooser"
         workspace = args.workspace or (select_workspace(developer=args.developer) if sys.platform == "win32" else "primary")
         if workspace is None:
             return 0  # Explicit Cancel; do not start backend, browser or robot.
+        phase = "slot_lock"
         mutex = acquire_single_instance(developer=args.developer, workspace=workspace)
         try:
+            phase = "prepare_ui"
             home = app_home() / "developer-edition" if args.developer else app_home()
             page = prepare_html(source, ui_document_path(home, workspace, BUNDLED_HTML),
                                 automation_activity=not args.developer)
+            phase = "chrome_discovery"
             browser = chrome_path()
+            phase = "workspace_prepare"
             chrome_workspace = chrome_workspace_path(home, workspace)
             chrome_workspace.mkdir(parents=True, exist_ok=True)
             # Keep the primary Windows robot session unchanged across upgrades;
             # each secondary-window robot has a separate Chrome login root.
             # Canonical owner/account-scoped action results remain shared.
+            phase = "controller"
             legacy = Path.home() / ".ig-cleaner-pro"
             collector = window_collector(
                 home, legacy, workspace, developer=args.developer)
@@ -272,6 +332,7 @@ def main(argv=None) -> int:
             server = build_server(
                 collector, token, 0, updater=updater,
                 developer_mode=args.developer, audit_root=legacy / "profile-counts")
+            phase = "controller_start"
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             try:
                 worker.start()
@@ -292,10 +353,15 @@ def main(argv=None) -> int:
                         print("Insta Cleaner: update check unavailable (" +
                               type(error).__name__ + "); launching installed version.",
                               file=sys.stderr)
+                phase = "chrome_launch"
                 chrome = subprocess.Popen(chrome_app_args(
                     browser, page, chrome_workspace, server.server_port, token,
                     developer=args.developer))
-                chrome.wait()
+                phase = "chrome_session"
+                exit_code = chrome.wait()
+                if exit_code != 0:
+                    raise ChromeProcessExit(exit_code)
+                phase = "shutdown"
             finally:
                 # Protect update discovery, process spawn and window lifecycle.
                 # Even when Chrome cannot start, stop both robot lanes and
@@ -305,7 +371,7 @@ def main(argv=None) -> int:
         finally:
             release_single_instance(mutex)
     except Exception as exc:
-        alert("Insta Cleaner no pudo iniciarse:\n" + str(exc))
+        alert(startup_error_message(phase, exc))
         return 1
 
 

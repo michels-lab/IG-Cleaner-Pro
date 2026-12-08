@@ -56,9 +56,9 @@ const TOKEN=/^[A-Za-z0-9_-]{20,256}$/;
 const BRIDGE_READ_TIMEOUT_MS=8000;
 const sessionStart=Date.now(); // This native app page session; reset on reload.
 // Primary periods mirror igcStandardActivityTop() in Manual Actions.
-const PERIODS=[['session','Esta sesión'],['today','Hoy'],['d7','Últimos 7 días'],
- ['h1','Última hora'],['h2','Últimas 2 horas'],['h3','Últimas 3 horas'],
- ['h24','Últimas 24 horas'],['week','Esta semana'],['month','Este mes'],['all','Histórico']];
+const PERIODS=[['session','This session'],['today','Today'],['d7','Last 7 days'],
+ ['h1','Last hour'],['h2','Last 2 hours'],['h3','Last 3 hours'],
+ ['h24','Last 24 hours'],['week','This week'],['month','This month'],['all','All time']];
 let owner='',registry=[],journalRequest=null,refreshAgain=false,dataReady=false,latest=[],unavailableTasks=[],lastKey='',lastActive='',lastGeneration=null,batchSequence=0,scopeEpoch=0,batchController=null;
 function node(tag,name,txt){
  const x=document.createElement(tag);if(name)x.className=name;
@@ -66,7 +66,7 @@ function node(tag,name,txt){
 }
 function auth(){
  const m=(location.hash||'').match(/(?:^|[&#])igc-robot=(\d{1,5})\.([A-Za-z0-9_-]{20,256})/);
- if(!m||+m[1]<1||+m[1]>65535||!TOKEN.test(m[2]))throw Error('La sesión local de Windows no está disponible.');
+ if(!m||+m[1]<1||+m[1]>65535||!TOKEN.test(m[2]))throw Error('The local Windows session is unavailable.');
  return {port:+m[1],token:m[2]};
 }
 function context(){
@@ -217,7 +217,7 @@ async function readHistory(account,task,expectedOwner,signal){
    body:JSON.stringify(request),signal
  });
  if(!ok||data.owner!==expectedOwner||data.account!==account||data.task!==task||
-    !Array.isArray(data.history_rows))throw Error('Historial no verificable para la cuenta seleccionada.');
+    !Array.isArray(data.history_rows))throw Error('History could not be verified for the selected account.');
  return data.history_rows.map(x=>({
    task,username:x.username,status:x.status,at:x.at,
    origin:x.origin==='robot'?'robot':'unknown',
@@ -232,7 +232,7 @@ async function readBatchStatus(account,expectedOwner,signal){
  const headers={'X-IGC-Bridge-Token':a.token};
  async function get(path){
   const {ok,data:x}=await bridgeReadJson('http://127.0.0.1:'+a.port+path,{headers,signal});
-  if(!ok)throw Error('No hay estado de tanda verificable.');
+  if(!ok)throw Error('Batch status could not be verified.');
   return x;
  }
  // Both are READ-ONLY. Two-account workspaces and the standard robot have
@@ -254,7 +254,7 @@ async function readBatchStatus(account,expectedOwner,signal){
    batchSize:dualLane.batch_size,batchId:dualLane.batch_id,
    message:dualLane.message,currentProfile:dualLane.current_profile,
    ownerProfileVisits:dualLane.owner_profile_visits,
-   ownerSiblingProofs:dualLane.owner_sibling_proofs,scope:'dos cuentas'}:null;
+   ownerSiblingProofs:dualLane.owner_sibling_proofs,scope:'two-account supervisor'}:null;
  const singleState=exactSingle?{running:exactSingle.running,task:exactSingle.task,
    state:exactSingle.status,processed:exactSingle.processed,pending:exactSingle.pending,
    issues:exactSingle.issue_count,total:exactSingle.total,
@@ -263,14 +263,14 @@ async function readBatchStatus(account,expectedOwner,signal){
    batchSize:exactSingle.batch_size,batchId:exactSingle.review_batch?.id,
    message:exactSingle.message,currentProfile:exactSingle.current_profile,
    ownerProfileVisits:exactSingle.owner_profile_visits,
-   ownerSiblingProofs:exactSingle.owner_sibling_proofs,scope:'robot principal'}:null;
+   ownerSiblingProofs:exactSingle.owner_sibling_proofs,scope:'primary robot'}:null;
  if(dualState?.running===true)return dualState;
  if(singleState?.running===true)return singleState;
  // A stopped previous batch from one supervisor also cannot prove that
  // the other supervisor has stopped. Show a known running batch above;
  // otherwise an unavailable supervisor means the current state is unknown.
  if(dual.status==='rejected'||single.status==='rejected')
-   throw new Error('Estado del controlador local no verificable.');
+   throw new Error('Local controller status could not be verified.');
  if(dualState&&['unfollow','cancel'].includes(dualState.task))return dualState;
  if(singleState&&['unfollow','cancel'].includes(singleState.task))return singleState;
  return null;
@@ -279,19 +279,19 @@ function showBatch(state){
  const e=$('igcActBatch'),title=$('igcActBatchTitle');
  if(!e||!title)return;
  if(state&&state.unavailable===true){
-   title.textContent='Estado del robot no verificable';
-   e.textContent='El controlador local no respondió. La tanda podría seguir activa; no se confirmó que terminara. Verifica la sesión del robot antes de iniciar otra acción.';
+   title.textContent='Robot status unknown';
+   e.textContent='The local controller did not respond. The batch may still be running; completion was not confirmed. Check the robot session before starting another action.';
    return;
  }
  if(!state||!['unfollow','cancel'].includes(state.task)){
-   title.textContent='Sin tanda de acciones activa';
-   e.textContent='No hay un proceso asociado a esta cuenta en las sesiones locales del robot.';
+   title.textContent='No active action batch';
+   e.textContent='No process is associated with this account in the local robot sessions.';
    return;
  }
  const n=value=>Number.isInteger(value)&&value>=0?String(value):'—';
  title.textContent=(state.task==='unfollow'?'Unfollow':'Cancel Pending')+
-   ' · '+String(state.state||'sin estado').slice(0,32)+
-   (state.running?' · en ejecución':' · detenido');
+   ' · '+String(state.state||'unknown state').slice(0,32)+
+   (state.running?' · running':' · stopped');
  const ownerVisits=Number.isSafeInteger(state.ownerProfileVisits)&&state.ownerProfileVisits>=0?
    state.ownerProfileVisits:null;
  const siblingProofs=Number.isSafeInteger(state.ownerSiblingProofs)&&state.ownerSiblingProofs>=0?
@@ -304,19 +304,19 @@ function showBatch(state){
  // arbitrary bridge text and invalid handles before showing a target.
  const currentProfile=typeof state.currentProfile==='string'&&HANDLE.test(state.currentProfile)
    ? state.currentProfile:'';
- e.textContent='Tamaño real de tanda: '+n(state.total)+
-   ' · Tamaño configurado: '+n(state.batchSize)+
-   (batchId?' · Lote: '+batchId:'')+
-   (currentProfile?' · '+(state.running?'Perfil actual':'Último perfil')+': @'+currentProfile:'')+
-   ' · Procesados: '+n(state.processed)+' · Pendientes: '+n(state.pending)+
-   ' · Acciones confirmadas: '+n(state.successful)+
-   ' · Ya no seguías (sin clic): '+n(state.noFollow)+
-   ' · Sin solicitud activa (sin clic): '+n(state.noRequest)+
+ e.textContent='Actual batch size: '+n(state.total)+
+   ' · Configured batch size: '+n(state.batchSize)+
+   (batchId?' · Batch: '+batchId:'')+
+   (currentProfile?' · '+(state.running?'Current profile':'Last profile')+': @'+currentProfile:'')+
+   ' · Processed: '+n(state.processed)+' · Remaining: '+n(state.pending)+
+   ' · Confirmed actions: '+n(state.successful)+
+   ' · Already not following (no click): '+n(state.noFollow)+
+   ' · No active request (no click): '+n(state.noRequest)+
    ' · Review: '+n(state.issues)+' · '+state.scope+
-   (ownerVisits===null?'':' · visitas a mi perfil: '+ownerVisits)+
-   (siblingProofs===null?'':' · identidad desde otra pestaña: '+siblingProofs)+
-   (description?' · Diagnóstico: '+description:'')+
-   '. Procesados NO significa acciones confirmadas. Un estado desconocido se muestra como —, nunca como 0.';
+   (ownerVisits===null?'':' · own-profile visits: '+ownerVisits)+
+   (siblingProofs===null?'':' · identity from another tab: '+siblingProofs)+
+   (description?' · Diagnostic: '+description:'')+
+   '. Processed does NOT mean confirmed actions. Unknown values appear as —, never as 0.';
 }
 function refreshBatch(account,expectedOwner){
  const request=++batchSequence,expectedEpoch=scopeEpoch,ctx=context();
@@ -335,6 +335,7 @@ function refreshBatch(account,expectedOwner){
 }
 function setStatus(message){const e=$('igcActStatus');if(e)e.textContent=message}
 function clearJournalValues(){
+ const panel=$('igcAutomationActivityPanel');if(panel)panel.removeAttribute('data-history-partial');
  const history=$('igcActHistory');if(history)history.replaceChildren();
  const last=$('igcActLast');if(last)last.textContent='—';
  for(const [key] of PERIODS){const el=$('igcActCount_'+key);if(el)el.textContent='—'}
@@ -362,11 +363,11 @@ function renderHistory(records,originFilter='all'){
  if(!entries.length){
    const partial=unavailableTasks.length>0&&$('igcActTask')?.value==='all';
    last.textContent=partial?
-     'Sin registros en las tareas verificables; total desconocido.':
-     'No hay acciones con fecha guardada.';
+     'No records in verifiable tasks; total unknown.':
+     'No actions with saved timestamps.';
    list.append(node('p','igc-act-muted',partial?
-     'Faltan registros de una tarea. No se puede concluir que hubo cero acciones.':
-     'El historial está vacío o no tiene fechas verificables.'));
+     'Records from one task are missing. Zero actions cannot be inferred.':
+     'History is empty or has no verifiable timestamps.'));
    return;
  }
  function name(entry){
@@ -374,16 +375,16 @@ function renderHistory(records,originFilter='all'){
    return (r.task==='unfollow'?'Unfollow':'Cancel Pending')+' · @'+r.username;
  }
  function desc(entry){
-   if(entry.conflict)return 'REVIEW · historial contradictorio, sin OK verificable';
+   if(entry.conflict)return 'REVIEW · conflicting history, no verified OK';
    const k=classify(entry.record);
-   return k==='verified'?'OK confirmado':
-     k==='warning'?'⚠ Review / advertencia':k==='legacy_unknown'?
-     'OK histórico · origen sin registrar':k==='no_action'?'Ya resuelto · sin clic':
-     k==='unavailable'?'No disponible':'No confirmado';
+   return k==='verified'?'Confirmed OK':
+     k==='warning'?'⚠ Review / warning':k==='legacy_unknown'?
+     'Historical OK · origin unrecorded':k==='no_action'?'Already resolved · no click':
+     k==='unavailable'?'Unavailable':'Unconfirmed';
  }
  const newest=entries[0];last.replaceChildren();
  last.append(node('div',null,(unavailableTasks.length>0&&
-   $('igcActTask')?.value==='all'?'Último registro verificable (parcial)':'Último registro')+
+   $('igcActTask')?.value==='all'?'Latest verifiable record (partial)':'Latest record')+
    ' · '+name(newest)),
    node('small',null,desc(newest)+' · '+new Date(newest.at).toLocaleString()));
  for(const entry of entries){
@@ -421,10 +422,10 @@ function render(records){
  }
  if(missingOnly){
    const list=$('igcActHistory'),last=$('igcActLast');
-   if(last)last.textContent='Historial no verificable de '+
+   if(last)last.textContent='Unverifiable history for '+
      (selected==='cancel'?'Cancel Pending':'Unfollow')+'.';
    if(list)list.replaceChildren(node('p','igc-act-muted',
-     'La lectura de esta tarea falló. No se presume cero ni se borran acciones de la otra tarea.'));
+     'This task could not be read. Zero is not assumed and the other task is preserved.'));
  }else renderHistory(scoped,originFilter);
  const period=$('igcActBreakdownPeriod')?.value||'today';
  const data=summarize(scoped,period,now,originFilter);
@@ -441,7 +442,7 @@ async function refresh(){
  const ctx=context(),selector=$('igcActAccount');
  if(!selector)return;
  if(!ctx.owner){invalidateJournalScope();latest=[];owner='';lastKey='';lastActive='';lastGeneration=null;dataReady=false;clearValues();
-   selector.replaceChildren();setStatus('Inicia sesión para consultar estadísticas guardadas.');return}
+   selector.replaceChildren();setStatus('Sign in to view saved statistics.');return}
  const signature=registrySignature(ctx);
  if(signature!==lastKey){
    invalidateJournalScope(); // Owner, account registry, or handle identity changed.
@@ -488,22 +489,22 @@ async function refresh(){
       !isCurrentScope(ctx,account))return;
    const failed=tasks.filter((task,i)=>responses[i].status!=='fulfilled');
    if(failed.length===tasks.length)
-     throw Error('Unfollow y Cancel Pending: ambos historiales no son verificables.');
+     throw Error('Neither Unfollow nor Cancel Pending history could be verified.');
    unavailableTasks=failed;
    latest=responses.flatMap(r=>r.status==='fulfilled'?r.value:[]);
    dataReady=true;render(latest);
-   const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'hora local';
-   const label=failed.map(t=>t==='cancel'?'Cancel Pending':'Unfollow').join(' y ');
-   setStatus((failed.length?'Lectura PARCIAL: '+label+
-     ' no verificable. Las cifras combinadas son mínimos (≥), no totales completos. · ':
-     'Actualizado: ')+new Date().toLocaleTimeString()+' · '+tz+
-     ' · origen robot confirmado cuando está registrado. Históricos sin origen: separados.');
+   const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'local time';
+   const label=failed.map(t=>t==='cancel'?'Cancel Pending':'Unfollow').join(' and ');
+   setStatus((failed.length?'PARTIAL history: '+label+
+     ' could not be verified. Combined counts are lower bounds (≥), not complete totals. · ':
+     'Updated: ')+new Date().toLocaleTimeString()+' · '+tz+
+     ' · Robot origin is confirmed when recorded. Historical entries with unknown origin remain separate.');
  }catch(e){
    // Do not erase another account's metrics after a late failed request.
    if(scopeEpoch===requestEpoch&&owner===ctx.owner&&selector.value===account&&
       isCurrentScope(ctx,account)){
      latest=[];dataReady=false;clearJournalValues();
-     setStatus('Sin historial verificable: '+String(e.message||e).slice(0,120));
+     setStatus('No verifiable history: '+String(e.message||e).slice(0,120));
    }
  }finally{
    // A superseded request must not unlock or restart the new account's refresh.
@@ -527,31 +528,31 @@ function mount(){
  }
  sectionRoot.replaceChildren();
  const panel=node('aside');panel.id='igcAutomationActivityPanel';
- panel.setAttribute('aria-label','Estadísticas de acciones automáticas');
+ panel.setAttribute('aria-label','Automatic action statistics');
  const head=node('div','igc-act-head');
  head.append(node('h3',null,'Activity & History · current account'));
  panel.append(head);
- panel.append(node('p','igc-act-muted','Actividad confirmada por cuenta · misma lógica de periodos diarios y móviles.'));
+ panel.append(node('p','igc-act-muted','Confirmed activity for this account · consistent daily and rolling periods.'));
  // The page already has a primary Instagram account picker. Do not present
  // a second, conflicting account selector in the History workspace.
  const select=node('select');select.id='igcActAccount';select.hidden=true;
  select.addEventListener('change',()=>{scopeEpoch++;latest=[];dataReady=false;clearValues();refresh()});panel.append(select);
- const taskLabel=node('label',null,'Tipo de acción');taskLabel.htmlFor='igcActTask';panel.append(taskLabel);
+ const taskLabel=node('label',null,'Action type');taskLabel.htmlFor='igcActTask';panel.append(taskLabel);
  const task=node('select');task.id='igcActTask';
- for(const [value,label] of [['all','Todas las acciones'],['unfollow','Unfollow'],
+ for(const [value,label] of [['all','All actions'],['unfollow','Unfollow'],
     ['cancel','Cancel Pending']]){
    const opt=node('option',null,label);opt.value=value;task.append(opt);
  }
  task.addEventListener('change',()=>render(latest));panel.append(task);
- const originLabel=node('label',null,'Procedencia de las acciones');originLabel.htmlFor='igcActOrigin';panel.append(originLabel);
+ const originLabel=node('label',null,'Action origin');originLabel.htmlFor='igcActOrigin';panel.append(originLabel);
  const origin=node('select');origin.id='igcActOrigin';
- for(const [value,name] of [['all','Robot y registros históricos'],
-    ['robot','Solo robot verificado'],['unknown','Origen histórico sin comprobar']]){
+ for(const [value,name] of [['all','Robot and historical records'],
+    ['robot','Verified robot only'],['unknown','Unverified historical origin']]){
    const opt=node('option',null,name);opt.value=value;origin.append(opt);
  }
  origin.addEventListener('change',()=>render(latest));panel.append(origin);
  panel.append(node('p','igc-act-muted',
-   'Esta vista consulta el diario local del robot. No atribuye acciones manuales a un robot ni adivina el origen de entradas antiguas.'));
+   'This view reads the local robot journal. It never attributes manual actions to a robot or guesses the origin of older entries.'));
  const grid=node('div','igc-act-windows');
  const extra=node('details');extra.id='igcActMorePeriods';
  extra.append(node('summary',null,'More periods · 1h / 2h / 3h / calendar'));
@@ -569,14 +570,14 @@ function mount(){
  batch.append(batchTitle,batchBody);panel.append(batch);
  const last=node('div','igc-act-last','—');last.id='igcActLast';panel.append(last);
  const section=node('div','igc-act-section');
- const periodLabel=node('label',null,'Desglose del periodo');periodLabel.htmlFor='igcActBreakdownPeriod';section.append(periodLabel);
+ const periodLabel=node('label',null,'Period breakdown');periodLabel.htmlFor='igcActBreakdownPeriod';section.append(periodLabel);
  const period=node('select');period.id='igcActBreakdownPeriod';
  for(const [key,name] of PERIODS){const opt=node('option',null,name);opt.value=key;period.append(opt)}
  period.value='today';period.addEventListener('change',()=>render(latest));section.append(period);
- for(const [key,name] of [['verified','Acciones confirmadas'],['unfollow','Unfollow realizados'],
-  ['cancel','Solicitudes canceladas'],['warning','Review / advertencias (eventos)'],
-  ['no_action','Ya estaban resueltas (sin clic)'],['unavailable','Perfiles no disponibles'],
-  ['legacy_unknown','OK históricos sin procedencia registrada']]){
+ for(const [key,name] of [['verified','Confirmed actions'],['unfollow','Completed unfollows'],
+  ['cancel','Cancelled requests'],['warning','Review / warnings (events)'],
+  ['no_action','Already resolved (no click)'],['unavailable','Unavailable profiles'],
+  ['legacy_unknown','Historical OK with unrecorded origin']]){
    const row=node('div','igc-act-row');
    row.append(node('span',key==='verified'||key==='unfollow'||key==='cancel'?'igc-act-ok':
      key==='warning'?'igc-act-warning':null,name));
@@ -584,16 +585,16 @@ function mount(){
  }
  panel.append(section);
  const historySection=node('div','igc-act-section');
- historySection.append(node('div','igc-act-history-head','Historial de acciones · esta cuenta'));
+ historySection.append(node('div','igc-act-history-head','Action history · this account'));
  const history=node('div','igc-act-history');history.id='igcActHistory';
- history.setAttribute('aria-label','Últimos 15 resultados guardados del robot');
+ history.setAttribute('aria-label','Last 15 saved robot results');
  historySection.append(history);panel.append(historySection);
  panel.append(node('p','igc-act-muted',
-  'Diario de acciones del robot, no sumado al historial manual. Filtrar por procedencia no revalida entradas contradictorias. Cada OK de origen robot se cuenta una sola vez; advertencias anteriores conservan su fecha. Los OK antiguos sin origen identificado permanecen separados.'));
- const refreshButton=node('button',null,'Actualizar estadísticas');refreshButton.type='button';
+  'Robot action journal, separate from manual history. Origin filters do not validate conflicting entries. Each robot-origin OK is counted once; earlier warnings retain their timestamps. Older OK entries with unknown origin remain separate.'));
+ const refreshButton=node('button',null,'Refresh statistics');refreshButton.type='button';
  refreshButton.id='igcActRefresh';refreshButton.addEventListener('click',refresh);panel.append(refreshButton);
- const status=node('div','igc-act-status','Consulta de solo lectura; no inicia robots.');
- status.id='igcActStatus';status.setAttribute('role','status');panel.append(status);
+ const status=node('div','igc-act-status','Read-only view; does not start robots.');
+ status.id='igcActStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.setAttribute('aria-atomic','true');panel.append(status);
  sectionRoot.append(panel);
  window.igcAutomationActivityRefresh=refresh;
  refresh();
