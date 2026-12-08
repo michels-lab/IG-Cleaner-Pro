@@ -1,3 +1,9 @@
+## Granada 8-dic-2026 — #143 segundo candidato
+
+**58% → 58% (7/12).** Primer candidato `a2d5369413d51c4df74d0771c56bfcbd6550526f`: Desktop visual y Profile Counts PASS; [CI general](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48137943854) falló en `review-current-vs-historical.test.cjs` por etiqueta española antigua, no por el valor del contador. [Segundo candidato](https://github.com/michels-lab/IG-Cleaner-Pro/commit/d18b1660660cb1cc4c307512191e929e1ee77e3e) conserva cantidades exactas, adapta únicamente sus etiquetas, incorpora main con #418 y suma ocho archivos respecto de main. CI exact-head nuevo pendiente; no merge ni release.
+
+---
+
 ## Granada 8-dic-2026 — recuperación de traducción Windows #143
 
 **58% → 58% (7/12 P0).** [#143](https://github.com/michels-lab/IG-Cleaner-Pro/pull/143) recuperado sin force ni rama nueva: candidato `a2d5369413d51c4df74d0771c56bfcbd6550526f` sobre main `d462140715e2ab02ab0f9ce4a61be327e46adf7c`, siete archivos, 66 grupos de traducción Desktop recuperados y dos adaptados, cuatro grupos del launcher recuperados más tres mensajes adicionales, UI de dos ventanas y Double Check conservadas. Invariantes de texto y claves históricas comprobadas; seis workflows exact-head iniciados, pendientes al corte. No merge de #143 ni release. [#418](https://github.com/michels-lab/IG-Cleaner-Pro/pull/418) integrado concurrentemente `43246271fd507b6fe8f14ba82d8d875b0b069c9f` con 9/9 jobs; #413 sigue siendo trabajo concurrente. Estable v120.83; cinco hitos reales y #416 pendientes. Ninguna acción real Instagram.
