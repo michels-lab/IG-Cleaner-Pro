@@ -201,7 +201,7 @@ class DesktopAppTests(unittest.TestCase):
 
 
     def _run_startup_fault(self, workspace, *, update_error=False,
-                           chrome_error=False, thread_error=False):
+                           chrome_error=False, thread_error=False, chrome_exit=0):
         """Exercise real main() exception boundary without Chrome/Instagram."""
         from contextlib import ExitStack
         from unittest.mock import Mock
@@ -223,7 +223,7 @@ class DesktopAppTests(unittest.TestCase):
             if thread_error:
                 thread.start.side_effect = RuntimeError("thread refused")
             process = Mock()
-            process.wait.return_value = 0
+            process.wait.return_value = chrome_exit
 
             with ExitStack() as stack:
                 stack.enter_context(patch.object(native, "bundled_html", return_value=ui))
@@ -252,6 +252,8 @@ class DesktopAppTests(unittest.TestCase):
                 server.server_close.assert_called_once()
                 server.shutdown.assert_not_called()
                 warning.assert_called_once()
+                self.assertIn("Stage: controller_start", warning.call_args.args[0])
+                self.assertNotIn("thread refused", warning.call_args.args[0])
             else:
                 thread.start.assert_called_once()
                 updater.check.assert_called_once()
@@ -264,6 +266,14 @@ class DesktopAppTests(unittest.TestCase):
                     self.assertEqual(result, 1)
                     process.wait.assert_not_called()
                     warning.assert_called_once()
+                    self.assertIn("Stage: chrome_launch", warning.call_args.args[0])
+                    self.assertNotIn("Chrome launch refused", warning.call_args.args[0])
+                elif chrome_exit:
+                    self.assertEqual(result, 1)
+                    process.wait.assert_called_once()
+                    warning.assert_called_once()
+                    self.assertIn("Stage: chrome_session", warning.call_args.args[0])
+                    self.assertIn(f"Chrome exit code: {chrome_exit}", warning.call_args.args[0])
                 else:
                     self.assertEqual(result, 0)
                     process.wait.assert_called_once()
@@ -283,6 +293,42 @@ class DesktopAppTests(unittest.TestCase):
         for workspace in ("primary", "secondary"):
             with self.subTest(workspace=workspace):
                 self._run_startup_fault(workspace, chrome_error=True)
+
+    def test_nonzero_chrome_exit_reports_failure_and_releases_both_slots(self):
+        for workspace in ("primary", "secondary"):
+            with self.subTest(workspace=workspace):
+                self._run_startup_fault(workspace, chrome_exit=17)
+
+    def test_chooser_error_is_redacted_and_never_starts_workspace(self):
+        with (patch.object(native.sys, "platform", "win32"),
+              patch.object(native, "bundled_html", return_value=Path("unused")),
+              patch.object(native, "app_version", return_value="120.83"),
+              patch.object(native, "select_workspace",
+                           side_effect=OSError("PRIVATE_path_and_token")),
+              patch.object(native, "acquire_single_instance") as mutex,
+              patch.object(native, "prepare_html") as prepare,
+              patch.object(native, "build_server") as server,
+              patch.object(native.subprocess, "Popen") as spawn,
+              patch.object(native, "alert") as alert):
+            self.assertEqual(native.main([]), 1)
+            alert.assert_called_once()
+            report = alert.call_args.args[0]
+            self.assertIn("Version: 120.83", report)
+            self.assertIn("Stage: chooser", report)
+            self.assertNotIn("PRIVATE_path_and_token", report)
+            self.assertIn("Do not clear browser or app data.", report)
+            for call in (mutex, prepare, server, spawn):
+                call.assert_not_called()
+
+    def test_startup_report_handles_missing_version_and_numeric_windows_error(self):
+        error = OSError("PRIVATE_machine_path")
+        error.winerror = 5
+        with patch.object(native, "app_version", side_effect=OSError("PRIVATE_metadata")):
+            report = native.startup_error_message("chrome_launch", error)
+        self.assertIn("Version: unknown", report)
+        self.assertIn("Windows code: 0x00000005", report)
+        self.assertIn("Stage: chrome_launch", report)
+        self.assertNotIn("PRIVATE", report)
 
     def test_server_thread_start_failure_closes_socket_without_deadlock(self):
         for workspace in ("primary", "secondary"):
