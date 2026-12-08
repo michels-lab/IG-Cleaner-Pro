@@ -114,16 +114,31 @@ const {chromium}=require("playwright");
   await page.getByRole("button",{name:"Cambiar cuenta"}).click();
   const racedChooser=page.locator("#igcLoginChooser");
   await racedChooser.waitFor({state:"visible",timeout:5000});
-  await page.evaluate(()=>{
+  // Wait for startup sync to settle again after the real owner reload.
+  // Arm the synthetic race at the actual click boundary; unrelated
+  // background guard reads must not consume the one allowed admission.
+  await page.waitForFunction(()=>window.igcSyncSwitchState?.().ready===true,
+    null,{timeout:20000});
+  const raceTarget=racedChooser.locator("button").filter({hasText:"first@example.test"});
+  await raceTarget.evaluate(button=>{
     window.__switchRaceChecks=0;
-    window.igcAutoSwitchGuard=()=>++window.__switchRaceChecks===1;
+    button.addEventListener("click",()=>{
+      window.igcAutoSwitchGuard=()=>++window.__switchRaceChecks===1;
+    },{capture:true,once:true});
   });
-  await racedChooser.locator("button").filter({hasText:"first@example.test"}).click();
+  await raceTarget.click();
   await page.waitForFunction(()=>
     window.__switchRaceChecks>=2 &&
     document.querySelector("#igcLoginChooser")?.open &&
     document.querySelector("#igcLoginChooser")?.textContent?.includes("Pause the Instagram robot"),
-    null,{timeout:10000});
+    null,{timeout:10000}).catch(async error=>{
+      const state=await page.evaluate(()=>({
+        checks:window.__switchRaceChecks,
+        open:document.querySelector("#igcLoginChooser")?.open,
+        note:document.querySelector("#igcLoginChooser [role=status]")?.textContent
+      }));
+      throw new Error("Late guard veto not observed: "+JSON.stringify(state)+"; "+error.message);
+    });
   assert(await racedChooser.isVisible(),
     "An activation denied by a LATE robot guard must keep saved accounts visible");
   assert(await racedChooser.locator("button").filter({hasText:"first@example.test"}).isEnabled(),
