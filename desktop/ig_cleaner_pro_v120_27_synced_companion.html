@@ -14938,7 +14938,26 @@ async function mergeAuditRows(rows,scope=captureAuditScope()){
  });
 }
 function batchInfo(details={}){const b=A.batchCtx||activeFocusBatch||activeExtraReviewBatch||{};return {batchId:String(details.batchId||b.auditBatchId||b.id||''),batchLabel:String(details.label||b.label||''),batchSize:Number(details.batchSize||b.rows?.length||0),module:String(details.kind||details.section||b.kind||moduleNow())}}
-async function addReviewEvent(username,details={}){const u=clean(username);if(!u)return;const bi=batchInfo(details),d=device(),decision=String(details.decision||reviewedMeta?.[u]?.reviewReason||reviewedMeta?.[u]?.decision||pendingReviewedMeta?.[u]?.decision||'');const prev=A.events.find(x=>x.username===u&&x.action==='reviewed');if(prev&&decision&&prev.decision&&prev.decision!==decision){await add({username:u,action:'decision_changed',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,decision,meta:{from:prev.decision,to:decision}})}await add({username:u,action:'reviewed',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,decision})}
+async function addReviewEvent(username,details={}){
+ const u=clean(username);if(!u)return;
+ const scope=captureAuditScope(),bi=batchInfo(details),d=device();
+ const decision=String(details.decision||reviewedMeta?.[u]?.reviewReason||reviewedMeta?.[u]?.decision||pendingReviewedMeta?.[u]?.decision||'');
+ return auditSerial(async()=>{
+  requireAuditReady(scope);
+  const prev=A.events.find(x=>x.username===u&&x.action==='reviewed'&&x.module===bi.module);
+  const common={username:u,deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,decision};
+  const rows=[];
+  if(prev&&decision&&prev.decision&&prev.decision!==decision){
+   const event=normalizeEvent({...common,action:'decision_changed',meta:{from:prev.decision,to:decision}});
+   if(!dedupeRecent(event))rows.push(event);
+  }
+  const reviewed=normalizeEvent({...common,action:'reviewed'});
+  if(!dedupeRecent(reviewed))rows.push(reviewed);
+  await dbPutMany(rows,scope);requireAuditReady(scope);
+  A.events=[...rows,...A.events].sort((a,b)=>Number(b.ts)-Number(a.ts));
+  scheduleRender();
+ });
+}
 async function load(){
  try{
   const scope=captureAuditScope();
@@ -14992,7 +15011,7 @@ window.open=function(url,target,features){try{const m=String(url||'').match(/ins
 document.addEventListener('click',e=>{const a=e.target?.closest?.('a[href*="instagram.com/"]');if(!a)return;try{const m=String(a.href||'').match(/instagram\.com\/([^/?#]+)/i),u=clean(m?.[1]||'');if(!u)return;const d=device(),bi=batchInfo({});igcAuditReportAsync(add({username:u,action:'opened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,meta:{via:'anchor'}}))}catch{}},true);
 
 // Wrap the app's canonical history recorder: this captures Review/Mutuals/Followers/Pending focus activity without rewriting parser logic.
-if(typeof window.recordProfileHistory==='function'&&!window.recordProfileHistory.__auditWrapped){const orig=window.recordProfileHistory;const w=function(username,event,details={}){const r=orig.apply(this,arguments);try{const d=device(),bi=batchInfo(details),map={open:'opened',reopen:'reopened',review:'reviewed',unconfirmed:'unconfirmed',snooze:'snoozed'},action=map[event];if(action==='reviewed')addReviewEvent(username,{...details,...bi});else if(action)add({username,action,deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,decision:details.decision||''})}catch{}return r};w.__auditWrapped=true;window.recordProfileHistory=w}
+if(typeof window.recordProfileHistory==='function'&&!window.recordProfileHistory.__auditWrapped){const orig=window.recordProfileHistory;const w=function(username,event,details={}){const r=orig.apply(this,arguments);try{const d=device(),bi=batchInfo(details),map={open:'opened',reopen:'reopened',review:'reviewed',unconfirmed:'unconfirmed',snooze:'snoozed'},action=map[event];if(action==='reviewed')igcAuditReportAsync(addReviewEvent(username,{...details,...bi}));else if(action)igcAuditReportAsync(add({username,action,deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,decision:details.decision||''}))}catch{}return r};w.__auditWrapped=true;window.recordProfileHistory=w}
 if(typeof window.setActiveFocusBatch==='function'&&!window.setActiveFocusBatch.__auditWrapped){
  const orig=window.setActiveFocusBatch;
  const w=function(kind,rows,label){
@@ -15007,16 +15026,16 @@ if(typeof window.setActiveFocusBatch==='function'&&!window.setActiveFocusBatch._
    // Failed storage restores a previous cohort. Never relabel that cohort,
    // generate a phantom batch event or retry an unrelated write.
    if(result===true&&activeFocusBatch?.auditBatchId===ctx.id)
-    add({action:'batch_opened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,
+    igcAuditReportAsync(add({action:'batch_opened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,
      module:kind,batchId:ctx.id,batchLabel:label,batchSize:ctx.batchSize,
-     meta:{usernames:ctx.rows.map(x=>x.username)}});
+     meta:{usernames:ctx.rows.map(x=>x.username)}}));
    return result;
   }finally{A.batchCtx=previousContext}
  };
  w.__auditWrapped=true;window.setActiveFocusBatch=w;
 }
 if(typeof window.openConfirmedFocusRows==='function'&&!window.openConfirmedFocusRows.__auditWrapped){const orig=window.openConfirmedFocusRows;const w=function(){const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};w.__auditWrapped=true;window.openConfirmedFocusRows=w}
-if(typeof window.reopenSafeFocusBatch==='function'&&!window.reopenSafeFocusBatch.__auditWrapped){const orig=window.reopenSafeFocusBatch;const w=function(){const b=activeExtraReviewBatch||activeFocusBatch,d=device();if(b?.rows?.length){for(const r of b.rows)add({username:r.username,action:'reopened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:b.kind,batchId:b.auditBatchId||'',batchLabel:b.label,batchSize:b.rows.length})}const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};w.__auditWrapped=true;window.reopenSafeFocusBatch=w}
+if(typeof window.reopenSafeFocusBatch==='function'&&!window.reopenSafeFocusBatch.__auditWrapped){const orig=window.reopenSafeFocusBatch;const w=function(){const b=activeExtraReviewBatch||activeFocusBatch,d=device();if(b?.rows?.length){for(const r of b.rows)igcAuditReportAsync(add({username:r.username,action:'reopened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:b.kind,batchId:b.auditBatchId||'',batchLabel:b.label,batchSize:b.rows.length}))}const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};w.__auditWrapped=true;window.reopenSafeFocusBatch=w}
 // Review ledgers commit synchronously. Inspect changed records before yielding
 // to the event loop: a cancelled or rejected write must not credit old reviews,
 // and a timer must not read a different account's metadata after A-B-A.
@@ -15027,7 +15046,10 @@ function igcAuditReviewChanged(before,after){
  return !!after&&after!==before&&Number(after.reviewedAt)>0&&Number(after.reviewedAt)>=Number(before?.reviewedAt||0);
 }
 function igcAuditReportAsync(promise){
- Promise.resolve(promise).catch(error=>console.warn('Audit review event was not saved',error?.name||'StorageError'));
+ Promise.resolve(promise).catch(error=>{
+  console.warn('Audit event was not saved',error?.name||'StorageError');
+  if(typeof auditStorageFailure==='function')auditStorageFailure(error);
+ });
 }
 if(typeof window.confirmSafeFocusReviewed==='function'&&!window.confirmSafeFocusReviewed.__auditWrapped){
  const orig=window.confirmSafeFocusReviewed;
