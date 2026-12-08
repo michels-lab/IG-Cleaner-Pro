@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#422 integrated 9/9; #423 native History explorer and #424 manual activity integrity independent exact-head CI pending",
-  "last_source_merge": "2a8446d37b526f7729c233a189bbfc08c9ed8f6f",
+  "phase": "#424 merged 9/9; #423 History visible-navigation regression fixed; #425 standalone Windows startup diagnostics pending CI",
+  "last_source_merge": "8c2fe4e3ead6a5ad7e90b036bf003690f9325c72",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify #423 and #424 exact-head CI/installed Windows, integrate against current main after overlap review; physical #371/#377/#360/#164/#172 and #416 remain pending; hold v120.84.",
+  "next_step": "Complete exact-head CI/installed Windows of #423/#425; verify current main source overlap before integrating. Preserve physical acceptance gates #371/#377/#360/#164/#172 plus #416 and release hold.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -372,13 +372,13 @@
     "date": "2026-12-08",
     "prs": [
       423,
-      424
+      425
     ],
     "heads": [
-      "e2484ec89f32fa2f1302b978fe1a9890d70dd99c",
-      "f12138a99594ada8d6459a3567c13704e12aab59"
+      "3485bbe336bf980a4500627e29c1569c0dcc27c9",
+      "ee3f9ccaff4bf376dbb2edaf5a5899274006c1eb"
     ],
-    "status": "History and manual independent exact-head candidates; #424 Desktop contract, Android build, Desktop rendered PASS; full installed CI pending",
+    "status": "independent candidates; exact-head CI pending",
     "release": "v120.83 stable, v120.84 held"
   },
   "last_granada_20261124_release": {
@@ -740,6 +740,53 @@
     "open_pr_after": 2,
     "merged": 1,
     "new_prs": 2,
+    "latest_stable": "v120.83",
+    "next_reserved": "v120.84",
+    "release_hold": true,
+    "owner_acceptance": false
+  },
+  "granada_startup_diagnostics_20261208": {
+    "date": "2026-12-08",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "merged_pr": 424,
+    "merged_sha": "8c2fe4e3ead6a5ad7e90b036bf003690f9325c72",
+    "merged_tested_head": "f12138a99594ada8d6459a3567c13704e12aab59",
+    "merged_checks": "9/9 SUCCESS six workflows, installed Windows 33/33 steps, all three manual source tests, no-repeat, Android and RLS; documentation-only merge delta",
+    "merged_windows_run": 48165674081,
+    "history": {
+      "pr": 423,
+      "head": "3485bbe336bf980a4500627e29c1569c0dcc27c9",
+      "previous_failed_run": 48165432575,
+      "previous_failed_job": 147828921398,
+      "root_cause": "New Playwright fixture did not select History; Next was hidden. Corrected with explicit tab selection and visibility assertions. Previous backend Python, warning/date and A-B-A tests PASS.",
+      "runs": [
+        48167493760,
+        48167493741,
+        48167493701,
+        48167493746,
+        48167493750
+      ],
+      "validation": "exact corrected head Profile Counts PASS, remaining pending"
+    },
+    "startup": {
+      "pr": 425,
+      "head": "ee3f9ccaff4bf376dbb2edaf5a5899274006c1eb",
+      "scope": "Standalone Start-menu diagnostic report: packaged UI/version/Chrome, distinct configured paths, two disposable loopback controllers and token/Origin isolation, advisory slots, guarded thread construction, installed smoke path and Python regressions",
+      "validation": "implemented; exact CI pending; no local Python or real Chrome/account result claimed",
+      "runs": [
+        48167872461,
+        48167872316,
+        48167872467
+      ],
+      "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/ee3f9ccaff4bf376dbb2edaf5a5899274006c1eb/docs/audits/2026-12-08-windows-startup-diagnostics.md"
+    },
+    "open_pr_before": 2,
+    "open_pr_after": 2,
+    "merged": 1,
+    "new_prs": 1,
     "latest_stable": "v120.83",
     "next_reserved": "v120.84",
     "release_hold": true,

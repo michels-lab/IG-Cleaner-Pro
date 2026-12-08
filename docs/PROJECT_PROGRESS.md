@@ -1,3 +1,15 @@
+## Granada GRANDE 8-dic-2026 — contadores integrados, History corregido y diagnóstico Windows independiente
+
+**58% → 58% (7/12 P0).** [#424](https://github.com/michels-lab/IG-Cleaner-Pro/pull/424) integrado `8c2fe4e3ead6a5ad7e90b036bf003690f9325c72` tras **9/9 jobs SUCCESS** en seis workflows de `f12138a99594ada8d6459a3567c13704e12aab59`; [Windows instalado](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48165674081/job/147829807359) 33/33 pasos y [pruebas reales de tres HTML](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48165674030/job/147829805746) PASS; delta solo documental. Contadores manuales Web/Android/Desktop, seis periodos, dedup, cero/fechas futuras/conflictos y cobertura del log integrados.
+
+[#423](https://github.com/michels-lab/IG-Cleaner-Pro/pull/423) candidato `3485bbe336bf980a4500627e29c1569c0dcc27c9`. [CI anterior](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48165432575/job/147828921398) falló porque fixture Playwright no seleccionaba History y Next estaba correctamente oculto. Backend de case variants, periodos/warnings y A-B-A anteriores sí PASS. Corregido fixture con panel inicialmente oculto, selección explícita y assertion de visibilidad; sin alterar UX ni debilitar test. Nuevo CI pendiente.
+
+[#425](https://github.com/michels-lab/IG-Cleaner-Pro/pull/425) candidato `ee3f9ccaff4bf376dbb2edaf5a5899274006c1eb`: diagnóstico independiente desde Inicio para #416/#377, reporte redactado de versión, UI, Chrome, rutas separadas y disponibilidad de slots; dos controladores locales desechables, puertos distintos, autenticación correcta, rechazo de token cruzado/vacío y origen externo; socket cerrado ante fallo de construcción/start del hilo. No Chrome, Instagram, updater o lectura/escritura de diarios reales. Smoke instalado invoca implementación; regresiones Python añadidas, ejecución exacta pendiente. [Auditoría](https://github.com/michels-lab/IG-Cleaner-Pro/blob/ee3f9ccaff4bf376dbb2edaf5a5899274006c1eb/docs/audits/2026-12-08-windows-startup-diagnostics.md).
+
+PR abiertos 2 → 2: uno integrado, uno nuevo independiente. Estable v120.83, v120.84 retenida. Cinco hitos físicos y #416 pendientes; no se afirma Chrome/login/upgrade real ni acciones Instagram.
+
+---
+
 ## Granada GRANDE 8-dic-2026 — actualización integrada, History navegable y actividad manual fiable
 
 **58% → 58% (7/12 P0).** [#422](https://github.com/michels-lab/IG-Cleaner-Pro/pull/422) integrado en `2a8446d37b526f7729c233a189bbfc08c9ed8f6f` después de **9/9 jobs SUCCESS**, seis workflows, candidato `d9564e912d5e45e3d53d65c7874c8a8b2784fc7a`; [Windows instalado](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48160074469/job/147809941569) 33/33 pasos y [19/19 pruebas updater](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48160074416/job/147809975988). Delta de merge solo documentación/file governance.
