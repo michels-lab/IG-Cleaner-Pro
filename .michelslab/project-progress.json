@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#429 Focus persistence and #431 Profile Counts evidence integrated; #432 native owner/token validation & #434 durable audit candidate pending combined CI",
-  "last_source_merge": "7beca56006d6e2cfcae698950512f13e75a8e2fb",
+  "phase": "#432 Android native storage and session integrity integrated; #434 reconciled durable audit and #435 consistent Windows restore point pending combined CI",
+  "last_source_merge": "626ba8306c8e327a606fb5800657fd0bb801d192",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Complete exact combined CI for #432 (Maven 429 Developer runtime) and #434, integrate only verified source; five physical P0 and #416 remain pending; v120.84 held.",
+  "next_step": "Converge #434 and #435 using exact-head CI; inspect Python updater regression and installed Windows; physical #371/#360/#377/#164/#172 and startup #416 pending; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1188,6 +1188,62 @@
       "limitations": "No comprehensive active audit-session start/close rewrite, no legacy Web namespace migration; physical QA and runtime CI still pending"
     },
     "open_pr_before": 3,
+    "open_pr_after": 2,
+    "issues_before": 19,
+    "issues_after": 19,
+    "stable": "v120.83",
+    "release_hold": true,
+    "owner_acceptance": false
+  },
+  "granada_android_merge_restore_consistency_20261208": {
+    "date": "2026-12-08",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "android": {
+      "pr": 432,
+      "head": "309bcd4cc719350b4765b70512c8edd9a09668a4",
+      "merge": "626ba8306c8e327a606fb5800657fd0bb801d192",
+      "checks": "7/7 jobs across four workflows; installed public Android OK (15 tests) compact and wide with Developer-only tests skipped; installed Developer OK (2 tests), distinct public/Developer package coexistence and WebView; Maven 429 cleared",
+      "runs": [
+        48184344176,
+        48184344035,
+        48184344149,
+        48184344141
+      ]
+    },
+    "audit": {
+      "pr": 434,
+      "previous": "01121cb4e04bc32e37606478b68ccdeb49bf13a2",
+      "previous_checks": "6/6 workflows including Windows installer 48184278046 success; nine exact previous jobs, not combined evidence",
+      "head": "b450e8b04285f2e770706ac935093bde016b22f9",
+      "status": "six candidate blobs reconciled with Android merge, 3/6 exact combined workflows success, remaining Windows and Android runtime in progress",
+      "runs": [
+        48185570561,
+        48185570513,
+        48185570549,
+        48185570692,
+        48185570607,
+        48185570605
+      ]
+    },
+    "updater": {
+      "pr": 435,
+      "head": "f57fb1ae745799212a6c5584b52fcad44429c382",
+      "implementation": "7abc9349fed0fe94cd3aef49819a7a2858058009",
+      "scope": "pre-update consistent source inventory before/after copy and archive verification, exclusive scratch, prune reparse directories, Windows archive path conflict and duplicate JSON detection, stable flags and asset digest vs SHA256SUMS",
+      "tests": "four new Python regression methods; execution not yet verified",
+      "runs": [
+        48185922924,
+        48185922756,
+        48185922797,
+        48185922869
+      ],
+      "status": "exact CI queued/in progress",
+      "limitations": "Not a filesystem snapshot or hostile local-process defense; previous browser localStorage/cookie exclusion unchanged; physical owner upgrade and restored data not tested"
+    },
+    "open_pr_before": 2,
     "open_pr_after": 2,
     "issues_before": 19,
     "issues_after": 19,
