@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "PR #420 integrated after 7/7 jobs; #413 refreshed against main, CI pending; #418 receipt pending; physical startup #416 unverified",
+  "phase": "v120.83 receipt merged #418; #413 filter scope and deterministic late veto fixture awaiting CI; 5 physical P0 gates and #416 pending",
   "last_source_merge": "fd187883f5c384f8f9bf5a99cb692cf3ba586494",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Converge #413 and #418 with exact-head CI, then evaluate stable release gates; physical P0 acceptance remains pending.",
+  "next_step": "Reconcile #413 with receipt main; verify exact-head CI, then stable-release gates",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -373,8 +373,8 @@
     "prs": [
       413
     ],
-    "head": "52f73192b3404ed0ac61a456fc1178abdd92b963",
-    "status": "open refreshed exact-head CI pending",
+    "head": "53dab1596ad384d0612a5aaf561ed65aeed0e5b3",
+    "status": "open, CI pending",
     "release": "v120.83 published; v120.84 unauthorized"
   },
   "last_granada_20261124_release": {
@@ -423,5 +423,22 @@
     "receipt_pr": 418,
     "latest_public_release": "v120.83",
     "owner_physical_acceptance": false
+  },
+  "granada_receipt_history_20261208": {
+    "date": "2026-12-08",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "receipt_pr": 418,
+    "receipt_merge": "43246271fd507b6fe8f14ba82d8d875b0b069c9f",
+    "receipt_tested_head": "9a73d63ccc1730c1fc23d17b1bae1eef4470b9aa",
+    "receipt_checks": "9/9 jobs across 6 workflows; postmerge delta docs only",
+    "history_pr": 413,
+    "history_candidate": "53dab1596ad384d0612a5aaf561ed65aeed0e5b3",
+    "history_ci": "pending",
+    "latest_stable": "v120.83",
+    "next_reserved": "v120.84",
+    "owner_acceptance": false
   }
 }
