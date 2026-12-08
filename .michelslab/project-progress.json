@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#424 merged 9/9; #423 History visible-navigation regression fixed; #425 standalone Windows startup diagnostics pending CI",
+  "phase": "#424 merged; #423 independently green 7/7, combined on current main for QA; #425 corrected diagnostic CI pending",
   "last_source_merge": "8c2fe4e3ead6a5ad7e90b036bf003690f9325c72",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -375,10 +375,10 @@
       425
     ],
     "heads": [
-      "3485bbe336bf980a4500627e29c1569c0dcc27c9",
+      "f5dbec7ab1c4d49eea7b65f85f97bbee9988c4ee",
       "959667628bea1de8efc769fb93a5ef4ab1bcdda2"
     ],
-    "status": "independent candidates; exact-head CI pending",
+    "status": "History prior head 7/7 PASS; combined head and startup candidate exact CI pending",
     "release": "v120.83 stable, v120.84 held"
   },
   "last_granada_20261124_release": {
@@ -758,7 +758,7 @@
     "merged_windows_run": 48165674081,
     "history": {
       "pr": 423,
-      "head": "3485bbe336bf980a4500627e29c1569c0dcc27c9",
+      "head": "f5dbec7ab1c4d49eea7b65f85f97bbee9988c4ee",
       "previous_failed_run": 48165432575,
       "previous_failed_job": 147828921398,
       "root_cause": "New Playwright fixture did not select History; Next was hidden. Corrected with explicit tab selection and visibility assertions. Previous backend Python, warning/date and A-B-A tests PASS.",
@@ -769,7 +769,11 @@
         48167493746,
         48167493750
       ],
-      "validation": "exact corrected head Profile Counts PASS, remaining pending"
+      "validation": "Exact prior History head passed all 7 jobs; reconciled 7 unchanged candidate files on integrated #424 main without force. Combined exact-head CI pending; no merge yet.",
+      "verified_head": "3485bbe336bf980a4500627e29c1569c0dcc27c9",
+      "verified_jobs": "7/7 jobs, 5/5 workflows, Windows installer 33/33",
+      "verified_windows_run": 48167493741,
+      "combined_base": "df52a005a7179ef2f3600c6f762f4ad06fddb8a1"
     },
     "startup": {
       "pr": 425,
