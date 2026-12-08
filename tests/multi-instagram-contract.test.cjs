@@ -121,7 +121,7 @@ assert.match(xml,/@\+id\/deleteInstagramProfile/,
  'Android Profile must show a dedicated account-deletion control');
 assert.match(nativeActivity,/confirmDeleteInstagramProfile\(\)/,
  'Android must expose named profile deletion');
-assert.match(nativeActivity,/deleteInstagramProfile\.setEnabled\(connected && !"legacy"\.equals/,
+assert.match(nativeActivity,/deleteInstagramProfile\.setEnabled\(connected && !selectionRequired && !"legacy"\.equals/,
  'Android must visibly prohibit deleting original legacy');
 assert.match(nativeActivity,/api\.deleteInstagramProfile\(key, username\)/,
  'Android deletion must call atomic server function');
@@ -223,7 +223,12 @@ assert.match(nativeActivity,/String\s+owner\s*=\s*JSONObject\.quote\(api\.getEma
 const androidAuth=fs.readFileSync(path.join(root,
  'android/app/src/main/java/com/michelslab/igcleaner/SyncApi.java'),'utf8');
 const signIn=androidAuth.match(/public void signInWithPassword\([\s\S]*?\n    \}/)?.[0]||'';
-assert(signIn.indexOf('setEmail(requestedEmail)')>signIn.indexOf('requestObject("POST"'),
+assert(signIn.indexOf('saveSession(result, requestedEmail, true)')>signIn.indexOf('requestObject("POST"'),
  'Failed Android login must not move an existing account into a foreign namespace');
 
 console.log('Multi-Instagram local storage, audit DB, REST write isolation and registry contracts passed.');
+
+assert.match(nativeActivity,/editInstagramUsername\.setEnabled\(connected && !selectionRequired\)/);
+assert.match(nativeActivity,/backupInstagramProfile\.setEnabled\(connected && !selectionRequired\)/);
+
+assert.doesNotMatch(nativeActivity,/api\.setEmail\(textOf\(emailInput\)\)/,'OTP must not switch local owner before validation');

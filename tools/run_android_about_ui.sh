@@ -21,14 +21,14 @@ for viewport in compact wide; do
     adb logcat -d -t 200 | tail -100 || true
     exit 1
   fi
-  if ! grep -Eq 'OK \(13 tests\)' "artifacts/visual/android/instrumentation-$viewport.txt"; then
+  if ! grep -Eq 'OK \(15 tests\)' "artifacts/visual/android/instrumentation-$viewport.txt"; then
     echo "::error::Android UI instrumentation did not report success for $viewport"
     adb logcat -d -t 200 | tail -100 || true
     exit 1
   fi
 done
 
-# Scoped external Android/data extraction can fail even when all 13 installed
+# Scoped external Android/data extraction can fail even when all 15 installed
 # UI tests passed. Read only debug-APK-owned private evidence with run-as.
 # The helper is fail-closed, validates all eight PNG headers/dimensions and
 # never publishes a partial set; downstream visual QA verifies real pixels.

@@ -17,7 +17,14 @@ class NativeFocusTransitionRegression(unittest.TestCase):
     def test_profile_switch_commits_on_ui_before_next_io_operation(self):
         body = method("changeInstagramProfile")
         self.assertIn("io.execute(() -> {", body)
-        self.assertIn("postAccountTransitionAndWait(() -> applyInstagramProfileChange(key, label))", body)
+        self.assertIn("postAccountTransitionAndWait(() -> {", body)
+        self.assertIn("applyInstagramProfileChange(key, label);", body)
+        self.assertIn("final NativeAccountScope requestedScope = captureNativeAccountScope();", body)
+        self.assertEqual(body.count("requireNativeScope(requestedScope);"), 2)
+        self.assertLess(body.index("requireNativeScope(requestedScope);"),
+                        body.index("postAccountTransitionAndWait"))
+        self.assertLess(body.rindex("requireNativeScope(requestedScope);"),
+                        body.index("applyInstagramProfileChange(key, label);"))
         self.assertNotIn("io.execute(() -> mainHandler.post", body)
         barrier = method("postAccountTransitionAndWait")
         self.assertIn("CountDownLatch applied = new CountDownLatch(1)", barrier)
@@ -62,6 +69,10 @@ class NativeFocusTransitionRegression(unittest.TestCase):
                         SOURCE.index("public void openNativeFocus()", SOURCE.index("public void syncSession(String sessionJson)"))]
         self.assertRegex(bridge, r"io\.execute\(\(\) -> \{[\s\S]*?api\.adoptWebSession\(sessionJson\)")
         self.assertIn("postAccountTransitionAndWait(() -> {", bridge)
+        self.assertEqual(bridge.count("if (!isCurrent(submittedEpoch)) return;"), 2)
+        self.assertLess(bridge.rindex("if (!isCurrent(submittedEpoch)) return;"),
+                        bridge.index("api.adoptWebSession(sessionJson)"))
+        self.assertIn("origin == workspaceWebView && epoch == nativeAccountEpoch.get()", SOURCE)
         self.assertIn("resetAfterAccountChange(true)", bridge,
                       "A WebView-mediated login must not destroy the active WebView")
         reset_start = SOURCE.index("private void resetAfterAccountChange()")
