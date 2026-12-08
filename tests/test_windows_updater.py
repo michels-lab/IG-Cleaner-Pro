@@ -49,6 +49,10 @@ class WindowsUpdaterTests(unittest.TestCase):
             wu.release_setup(published(stable=False), "120.47")
         with self.assertRaises(ValueError):
             wu.release_setup(published(repository="another-org/another-app"), "120.47")
+        duplicate=published()
+        duplicate["assets"].append(dict(duplicate["assets"][0]))
+        with self.assertRaisesRegex(ValueError,"Duplicate"):
+            wu.release_setup(duplicate, "120.47")
         broken=published()
         broken["assets"]=broken["assets"][:1]
         with self.assertRaises(ValueError):
@@ -88,6 +92,11 @@ class WindowsUpdaterTests(unittest.TestCase):
                 m.worker.join(timeout=4)
             self.assertEqual(m.snapshot()["status"],"unavailable")
             self.assertIsNone(m.downloaded)
+            self.assertIsNone(m.candidate)
+            self.assertIsNone(m.expected_sha)
+            self.assertIsNone(m.snapshot()["latest"])
+            self.assertIsNone(m.snapshot()["release_url"])
+            self.assertEqual(m.snapshot()["notes"],"")
 
     def _available(self, root, contents):
         m=wu.WindowsUpdater("120.47",root,root/"robots")
@@ -148,6 +157,70 @@ class WindowsUpdaterTests(unittest.TestCase):
             self.assertIsNone(m.downloaded)
             self.assertFalse(list((Path(tmp)/"updates").glob("*.partial")))
 
+    def test_eof_cancellation_never_promotes_complete_bytes(self):
+        with TemporaryDirectory() as tmp:
+            content=b"Z"*1_000_100
+            m=self._available(Path(tmp),content)
+            class CancelAtEOF(BytesResponse):
+                def read(self,size=-1):
+                    data=super().read(size)
+                    if not data:
+                        m.cancel_download()
+                    return data
+            with patch.object(wu,"urlopen",return_value=CancelAtEOF(content,m.candidate["download_url"])):
+                m.download()
+                m.worker.join(timeout=4)
+            self.assertEqual(m.snapshot()["status"],"postponed")
+            self.assertIsNone(m.downloaded)
+            self.assertFalse(list((Path(tmp)/"updates").rglob("*.exe")))
+            self.assertFalse(list((Path(tmp)/"updates").rglob("*.partial")))
+
+    def test_two_update_managers_do_not_share_partial_or_changed_feed_destination(self):
+        import threading
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            first=self._available(root,b"A"*1_000_100)
+            second=self._available(root,b"B"*1_000_100)
+            rendezvous=threading.Barrier(2)
+            class ConcurrentResponse(BytesResponse):
+                def __init__(self, body, url):
+                    super().__init__(body,url)
+                    self.first=True
+                def read(self,size=-1):
+                    if self.first:
+                        self.first=False
+                        rendezvous.wait(timeout=5)
+                        self_test.assertEqual(len(list((root/"updates").glob("*.partial"))),2)
+                    return super().read(size)
+            self_test=self
+            first_response=ConcurrentResponse(b"A"*1_000_100,first.candidate["download_url"])
+            second_response=ConcurrentResponse(b"B"*1_000_100,second.candidate["download_url"])
+            # Deterministically assign each response by the calling worker.
+            with patch.object(wu,"urlopen",side_effect=lambda *_a,**_kw:
+                    first_response if threading.current_thread() is first.worker else second_response):
+                first.download()
+                second.download()
+                first.worker.join(timeout=10)
+                second.worker.join(timeout=10)
+            self.assertEqual(first.snapshot()["status"],"ready_to_install")
+            self.assertEqual(second.snapshot()["status"],"ready_to_install")
+            self.assertNotEqual(first.downloaded,second.downloaded)
+            self.assertEqual(wu._sha256(first.downloaded),first.expected_sha)
+            self.assertEqual(wu._sha256(second.downloaded),second.expected_sha)
+            self.assertFalse(list((root/"updates").rglob("*.partial")))
+
+    def test_disk_denial_is_recoverable_and_does_not_stick_downloading(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/"updates").write_text("not a directory")
+            m=self._available(root,b"A"*1_000_100)
+            with patch.object(wu,"urlopen") as network:
+                m.download()
+                m.worker.join(timeout=4)
+            network.assert_not_called()
+            self.assertEqual(m.snapshot()["status"],"error")
+            self.assertIsNone(m.downloaded)
+
     def test_restore_point_keeps_robot_evidence_not_browser_cookies(self):
         with TemporaryDirectory() as tmp:
             home=Path(tmp)/"app"
@@ -155,6 +228,10 @@ class WindowsUpdaterTests(unittest.TestCase):
             (home/"workspace-browser").mkdir(parents=True)
             (home/"workspace-browser"/"Cookies").write_text("PRIVATE")
             (home/"IG-Cleaner-Pro.html").write_text("safe-app-file")
+            (home/"second-window").mkdir()
+            (home/"second-window"/"IG-Cleaner-Pro.html").write_text("second-ui")
+            (home/"workspace-browser-secondary").mkdir()
+            (home/"workspace-browser-secondary"/"Cookies").write_text("SECOND PRIVATE")
             robots.mkdir()
             (robots/"latest.csv").write_text("username,followers\nuser,50")
             (robots/"cycle.reaudit.json").write_text('{"targets":["user"]}')
@@ -164,6 +241,8 @@ class WindowsUpdaterTests(unittest.TestCase):
             with zipfile.ZipFile(backup) as z:
                 names=z.namelist()
                 self.assertIn("app/IG-Cleaner-Pro.html",names)
+                self.assertEqual(z.read("app/second-window/IG-Cleaner-Pro.html"),b"second-ui")
+                self.assertNotIn(b"SECOND PRIVATE",b"".join(z.read(n) for n in names))
                 self.assertIn("robot/latest.csv",names)
                 self.assertIn("robot/cycle.reaudit.json",names)
                 self.assertIn("robot/cycle.done",names)
@@ -258,6 +337,42 @@ class WindowsUpdaterTests(unittest.TestCase):
             self.assertEqual(m.snapshot()["status"],"ready_to_install")
             self.assertTrue(list((root/"backups").glob("*.zip")))
             self.assertEqual((root/"robots"/"saved.json").read_text(),'{"status":"saved"}')
+
+    def test_backup_rechecks_hash_and_blocks_concurrent_requests(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            installer=root/"Setup.exe"
+            installer.write_bytes(b"verified")
+            m=wu.WindowsUpdater("120.53",root,root/"robots")
+            m.downloaded=installer
+            m.expected_sha=hashlib.sha256(b"verified").hexdigest()
+            m.state["status"]="ready_to_install"
+            original_backup=wu.create_restore_point
+            def backup(*args):
+                self.assertEqual(m.snapshot()["status"],"preparing_install")
+                with self.assertRaises(ValueError):
+                    m.install()
+                with self.assertRaises(ValueError):
+                    m.check()
+                installer.write_bytes(b"changed during backup")
+                return original_backup(*args)
+            with (patch.object(wu,"running_on_windows",return_value=True),
+                  patch.object(wu,"create_restore_point",side_effect=backup),
+                  patch.object(wu.subprocess,"Popen") as launch):
+                with self.assertRaisesRegex(ValueError,"changed"):
+                    m.install()
+            launch.assert_not_called()
+            self.assertEqual(m.snapshot()["status"],"ready_to_install")
+            self.assertTrue(list((root/"backups").glob("*.zip")))
+
+    def test_thread_creation_failure_does_not_leave_false_checking(self):
+        with TemporaryDirectory() as tmp:
+            m=wu.WindowsUpdater("120.53",Path(tmp),Path(tmp)/"robots")
+            with patch.object(wu.threading,"Thread",side_effect=RuntimeError("thread denied")):
+                with self.assertRaises(RuntimeError):
+                    m.check()
+            self.assertEqual(m.snapshot()["status"],"idle")
+            self.assertIsNone(m.worker)
 
     def test_local_server_requires_session_token_and_explicit_install_phrase(self):
         with TemporaryDirectory() as tmp:
