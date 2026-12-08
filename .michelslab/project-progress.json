@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#428 Windows forensic diagnostics integrated; #429/#431 reconciled exact-head CI; #432 Android native owner storage isolation candidate",
-  "last_source_merge": "bb96fb060e9d72f39227af841b6d3593aed383fa",
+  "phase": "#429 Focus persistence and #431 Profile Counts evidence integrated; #432 native owner/token validation & #434 durable audit candidate pending combined CI",
+  "last_source_merge": "7beca56006d6e2cfcae698950512f13e75a8e2fb",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Converge #429/#431/#432 against exact combined heads, inspect any failed jobs; validate explicit native selection and fresh cache restore in installed Android, preserve old bytes. Physical #371/#360/#377/#164/#172 and startup #416 unverified; v120.84 held.",
+  "next_step": "Complete exact combined CI for #432 (Maven 429 Developer runtime) and #434, integrate only verified source; five physical P0 and #416 remain pending; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1098,6 +1098,97 @@
     },
     "open_pr_before": 3,
     "open_pr_after": 3,
+    "issues_before": 19,
+    "issues_after": 19,
+    "stable": "v120.83",
+    "release_hold": true,
+    "owner_acceptance": false
+  },
+  "granada_focus_reaudit_durable_audit_20261208": {
+    "date": "2026-12-08",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "focus": {
+      "pr": 429,
+      "head": "2af0259664b990f46c9dbad6459b0de14e5d1cb6",
+      "merge": "d338f26b0cf653d9b426096db5c8e574ca7b8739",
+      "checks": "9/9 jobs six workflows exact candidate; installed Windows 33 steps; main premerge delta only docs/file governance",
+      "runs": [
+        48179984171,
+        48179984252,
+        48179984232,
+        48179984271,
+        48179984210,
+        48179984281
+      ]
+    },
+    "reaudit": {
+      "pr": 431,
+      "previous": "cb3d0ca08ffc9e810b8f0f1c05f9c925aa883a3c",
+      "head": "162948b32b5ea4a1000a2795034a0c2819eb7606",
+      "merge": "7beca56006d6e2cfcae698950512f13e75a8e2fb",
+      "checks": "7/7 jobs five workflows exact combined candidate, 17/17 re-audit tests actual CI, Windows installed; premerge delta Sources/docs/file governance only",
+      "runs": [
+        48182048457,
+        48182048591,
+        48182048557,
+        48182048575,
+        48182048589
+      ]
+    },
+    "android": {
+      "pr": 432,
+      "original": "1914294d2c4d44ac4cb8c1209f8b4b7542c81aaf",
+      "original_failure": {
+        "run": 48181044765,
+        "job": 147883762024,
+        "root": "multi-instagram-contract.test.cjs matched old delete button condition; candidate retains legacy prohibition and adds selectionRequired guard"
+      },
+      "original_installed": {
+        "run": 48181045007,
+        "job": 147883761958,
+        "tests": "14/14 at compact and wide"
+      },
+      "repair": "66980d457b7e3fe585adcf47c6b71025bcf8e5f0",
+      "auth": "a43380fe1d70a3b510ac784b8b4ea2de595e9d06",
+      "bridge": "cbe1833c0c1c4f5dcd9e00c3bd48f23c36b6c8f4",
+      "tested": "570772ac29874ad46402b72ce381b88c02fa5cce",
+      "checks": "General CI and Desktop render SUCCESS; installed public Android OK (15 tests) at both viewports, Developer-only tests skipped on public; Developer job failed before instrumentation due Maven Central HTTP 429 resolving JUnit/Hamcrest, not source failure",
+      "installed_run": 48182820173,
+      "installed_job": 147890036858,
+      "developer_run": 48182820160,
+      "developer_job": 147890010509,
+      "head": "309bcd4cc719350b4765b70512c8edd9a09668a4",
+      "runs": [
+        48184344035,
+        48184344149,
+        48184344141,
+        48184344176
+      ],
+      "scope": "Require owner and complete access/refresh pair before native OTP/password/refresh/session commit; same-owner restore; reject detached WebView callbacks by origin+epoch; synthetic malformed/foreign account fixtures; legacy cache preserved with explicit re-selection/restore",
+      "status": "new exact combined CI queued"
+    },
+    "audit": {
+      "pr": 434,
+      "head": "01121cb4e04bc32e37606478b68ccdeb49bf13a2",
+      "implementation": "dc36912bb18b78fb93651e8224c2379f8c28630b",
+      "scope": "Desktop durable local/import/remote audit events, serialized writes, one transaction for review/changed decision, malformed fallback intact, DB+fallback read reconciliation, A-B-A paginated pull and explicit merge receipt, stale export guard",
+      "direct_validation": "45 durable-history +108 pagination assertions PASS in V8 with exact GitHub source/test blobs, synthetic adapters (not real browser); compiled audit/sync scripts",
+      "runs": [
+        48184278046,
+        48184278105,
+        48184277933,
+        48184278162,
+        48184278057,
+        48184278079
+      ],
+      "status": "six exact combined workflows queued",
+      "limitations": "No comprehensive active audit-session start/close rewrite, no legacy Web namespace migration; physical QA and runtime CI still pending"
+    },
+    "open_pr_before": 3,
+    "open_pr_after": 2,
     "issues_before": 19,
     "issues_after": 19,
     "stable": "v120.83",
