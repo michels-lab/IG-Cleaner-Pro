@@ -64,7 +64,8 @@ assert.equal(storage.get("focus-cohort"),previous,"Failed save preserves older d
 // New failure-path regression must reveal the actual failed v4 payload, not
 // only the larger v2 estimation; reporting values/usernames is forbidden.
 const quotaReport=ctx.igcFocusStorageDiagnostic(rejectedQuota,ctx.activeFocusBatch);
-assert.match(quotaReport,/key focus-cohort/,"Report fixed failing storage key");
+assert.match(quotaReport,/key activeFocusBatch/,"Report fixed logical storage key");
+assert(!quotaReport.includes("focus-cohort"),"The physical storage key must remain private even under quota failure");
 assert.match(quotaReport,/format v4/,"Final rejected compact encoding must be identified");
 assert.match(quotaReport,/attempted [1-9][0-9]* bytes/,"Report exact attempted write size");
 assert(!quotaReport.includes("member.")&&!quotaReport.includes("https:"),
@@ -77,6 +78,8 @@ assert.throws(()=>ctx.saveActiveFocusBatch(),e=>{rejectedSecurity=e;return e.nam
 assert.equal(storage.get("focus-cohort"),previous);
 const securityReport=ctx.igcFocusStorageDiagnostic(rejectedSecurity,ctx.activeFocusBatch);
 assert.match(securityReport,/format v2/,"Denied storage must never pretend fallback was tried");
+assert.match(securityReport,/key activeFocusBatch/);
+assert(!securityReport.includes("focus-cohort"),"Storage denial must also redact the physical key");
 assert(!securityReport.includes("Browser storage denied"),"Raw provider messages may leak sensitive data");
 errorKind="quota";cap=Infinity;
 ctx.saveActiveFocusBatch();
