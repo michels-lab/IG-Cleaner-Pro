@@ -414,6 +414,40 @@ class ActionSafetyTests(unittest.TestCase):
             ):
                 self.assertNotIn("no.request", cold.attempted_history(foreign)["attempted_usernames"])
 
+    def test_readonly_history_preserves_case_variants_and_reports_invalid_target_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            counts = Collector(root / "data", root / "session")
+            robot = ActionRobot(counts, counts.data_dir, counts.session_dir)
+            scope = {"owner": "owner", "account": "instagram", "task": "unfollow"}
+            path = robot._base_for("owner", "instagram", "unfollow")
+            at = "2026-12-08T12:00:00Z"
+            past = [
+                {"status": "review", "at": at, "origin": "robot"},
+                {"status": "review", "at": at, "origin": "unknown"},
+                {"status": "blocked", "at": "2026-12-08T11:59:00.123Z", "origin": "robot"},
+            ]
+            _atomic_json(path, {
+                "mixed.case": {"status": "ok", "at": at, "origin": "robot",
+                               "attempt_history": past},
+                "MIXED.CASE": {"status": "review", "at": at, "origin": "unknown"},
+                "invalid/key": {"status": "ok", "at": at, "origin": "robot"},
+            })
+            before = path.read_bytes()
+            response = robot.attempted_history(scope)
+            self.assertEqual(response["history_invalid_targets"], 1)
+            rows = {row["username"]: row for row in response["history_rows"]}
+            self.assertEqual(set(rows), {"mixed.case", "MIXED.CASE"})
+            self.assertEqual(rows["MIXED.CASE"]["status"], "review")
+            self.assertEqual(rows["mixed.case"]["warning_events"], [
+                {"status": "review", "at": at, "origin": "unknown"},
+                {"status": "blocked", "at": "2026-12-08T11:59:00.123Z", "origin": "robot"},
+            ])
+            self.assertEqual(path.read_bytes(), before)
+            other = robot.attempted_history({**scope, "account": "other"})
+            self.assertEqual(other["history_invalid_targets"], 0)
+            self.assertEqual(other["history_rows"], [])
+
     def test_cancel_wrong_owner_follow_back_cannot_skip_request(self):
         page = FakePage("cancel")
         page.header.label = "Follow Back"

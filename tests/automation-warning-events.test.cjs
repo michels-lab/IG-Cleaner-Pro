@@ -127,7 +127,18 @@ assert.equal(fns.summarize([oldWarningOnRobot],'h1',now,'unknown').warning,1,
  'Historical warning provenance is preserved separately from current action origin');
 assert(src.includes("origin.id='igcActOrigin'"),
  'Production Windows activity panel must expose a working origin selector');
-assert(src.includes("origin.addEventListener('change',()=>render(latest))"),
- 'Origin selector must recompute period tiles and journal without a reload');
+assert(src.includes("origin.addEventListener('change',()=>{historyPage=0;render(latest)})"),
+ 'Origin selector must reset the current page and recompute period tiles and journal without a reload');
+const undated={...newerCase,at:'2026-02-30T12:00:00Z',status:'review'};
+assert.equal(fns.summarize([newerCase,undated],'all',now).verified,0);
+assert.equal(fns.summarize([newerCase,undated],'all',now).untimed,1);
+const future={...newerCase,at:'2099-01-01T00:00:00Z'};
+assert.equal(fns.summarize([future],'all',now).verified,0);
+assert.equal(fns.summarize([future],'all',now).untimed,1);
+const duplicateWarning={...pending,warning_events:[
+ {status:'review',at:'2026-11-09T06:08:00.000Z',origin:'unknown'}]};
+assert.equal(fns.summarize([duplicateWarning],'all',now).warning,1);
+assert.equal(fns.summarize([duplicateWarning],'all',now,'robot').warning,0);
+assert.equal(fns.summarize([duplicateWarning],'all',now,'unknown').warning,1);
 
 console.log('Automations: warning event history, exact timestamps, no-click, duplicate casefold + local-midnight parity + provenance-filter fail-closed PASS');
