@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "Windows #143 integrated; multiplatform parity and P0 Focus recovery #421 awaits current CI; physical acceptance pending",
+  "phase": "#421 Focus CI privacy contract repaired; native Windows startup diagnostics and nonzero Chrome exit fix in exact-head validation; physical acceptance pending",
   "last_source_merge": "51efc9e64650956b06ab35e87f3cc158d88a7635",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify and integrate #421 exact-head candidate; retain v120.84 hold pending applicable release gates and real #371/#377/#360/#164/#172 plus startup #416",
+  "next_step": "Validate #421 exact-head workflows, integrate only if green; physical #416/#371/#377/#360/#164/#172 and release gates remain pending.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -373,8 +373,8 @@
     "prs": [
       421
     ],
-    "head": "f0c72456af1d1b56aa1af8f7ed902f6c6815a48a",
-    "status": "open, exact-head CI pending; direct source Focus checks passed",
+    "head": "1226d439dc0efb6abfda82c0af61b67122c58dbd",
+    "status": "six workflows queued/in progress on exact candidate; no result claimed",
     "release": "v120.83 stable, v120.84 held"
   },
   "last_granada_20261124_release": {
@@ -515,5 +515,35 @@
     "next_reserved": "v120.84",
     "release_hold": true,
     "owner_acceptance": false
+  },
+  "granada_focus_startup_20261208": {
+    "date": "2026-12-08",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "pr": 421,
+    "head": "1226d439dc0efb6abfda82c0af61b67122c58dbd",
+    "branch": "granada/english-workspace-parity-20261208",
+    "prior_failed_sha": "f0c72456af1d1b56aa1af8f7ed902f6c6815a48a",
+    "failed_run": 48155260872,
+    "failed_job": 147792785081,
+    "repair_sha": "8e736479e824c3f196a6d2ae10969e0dbc1965c6",
+    "scope": "Focus quota and security denial regression requires redacted logical key; native launcher staged privacy-safe diagnostic, nonzero Chrome exit fails with normal shutdown and mutex release, both-slot and chooser regressions",
+    "direct_validation": "Exact candidate Web and Desktop diagnostic function executed in V8; quota v4 and denied storage v2, attempted bytes and key/message redaction PASS. Native source written, runtime not yet verified.",
+    "current_ci": "six workflows queued/in progress on exact candidate; no result claimed",
+    "runs": [
+      48158100961,
+      48158100854,
+      48158100869,
+      48158100847,
+      48158100860,
+      48158100885
+    ],
+    "latest_stable": "v120.83",
+    "next_reserved": "v120.84",
+    "release_hold": true,
+    "owner_acceptance": false,
+    "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/1226d439dc0efb6abfda82c0af61b67122c58dbd/docs/audits/2026-12-08-english-workspace-parity.md"
   }
 }
