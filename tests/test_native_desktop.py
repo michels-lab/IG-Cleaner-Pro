@@ -330,6 +330,75 @@ class DesktopAppTests(unittest.TestCase):
         self.assertIn("Stage: chrome_launch", report)
         self.assertNotIn("PRIVATE", report)
 
+    def test_controller_constructor_failure_closes_socket_without_shutdown(self):
+        from unittest.mock import Mock
+        server = Mock()
+        with patch.object(native.threading, "Thread", side_effect=RuntimeError("private")):
+            with self.assertRaises(RuntimeError):
+                native.start_controller(server)
+        server.server_close.assert_called_once()
+        server.shutdown.assert_not_called()
+
+    def test_startup_diagnostics_real_disposable_controllers_no_account_or_chrome(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "bundle.html"
+            source.write_bytes(b"<html><body>" + b"A"*100_001 + b"</body></html>")
+            chrome = root / "chrome.exe"
+            chrome.write_bytes(b"stub")
+            home = root / "PRIVATE_MACHINE_HOME"
+            home.mkdir()
+            marker = home / "private-user-state.json"
+            marker.write_text("KEEP THIS DATA", encoding="utf-8")
+            with (patch.object(native, "bundled_html", return_value=source),
+                  patch.object(native, "chrome_path", return_value=chrome),
+                  patch.object(native, "app_home", return_value=home),
+                  patch.object(native, "app_version", return_value="120.83"),
+                  patch.object(native, "workspace_is_open", side_effect=[True, False]),
+                  patch.object(native.subprocess, "Popen") as spawn,
+                  patch.object(native, "WindowsUpdater") as updater):
+                ok, report = native.startup_diagnostics()
+            self.assertTrue(ok, report)
+            self.assertIn("Disposable two-window controller and access isolation: PASS", report)
+            self.assertIn("Distinct configured window paths: PASS", report)
+            self.assertIn("Version: 120.83", report)
+            self.assertNotIn("PRIVATE_MACHINE_HOME", report)
+            self.assertNotIn("KEEP THIS DATA", report)
+            self.assertNotIn(str(root), report)
+            self.assertEqual(list(home.iterdir()), [marker])
+            self.assertEqual(marker.read_text(encoding="utf-8"), "KEEP THIS DATA")
+            spawn.assert_not_called()
+            updater.assert_not_called()
+
+    def test_diagnostics_reports_failed_checks_without_leaking_raw_errors(self):
+        with (patch.object(native, "app_version", side_effect=OSError("PRIVATE_TOKEN")),
+              patch.object(native, "bundled_html", return_value=Path("missing-bundle")),
+              patch.object(native, "chrome_path", side_effect=FileNotFoundError("PRIVATE_PATH")),
+              patch.object(native, "_diagnostic_isolated_controllers") as probe,
+              patch.object(native, "workspace_is_open", side_effect=PermissionError("PRIVATE_SLOT"))):
+            ok, report = native.startup_diagnostics()
+        self.assertFalse(ok)
+        self.assertIn("Packaged version: FAIL (OSError)", report)
+        self.assertIn("Chrome executable found: FAIL (FileNotFoundError)", report)
+        self.assertIn("Disposable two-window controller and access isolation: SKIPPED", report)
+        self.assertNotIn("PRIVATE", report)
+        probe.assert_not_called()
+
+    def test_diagnostic_cli_bypasses_normal_chooser_and_user_controller(self):
+        for ok in (False, True):
+            with (self.subTest(ok=ok),
+                    patch.object(native, "startup_diagnostics", return_value=(ok, "safe report")) as diag,
+                    patch.object(native, "show_startup_diagnostics") as show,
+                    patch.object(native, "select_workspace") as picker,
+                    patch.object(native, "acquire_single_instance") as mutex,
+                    patch.object(native.subprocess, "Popen") as spawn):
+                self.assertEqual(native.main(["--diagnose-startup"]), 0 if ok else 1)
+                diag.assert_called_once()
+                show.assert_called_once_with("safe report", ok)
+                picker.assert_not_called()
+                mutex.assert_not_called()
+                spawn.assert_not_called()
+
     def test_server_thread_start_failure_closes_socket_without_deadlock(self):
         for workspace in ("primary", "secondary"):
             with self.subTest(workspace=workspace):
