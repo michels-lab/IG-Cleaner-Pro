@@ -1,3 +1,7 @@
+## Current verified status — December 8, 2026
+
+Official stable: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83), nine assets, publisher 4/4. Post-release source: [#420](https://github.com/michels-lab/IG-Cleaner-Pro/pull/420) merged with 7/7 jobs; [Chrome lane isolation audit](docs/audits/2026-12-08-chrome-lane-collector-live-isolation.md). #413 and #418 remain pending; physical owner acceptance not verified. No new release.
+
 ## Granada 25-nov-2026 — v120.83: reparación de arranque normal Windows
 
 P0 [#416](https://github.com/michels-lab/IG-Cleaner-Pro/issues/416): v120.82 falla en el selector nativo en el equipo del propietario. [#414](https://github.com/michels-lab/IG-Cleaner-Pro/pull/414) MERGED `940e657ca465580f5bcf02da01b24fefcb147dfa`, 6/6 exact-head SUCCESS; [Windows installed runtime/upgrade/data preservation PASS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45540032613/job/138956033580), incluye prueba de ambos botones reales y Cancel. ABI packed, fallback, ventanas disponibles, mismos directorios. v120.83 FINAL solicitada bajo autorización Granada para hotfix, no publicada todavía. v120.82 sigue estable publicada pero con fallo físico de arranque. #413 independiente excluido. Ruta histórica P0 58% (7/12); aceptación física pendiente. No RC/beta.
