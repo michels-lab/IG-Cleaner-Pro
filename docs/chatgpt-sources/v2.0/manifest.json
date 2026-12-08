@@ -1,0 +1,58 @@
+{
+  "schema": "michels-lab-chatgpt-sources-v1",
+  "project": "InstaCleaner",
+  "repository": "michels-lab/IG-Cleaner-Pro",
+  "sources_version": "2.0",
+  "date": "2026-12-08",
+  "reference_commit": "f00c1365917d03c602fb2480501198233a6d414e",
+  "files": [
+    {
+      "name": "00_MASTER_CONTEXT.md",
+      "bytes": 6294,
+      "sha256": "ccaf94a7e1d7aed91f00f46d31d8830c0cc44633519acf0677e5461bbdb0e2a4",
+      "git_blob_sha": "d13c4c09217643cb6424b5e7b4fd1fbc1321a6df"
+    },
+    {
+      "name": "01_ARCHITECTURE.md",
+      "bytes": 10251,
+      "sha256": "f376958d2cf5af34012fc2a0099a43c6a5f1a4c967f890b5a96a0abd475e0bd9",
+      "git_blob_sha": "a11b9a7930a0d1277ef3c4b06a491431e97680c8"
+    },
+    {
+      "name": "02_OWNER_REQUIREMENTS.md",
+      "bytes": 9008,
+      "sha256": "73d512788ff6929cc2095fdb2a1ae634e4aeebdc5647ab69cf2aafe868ca53cf",
+      "git_blob_sha": "a76a656a05f7eaa23ec5d7587a7f0f37b2a152e1"
+    },
+    {
+      "name": "03_GRANADA_PROTOCOL.md",
+      "bytes": 7529,
+      "sha256": "b9ae4be270049c5d0dd6ef5509ec588835132b3ead6db352b4081769e44efa33",
+      "git_blob_sha": "9aa9bd136f65c32280495542c159bc2e7e5fcf98"
+    },
+    {
+      "name": "04_AGENT_COORDINATION.md",
+      "bytes": 7245,
+      "sha256": "4fb2ac7aac07c9b8350a8f2747183942aaf10d678db42569dd3ae40db0e587b8",
+      "git_blob_sha": "3b9613e016144011504666f74d671459d06e911b"
+    },
+    {
+      "name": "05_QA_AND_RELEASES.md",
+      "bytes": 9992,
+      "sha256": "586eff135bee1e1795a9596d1f5420307da0e2b7b69cb45503d7bc14913d80fb",
+      "git_blob_sha": "6d4abba2861cf27cb648feab9042a375173060b6"
+    },
+    {
+      "name": "06_HISTORICAL_LESSONS.md",
+      "bytes": 8619,
+      "sha256": "adb1bfd4c564e72ae0a857805fbed642d2632012be3792261e6e629373c05ddc",
+      "git_blob_sha": "412e7326bfd769e409e50e007d08c86354644da5"
+    },
+    {
+      "name": "07_GITHUB_NAVIGATION.md",
+      "bytes": 9331,
+      "sha256": "0c088a4897df7e0149d4ce7c0b245f939a4778f010b9405dbae28942265d99a3",
+      "git_blob_sha": "e07419461d458398b52900ef7c81374c1df1afcf"
+    }
+  ]
+}
