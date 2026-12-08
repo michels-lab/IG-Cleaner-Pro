@@ -44,6 +44,13 @@ MAX_REQUEST = 900_000
 MAX_IMPORT_CHUNK = 2_000  # transport limit per request, not an account-size limit
 
 
+def _valid_count_scope(owner, account):
+    # NUL separates owner and account in the historical on-disk hash codec.
+    # Reject ambiguous delimiters without migrating existing valid paths.
+    return bool(owner and account and len(owner) <= 200 and len(account) <= 120
+                and "\0" not in owner and "\0" not in account)
+
+
 class Collector:
     def __init__(self, data_dir: Path, session_dir: Path):
         self.data_dir = data_dir
@@ -85,7 +92,7 @@ class Collector:
         owner = str(request.get("owner") or "").strip()
         account = str(request.get("account") or "").strip()
         total = request.get("total")
-        if not owner or not account or len(owner) > 200 or len(account) > 120:
+        if not _valid_count_scope(owner, account):
             raise ValueError("Select a valid account before uploading.")
         if type(total) is not int or total < 1:
             raise ValueError("Import total must be a positive integer.")
@@ -129,6 +136,8 @@ class Collector:
 
     def result_path_for(self, owner, account):
         # Resolve the candidate path WITHOUT changing the current job identity.
+        if "\0" in owner or "\0" in account:
+            raise ValueError("Invalid Profile Counts workspace delimiter.")
         identity = owner + "\0" + account
         digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:32]
         return self.data_dir / ("profile-counts-" + digest + ".csv")
@@ -189,7 +198,7 @@ class Collector:
             raise ValueError("Unsupported Profile Counts audit mode.")
         owner = str(request.get("owner") or "").strip()
         account = str(request.get("account") or "").strip()
-        if not owner or not account or len(owner)>200 or len(account)>120:
+        if not _valid_count_scope(owner, account):
             raise ValueError("Select a valid IG Cleaner login and Instagram workspace.")
         expected = valid_username(request.get("expected_handle") or "")
         if request.get("expected_handle") and not expected:
@@ -296,7 +305,7 @@ class Collector:
             raise ValueError("No valid usernames were found.")
         owner = str(request.get("owner") or "").strip()
         account = str(request.get("account") or "").strip()
-        if not owner or not account or len(owner) > 200 or len(account) > 120:
+        if not _valid_count_scope(owner, account):
             raise ValueError("An Insta Cleaner owner and active Instagram workspace are required.")
         count, minutes, delay = check_pacing(
             request.get("max_per_window", request.get("per_hour", DEFAULT_COUNT)),

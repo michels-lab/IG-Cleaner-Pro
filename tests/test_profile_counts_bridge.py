@@ -606,6 +606,18 @@ class ProfileCountsBridgeTests(unittest.TestCase):
             self.assertEqual(result["owner"],"A");self.assertEqual(c.usernames,["frozen.one","frozen.two"])
             self.assertFalse(c.login_ready.is_set())
 
+    def test_ambiguous_owner_account_delimiter_never_aliases_result_file(self):
+        c=self.collector
+        for owner,account in (("a\0b","c"),("a","b\0c")):
+            req={"owner":owner,"account":account,"usernames":["fixture"]}
+            with self.assertRaises(ValueError):c.start(req,load_only=True)
+            with self.assertRaises(ValueError):c.auto_start(req)
+            with self.assertRaises(ValueError):c.begin_import({**req,"total":1})
+            with self.assertRaises(ValueError):c.result_path_for(owner,account)
+        self.assertEqual(c.status,"idle")
+        self.assertIsNone(c.import_stage)
+        self.assertEqual(c.result_path_for("a","b"),c.data_dir/("profile-counts-"+__import__("hashlib").sha256(b"a\0b").hexdigest()[:32]+".csv"))
+
     def test_boolean_import_offset_is_not_a_valid_acknowledgement(self):
         c=self.collector
         stage=c.begin_import({"owner":"A","account":"ig","total":1})
