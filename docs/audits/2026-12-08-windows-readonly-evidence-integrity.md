@@ -1,0 +1,3 @@
+# Granada 2026-12-08 — Windows read-only journal evidence integrity
+
+Independent of Android #427. Baseline `5b764ec3db83ba8fbc11b4f82ca6b6b440b0a818`. The Developer audit used case-sensitive keys, silently accepted duplicate JSON keys, warned about multiple pending batches across independent scopes, and counted historical observations without provenance. Fixes: case-insensitive identity matching and collision rejection, bounded unique-key JSON parsing, scope-specific cohort warning, and strict read-only observation status/time validation. Existing files remain untouched; no new actions or replay eligibility. Four focused negative regressions added to existing CI. Exact-head CI pending. Physical Windows/Instagram remains unverified.
