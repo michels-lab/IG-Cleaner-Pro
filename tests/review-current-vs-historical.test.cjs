@@ -26,8 +26,8 @@ const ctx={
 vm.createContext(ctx);vm.runInContext(renderer,ctx);
 ctx.renderReviewRealtimePanel();
 for(const expected of [
-  "revisados vigentes:2","por revisar en Following:2",
-  "protegidos:1","abribles:1","no me siguen:4"
+  "currently reviewed:2","to review in Following:2",
+  "protected:1","available to open:1","do not follow back:4"
 ])assert(host.innerHTML.includes(expected),"Missing authoritative current-count label "+expected);
 assert(!host.innerHTML.includes("9896"),"Current Review may never invent a historical cloud count");
 assert(html.includes("Historial de revisiones (todas las secciones)"),"Cloud summary must explicitly be historical");

@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "PR #420 integrated after 7/7 jobs; #413 refreshed against main, CI pending; #418 receipt pending; physical startup #416 unverified",
+  "phase": "v120.83 receipt merged #418; #413 filter scope and deterministic late veto fixture awaiting CI; 5 physical P0 gates and #416 pending",
   "last_source_merge": "fd187883f5c384f8f9bf5a99cb692cf3ba586494",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -116,11 +116,12 @@
         "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45358286199",
         "https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md",
         "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83",
-        "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602"
+        "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602",
+        "https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/docs/GRANADA_V12083_FINAL_RECEIPT_2026-11-25.md"
       ]
     }
   ],
-  "next_step": "Converge #413 and #418 with exact-head CI, then evaluate stable release gates; physical P0 acceptance remains pending.",
+  "next_step": "Reconcile #413 with receipt main; verify exact-head CI, then stable-release gates",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -368,13 +369,13 @@
     "owner_physical_acceptance": false
   },
   "candidate_granada": {
-    "date": "2026-11-24",
+    "date": "2026-11-25",
     "prs": [
-      413,
-      414
+      413
     ],
-    "status": "open pending exact-head CI",
-    "release": "v120.82 published; v120.83 unauthorized"
+    "head": "53dab1596ad384d0612a5aaf561ed65aeed0e5b3",
+    "status": "open, CI pending",
+    "release": "v120.83 published; v120.84 unauthorized"
   },
   "last_granada_20261124_release": {
     "tag": "v120.82",
@@ -400,7 +401,9 @@
     "run": 45568444602,
     "assets": 9,
     "success": "4/4",
-    "published_at": "2026-11-25T07:38:40Z"
+    "published_at": "2026-11-25T07:38:40Z",
+    "progress_before": 58,
+    "progress_after": 58
   },
   "granada_convergence_20261208": {
     "date": "2026-12-08",
@@ -420,5 +423,41 @@
     "receipt_pr": 418,
     "latest_public_release": "v120.83",
     "owner_physical_acceptance": false
+  },
+  "granada_receipt_history_20261208": {
+    "date": "2026-12-08",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "receipt_pr": 418,
+    "receipt_merge": "43246271fd507b6fe8f14ba82d8d875b0b069c9f",
+    "receipt_tested_head": "9a73d63ccc1730c1fc23d17b1bae1eef4470b9aa",
+    "receipt_checks": "9/9 jobs across 6 workflows; postmerge delta docs only",
+    "history_pr": 413,
+    "history_candidate": "53dab1596ad384d0612a5aaf561ed65aeed0e5b3",
+    "history_ci": "pending",
+    "latest_stable": "v120.83",
+    "next_reserved": "v120.84",
+    "owner_acceptance": false
+  },
+  "granada_english_reconciliation_20261208": {
+    "date": "2026-12-08",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "pr": 143,
+    "head": "a2d5369413d51c4df74d0771c56bfcbd6550526f",
+    "base": "d462140715e2ab02ab0f9ce4a61be327e46adf7c",
+    "branch": "granada/english-runtime-desktop-20261019",
+    "files": 7,
+    "scope": "Recover Windows runtime translations and adapt to two-window and Double Check contracts; preserve legacy storage identifiers",
+    "validation": "Targeted static invariants passed; 6 GitHub workflows started; no exact-head pass or installed acceptance claimed",
+    "ci": "pending",
+    "concurrent_receipt_pr": 418,
+    "concurrent_receipt_merge": "43246271fd507b6fe8f14ba82d8d875b0b069c9f",
+    "latest_stable": "v120.83",
+    "owner_acceptance": false
   }
 }
