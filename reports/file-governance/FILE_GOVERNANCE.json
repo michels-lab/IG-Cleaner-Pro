@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 536,
-  "classified_files_total": 532,
-  "docs_content_inspected": 173,
+  "tracked_files_total": 537,
+  "classified_files_total": 533,
+  "docs_content_inspected": 174,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 73,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 168,
+    "document": 169,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -24,12 +24,11 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 8
   },
-  "finding_total": 9,
-  "inventory_fingerprint": "4f9dbe6726d86fc8266fa5e021fb5117ed2d2acc2f4c61d0bac56c0b919856d4",
-  "evidence_fingerprint": "ae24f1ab38a3e5106285db55cacb0062bb60f6b7feb9bd1a852fdc33dd9c4adc",
+  "finding_total": 8,
+  "inventory_fingerprint": "1d73b32d20d0cd78a5ab57b7ded6699caabdfbc02bb8828e2c7c57e260b5293a",
+  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "26efd62a4906ffbd149d959c33ffbb7e88ee7ec4"
+      "blob": "14d17710b9a75161eb6b9efdcb1475f6b635ecdc"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,14 +252,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "833cca0f12460ba979352222fee4e7847acc4cd3"
+      "blob": "e7383b44225552463e10711b4d3db6309a511811"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "137bce94f8bd6680aa88c6485f59a89238a2d3ee"
+      "blob": "7a29320bcc0096dd458650e8e392923ae2f3b318"
     },
     {
       "path": "README_SYNC.md",
@@ -911,7 +910,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "89f47a363633d2600f05b82757f3bc9a28e168dc"
+      "blob": "c420b73eb3d4b9352968b7daaf289c5b203e1b0d"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1639,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "d2d45837f8b1b1226193c6ecb0d9125ed7b9535f"
+      "blob": "40d555f6783abb32101646c4ec08f769cb8f27fb"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -1941,6 +1940,13 @@
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
       "blob": "ac12d947ca21d67e01d7e1a877423c800ec5932c"
+    },
+    {
+      "path": "docs/audits/2026-12-08-windows-readonly-evidence-integrity.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "e10ba32699ae3778c73bccbe1cc9d4754996a9fd"
     },
     {
       "path": "docs/audits/2026-12-08-windows-robot-recheck-isolation.md",
@@ -3074,7 +3080,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "8f5f961bfe1c4c3282d7d35f410306e0f2d5e794"
+      "blob": "374e071752f7d6c2264a75c12c7e87f4ec7327d1"
     },
     {
       "path": "tests/test_developer_live_probe.py",
@@ -3501,7 +3507,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3d08f9d4f48e5c2147e2c6125ede8b277e9944a4"
+      "blob": "4c4025b2d65592cf07dfc0d20f9a3aea8b5a1ce8"
     },
     {
       "path": "tools/developer_live_probe.py",
@@ -3827,15 +3833,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "4c631491e37fcb5f",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "2 implementation/config paths changed since this log's last commit; examples: docs/chatgpt-sources/v1.0/manifest.json, docs/chatgpt-sources/v2.0/manifest.json",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
