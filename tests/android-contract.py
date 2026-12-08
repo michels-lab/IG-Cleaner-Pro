@@ -157,8 +157,10 @@ insights = (ROOT / "android/app/src/main/java/com/michelslab/igcleaner/FocusInsi
 focus_test_file = ROOT / "android/app/src/androidTest/java/com/michelslab/igcleaner/FocusInsightsTest.java"
 assert focus_test_file.is_file(), "Focus insight instrumented test absent"
 focus_test = focus_test_file.read_text(encoding="utf-8")
-for token in ("Lo seguiste:", "Te siguió:", "Solicitud enviada:", "Última revisión:",
-              "Historial:", "no verificable", "batchHistory", "NO VERIFICABLE"):
+for token in ("You followed:", "Followed you:", "Request sent:", "Last review:",
+              "History:", "not verified", "batchHistory", "NOT VERIFIED",
+              "Follow order: unknown across different snapshots", "(saved batch)",
+              "Review: recorded timestamp not verified", "Relationship: NOT VERIFIED · follower coverage unknown"):
     assert token in insights, f"Missing synchronized Focus field: {token}"
 for token in ("createDoubleCheckBatch", "fetchDoubleCheckCycle", "persistDoubleCheckCycle",
               "focus_double_check_cycle", "renderDoubleCheckStats",

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 516,
-  "classified_files_total": 512,
-  "docs_content_inspected": 160,
+  "tracked_files_total": 517,
+  "classified_files_total": 513,
+  "docs_content_inspected": 161,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 71,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 156,
+    "document": 157,
     "index": 5,
     "installer_metadata": 1,
     "source": 56,
@@ -27,7 +27,7 @@
     "BROKEN_RELATIVE_LINK": 8
   },
   "finding_total": 8,
-  "inventory_fingerprint": "8ba0c3eaa30edfe7ab70decd5a9685e4c6714b301cba69d4b775557242f0cf72",
+  "inventory_fingerprint": "a85ed2d1c831764633958de8764a55403b5bf832ee2eed9dc6b165b9ac221e90",
   "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
   "files": [
     {
@@ -210,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "8c5003903fba40fec891d47a7d97c41b5ca6c4a7"
+      "blob": "bcf5ccbb5a5402d6cf8c443d1376457bd0120556"
     },
     {
       "path": ".michelslab/project.yml",
@@ -252,14 +252,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "faefd4d19e98d91761061b5dad6a8ec42b1b54f4"
+      "blob": "985157b55ff6730accc7ddf7d911ed38f3b1b558"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "73ac9330bb51c4743ecd47f29bf142b4e7788357"
+      "blob": "bd080fb491bf3e4005f657b6cdaec414b3903126"
     },
     {
       "path": "README_SYNC.md",
@@ -889,7 +889,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "9c4239c1b934006bc5cf356a5a1ddbca0ca2bcfd"
+      "blob": "82d8f28a6cb1d8459293ce511d7a1f7ff6bf9555"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1617,7 +1617,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "b6294dc559c68d8251521e419aa208ab32b1c3e4"
+      "blob": "f453157d30fbc2eea0122343ab2d157ca2c2d965"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -1914,6 +1914,13 @@
       "blob": "bd1f93b58d34e30ca2ebbaf17ac0298fcb3c71f1"
     },
     {
+      "path": "docs/audits/2026-12-08-windows-startup-diagnostics.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "0af743ae10510e61e525961c13eeec99a1a4b864"
+    },
+    {
       "path": "docs/audits/2026-12-08-windows-update-transaction.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -1981,7 +1988,7 @@
       "role": "text_metadata",
       "purpose": "plain-text source/release/installer metadata; specific purpose inferred",
       "certainty": "inferred",
-      "blob": "9cf28ce021c97940171fc88d0afc0e8b7f5b64ee"
+      "blob": "f99de9a092b0df593fb84ed90b4db11f783b46d2"
     },
     {
       "path": "packaging/profile-counts/Start-Insta-Cleaner-Robot.cmd",
@@ -1995,7 +2002,7 @@
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "2f0ab4e62f6259501d266da5e9cdbd1e1fe68c9e"
+      "blob": "5f7bad0eee41209c79b908ca830115fc89568ae5"
     },
     {
       "path": "packaging/windows-installer/InstaCleanerProDeveloper.iss",
@@ -3129,7 +3136,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3ab2f8f0de171641c6b9ebc43f988321a9cef1ba"
+      "blob": "5f86f0e046c2b247960730b01bdfb5433f365067"
     },
     {
       "path": "tests/test_profile_actions_chromium.py",
@@ -3241,7 +3248,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a7660997170e0f1189fb43cddc51a8175165f8e6"
+      "blob": "faf971139891450dfcce79ac733abe744fd687a5"
     },
     {
       "path": "tests/test_windows_updater.py",
@@ -3409,7 +3416,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "70630f34b96ef72e12fa1ea8e9c4008721d4e4dd"
+      "blob": "4b46af47337aab71f75f7484e1f100f876fb9abf"
     },
     {
       "path": "tools/ig_structured_probe.py",
