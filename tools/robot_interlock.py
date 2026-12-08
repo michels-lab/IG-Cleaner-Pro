@@ -27,12 +27,14 @@ class ActionLease:
         self.handle = None
 
     def acquire(self):
-        self.root.mkdir(parents=True, exist_ok=True)
+        if self.handle is not None:
+            raise ActionSessionBusy("This action lease is already active.")
         path = self.root / self.lock_name
         flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
         if sys.platform == "win32":
             flags |= os.O_BINARY
         try:
+            self.root.mkdir(parents=True, exist_ok=True)
             fd = os.open(path, flags, 0o600)
         except OSError as exc:
             raise ActionSessionBusy(
