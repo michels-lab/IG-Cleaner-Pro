@@ -92,7 +92,8 @@ class DeveloperAuditTest(unittest.TestCase):
                     "terminal", "safeblocked", secret, "untouched",
                     "errormaybe", "badintent"], "approved_at": None,
                  "recheck_results": {
-                     "untouched": {"status": "observed_not_following"}}},
+                     "untouched": {"status": "already_not_following", "read_only": True,
+                                   "at": "2020-01-01T00:00:00Z"}}},
                 {"id": "deferred secret", "targets": ["historical"],
                  "approved_at": None, "deferred_at": "2026-10-20T00:00:00Z"},
                 {"id": "approved secret", "targets": ["other"],
@@ -225,6 +226,135 @@ class DeveloperAuditTest(unittest.TestCase):
             exported = json.dumps(report) + ai_prompt(report)
             for private in (*saved.keys(), "saved-private-batch"):
                 self.assertNotIn(private, exported)
+
+
+    def test_casefolded_targets_never_hide_recorded_or_conflicting_evidence(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            journal = root / "instagram-actions-alpha.json"
+            journal.write_text(json.dumps({
+                "CaseVariant": {"status": "review", "click_intent": None},
+                "Conflicted": {"status": "ok"},
+                "CONFLICTED": {"status": "error"},
+                "badterminal": {"status": "already_not_following", "message": "unknown"},
+            }))
+            batch = root / "instagram-actions-alpha-batch-reviews.json"
+            batch.write_text(json.dumps([{"targets": [
+                "casevariant", "CASEVARIANT", "conflicted", "badterminal", "absent"
+            ]}]))
+            before = journal.read_bytes(), batch.read_bytes()
+            report = run_audit(root)
+            self.assertEqual(report["pending_batch_targets"], 4)
+            self.assertEqual(report["pending_batch_untouched"], 1)
+            self.assertEqual(report["pending_batch_uncertain"], 3)
+            self.assertEqual(report["pending_batch_recorded_terminals"], 0)
+            findings = {x["code"]: x["count"] for x in report["findings"]}
+            self.assertEqual(findings["JOURNAL_IDENTITY_CONFLICT"], 1)
+            self.assertEqual(findings["BATCH_INVALID_TARGET"], 1)
+            self.assertEqual(before, (journal.read_bytes(), batch.read_bytes()))
+            self.assertNotIn("Conflicted", ai_prompt(report))
+
+    def test_duplicate_json_keys_are_not_last_record_wins(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            journal = root / "instagram-actions-alpha.json"
+            journal.write_text('{"target":{"status":"review"},"target":{"status":"ok"}}')
+            batch = root / "instagram-actions-alpha-batch-reviews.json"
+            batch.write_text('[{"targets":["target"]}]')
+            before = journal.read_bytes()
+            report = run_audit(root)
+            self.assertEqual(report["pending_batch_unknown_journal"], 1)
+            self.assertEqual(report["pending_batch_untouched"], 0)
+            self.assertEqual(report["pending_batch_recorded_terminals"], 0)
+            self.assertIn("JOURNAL_UNREADABLE", {x["code"] for x in report["findings"]})
+            self.assertEqual(journal.read_bytes(), before)
+
+    def test_multiple_pending_cohort_warning_is_per_scope(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            for scope in ("alpha", "beta"):
+                (root / f"instagram-actions-{scope}.json").write_text("{}")
+                (root / f"instagram-actions-{scope}-batch-reviews.json").write_text(
+                    '[{"targets":["one"]}]')
+            report = run_audit(root)
+            self.assertEqual(report["unapproved_batches"], 2)
+            self.assertNotIn("MULTIPLE_UNAPPROVED_COHORTS", {x["code"] for x in report["findings"]})
+            (root / "instagram-actions-alpha-batch-reviews.json").write_text(
+                '[{"targets":["one"]},{"targets":["two"]}]')
+            report = run_audit(root)
+            self.assertEqual({x["code"]: x["count"] for x in report["findings"]}
+                             ["MULTIPLE_UNAPPROVED_COHORTS"], 1)
+
+    def test_historical_readonly_observations_require_consistent_provenance(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "instagram-actions-alpha-historical-rechecks.json"
+            def row(observation, status):
+                return {"observation": observation, "verification_status": status,
+                        "read_only": True, "at": "2020-01-01T12:00:00Z"}
+            bad_future = row("observed_not_following", "ok")
+            bad_future["at"] = "2999-01-01T12:00:00Z"
+            bad_readonly = row("observed_not_following", "ok")
+            bad_readonly["read_only"] = False
+            path.write_text(json.dumps({"results": {
+                "one": row("observed_not_following", "already_not_following"),
+                "two": row("observed_not_requested", "already_not_requested"),
+                "three": row("observed_unavailable", "profile_unavailable"),
+                "four": row("still_unresolved", "review"),
+                "future": bad_future, "notreadonly": bad_readonly,
+                "contradiction": row("observed_not_requested", "error"),
+                "collision": row("observed_not_following", "ok"),
+                "COLLISION": row("observed_not_following", "ok"),
+            }}))
+            before = path.read_bytes()
+            report = run_audit(root)
+            self.assertEqual(report["historical_readonly_observations"], 4)
+            findings = {x["code"]: x["count"] for x in report["findings"]}
+            self.assertEqual(findings["HISTORICAL_READONLY_INVALID_EVIDENCE"], 4)
+            self.assertEqual(findings["HISTORICAL_READONLY_NOT_REQUESTED"], 1)
+            self.assertEqual(findings["HISTORICAL_READONLY_UNAVAILABLE"], 1)
+            self.assertEqual(findings["HISTORICAL_READONLY_NOT_FOLLOWING"], 1)
+            self.assertEqual(findings["HISTORICAL_READONLY_UNRESOLVED"], 1)
+            self.assertEqual(path.read_bytes(), before)
+
+
+    def test_pending_readonly_rows_must_belong_to_exact_cohort(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "instagram-actions-alpha.json").write_text("{}")
+            path = root / "instagram-actions-alpha-batch-reviews.json"
+            row = {"status": "already_not_requested", "read_only": True,
+                   "at": "2020-01-01T00:00:00Z"}
+            path.write_text(json.dumps([{
+                "targets": ["valid", "duplicate", "unknown", "notreadonly"],
+                "recheck_results": {
+                    "VALID": row, "duplicate": row, "DUPLICATE": row,
+                    "foreign": row,
+                    "unknown": {**row, "status": "forged"},
+                    "notreadonly": {**row, "read_only": False},
+                },
+            }]))
+            before = path.read_bytes()
+            report = run_audit(root)
+            self.assertEqual(report["pending_batch_readonly_observations"], 1)
+            self.assertEqual(report["pending_batch_recorded_terminals"], 0)
+            self.assertEqual(report["pending_batch_untouched"], 4)
+            self.assertEqual({x["code"]: x["count"] for x in report["findings"]}
+                             ["BATCH_INVALID_READONLY_EVIDENCE"], 4)
+            self.assertEqual(before, path.read_bytes())
+
+    def test_deep_corrupt_json_and_out_of_range_date_fail_closed(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            journal = root / "instagram-actions-deep.json"
+            journal.write_text('{"target":' + '[' * 3000 + '0' + ']' * 3000 + '}')
+            before = journal.read_bytes()
+            report = run_audit(root)
+            self.assertIn("JOURNAL_UNREADABLE", {x["code"] for x in report["findings"]})
+            self.assertEqual(before, journal.read_bytes())
+            for stamp in ("0001-01-01T00:00:00+23:59", "9999-12-31T23:59:59-23:59"):
+                export = json.loads(ai_prompt({"generated_at": stamp}).split("\n\n", 1)[1])
+                self.assertEqual(export["backend"]["generated_at"], "unknown")
 
     def test_corrupt_history_is_not_exception(self):
         with TemporaryDirectory() as directory:
