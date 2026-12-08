@@ -1,3 +1,9 @@
+## Granada 8-dic-2026 — History integrado y convergencia de idioma
+
+**58% → 58% (7/12 P0).** [#413](https://github.com/michels-lab/IG-Cleaner-Pro/pull/413) integrado `a6c16cd5452cb6d87470b7e179e2f3f10127d6af`, candidato `11390cce8adfae8b00c995ddba95cc5c612df6e9`, 6/6 jobs en cuatro workflows. [Desktop Chromium](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48138008071) y [Windows instalado](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48138008097) PASS. Delta tras merge limitado a bitácoras y métrica; History, filtros y cuenta canónica protegidos. [#143](https://github.com/michels-lab/IG-Cleaner-Pro/pull/143) candidato anterior `d18b1660660cb1cc4c307512191e929e1ee77e3e` con 6/6 workflows SUCCESS; reconciliado sobre History en `ace02915caf0c3ad25dd1073bea501d116d1026f`, conserva prueba de veto tardío y añade diagnóstico de cambio de cuenta; CI combinado pendiente. v120.83 confirmada estable, v120.84 reservada; autorización previa consumida y gates físicos pendientes. No nueva publicación ni acciones reales.
+
+---
+
 ## Granada 8-dic-2026 — #143 segundo candidato
 
 **58% → 58% (7/12).** Primer candidato `a2d5369413d51c4df74d0771c56bfcbd6550526f`: Desktop visual y Profile Counts PASS; [CI general](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48137943854) falló en `review-current-vs-historical.test.cjs` por etiqueta española antigua, no por el valor del contador. [Segundo candidato](https://github.com/michels-lab/IG-Cleaner-Pro/commit/d18b1660660cb1cc4c307512191e929e1ee77e3e) conserva cantidades exactas, adapta únicamente sus etiquetas, incorpora main con #418 y suma ocho archivos respecto de main. CI exact-head nuevo pendiente; no merge ni release.

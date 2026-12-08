@@ -1,3 +1,7 @@
+## Current status — History integration, December 8, 2026
+
+[History #413](https://github.com/michels-lab/IG-Cleaner-Pro/pull/413) merged after 6/6 exact-head jobs; [account isolation audit](docs/audits/2026-11-24-history-pinned-identity.md). Stable [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83) predates this change. English runtime #143 awaiting combined CI. Physical acceptance pending.
+
 ## Current verified status — December 8, 2026
 
 Official stable: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83), nine assets, publisher 4/4. Post-release source: [#420](https://github.com/michels-lab/IG-Cleaner-Pro/pull/420) merged with 7/7 jobs; [Chrome lane isolation audit](docs/audits/2026-12-08-chrome-lane-collector-live-isolation.md). #413 and #418 remain pending; physical owner acceptance not verified. No new release.

@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.83 receipt merged #418; #413 filter scope and deterministic late veto fixture awaiting CI; 5 physical P0 gates and #416 pending",
-  "last_source_merge": "fd187883f5c384f8f9bf5a99cb692cf3ba586494",
+  "phase": "History #413 merged with 6/6 jobs; English #143 reconciled, CI pending; 5 physical P0 gates and #416 pending",
+  "last_source_merge": "a6c16cd5452cb6d87470b7e179e2f3f10127d6af",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Reconcile #413 with receipt main; verify exact-head CI, then stable-release gates",
+  "next_step": "Complete exact-head checks for #143 then integrate and assess stable-release gates",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -371,10 +371,10 @@
   "candidate_granada": {
     "date": "2026-11-25",
     "prs": [
-      413
+      143
     ],
-    "head": "53dab1596ad384d0612a5aaf561ed65aeed0e5b3",
-    "status": "open, CI pending",
+    "head": "ace02915caf0c3ad25dd1073bea501d116d1026f",
+    "status": "History merged, English pending",
     "release": "v120.83 published; v120.84 unauthorized"
   },
   "last_granada_20261124_release": {
@@ -460,5 +460,23 @@
     "latest_stable": "v120.83",
     "owner_acceptance": false,
     "first_candidate": "a2d5369413d51c4df74d0771c56bfcbd6550526f"
+  },
+  "granada_history_integration_20261208": {
+    "date": "2026-12-08",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "history_pr": 413,
+    "history_merge": "a6c16cd5452cb6d87470b7e179e2f3f10127d6af",
+    "history_tested_head": "11390cce8adfae8b00c995ddba95cc5c612df6e9",
+    "history_checks": "6/6 jobs across four workflows; merge delta documentation only",
+    "english_pr": 143,
+    "english_previous_head": "d18b1660660cb1cc4c307512191e929e1ee77e3e",
+    "english_head": "ace02915caf0c3ad25dd1073bea501d116d1026f",
+    "english_status": "refreshed against History merge; exact-head CI pending",
+    "latest_stable": "v120.83",
+    "next_reserved": "v120.84",
+    "owner_acceptance": false
   }
 }
