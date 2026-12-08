@@ -329,6 +329,20 @@
     "parked_prs": [413, 418, 143],
     "audit": "docs/audits/2026-12-08-windows-robot-recheck-isolation.md"
   },
+  "candidate_chrome_lane_granada": {
+    "date": "2026-12-08",
+    "branch": "granada/chrome-lane-collector-live-20261208",
+    "base_main_sha": "077a0034a27ef50eaf58ec78f0989e7cdb5b54f9",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "scope": "ChromeLaneLease cross-process isolation for Collector, LiveRelationships, and DeveloperLiveProbe",
+    "local_windows_tests": "test_chrome_lane_collector_live_isolation 4/4, test_profile_counts_bridge 19/19, test_live_relationship_snapshot 9/9, test_developer_live_probe 5/5, test_robot_interlock 6/6, test_historical_recheck 8/8",
+    "ci_status": "pending_push_and_pr",
+    "latest_public_release": "v120.83",
+    "audit": "docs/audits/2026-12-08-chrome-lane-collector-live-isolation.md"
+  },
   "candidate_granada": {
     "date": "2026-11-24",
     "prs": [

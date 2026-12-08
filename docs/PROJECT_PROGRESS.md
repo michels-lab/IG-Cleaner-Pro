@@ -4,6 +4,12 @@ P0 [#416](https://github.com/michels-lab/IG-Cleaner-Pro/issues/416): v120.82 fal
 
 ---
 
+## Granada 8-dic-2026 (continuación) — aislamiento ChromeLaneLease en Profile Counts, LiveRelationships y DeveloperLiveProbe
+
+**58% → 58% (7/12 hitos P0).** En rama `granada/chrome-lane-collector-live-20261208` (base `077a0034`), `Collector._run`, `LiveRelationships._run_with_lease` y `DeveloperLiveProbe._run` adquieren `ChromeLaneLease` antes de abrir Playwright, cierran `browser` dentro del lease y fallan cerrado si el perfil Chrome ya está reservado por otro proceso. [Auditoría](audits/2026-12-08-chrome-lane-collector-live-isolation.md). Validado localmente con 4 pruebas negativas nuevas (`test_chrome_lane_collector_live_isolation.py`, 4/4) y 47 pruebas de regresión relacionadas (bridge 19/19, live snapshot 9/9, developer probe 5/5, interlock 6/6, recheck 8/8), sin Instagram real ni publicación; CI de rama y merge pendientes.
+
+---
+
 ## Granada 8-dic-2026 — aislamiento de Recheck en Windows
 
 **58% → 58% (7/12 hitos P0).** Los guardas Windows de Recheck y la contabilidad de visitas del mismo instante se integraron en `main`, merge `c0b5e00439de0c99bf5a2116f16d1ca67f203e86`. El SHA `13ff214ccfd874ef25822a40e4e88e23ba3d7c9b` del [PR #419](https://github.com/michels-lab/IG-Cleaner-Pro/pull/419/checks) pasó 8/8 controles y el árbol integrado coincidió con el probado. [Windows Setup](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48092484780/job/147569569366) confirmó instalación, arranque, actualización, desinstalación y conservación de datos de prueba. [Auditoría y regresiones](audits/2026-12-08-windows-robot-recheck-isolation.md).

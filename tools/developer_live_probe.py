@@ -29,6 +29,7 @@ from profile_actions import (
     _follow_state, _profile_relationship_control, _verified_action_owner,
     _wait_for_target_profile_shell,
 )
+from chrome_lane_interlock import ChromeLaneLease, ChromeLaneBusy
 
 LIVE_CODES = frozenset({
     "FOLLOWING_VISIBLE", "NOT_FOLLOWING_VISIBLE", "REQUESTED_VISIBLE",
@@ -222,60 +223,76 @@ class DeveloperLiveProbe:
     def _run(self, targets, task, handle):
         browser = None
         try:
-            from playwright.sync_api import sync_playwright
-            self.browser_dir.mkdir(parents=True, exist_ok=True)
-            with sync_playwright() as pw:
-                opts = {"user_data_dir": str(self.browser_dir),
-                        "headless": False, "viewport": {"width": 1180, "height": 860}}
-                if getattr(sys, "frozen", False):
-                    browser = pw.chromium.launch_persistent_context(channel="chrome", **opts)
-                else:
-                    try:
-                        browser = pw.chromium.launch_persistent_context(**opts)
-                    except Exception:
-                        browser = pw.chromium.launch_persistent_context(channel="chrome", **opts)
-                pages = [p for p in browser.pages if not p.is_closed()]
-                page = next((p for p in pages if preserve_instagram_auth_page(p)),
-                            pages[0] if pages else browser.new_page())
-                if not preserve_instagram_auth_page(page):
-                    page.goto("https://www.instagram.com/", wait_until="domcontentloaded", timeout=45000)
-                deadline = time.monotonic() + 75
-                authenticated = False
-                while not self.stop_event.is_set() and time.monotonic() < deadline:
-                    if challenge_detected(page):
-                        self._add(0, "SECURITY_CHALLENGE")
-                        break
-                    signed = signed_in_handle(page)
-                    if signed and signed.casefold() != handle.casefold():
-                        self._add(0, "LOGIN_ACCOUNT_MISMATCH")
-                        break
-                    if signed and signed.casefold() == handle.casefold():
-                        authenticated = True
-                        break
-                    with self.lock:
-                        self.state, self.phase = "waiting_for_login", "login_manually_in_developer_chrome"
-                    self.stop_event.wait(3)
-                if not authenticated:
-                    if not self.codes and not self.stop_event.is_set():
-                        self._add(0, "LOGIN_REQUIRED")
+            if self.stop_event.is_set():
+                return
+            with ChromeLaneLease(self.browser_dir):
+                if self.stop_event.is_set():
                     return
-                with self.lock:
-                    self.state, self.phase = "running", "read_only_profile_checks"
-                for i, user in enumerate(targets, 1):
-                    if self.stop_event.is_set():
-                        break
-                    try:
-                        page.goto("https://www.instagram.com/" + user + "/",
-                                  wait_until="domcontentloaded", timeout=45000)
-                        code = inspect_real_profile(page, user, task, handle)
-                    except Exception:
-                        code = "DOM_PROBE_EXCEPTION"
-                    self._add(i, code)
-                    if code in ("SECURITY_CHALLENGE", "OWNER_IDENTITY_UNVERIFIED",
-                                "PROFILE_REDIRECT", "STRUCTURED_RATE_LIMITED",
-                                "STRUCTURED_SESSION_REQUIRED", "STRUCTURED_UNAVAILABLE"):
-                        break  # Do not continue navigating when trust is uncertain.
-                    self.stop_event.wait(1)
+                try:
+                    from playwright.sync_api import sync_playwright
+                    self.browser_dir.mkdir(parents=True, exist_ok=True)
+                    with sync_playwright() as pw:
+                            opts = {"user_data_dir": str(self.browser_dir),
+                                    "headless": False, "viewport": {"width": 1180, "height": 860}}
+                            if getattr(sys, "frozen", False):
+                                browser = pw.chromium.launch_persistent_context(channel="chrome", **opts)
+                            else:
+                                try:
+                                    browser = pw.chromium.launch_persistent_context(**opts)
+                                except Exception:
+                                    browser = pw.chromium.launch_persistent_context(channel="chrome", **opts)
+                            pages = [p for p in browser.pages if not p.is_closed()]
+                            page = next((p for p in pages if preserve_instagram_auth_page(p)),
+                                        pages[0] if pages else browser.new_page())
+                            if not preserve_instagram_auth_page(page):
+                                page.goto("https://www.instagram.com/", wait_until="domcontentloaded", timeout=45000)
+                            deadline = time.monotonic() + 75
+                            authenticated = False
+                            while not self.stop_event.is_set() and time.monotonic() < deadline:
+                                if challenge_detected(page):
+                                    self._add(0, "SECURITY_CHALLENGE")
+                                    break
+                                signed = signed_in_handle(page)
+                                if signed and signed.casefold() != handle.casefold():
+                                    self._add(0, "LOGIN_ACCOUNT_MISMATCH")
+                                    break
+                                if signed and signed.casefold() == handle.casefold():
+                                    authenticated = True
+                                    break
+                                with self.lock:
+                                    self.state, self.phase = "waiting_for_login", "login_manually_in_developer_chrome"
+                                self.stop_event.wait(3)
+                            if not authenticated:
+                                if not self.codes and not self.stop_event.is_set():
+                                    self._add(0, "LOGIN_REQUIRED")
+                                return
+                            with self.lock:
+                                self.state, self.phase = "running", "read_only_profile_checks"
+                            for i, user in enumerate(targets, 1):
+                                if self.stop_event.is_set():
+                                    break
+                                try:
+                                    page.goto("https://www.instagram.com/" + user + "/",
+                                              wait_until="domcontentloaded", timeout=45000)
+                                    code = inspect_real_profile(page, user, task, handle)
+                                except Exception:
+                                    code = "DOM_PROBE_EXCEPTION"
+                                self._add(i, code)
+                                if code in ("SECURITY_CHALLENGE", "OWNER_IDENTITY_UNVERIFIED",
+                                            "PROFILE_REDIRECT", "STRUCTURED_RATE_LIMITED",
+                                            "STRUCTURED_SESSION_REQUIRED", "STRUCTURED_UNAVAILABLE"):
+                                    break  # Do not continue navigating when trust is uncertain.
+                                self.stop_event.wait(1)
+                finally:
+                    if browser is not None:
+                        try:
+                            browser.close()
+                        except Exception:
+                            pass
+                        browser = None
+        except ChromeLaneBusy:
+            if not self.stop_event.is_set():
+                self._add(0, "BROWSER_START_FAILED")
         except Exception:
             if not self.stop_event.is_set():
                 self._add(0, "BROWSER_START_FAILED")
