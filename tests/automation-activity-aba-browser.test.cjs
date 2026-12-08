@@ -194,9 +194,23 @@ async function pinnedIdentityScenario(){
   assert.equal(await page.locator('#igcActCount_today').innerText(),'—');
   await page.evaluate(()=>{window.__resolve(2,[{username:'fresh.first',status:'ok',origin:'robot',at:new Date().toISOString()}]);window.__resolve(3,[])});
   await page.waitForFunction(()=>document.querySelector('#igcActCount_today')?.textContent==='1');
+  // Change the canonical workspace and interact with a filter in the SAME
+  // browser task, before the one-second observer could possibly run.
+  const immediate=await page.evaluate(B=>{
+   const p=window.IGC_INSTAGRAM_PROFILES;p.active=B;p.generation++;
+   const filter=document.querySelector('#igcActOrigin');
+   filter.value='robot';filter.dispatchEvent(new Event('change'));
+   return {count:document.querySelector('#igcActCount_today').textContent,
+     history:document.querySelector('#igcActHistory').textContent};
+  },B);
+  assert.equal(immediate.count,'—','Filtering cannot display a previous account count');
+  assert(!immediate.history.includes('fresh.first'),'Filtering must clear previous account rows synchronously');
+  await page.waitForFunction(()=>window.__reads.length===6);
+  await page.evaluate(()=>{window.__resolve(4,[{username:'fresh.second',status:'ok',origin:'robot',at:new Date().toISOString()}]);window.__resolve(5,[])});
+  await page.waitForFunction(()=>document.querySelector('#igcActHistory')?.textContent.includes('fresh.second'));
   await page.evaluate(()=>{window.IGC_INSTAGRAM_PROFILES.accounts=[];window.igcAutomationActivityRefresh()});
   assert.equal(await page.locator('#igcActCount_today').innerText(),'—');
-  assert.equal(await page.evaluate(()=>window.__reads.length),4,'Empty registry cannot resurrect cached account');
+  assert.equal(await page.evaluate(()=>window.__reads.length),6,'Empty registry cannot resurrect cached account');
   await page.close();
   console.log('Native History: unnamed profile, invisible ABA generation and empty registry PASS');
  }finally{await browser.close()}

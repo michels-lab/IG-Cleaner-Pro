@@ -394,6 +394,13 @@ function renderHistory(records,originFilter='all'){
  }
 }
 function render(records){
+ // A filter interaction may arrive between the canonical account change
+ // and our periodic observer. Never repaint cached rows for another scope.
+ const ctx=context();
+ if(ctx.owner!==owner||ctx.active!==lastActive||ctx.generation!==lastGeneration||
+    registrySignature(ctx)!==lastKey){
+   refresh();return;
+ }
  if(!dataReady)return;
  const selected=$('igcActTask')?.value||'all';
  const scoped=selected==='all'?records:records.filter(r=>r.task===selected);
