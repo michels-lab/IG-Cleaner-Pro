@@ -74,6 +74,16 @@ function fixture({initial=[],saved=null}={}){
  f.registry.active="legacy";f.registry.generation++;
  await assert.rejects(f.add(row("aba")),/not ready/);
  assert.equal(JSON.stringify(f.A.events),old);
+ // Same email in signed-out config and subsequent login is still one scope.
+ const same=fixture();
+ same.raw.delete(session);
+ same.raw.set("igc_v12027_supabase_config",JSON.stringify({email:"a@example.test"}));
+ await same.load();assert.equal(same.A.ready,true);
+ same.raw.set(session,JSON.stringify({user:{email:"A@example.test"}}));
+ await same.add(row("same-owner"));assert.equal(same.disk.size,1);
+ same.raw.set(session,JSON.stringify({user:{email:"b@example.test"}}));
+ await assert.rejects(same.add(row("different-owner")),/not ready/);
+ assert.equal(same.disk.size,1);
  const damaged=fixture({saved:'{"bad":true}'});
  await damaged.load();assert.equal(damaged.A.ready,false);
  await assert.rejects(damaged.add(row("unsafe")),/not ready/);
