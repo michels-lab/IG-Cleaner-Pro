@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#423 merged 7/7; #425 green standalone 6/6, reconciled for exact combined CI; #426 Android Focus candidate",
+  "phase": "#423 merged; #425 Windows diagnostics and #426 Android Focus exact CI pending; #427 native export transaction source + JDK 9/9, full CI pending",
   "last_source_merge": "c129eb6bd6172fd18507f800bb840c94f29e84eb",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact combined CI of #425 and #426, integrate only when green and no source collision. Preserve physical acceptance and release hold.",
+  "next_step": "Converge #425/#426/#427 against exact current main, require all relevant checks before merges, verify native Android export on installed device; five physical P0 milestones and #416 remain pending; do not publish v120.84 before acceptance gates.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -835,5 +835,40 @@
     },
     "physical": "pending",
     "release": "v120.83 stable; v120.84 held"
+  },
+  "granada_native_export_20261208": {
+    "date": "2026-12-08",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "source_merge": "c129eb6bd6172fd18507f800bb840c94f29e84eb",
+    "candidate": {
+      "pr": 427,
+      "head": "a1f6642ddd87e5dad2b179a905d39e5f4e01305d",
+      "scope": "Android native profile/cloud/WebView exports: pending MediaStore publication, sibling temporary file on API 26–28, failure cleanup, preserve old exports and generated account/Double Check/audit English labels without changing stored codes",
+      "direct_validation": "JDK compiled exact committed helper and test blobs cd3deee5211a1737ab140c6fe04dd7ae5b946538 and 1f4e6c525f9d5def4cdbdf3f1a2fd2066d80708a; 9/9 scenarios PASS; actual Android integration CI pending",
+      "runs": [
+        48171788412,
+        48171788500,
+        48171788541,
+        48171788677
+      ]
+    },
+    "windows": {
+      "pr": 425,
+      "head": "036134421bd1c260ed1ab58ef6897045ac6e1e3a",
+      "status": "Desktop render success; other three workflows pending"
+    },
+    "android_focus": {
+      "pr": 426,
+      "head": "9a8559bc9b60cf4783bf86d260c5f63898617494",
+      "status": "Desktop render success; other three workflows pending"
+    },
+    "stable": "v120.83",
+    "release_hold": true,
+    "physical_acceptance": false,
+    "open_pr_before": 2,
+    "open_pr_after": 3
   }
 }
