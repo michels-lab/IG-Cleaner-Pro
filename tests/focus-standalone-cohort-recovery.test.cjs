@@ -132,14 +132,14 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     assert.equal(state.openConfirmedFocusRows(rows,"Focus 30","main",30),false);
     assert.equal(opens,0,"Rejected cohort MUST NOT request any Chrome tab");
     assert(!trace.includes("review"),"Rejected cohort cannot offer a false confirmation");
-    assert.equal(ui.get("safeFocusTitle").textContent,"Focus pausado · almacenamiento");
+    assert.equal(ui.get("safeFocusTitle").textContent,"Focus paused · storage");
     assert.equal(ui.get("safeFocusRetryStorageBtn").style.display,"block");
     assert.equal(ui.get("safeFocusConfirmBtn").disabled,true);
     assert.equal(ui.get("safeFocusReopenBtn").disabled,true);
     assert.equal(ui.get("safeFocusNotReviewedBtn").disabled,true);
     assert.equal(ui.get("safeFocusDecision").disabled,true);
-    assert.equal(ui.get("safeFocusList").innerHTML.includes("Sin abrir · guardado fallido"),true);
-    assert.equal(ui.get("safeFocusText").textContent.includes("Reintentar guardar y abrir"),true);
+    assert.equal(ui.get("safeFocusList").innerHTML.includes("Not opened · save failed"),true);
+    assert.equal(ui.get("safeFocusText").textContent.includes("Retry save and open"),true);
     assert(!ui.get("safeFocusText").textContent.includes("target."),
       "Storage error diagnostics must never disclose private usernames");
     assert.deepEqual([...memory],[...beforeBlocked],"Quota error must preserve every stored byte");

@@ -62,6 +62,38 @@ class GranadaRuntimeLanguageTests(unittest.TestCase):
         self.assertIn("reviewedMeta", self.ui)
         self.assertIn("protectedSet", self.ui)
 
+    def test_shared_runtime_parity_without_rewriting_saved_state(self):
+        for path in (ROOT / "index.html",
+                     ROOT / "android/app/src/main/assets/ig_cleaner_workspace.html"):
+            ui = path.read_text(encoding="utf-8")
+            for phrase in (
+                "reviewed this session", "protected this session",
+                "PRIORITY ACTIVITY", "No saved actions in this section.",
+                "Pending requests review", "Review the profiles and return here to confirm.",
+                "No obvious gaps.", "Your review progress is still limited.",
+                "Use the pending and unreviewed selection controls",
+            ):
+                self.assertIn(phrase, ui, f"{path}: {phrase}")
+            for obsolete in ("<span>verificados sesión</span>",
+                             "ACTIVIDAD PRIORITARIA", "Sin acciones guardadas en esta sección."):
+                self.assertNotIn(obsolete, ui, f"{path}: {obsolete}")
+            for stable in ("pendingRequestsRaw", "reviewedMeta", "protectedSet"):
+                self.assertIn(stable, ui)
+
+    def test_native_history_labels_and_unknown_semantics(self):
+        panel = (ROOT / "tools/automation_activity_ui.py").read_text(encoding="utf-8")
+        for label in ("This session", "Last 7 days", "Refresh statistics",
+                      "Robot status unknown", "PARTIAL history:",
+                      "Combined counts are lower bounds",
+                      "Unknown values appear as —, never as 0.",
+                      "Verified robot only", "Action history · this account",
+                      "data-history-partial", "aria-live"):
+            self.assertIn(label, panel)
+        for stable in ("'legacy_unknown'", "'no_action'", "'verified'",
+                       "registrySignature(ctx)", "isCurrentScope(ctx,account)",
+                       "journalRequest?.abort()"):
+            self.assertIn(stable, panel)
+
     def test_windows_launcher_errors_are_english(self):
         for phrase in (
             "The bundled interface is incomplete.",

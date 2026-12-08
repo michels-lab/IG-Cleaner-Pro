@@ -23,11 +23,11 @@ const {chromium}=require('playwright');
    const nav=page.locator('#igcAutomationCommandCenter');
    assert(await nav.isVisible(),'Automations navigation must be visible');
    assert.equal(await nav.locator('[role=tab]').count(),4);
-   for(const [name,caption] of [['Analysis','Analizar'],['Actions','Acciones'],
-      ['Review','Revisar'],['History','Historial']]){
+   for(const [name,caption] of [['Analysis','Analyze'],['Actions','Actions'],
+      ['Review','Review'],['History','History']]){
      const element=page.locator('#igcAutomationTab'+name);
      assert((await element.innerText()).includes(caption),
-       'Navigation needs an understandable Spanish section name: '+caption);
+       'Navigation needs an understandable English section name: '+caption);
      const controlled=await element.getAttribute('aria-controls');
      assert(controlled&&await page.locator('#'+controlled).count()===1,
        'Each tab must identify exactly one existing content panel');

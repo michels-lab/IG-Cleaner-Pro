@@ -225,12 +225,22 @@ class WindowsUpdater:
         self.candidate = None
         self.expected_sha = None
         self.downloaded = None
+        self.installer_process = None
         self.state = {"status":"idle","current":current,"latest":None,
                       "progress":0,"message":"Updates have not been checked yet.",
                       "release_url":None,"notes":""}
 
     def snapshot(self):
         with self.lock:
+            if self.state["status"] == "installer_started" and self.installer_process is not None:
+                try:
+                    code = self.installer_process.poll()
+                except OSError:
+                    code = None
+                if type(code) is int:
+                    self.installer_process = None
+                    self._set(status="installer_exited",
+                              message=f"Setup launcher exited (code {code}). Restart Insta Cleaner to verify the installed version; installation is not confirmed.")
             return dict(self.state)
 
     def _set(self, **fields):
@@ -241,6 +251,7 @@ class WindowsUpdater:
         with self.lock:
             if self.worker and self.worker.is_alive():
                 raise ValueError("Another updater operation is still running.")
+            self.snapshot()  # A completed/cancelled Setup launcher must not permanently lock updates.
             if self.state["status"] in ("preparing_install", "installer_started"):
                 raise ValueError("Finish the current Windows Setup operation first.")
             self.cancel.clear()
@@ -373,11 +384,13 @@ class WindowsUpdater:
                 self.state = previous
             raise
         try:
-            subprocess.Popen([str(installer)],close_fds=True)
+            process = subprocess.Popen([str(installer)],close_fds=True)
         except Exception:
             self._set(status="error",message="Could not launch Windows Setup. User data and backup were preserved.")
             raise
-        self._set(status="installer_started",
-                  message="Windows Setup started. Complete or cancel its wizard; no installation success is assumed.",
-                  notes=f"Local pre-update state backup: {backup.name}")
-        return self.snapshot()
+        with self.lock:
+            self.installer_process = process
+            self._set(status="installer_started",
+                      message="Windows Setup started. Complete or cancel its wizard; no installation success is assumed.",
+                      notes=f"Local pre-update state backup: {backup.name}")
+            return self.snapshot()

@@ -367,6 +367,35 @@ class WindowsUpdaterTests(unittest.TestCase):
             self.assertEqual(m.snapshot()["status"],"ready_to_install")
             self.assertTrue(list((root/"backups").glob("*.zip")))
 
+    def test_setup_launcher_exit_reenables_check_without_claiming_install(self):
+        from unittest.mock import Mock
+        for exit_code in (0, 2):
+            with self.subTest(exit_code=exit_code), TemporaryDirectory() as tmp:
+                root=Path(tmp)
+                installer=root/"Setup.exe"
+                installer.write_bytes(b"verified")
+                m=wu.WindowsUpdater("120.53",root,root/"robots")
+                m.downloaded=installer
+                m.expected_sha=hashlib.sha256(b"verified").hexdigest()
+                m.state["status"]="ready_to_install"
+                process=Mock()
+                process.poll.return_value=None
+                with (patch.object(wu,"running_on_windows",return_value=True),
+                      patch.object(wu.subprocess,"Popen",return_value=process)):
+                    self.assertEqual(m.install()["status"],"installer_started")
+                    with self.assertRaises(ValueError):
+                        m.check()
+                    process.poll.return_value=exit_code
+                    state=m.snapshot()
+                    self.assertEqual(state["status"],"installer_exited")
+                    self.assertEqual(state["current"],"120.53")
+                    self.assertIn("installation is not confirmed",state["message"])
+                    self.assertIn("Local pre-update state backup",state["notes"])
+                    with patch.object(wu,"_fetch_text",side_effect=OSError("offline")):
+                        m.check()
+                        m.worker.join(timeout=4)
+                    self.assertEqual(m.snapshot()["status"],"unavailable")
+
     def test_thread_creation_failure_does_not_leave_false_checking(self):
         with TemporaryDirectory() as tmp:
             m=wu.WindowsUpdater("120.53",Path(tmp),Path(tmp)/"robots")
