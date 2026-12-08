@@ -24,12 +24,11 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 8
   },
-  "finding_total": 9,
-  "inventory_fingerprint": "c32f630d9d8907cf0d18959acb7d583dfe33a9b0cf872f7f05421db8def6eaee",
-  "evidence_fingerprint": "1c9786cc3ab6afc3aa508d40980ee9972acdcaaa60f1c5c3587233f7f4e5b9c8",
+  "finding_total": 8,
+  "inventory_fingerprint": "7e44f1448679130457678e726ec9653d69d2a2748f4160b89d031d4c1931078d",
+  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "b6269ff04f4211773c860ae0ed63ad674ac57d44"
+      "blob": "06e474561d41a29d376b1370c341a0bec32c1873"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,14 +252,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "8f93cfe20d76c46900cd7eae06bba84899aed740"
+      "blob": "d5af1c4921c33f219e11f579c88aee40979d9fed"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "20d205c65ce62a21ce34dd174a64e33ddf988765"
+      "blob": "3ea929199b4d3bc7f90c55365a27bdac0980abbe"
     },
     {
       "path": "README_SYNC.md",
@@ -911,7 +910,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "39b1e4c91b34a2e3fcc2229496af6d0e25e24306"
+      "blob": "41a9027230eb4f9722c40b458dacd4ca1391fd60"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1639,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "10d702dd4282f26a40c2dc1353e871450ca384cb"
+      "blob": "902b98863a7ef9d49b8d2f63a0a96509e32958eb"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -3911,15 +3910,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "e6108d03d232e052",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "8 implementation/config paths changed since this log's last commit; examples: android/app/src/androidTest/java/com/michelslab/igcleaner/RememberedAccountSwitchTest.java, android/app/src/main/java/com/michelslab/igcleaner/MainActivity.java, android/app/src/main/java/com/michelslab/igcleaner/NativeAccountScope.java, android/app/src/main/java/com/michelslab/igcleaner/SyncApi.java, tests/android-contract.py, tests/multi-instagram-contract.test.cjs",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
