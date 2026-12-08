@@ -10415,38 +10415,80 @@ function igcSidebarActiveBatch(kind){
   const left=typeof activeBatchPendingRows==='function'?activeBatchPendingRows(activeFocusBatch):activeFocusBatch.rows;
   return `<div class="session-insight igc-active-side-note"><b>Active batch:</b> ${esc(activeFocusBatch.label||kind)} · ${left.length} awaiting confirmation.<div class="side-action-grid two"><button class="btn primary" onclick="recoverActiveFocusBatch()">Recover</button><button class="btn" onclick="reopenActiveFocusBatch()">Reopen</button></div></div>`;
 }
+function igcManualEventTime(item,now){
+  const raw=item?.ts??item?.at??item?.timeMs??item?.createdAt;
+  if(typeof raw!=='number'&&!(typeof raw==='string'&&/^\d+$/.test(raw)))return null;
+  let at=Number(raw);
+  if(!Number.isSafeInteger(at)||at<=0)return null;
+  if(at<10000000000)at*=1000;
+  if(at>=100000000000000){
+    while(at>=100000000000000&&at%1000===0)at/=1000;
+    if(at<1000000000000)return null;
+  }
+  return Number.isSafeInteger(at)&&at<=now?at:null;
+}
+function igcManualRequestedCount(item){
+  const raw=item?.data?.count??item?.count;
+  if(typeof raw!=='number'&&!(typeof raw==='string'&&/^\d+$/.test(raw)))return null;
+  const n=Number(raw);
+  return Number.isSafeInteger(n)&&n>=0?n:null;
+}
+function igcManualActivityModel(items,now){
+  const groups=new Map();
+  let unknown=0;
+  for(const item of items){
+    const type=String(item?.type||'').toLowerCase();
+    if(!['open','focus','reopen'].includes(type))continue;
+    const at=igcManualEventTime(item,now),count=igcManualRequestedCount(item);
+    const id=typeof item.id==='string'&&item.id.length>0&&item.id.length<=256?item.id:null;
+    if(!id){
+      if(at===null||count===null){unknown++;continue}
+      const key=JSON.stringify(['legacy',type,at,count,item.data?.source||'']);
+      if(!groups.has(key))groups.set(key,{at,count,conflict:false});
+      continue;
+    }
+    const key='id:'+id,saved=groups.get(key);
+    if(!saved)groups.set(key,{at,count,type,conflict:false});
+    else if(saved.at!==at||saved.count!==count||saved.type!==type)saved.conflict=true;
+  }
+  const events=[];
+  for(const event of groups.values()){
+    if(event.conflict||event.at===null||event.count===null){unknown++;continue}
+    events.push(event);
+  }
+  return {events,unknown};
+}
 function igcOpenedCount(kind,since){
-  return igcModuleActionItems(kind)
-    .filter(a=>actionTsMs(a)>=since && ['open','focus','reopen'].includes(String(a.type||'').toLowerCase()))
-    .reduce((sum,a)=>sum+Math.max(1,Number(a.data?.count||a.count||1)),0);
+  const now=Date.now(),model=igcManualActivityModel(igcModuleActionItems(kind),now);
+  return model.events.filter(a=>a.at>=since).reduce((sum,a)=>sum+a.count,0);
 }
 function igcOpenMetrics(kind){
-  const now=Date.now();
-  return {
-    session:igcOpenedCount(kind,IGC_MODULE_SESSION_STARTED_AT),
-    today:igcOpenedCount(kind,todayStartTsMs()),
-    week:igcOpenedCount(kind,now-7*24*3600000),
-    h1:igcOpenedCount(kind,now-1*3600000),
-    h2:igcOpenedCount(kind,now-2*3600000),
-    h3:igcOpenedCount(kind,now-3*3600000)
-  };
+  const now=Date.now(),model=igcManualActivityModel(igcModuleActionItems(kind),now);
+  const cutoffs={session:IGC_MODULE_SESSION_STARTED_AT,today:todayStartTsMs(),
+    week:now-7*24*3600000,h1:now-3600000,h2:now-2*3600000,h3:now-3*3600000};
+  const totals={session:0,today:0,week:0,h1:0,h2:0,h3:0,unknown:model.unknown,
+    retentionLimited:Array.isArray(actionLog)&&actionLog.length>=500};
+  for(const event of model.events)
+    for(const key of Object.keys(cutoffs))if(event.at>=cutoffs[key])totals[key]+=event.count;
+  return totals;
 }
 function igcStandardActivityTop(kind,label){
   const m=igcOpenMetrics(kind), last=igcModuleLastAction(kind);
   return `<div class="igc-standard-activity">
     ${igcSidebarLastAction(last)}
     <div class="igc-open-panel">
-      <div class="igc-open-panel-head"><div><span>PRIORITY ACTIVITY</span><b>Opened profiles</b><small>Same metric and ordering across workspaces.</small></div></div>
+      <div class="igc-open-panel-head"><div><span>PRIORITY ACTIVITY</span><b>Recorded profile-open requests</b><small>Not proof that Chrome opened a tab or that a profile was reviewed.</small></div></div>
       <div class="igc-open-priority">
-        <div class="igc-open-kpi primary"><b>${m.session}</b><span>opened this session</span></div>
-        <div class="igc-open-kpi primary"><b>${m.today}</b><span>abiertas hoy</span></div>
-        <div class="igc-open-kpi primary"><b>${m.week}</b><span>opened in last 7 days</span></div>
+        <div class="igc-open-kpi primary"><b>${m.session}</b><span>requested this session</span></div>
+        <div class="igc-open-kpi primary"><b>${m.today}</b><span>requested today</span></div>
+        <div class="igc-open-kpi primary"><b>${m.week}</b><span>requested in last 7 days</span></div>
       </div>
       <div class="igc-open-windows">
         <div class="igc-open-kpi"><b>${m.h1}</b><span>last 1 hour</span></div>
         <div class="igc-open-kpi"><b>${m.h2}</b><span>last 2 hours</span></div>
         <div class="igc-open-kpi"><b>${m.h3}</b><span>last 3 hours</span></div>
       </div>
+      <small class="igc-open-coverage">Counts use the retained action log, not complete lifetime activity.${m.retentionLimited?' Older records may be missing (500-event limit).':''}${m.unknown?' Uncountable or conflicting events: '+m.unknown+'.':''}</small>
     </div>
     <div class="action-log-panel igc-sidebar-history igc-standard-history"><div class="action-log-head"><div class="action-log-title">🕓 Historial de acciones — ${esc(label)}</div></div><div class="action-log-list">${igcModuleHistoryHTML(kind,24)}</div><div class="action-log-buttons"><button class="btn" onclick="exportModuleActionLogCSV('${kind}')">Export</button><button class="btn red" onclick="clearModuleActionLog('${kind}')">Delete</button></div></div>
   </div>`;
