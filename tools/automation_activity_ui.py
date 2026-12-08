@@ -41,6 +41,12 @@ AUTOMATION_ACTIVITY_PANEL = r"""
 #igcAutomationActivityPanel #igcActMorePeriods .igc-act-windows{margin-top:9px}
 #igcAutomationActivityPanel #igcActOrigin,#igcAutomationActivityPanel #igcActTask{width:min(100%,340px)}
 #igcAutomationActivityPanel #igcActAccount{display:none}
+#igcAutomationActivityPanel .igc-act-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#igcAutomationActivityPanel .igc-act-tools input,#igcAutomationActivityPanel .igc-act-tools select{box-sizing:border-box;width:100%;min-width:0;padding:9px;background:#1c3044;border:1px solid #466179;border-radius:9px;color:#f1f6fd;font:inherit;font-size:12px}
+#igcAutomationActivityPanel .igc-act-paging{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#igcAutomationActivityPanel .igc-act-paging button{margin:0}
+#igcAutomationActivityPanel #igcActPageInfo{flex:1;min-width:120px;color:#b4c7d8;font-size:11px;text-align:center}
+@media(max-width:600px){#igcAutomationActivityPanel .igc-act-tools{grid-template-columns:1fr}}
 @media(max-width:600px){#igcAutomationActivityPanel{padding:12px}#igcAutomationActivityPanel .igc-act-windows{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <script id="igc-automation-activity">
@@ -54,6 +60,9 @@ const ACCOUNT=/^(?:legacy|ig_[a-z0-9_-]{8,64})$/;
 const HANDLE=/^[a-z0-9._]{1,30}$/i;
 const TOKEN=/^[A-Za-z0-9_-]{20,256}$/;
 const BRIDGE_READ_TIMEOUT_MS=8000;
+const PAGE_SIZE=15;
+const SAVED_STATES=new Set(['ok','already_not_following','already_not_requested','profile_unavailable','review','error','blocked']);
+let historyPage=0;
 const sessionStart=Date.now(); // This native app page session; reset on reload.
 // Primary periods mirror igcStandardActivityTop() in Manual Actions.
 const PERIODS=[['session','This session'],['today','Today'],['d7','Last 7 days'],
@@ -96,8 +105,12 @@ function isCurrentScope(ctx,account){
    current.generation===ctx.generation&&registrySignature(current)===registrySignature(ctx);
 }
 function dateValue(value){
- if(typeof value!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value))return NaN;
- return Date.parse(value);
+ if(typeof value!=='string')return NaN;
+ const match=value.match(/^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d{1,9}))?Z$/);
+ if(!match)return NaN;
+ const canonical=match[1]+'.'+(match[2]||'').padEnd(3,'0').slice(0,3)+'Z';
+ const at=Date.parse(canonical);
+ return Number.isFinite(at)&&new Date(at).toISOString()===canonical?at:NaN;
 }
 function startOfDay(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()}
 function startOfWeek(d){
@@ -126,55 +139,57 @@ function classify(record){
  if(state==='profile_unavailable')return 'unavailable';
  return 'unconfirmed';
 }
-function reconciledOutcomes(records){
- // The same reconciliation powers headline totals AND the visible journal.
- // Never let a timestamp tie with contradictory status/origin appear as OK.
+function reconciledOutcomes(records,upper=Date.now()){
  const groups=new Map();
  for(const r of records){
    if(!r||!['unfollow','cancel'].includes(r.task)||!HANDLE.test(r.username||''))continue;
    const key=r.task+':'+r.username.toLowerCase(),at=dateValue(r.at);
-   if(!Number.isFinite(at))continue;
-   const saved=groups.get(key);
-   if(!saved||at>saved.at){
-     groups.set(key,{key,at,record:r,conflict:false});
-   }else if(at===saved.at&&(saved.record.status!==r.status||
-                             saved.record.origin!==r.origin)){
+   const dated=Number.isFinite(at)&&at<=upper,saved=groups.get(key);
+   if(!saved)groups.set(key,{key,at:dated?at:null,record:r,conflict:false,untimed:!dated});
+   else if(!dated)saved.untimed=true;
+   else if(saved.at===null||at>saved.at)
+     groups.set(key,{key,at,record:r,conflict:false,untimed:saved.untimed});
+   else if(at===saved.at&&(saved.record.status!==r.status||saved.record.origin!==r.origin))
      saved.conflict=true;
-   }
  }
- // Aggregation runs for every period tile: avoid a redundant O(n log n) sort.
  return [...groups.values()];
 }
-function summarize(records,id,now,originFilter='all'){
- const lower=cutoff(id,now),upper=now.getTime();
- const out={verified:0,unfollow:0,cancel:0,warning:0,no_action:0,unavailable:0,
-   legacy_unknown:0};
- const warningEvents=new Set();
- function recordWarning(key,status,at,origin){
-   if(originFilter!=='all'&&origin!==originFilter)return;
+function categoryFor(entry){
+ return entry.untimed?'untimed':entry.conflict?'conflict':classify(entry.record);
+}
+function historyModel(records,now){
+ const upper=now.getTime(),events=new Map();
+ function add(r,status,at,origin){
    if(!['review','error','blocked'].includes(status))return;
    const when=dateValue(at);
-   if(!Number.isFinite(when)||when<lower||when>upper)return;
-   const eventKey=key+':'+status+':'+at;
-   if(warningEvents.has(eventKey))return;
-   warningEvents.add(eventKey);
-   out.warning++;
+   if(!Number.isFinite(when)||when>upper)return;
+   const key=r.task+':'+r.username.toLowerCase()+':'+status+':'+when;
+   const previous=events.get(key);
+   if(previous){if(previous.origin!==origin)previous.origin='unknown';return}
+   events.set(key,{when,origin});
  }
  for(const r of records){
    if(!r||!['unfollow','cancel'].includes(r.task)||!HANDLE.test(r.username||''))continue;
-   const key=r.task+':'+r.username.toLowerCase();
-   recordWarning(key,r.status,r.at,r.origin);
-   for(const past of (Array.isArray(r.warning_events)?r.warning_events:[])){
-     if(past)recordWarning(key,past.status,past.at,past.origin);
-   }
+   add(r,r.status,r.at,r.origin);
+   for(const past of (Array.isArray(r.warning_events)?r.warning_events:[]))
+     if(past)add(r,past.status,past.at,past.origin);
  }
- for(const group of reconciledOutcomes(records)){
-   if(group.conflict||group.at<lower||group.at>upper)continue;
-   // Filter AFTER canonical reconciliation: hiding a contradictory unknown
-   // row must never turn its same-time robot twin into a false verified OK.
+ return {outcomes:reconciledOutcomes(records,upper),warnings:[...events.values()]};
+}
+function summarize(records,id,now,originFilter='all',model=historyModel(records,now)){
+ const lower=cutoff(id,now);
+ const out={verified:0,unfollow:0,cancel:0,warning:0,no_action:0,unavailable:0,
+   legacy_unknown:0,conflict:0,untimed:0};
+ for(const event of model.warnings){
+   if(event.when>=lower&&(originFilter==='all'||event.origin===originFilter))out.warning++;
+ }
+ for(const group of model.outcomes){
+   const category=categoryFor(group);
+   if(category==='untimed'){if(id==='all')out.untimed++;continue}
+   if(group.at<lower)continue;
+   if(category==='conflict'){out.conflict++;continue}
    if(originFilter!=='all'&&group.record.origin!==originFilter)continue;
-   const category=classify(group.record);
-   if(category==='warning')continue; // Already counted at its own event time.
+   if(category==='warning')continue;
    if(Object.prototype.hasOwnProperty.call(out,category)){
      out[category]++;
      if(category==='verified')out[group.record.task]++;
@@ -218,14 +233,17 @@ async function readHistory(account,task,expectedOwner,signal){
  });
  if(!ok||data.owner!==expectedOwner||data.account!==account||data.task!==task||
     !Array.isArray(data.history_rows))throw Error('History could not be verified for the selected account.');
- return data.history_rows.map(x=>({
-   task,username:x.username,status:x.status,at:x.at,
+ return data.history_rows.map(x=>{
+   if(!x||typeof x!=='object'||typeof x.username!=='string'||!HANDLE.test(x.username)||
+      !SAVED_STATES.has(x.status))throw Error('History contains unverifiable target evidence.');
+   return {task,username:x.username,status:x.status,at:x.at,
    origin:x.origin==='robot'?'robot':'unknown',
    warning_events:Array.isArray(x.warning_events)?x.warning_events.map(e=>({
      status:e&&e.status,at:e&&e.at,
      origin:e&&e.origin==='robot'?'robot':'unknown'
    })):[]
- }));
+   };
+ });
 }
 async function readBatchStatus(account,expectedOwner,signal){
  const a=auth();
@@ -339,11 +357,19 @@ function clearJournalValues(){
  const history=$('igcActHistory');if(history)history.replaceChildren();
  const last=$('igcActLast');if(last)last.textContent='—';
  for(const [key] of PERIODS){const el=$('igcActCount_'+key);if(el)el.textContent='—'}
- for(const key of ['verified','unfollow','cancel','warning','no_action','unavailable','legacy_unknown']){
+ for(const key of ['verified','unfollow','cancel','warning','no_action','unavailable','legacy_unknown','conflict','untimed']){
    const el=$('igcActMetric_'+key);if(el)el.textContent='—';
  }
+ clearPaging();
+}
+function clearPaging(){
+ const info=$('igcActPageInfo');if(info)info.textContent='History unavailable';
+ for(const id of ['igcActPrev','igcActNext','igcActExport']){const e=$(id);if(e)e.disabled=true}
 }
 function clearValues(){
+ historyPage=0;
+ const search=$('igcActSearch');if(search)search.value='';
+ const result=$('igcActOutcome');if(result)result.value='all';
  batchSequence++;
  batchController?.abort();batchController=null;
  unavailableTasks=[];
@@ -351,48 +377,94 @@ function clearValues(){
  const b=$('igcActBatch');if(b)b.textContent='—';
  clearJournalValues();
 }
-function renderHistory(records,originFilter='all'){
+function historyEntries(model,originFilter='all',query='',outcome='all'){
+ const needle=String(query||'').trim().replace(/^@/,'').toLowerCase();
+ return model.outcomes.filter(entry=>{
+   const category=categoryFor(entry);
+   return (originFilter==='all'||category==='conflict'||category==='untimed'||entry.record.origin===originFilter)&&
+     (!needle||entry.record.username.toLowerCase().includes(needle))&&
+     (outcome==='all'||category===outcome);
+ }).sort((x,y)=>(y.at??-Infinity)-(x.at??-Infinity)||x.key.localeCompare(y.key));
+}
+function historyDescription(entry){
+ const k=categoryFor(entry);
+ return k==='untimed'?'REVIEW · timestamp unavailable or future; not counted':
+   k==='conflict'?'REVIEW · conflicting history, no verified OK':
+   k==='verified'?'Confirmed OK':k==='warning'?'⚠ Review / warning':
+   k==='legacy_unknown'?'Historical OK · origin unrecorded':
+   k==='no_action'?'Already resolved · no click':
+   k==='unavailable'?'Unavailable':'Unconfirmed';
+}
+function historyName(entry){
+ const r=entry.record;
+ return (r.task==='unfollow'?'Unfollow':'Cancel Pending')+' · @'+r.username;
+}
+function historyTime(entry){
+ return entry.at===null?'No verifiable timestamp':new Date(entry.at).toLocaleString();
+}
+function filteredEntries(model,originFilter){
+ return historyEntries(model,originFilter,$('igcActSearch')?.value||'',
+   $('igcActOutcome')?.value||'all');
+}
+function renderHistory(records,originFilter='all',model=historyModel(records,new Date())){
  const list=$('igcActHistory'),last=$('igcActLast');
  if(!list||!last)return;
- // Use identical canonical reconciliation as the period counters.
- const entries=reconciledOutcomes(records)
-   // Keep contradictory latest provenance visible as Review in either view.
-   .filter(x=>originFilter==='all'||x.conflict||x.record.origin===originFilter)
-   .sort((x,y)=>y.at-x.at).slice(0,15);
+ const all=historyEntries(model,originFilter),entries=filteredEntries(model,originFilter);
+ const pages=Math.max(1,Math.ceil(entries.length/PAGE_SIZE));
+ historyPage=Math.min(historyPage,pages-1);
+ const first=historyPage*PAGE_SIZE,shown=entries.slice(first,first+PAGE_SIZE);
+ const info=$('igcActPageInfo'),prev=$('igcActPrev'),next=$('igcActNext'),exportButton=$('igcActExport');
+ if(info)info.textContent=entries.length?
+   (first+1)+'–'+(first+shown.length)+' of '+entries.length+' records':'0 matching records';
+ if(prev)prev.disabled=historyPage===0;
+ if(next)next.disabled=historyPage+1>=pages;
+ if(exportButton)exportButton.disabled=!entries.length||unavailableTasks.length>0||!!journalRequest;
  list.replaceChildren();
- if(!entries.length){
-   const partial=unavailableTasks.length>0&&$('igcActTask')?.value==='all';
-   last.textContent=partial?
-     'No records in verifiable tasks; total unknown.':
-     'No actions with saved timestamps.';
-   list.append(node('p','igc-act-muted',partial?
-     'Records from one task are missing. Zero actions cannot be inferred.':
+ const partial=unavailableTasks.length>0&&$('igcActTask')?.value==='all';
+ const newest=all.find(x=>x.at!==null&&!x.untimed);
+ if(newest){
+   last.replaceChildren();
+   last.append(node('div',null,(partial?'Latest verifiable record (partial)':'Latest record')+
+     ' · '+historyName(newest)),node('small',null,historyDescription(newest)+' · '+historyTime(newest)));
+ }else last.textContent=partial?'No records in verifiable tasks; total unknown.':'No actions with saved timestamps.';
+ if(!shown.length){
+   list.append(node('p','igc-act-muted',all.length?'No history records match these filters.':
+     partial?'Records from one task are missing. Zero actions cannot be inferred.':
      'History is empty or has no verifiable timestamps.'));
    return;
  }
- function name(entry){
-   const r=entry.record;
-   return (r.task==='unfollow'?'Unfollow':'Cancel Pending')+' · @'+r.username;
- }
- function desc(entry){
-   if(entry.conflict)return 'REVIEW · conflicting history, no verified OK';
-   const k=classify(entry.record);
-   return k==='verified'?'Confirmed OK':
-     k==='warning'?'⚠ Review / warning':k==='legacy_unknown'?
-     'Historical OK · origin unrecorded':k==='no_action'?'Already resolved · no click':
-     k==='unavailable'?'Unavailable':'Unconfirmed';
- }
- const newest=entries[0];last.replaceChildren();
- last.append(node('div',null,(unavailableTasks.length>0&&
-   $('igcActTask')?.value==='all'?'Latest verifiable record (partial)':'Latest record')+
-   ' · '+name(newest)),
-   node('small',null,desc(newest)+' · '+new Date(newest.at).toLocaleString()));
- for(const entry of entries){
+ for(const entry of shown){
    const row=node('div','igc-act-history-row');
-   row.append(node('div',null,name(entry)+' · '+desc(entry)),
-     node('small',null,new Date(entry.at).toLocaleString()));
+   row.append(node('div',null,historyName(entry)+' · '+historyDescription(entry)),
+     node('small',null,historyTime(entry)));
    list.append(row);
  }
+}
+function exportHistory(){
+ const ctx=context(),account=ctx.active;
+ if(!dataReady||journalRequest||unavailableTasks.length||ctx.owner!==owner||
+    ctx.active!==lastActive||ctx.generation!==lastGeneration||registrySignature(ctx)!==lastKey||
+    !isCurrentScope(ctx,account)){refresh();return false}
+ const task=$('igcActTask')?.value||'all',origin=$('igcActOrigin')?.value||'all';
+ const records=task==='all'?latest:latest.filter(r=>r.task===task);
+ const entries=filteredEntries(historyModel(records,new Date()),origin);
+ if(!entries.length)return false;
+ const quote=value=>'"'+String(value).replace(/"/g,'""')+'"';
+ const rows=[['task','username','outcome','recorded_origin','timestamp_utc']];
+ for(const entry of entries){
+   const category=categoryFor(entry);
+   rows.push([entry.record.task,entry.record.username,category,
+     category==='conflict'||category==='untimed'?'unknown':entry.record.origin,
+     entry.at===null||entry.untimed?'':new Date(entry.at).toISOString()]);
+ }
+ let url='',link=null;
+ try{
+   url=URL.createObjectURL(new Blob([rows.map(r=>r.map(quote).join(',')).join('\r\n')+'\r\n'],
+     {type:'text/csv;charset=utf-8'}));
+   link=node('a');link.href=url;link.download='instacleaner-action-history.csv';
+   document.body.append(link);link.click();return true;
+ }catch{setStatus('Could not export local history. No data was changed.');return false}
+ finally{link?.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),1000)}
 }
 function render(records){
  // A filter interaction may arrive between the canonical account change
@@ -414,9 +486,9 @@ function render(records){
  const panel=$('igcAutomationActivityPanel');
  if(panel)panel.setAttribute('data-history-partial',String(incomplete));
  const display=n=>missingOnly?'—':incomplete?'≥'+n:String(n);
- const now=new Date();
+ const now=new Date(),model=historyModel(scoped,now);
  for(const [key] of PERIODS){
-   const out=summarize(scoped,key,now,originFilter);
+   const out=summarize(scoped,key,now,originFilter,model);
    const el=$('igcActCount_'+key);
    if(el)el.textContent=display(out.verified);
  }
@@ -426,11 +498,13 @@ function render(records){
      (selected==='cancel'?'Cancel Pending':'Unfollow')+'.';
    if(list)list.replaceChildren(node('p','igc-act-muted',
      'This task could not be read. Zero is not assumed and the other task is preserved.'));
- }else renderHistory(scoped,originFilter);
+   clearPaging();
+ }else renderHistory(scoped,originFilter,model);
  const period=$('igcActBreakdownPeriod')?.value||'today';
- const data=summarize(scoped,period,now,originFilter);
- for(const key of ['verified','unfollow','cancel','warning','no_action','unavailable','legacy_unknown']){
-   const el=$('igcActMetric_'+key);if(el)el.textContent=display(data[key]);
+ const data=summarize(scoped,period,now,originFilter,model);
+ const untimed=model.outcomes.filter(x=>x.untimed).length;
+ for(const key of ['verified','unfollow','cancel','warning','no_action','unavailable','legacy_unknown','conflict','untimed']){
+   const el=$('igcActMetric_'+key);if(el)el.textContent=display(key==='untimed'?untimed:data[key]);
  }
 }
 function invalidateJournalScope(){
@@ -474,6 +548,7 @@ async function refresh(){
  if(journalRequest){refreshAgain=true;return;}
  const controller=new AbortController();journalRequest=controller;
  const button=$('igcActRefresh');if(button)button.disabled=true;
+ const exportButton=$('igcActExport');if(exportButton)exportButton.disabled=true;
  const account=ctx.active,requestEpoch=scopeEpoch;
  // Live batch status is independent from the potentially slow journal.
  // On a new account, clearValues() already invalidated previous requests.
@@ -511,6 +586,7 @@ async function refresh(){
    if(journalRequest===controller){
      journalRequest=null;if(button)button.disabled=false;
      if(refreshAgain){refreshAgain=false;refresh()}
+     else if(dataReady)render(latest)
    }
  }
 }
@@ -543,14 +619,14 @@ function mount(){
     ['cancel','Cancel Pending']]){
    const opt=node('option',null,label);opt.value=value;task.append(opt);
  }
- task.addEventListener('change',()=>render(latest));panel.append(task);
+ task.addEventListener('change',()=>{historyPage=0;render(latest)});panel.append(task);
  const originLabel=node('label',null,'Action origin');originLabel.htmlFor='igcActOrigin';panel.append(originLabel);
  const origin=node('select');origin.id='igcActOrigin';
  for(const [value,name] of [['all','Robot and historical records'],
     ['robot','Verified robot only'],['unknown','Unverified historical origin']]){
    const opt=node('option',null,name);opt.value=value;origin.append(opt);
  }
- origin.addEventListener('change',()=>render(latest));panel.append(origin);
+ origin.addEventListener('change',()=>{historyPage=0;render(latest)});panel.append(origin);
  panel.append(node('p','igc-act-muted',
    'This view reads the local robot journal. It never attributes manual actions to a robot or guesses the origin of older entries.'));
  const grid=node('div','igc-act-windows');
@@ -577,7 +653,9 @@ function mount(){
  for(const [key,name] of [['verified','Confirmed actions'],['unfollow','Completed unfollows'],
   ['cancel','Cancelled requests'],['warning','Review / warnings (events)'],
   ['no_action','Already resolved (no click)'],['unavailable','Unavailable profiles'],
-  ['legacy_unknown','Historical OK with unrecorded origin']]){
+  ['legacy_unknown','Historical OK with unrecorded origin'],
+  ['conflict','Conflicting target outcomes (not confirmed)'],
+  ['untimed','Unorderable timestamps (all time, not confirmed)']]){
    const row=node('div','igc-act-row');
    row.append(node('span',key==='verified'||key==='unfollow'||key==='cancel'?'igc-act-ok':
      key==='warning'?'igc-act-warning':null,name));
@@ -586,9 +664,35 @@ function mount(){
  panel.append(section);
  const historySection=node('div','igc-act-section');
  historySection.append(node('div','igc-act-history-head','Action history · this account'));
+ const tools=node('div','igc-act-tools');
+ const searchBox=node('div'),searchLabel=node('label',null,'Find profile');searchLabel.htmlFor='igcActSearch';
+ const search=node('input');search.type='search';search.id='igcActSearch';search.maxLength=31;search.placeholder='@username';search.autocomplete='off';
+ search.addEventListener('input',()=>{historyPage=0;render(latest)});
+ searchBox.append(searchLabel,search);
+ const outcomeBox=node('div'),outcomeLabel=node('label',null,'History outcome');outcomeLabel.htmlFor='igcActOutcome';
+ const outcome=node('select');outcome.id='igcActOutcome';
+ for(const [key,label] of [['all','All outcomes'],['verified','Confirmed actions'],
+    ['warning','Review / warning'],['no_action','Already resolved (no click)'],
+    ['unavailable','Unavailable'],['legacy_unknown','Historical origin unknown'],
+    ['conflict','Conflicting records'],['untimed','Timestamp unavailable / future']]){
+   const opt=node('option',null,label);opt.value=key;outcome.append(opt);
+ }
+ outcome.addEventListener('change',()=>{historyPage=0;render(latest)});
+ outcomeBox.append(outcomeLabel,outcome);tools.append(searchBox,outcomeBox);historySection.append(tools);
+ historySection.append(node('p','igc-act-muted','Profile and outcome filters affect the record list and CSV only, not the account totals above.'));
  const history=node('div','igc-act-history');history.id='igcActHistory';
- history.setAttribute('aria-label','Last 15 saved robot results');
- historySection.append(history);panel.append(historySection);
+ history.setAttribute('aria-label','Saved robot results, paginated');
+ historySection.append(history);
+ const paging=node('div','igc-act-paging');
+ const prev=node('button',null,'Previous');prev.id='igcActPrev';prev.type='button';prev.disabled=true;
+ prev.addEventListener('click',()=>{historyPage=Math.max(0,historyPage-1);render(latest)});
+ const info=node('span',null,'History unavailable');info.id='igcActPageInfo';info.setAttribute('aria-live','polite');
+ const next=node('button',null,'Next');next.id='igcActNext';next.type='button';next.disabled=true;
+ next.addEventListener('click',()=>{historyPage++;render(latest)});
+ paging.append(prev,info,next);historySection.append(paging);
+ const exportButton=node('button',null,'Export filtered history (CSV)');exportButton.id='igcActExport';
+ exportButton.type='button';exportButton.disabled=true;exportButton.addEventListener('click',exportHistory);
+ historySection.append(exportButton);panel.append(historySection);
  panel.append(node('p','igc-act-muted',
   'Robot action journal, separate from manual history. Origin filters do not validate conflicting entries. Each robot-origin OK is counted once; earlier warnings retain their timestamps. Older OK entries with unknown origin remain separate.'));
  const refreshButton=node('button',null,'Refresh statistics');refreshButton.type='button';
