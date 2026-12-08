@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "History #413 merged; #143 combined candidate awaiting exact-head CI; v120.84 held and physical acceptance pending",
-  "last_source_merge": "a6c16cd5452cb6d87470b7e179e2f3f10127d6af",
+  "phase": "Windows #143 integrated; multiplatform parity and P0 Focus recovery #421 awaits current CI; physical acceptance pending",
+  "last_source_merge": "51efc9e64650956b06ab35e87f3cc158d88a7635",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish exact-head combined #143 CI, verify merge scope, retain release hold until applicable gates pass; physical #416/#371/#377/#360/#164/#172 pending",
+  "next_step": "Verify and integrate #421 exact-head candidate; retain v120.84 hold pending applicable release gates and real #371/#377/#360/#164/#172 plus startup #416",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -369,13 +369,13 @@
     "owner_physical_acceptance": false
   },
   "candidate_granada": {
-    "date": "2026-11-25",
+    "date": "2026-12-08",
     "prs": [
-      143
+      421
     ],
-    "head": "ace02915caf0c3ad25dd1073bea501d116d1026f",
-    "status": "History merged, English pending",
-    "release": "v120.83 published; v120.84 unauthorized"
+    "head": "f0c72456af1d1b56aa1af8f7ed902f6c6815a48a",
+    "status": "open, exact-head CI pending; direct source Focus checks passed",
+    "release": "v120.83 stable, v120.84 held"
   },
   "last_granada_20261124_release": {
     "tag": "v120.82",
@@ -484,5 +484,36 @@
     "english_combined": "ace02915caf0c3ad25dd1073bea501d116d1026f",
     "english_combined_checks": "4/9 jobs success, 5 in progress at observation; no merge",
     "release_preflight": "v120.83 published, v120.84 reserved and held; all 8 critical_acceptance flags false, previous override consumed"
+  },
+  "granada_large_parity_focus_20261208": {
+    "date": "2026-12-08",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "deliverables": 6,
+    "merged_pr": 143,
+    "merged_sha": "51efc9e64650956b06ab35e87f3cc158d88a7635",
+    "merged_tested_head": "ace02915caf0c3ad25dd1073bea501d116d1026f",
+    "merged_checks": "9/9 exact-head jobs, 6 workflows; main delta documentation only",
+    "parity_pr": 421,
+    "first_candidate": "6ffc7d32c5465f544a000a6b7528c7f8edc0f870",
+    "candidate": "f0c72456af1d1b56aa1af8f7ed902f6c6815a48a",
+    "branch": "granada/english-workspace-parity-20261208",
+    "changed_files": 11,
+    "scope": [
+      "Web 94 contextual occurrences",
+      "Android 101 contextual occurrences",
+      "Desktop 29 contextual occurrences",
+      "native History >80 labels plus stale partial indicator cleanup",
+      "Focus failed-retry owner/generation and redacted local diagnostic"
+    ],
+    "direct_validation": "V8 executed exact candidate Desktop and Web Focus functions: allowlisted exception, fixed key, private-value redaction, local download, same-scope retry, A-B/A-B-A/owner-switch rejection PASS; native History JS syntax PASS.",
+    "first_candidate_ci": "Desktop local-app contract and Profile Counts PASS; rendered Chromium failed obsolete Spanish navigation caption expectation; corrected without removing geometry/keyboard/one-window checks.",
+    "candidate_ci": "Six workflows started, current combined exact-head results pending; not merged.",
+    "latest_stable": "v120.83",
+    "next_reserved": "v120.84",
+    "release_hold": true,
+    "owner_acceptance": false
   }
 }

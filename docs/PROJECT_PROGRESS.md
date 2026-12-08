@@ -1,3 +1,9 @@
+## Granada GRANDE 8-dic-2026 — convergencia, paridad y recuperación Focus
+
+**58% → 58% (7/12 P0).** [#143](https://github.com/michels-lab/IG-Cleaner-Pro/pull/143) integrado `51efc9e64650956b06ab35e87f3cc158d88a7635` con 9/9 trabajos exact-head `ace02915caf0c3ad25dd1073bea501d116d1026f`; quedaron cero PR anteriores. [#421](https://github.com/michels-lab/IG-Cleaner-Pro/pull/421) concentra 11 archivos: Web, Android, Desktop, History nativo (limpieza de indicador parcial y mensajes), guardas de reintento Focus por propietario/generación y descarga local de diagnóstico redactado. Primer candidato `6ffc7d32c5465f544a000a6b7528c7f8edc0f870`: contrato Desktop y Profile Counts PASS; Chromium detectó expectativa antigua de nombres españoles; corregida preservando geometría/navegación/aislamiento. Candidato `f0c72456af1d1b56aa1af8f7ed902f6c6815a48a`: ejecución directa de funciones exactas en V8 Desktop/Web PASS (redacción, exportación local, A→B→A y cambio de propietario); sintaxis JS History PASS; CI completo pendiente. [Auditoría del candidato](https://github.com/michels-lab/IG-Cleaner-Pro/blob/f0c72456af1d1b56aa1af8f7ed902f6c6815a48a/docs/audits/2026-12-08-english-workspace-parity.md). No release, datos borrados ni acciones reales Instagram. Cinco hitos físicos más #416 siguen abiertos. Estable v120.83, v120.84 retenida.
+
+---
+
 ## Granada 8-dic-2026 — integración verificada y preflight v120.84
 
 **58% → 58% (7/12 P0).** #413 integrado por esta operación `a6c16cd5452cb6d87470b7e179e2f3f10127d6af`; 6/6 exact-head jobs y delta de documentación solamente. #143 anterior 9/9, nuevo candidato concurrente `ace02915caf0c3ad25dd1073bea501d116d1026f` conserva las dos regresiones de auth; 4/9 jobs SUCCESS y 5 pendientes al corte. [Preflight de distribución](audits/2026-12-08-v12084-integration-preflight.md) registra fuente desde v120.83 y gates reales. No nueva rama, versión, publicación ni acciones Instagram.
