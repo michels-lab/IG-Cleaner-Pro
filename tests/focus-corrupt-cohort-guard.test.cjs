@@ -13,10 +13,11 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   }
   const storage=new Map(), alerts=[],seen=[];
   let current="A",denyRead=false,denyWrite=false,denyRemove=false,approve=false;
+  let writes=0;
   const key=k=>current+"::"+k;
   const store={
     getItem(k){if(denyRead)throw Error("SecurityError: denied read");return storage.get(key(k))??null},
-    setItem(k,v){if(denyWrite)throw Error("QuotaExceededError: denied write");storage.set(key(k),String(v))},
+    setItem(k,v){writes++;if(denyWrite)throw Error("QuotaExceededError: denied write");storage.set(key(k),String(v))},
     removeItem(k){if(denyRemove)throw Error("SecurityError: denied remove");storage.delete(key(k))}
   };
   const ctx={
@@ -110,5 +111,110 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   assert.equal(ctx.igcFocusUnreadableBatch,false);
   assert.equal(ctx.activeFocusBatch,null,"Genuinely missing C cohort is not corruption");
   assert(alerts.some(([m])=>m.includes("rechazó eliminar la tanda")));
+  // Valid JSON is not necessarily valid recovery evidence. An unknown codec,
+  // malformed legacy rows or repeated case variants must not be rewritten.
+  current="A";
+  const invalidCohorts=[
+    {...cohort,storageFormat:99},
+    {...cohort,storageFormat:null},
+    {...cohort,rows:[null]},
+    {...cohort,rows:[{username:"bad/target"}]},
+    {...cohort,rows:[{username:"person.0"},{username:"PERSON.0"}]},
+    {...cohort,rows:[{username:"valid",href:{invalid:true}}]},
+    {...ctx.igcEncodeActiveFocusBatch(cohort),rows:[
+      ctx.igcEncodeActiveFocusBatch(cohort).rows[0],
+      [...ctx.igcEncodeActiveFocusBatch(cohort).rows[0]]
+    ]}
+  ];
+  for(const malformed of invalidCohorts){
+    const raw=JSON.stringify(malformed);
+    storage.set("A::activeFocus",raw);
+    ctx.loadActiveFocusBatch();
+    assert.equal(ctx.igcFocusUnreadableBatch,true,entry+": malformed JSON-shaped cohort must block recovery");
+    assert.equal(ctx.activeFocusBatch,null);
+    ctx.activeFocusBatch=cohort;
+    assert.throws(()=>ctx.saveActiveFocusBatch(),/FocusRecoveryRequired|Hay una tanda guardada ilegible/);
+    assert.equal(storage.get("A::activeFocus"),raw);
+    assert.equal(storage.get("A::reviewed"),originalReviews);
+    assert.equal(storage.get("A::history"),originalHistory);
+    assert.equal(storage.get("B::activeFocus"),exactB);
+  }
+  storage.set("A::activeFocus",JSON.stringify(cohort));ctx.loadActiveFocusBatch();
+  const prior=storage.get("A::activeFocus");
+  ctx.activeFocusBatch={...cohort,rows:[{username:"person.0"},{username:"PERSON.0"}]};
+  assert.throws(()=>ctx.saveActiveFocusBatch(),/Duplicate saved Focus identity/);
+  assert.equal(storage.get("A::activeFocus"),prior);
+  ctx.loadActiveFocusBatch();
+  assert.equal(ctx.activeFocusBatch.rows.length,30);
+  assert.equal(ctx.igcFocusUnreadableBatch,false);
+  // The packaged Desktop audit wrapper must not relabel a previous cohort
+  // or emit batch_opened on failed storage. The audit ID is persisted once.
+  if(entry.startsWith("desktop/")){
+    const events=[];
+    ctx.A={batchCtx:null};
+    ctx.device=()=>({id:"synthetic-device",type:"desktop",label:"Desktop"});
+    let next=0;ctx.uid=()=>"synthetic-batch-"+(++next);
+    ctx.clean=u=>String(u).toLowerCase();
+    ctx.add=e=>events.push(e);
+    ctx.window.setActiveFocusBatch=ctx.setActiveFocusBatch;
+    vm.runInContext(part("if(typeof window.setActiveFocusBatch==='function'&&!window.setActiveFocusBatch.__auditWrapped)",
+      "if(typeof window.openConfirmedFocusRows==='function'"),ctx);
+    const original=ctx.activeFocusBatch,bytes=storage.get("A::activeFocus");
+    denyWrite=true;
+    assert.equal(ctx.window.setActiveFocusBatch("main",cohort.rows,"rejected"),false);
+    assert.equal(ctx.activeFocusBatch,original);
+    assert.equal(storage.get("A::activeFocus"),bytes);
+    assert.equal(events.length,0);
+    assert.equal(ctx.A.batchCtx,null);
+    assert.equal(original.auditBatchId,undefined);
+    denyWrite=false;
+    const beforeWrites=writes;
+    assert.equal(ctx.window.setActiveFocusBatch("main",cohort.rows,"saved"),true);
+    assert.equal(writes-beforeWrites,1,"audit identity must be part of first write");
+    assert.equal(events.length,1);
+    assert.equal(events[0].batchId,ctx.activeFocusBatch.auditBatchId);
+    assert.equal(JSON.parse(storage.get("A::activeFocus")).auditBatchId,events[0].batchId);
+    assert.equal(ctx.A.batchCtx,null);
+    // Confirm and manual audit wrappers previously re-read an unchanged old
+    // Reviewed timestamp (>=) in a later timer, crediting cancelled writes.
+    const reviewEvents=[];
+    ctx.addReviewEvent=(u,details)=>reviewEvents.push({u,details});
+    ctx.reviewedMeta={"person.0":{reviewedAt:100,reviewReason:"old"}};
+    ctx.pendingReviewedMeta={};
+    ctx.activeFocusBatch=ctx.activeExtraReviewBatch={kind:"main",label:"test",
+      auditBatchId:"batch-reviewed",rows:[{username:"person.0"}]};
+    let commit=false,closed=false;
+    ctx.window.confirmSafeFocusReviewed=()=>{
+      if(commit)ctx.reviewedMeta["person.0"]={reviewedAt:100,reviewReason:"new"};
+      return closed;
+    };
+    ctx.window.toggleDone=(_u,on)=>{
+      if(commit){if(on)ctx.reviewedMeta["person.0"]={reviewedAt:101,reviewReason:"manual"};
+      else delete ctx.reviewedMeta["person.0"];}
+    };
+    ctx.visibleSelectedRows=()=>[{username:"person.0"},{username:"person.0"}];
+    ctx.window.markSelectedDone=()=>{
+      if(commit)ctx.reviewedMeta["person.0"]={reviewedAt:102,reviewReason:"selected"};
+    };
+    vm.runInContext(part("function igcAuditReviewMeta(","window.igcAuditDebugState=A;"),ctx);
+    const eventsBefore=events.length;
+    assert.equal(ctx.window.confirmSafeFocusReviewed(),false);
+    ctx.window.toggleDone("person.0",true);ctx.window.markSelectedDone();
+    assert.equal(reviewEvents.length,0,"unchanged prior reviews cannot become new events");
+    assert.equal(events.length,eventsBefore);
+    commit=true;
+    assert.equal(ctx.window.confirmSafeFocusReviewed(),false,"cleanup failure after actual ledger commit");
+    assert.equal(reviewEvents.length,1,"same-millisecond replacement is a committed review");
+    assert.equal(events.length,eventsBefore,"uncleared cohort not completed");
+    closed=true;
+    assert.equal(ctx.window.confirmSafeFocusReviewed(),true);
+    assert.equal(reviewEvents.length,2);
+    assert.equal(events.at(-1).action,"batch_completed");
+    ctx.window.toggleDone("person.0",true);
+    ctx.window.markSelectedDone();
+    assert.equal(reviewEvents.length,4,"bulk duplicates are credited once");
+    ctx.window.toggleDone("person.0",false);
+    assert.equal(events.at(-1).action,"review_removed");
+  }
   console.log("PASS "+entry+": malformed Focus preserves bytes and 789 history, blocked overwrite, A-B-A, denied/owner confirmed delete");
 }

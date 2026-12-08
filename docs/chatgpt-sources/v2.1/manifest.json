@@ -1,0 +1,58 @@
+{
+  "project": "InstaCleaner",
+  "repository": "michels-lab/IG-Cleaner-Pro",
+  "sources_version": "2.1",
+  "date": "2026-12-08",
+  "files": [
+    {
+      "name": "00_MASTER_CONTEXT.md",
+      "bytes": 6840,
+      "sha256": "85c7f242828c235c7d67ca26e17d1aaf12bd4a4273bb4a9bb9eb36babf161662",
+      "git_blob_sha": "822062e38a5b10171c27c34a962848e4560aeeb2"
+    },
+    {
+      "name": "01_ARCHITECTURE.md",
+      "bytes": 10250,
+      "sha256": "e05f8cc6501cee27dc47d3d956b9b78edbf339f9a2b2079b2bbf0a6919f5bf05",
+      "git_blob_sha": "659e389769beaae30e517033af973ff35ad9ef47"
+    },
+    {
+      "name": "02_OWNER_REQUIREMENTS.md",
+      "bytes": 9008,
+      "sha256": "eec835e349b6276274690843efea0730e46fdc2f97f15954a7a82bd3fcb43651",
+      "git_blob_sha": "0feb8f1a8baae8303be2eb293db4bb16452a7e59"
+    },
+    {
+      "name": "03_GRANADA_PROTOCOL.md",
+      "bytes": 7529,
+      "sha256": "284cc777d4044d9a45a8db13725ea760b9e04e41527adbc0d807e79885f2a276",
+      "git_blob_sha": "6feb2d5633b0301c26015a402fe78c3127aa94cf"
+    },
+    {
+      "name": "04_AGENT_COORDINATION.md",
+      "bytes": 6545,
+      "sha256": "0da45c49dcc001f5e4b56edecaee900b6d0f6662320da3730cf1bd8dee33ac60",
+      "git_blob_sha": "08c597921bae54d6a7d8808053baf45a5c2e9dde"
+    },
+    {
+      "name": "05_QA_AND_RELEASES.md",
+      "bytes": 9920,
+      "sha256": "7667a374bfa94f2f4368010ed11997975c3c60c4dd1d68ee2cc296ca5af84cf2",
+      "git_blob_sha": "e21e34e90ae786b6739822d7099e4da0b540bb5a"
+    },
+    {
+      "name": "06_HISTORICAL_LESSONS.md",
+      "bytes": 9416,
+      "sha256": "76b41387cddba06653607513883be0d11e0c283c1df74954c01bed9503bdcaec",
+      "git_blob_sha": "d64451ffc96a29948c713ef79809031df7e8a7ad"
+    },
+    {
+      "name": "07_GITHUB_NAVIGATION.md",
+      "bytes": 9732,
+      "sha256": "2ed7da076da8595e5b710f7828febef2f2a95ae7d7ea2ba188835e106af94dce",
+      "git_blob_sha": "f702485b033d0ddce198c0abb2867ead1e4fdfa5"
+    }
+  ],
+  "words": 6742,
+  "zip_sha256": "f5361a6321cc7944cd595e27cbf5212c8d27373b131c4f2dfa1ca9701711b401"
+}

@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#427 native export/account integrity integrated; #428 deterministic malformed JSON rejection reconciled; #429 Focus cohort + review audit integrity candidate pending exact CI",
-  "last_source_merge": "3213b556c13f47bc25fc2e3f36fd6844a37af840",
+  "phase": "#428 Windows forensic diagnostics integrated; #429/#431 reconciled exact-head CI; #432 Android native owner storage isolation candidate",
+  "last_source_merge": "bb96fb060e9d72f39227af841b6d3593aed383fa",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Converge #428/#429 against exact combined heads, inspect all failed jobs, preserve previous review/history bytes and no phantom events. Audit remaining low-level history event persistence separately if needed. Physical #371/#360/#377/#164/#172 and startup #416 remain unverified; v120.84 held.",
+  "next_step": "Converge #429/#431/#432 against exact combined heads, inspect any failed jobs; validate explicit native selection and fresh cache restore in installed Android, preserve old bytes. Physical #371/#360/#377/#164/#172 and startup #416 unverified; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1028,6 +1028,76 @@
     },
     "open_pr_before": 2,
     "open_pr_after": 2,
+    "issues_before": 19,
+    "issues_after": 19,
+    "stable": "v120.83",
+    "release_hold": true,
+    "owner_acceptance": false
+  },
+  "granada_owner_cache_convergence_20261208": {
+    "date": "2026-12-08",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "merged": {
+      "pr": 428,
+      "exact_head": "6c8a0ae8b0b7a34adba9567b1349857a42e22d64",
+      "merge": "bb96fb060e9d72f39227af841b6d3593aed383fa",
+      "checks": "6/6 exact-head jobs across four workflows; Windows installed 33 steps; merge delta from validated base docs/file governance only",
+      "runs": [
+        48177574539,
+        48177574614,
+        48177574453,
+        48177574529
+      ]
+    },
+    "focus": {
+      "pr": 429,
+      "previous": "328da49e865c004a360d57fb5c4915231848b0f8",
+      "previous_checks": "5/6 workflows success, Windows in progress at observation",
+      "head": "2af0259664b990f46c9dbad6459b0de14e5d1cb6",
+      "status": "four candidate blobs preserved on #428 main; 2/6 combined workflows success, remaining pending",
+      "runs": [
+        48179984281,
+        48179984171,
+        48179984210,
+        48179984252,
+        48179984271,
+        48179984232
+      ]
+    },
+    "reaudit": {
+      "pr": 431,
+      "previous": "186bb830524d3721b8235260e2a79d723d92f339",
+      "previous_checks": "4/5 workflows success, including offline re-audit regression and general CI; Windows in progress at observation",
+      "head": "cb3d0ca08ffc9e810b8f0f1c05f9c925aa883a3c",
+      "status": "three candidate blobs preserved on #428 main; 1/5 combined workflows success, remaining pending",
+      "runs": [
+        48180005767,
+        48180005709,
+        48180005722,
+        48180005665,
+        48180005729
+      ]
+    },
+    "android": {
+      "pr": 432,
+      "head": "1914294d2c4d44ac4cb8c1209f8b4b7542c81aaf",
+      "implementation": "6fe543363fb436191669132c93bf3727ab8acf58",
+      "scope": "SHA-256 normalized owner + exact account key preference/cache namespace, no automatic adoption of old unbound hash keys, explicit workspace selection, staged cache decode, stale account picker/summary and switch fences",
+      "direct_validation": "Local JDK 15/15 synthetic scenarios on exact helper blob 4f28f2fd0c2f37a1b359be54fa7f677e0f798e9d (git hash-object matched)",
+      "status": "full exact-head CI queued; Android installed regression not yet run to conclusion",
+      "runs": [
+        48181044729,
+        48181044765,
+        48181044737,
+        48181045007
+      ],
+      "migration_tradeoff": "Old hash-keyed cache and selection preserved byte-for-byte but not automatically consumed. Explicit selection and online restore may be necessary; physical upgrade acceptance pending."
+    },
+    "open_pr_before": 3,
+    "open_pr_after": 3,
     "issues_before": 19,
     "issues_after": 19,
     "stable": "v120.83",
