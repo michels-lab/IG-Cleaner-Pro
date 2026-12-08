@@ -156,6 +156,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     let next=0;ctx.uid=()=>"synthetic-batch-"+(++next);
     ctx.clean=u=>String(u).toLowerCase();
     ctx.add=e=>events.push(e);
+    ctx.igcAuditReportAsync=()=>{};
     ctx.window.setActiveFocusBatch=ctx.setActiveFocusBatch;
     vm.runInContext(part("if(typeof window.setActiveFocusBatch==='function'&&!window.setActiveFocusBatch.__auditWrapped)",
       "if(typeof window.openConfirmedFocusRows==='function'"),ctx);

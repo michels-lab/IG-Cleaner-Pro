@@ -14782,7 +14782,8 @@ setTimeout(init,0);
 const DB_NAME='ig_cleaner_cross_device_audit', DB_STORE='events', DB_VERSION=1;
 const FALLBACK='igc_v12026_audit_events_fallback', DEVICE_KEY='igc_v12026_device_identity', ACTIVE_KEY='igc_v12026_active_audit_session';
 // Audit event storage is not capped by the number of Following/Followers.
-const A={events:[],ready:false,active:null,renderTimer:null,batchCtx:null,suppressOpen:false,seq:0};
+const A={events:[],ready:false,active:null,renderTimer:null,batchCtx:null,suppressOpen:false,seq:0,scope:null};
+let auditTail=Promise.resolve();
 window.IGC_AUDIT_SCHEMA_VERSION=1;
 function clean(v){try{return cleanUsername(v)||String(v||'').replace(/^@/,'').trim().toLowerCase()}catch{return String(v||'').replace(/^@/,'').trim().toLowerCase()}}
 function esc2(s){return String(s??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]))}
@@ -14797,42 +14798,180 @@ function fmt(ts){try{return new Date(Number(ts)).toLocaleString('es-MX',{dateSty
 function relative(ts){const d=Math.max(0,now()-Number(ts||0)),m=Math.floor(d/60000);if(m<1)return'hace unos segundos';if(m<60)return`hace ${m} min`;const h=Math.floor(m/60);if(h<24)return`hace ${h} h`;const days=Math.floor(h/24);if(days<30)return`hace ${days} d`;const mo=Math.floor(days/30);if(mo<12)return`hace ${mo} mes${mo===1?'':'es'}`;const y=Math.floor(mo/12);return`hace ${y} año${y===1?'':'s'}`}
 function openDb(){return new Promise((res,rej)=>{try{const q=indexedDB.open(DB_NAME,DB_VERSION);q.onupgradeneeded=()=>{const db=q.result;if(!db.objectStoreNames.contains(DB_STORE)){const st=db.createObjectStore(DB_STORE,{keyPath:'id'});st.createIndex('ts','ts',{unique:false});st.createIndex('username','username',{unique:false});st.createIndex('deviceType','deviceType',{unique:false});st.createIndex('action','action',{unique:false})}};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}})}
 
-function auditFallback(){const value=JSON.parse(localStorage.getItem(FALLBACK)||'[]');return Array.isArray(value)?value:[]}
-function auditStorageFailure(e){const detail='Audit history could not be saved. Existing events are preserved; free storage or export a backup: '+e.message;window.IGC_AUDIT_STORAGE_ERROR=detail;console.error(detail);if(typeof msg==='function')msg(detail,'w')}
-async function auditDbPut(items){const db=await openDb();try{for(let i=0;i<items.length;i+=500){const chunk=items.slice(i,i+500);await new Promise((res,rej)=>{const tx=db.transaction(DB_STORE,'readwrite'),st=tx.objectStore(DB_STORE);chunk.forEach(x=>st.put(x));tx.oncomplete=res;tx.onerror=()=>rej(tx.error||Error('Cannot save audit events'));tx.onabort=()=>rej(tx.error||Error('Audit transaction aborted'))})}}finally{db.close()}}
-async function dbAll(){
- // Reconcile a legacy fallback into IndexedDB before displaying events.
- const fallback=auditFallback();
- try{
-  const db=await openDb(),data=await new Promise((res,rej)=>{const tx=db.transaction(DB_STORE,'readonly'),q=tx.objectStore(DB_STORE).getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error);tx.onabort=()=>rej(tx.error)});db.close();
-  const known=new Set(data.map(x=>x.id)),missing=fallback.filter(x=>!known.has(x.id));
-  if(missing.length)await auditDbPut(missing); // keep the fallback as a non-destructive backup
-  return data.concat(missing);
- }catch(e){
-  if(!fallback.length)auditStorageFailure(e);
-  return fallback;
+// Freeze the actual owner/profile/generation before any async read or write.
+function auditIdentity(){
+ const p=window.IGC_INSTAGRAM_PROFILES;
+ let owner='';
+ if(window.AndroidBridge&&typeof window.AndroidBridge.getInstagramOwnerEmail==='function'){
+  owner=String(window.AndroidBridge.getInstagramOwnerEmail()||'').trim().toLowerCase();
+ }else{
+  const store=typeof igcRawProfileStorage!=='undefined'?igcRawProfileStorage:localStorage;
+  const session=JSON.parse(store.getItem('igc_v12027_supabase_session')||'null');
+  const cfg=JSON.parse(store.getItem('igc_v12027_supabase_config')||'{}');
+  // A same-owner sign-in on an already selected Desktop config need not
+  // reload. Keep that local history available; a different owner still fences.
+  owner=String(session?.user?.email||session?.user?.id||cfg?.email||'').trim().toLowerCase();
  }
+ return JSON.stringify([String(p?.owner||''),String(p?.active||'legacy'),Number(p?.generation||0),owner]);
 }
-async function dbPutMany(items){
- try{await auditDbPut(items)}
- catch(e){
-  // Do not silently truncate to 12k or swallow quota errors.
-  const map=new Map(auditFallback().map(x=>[x.id,x]));
-  items.forEach(x=>map.set(x.id,x));
-  const out=[...map.values()].sort((a,b)=>Number(b.ts)-Number(a.ts));
-  try{localStorage.setItem(FALLBACK,JSON.stringify(out))}
-  catch(storageError){auditStorageFailure(storageError);throw storageError}
-  auditStorageFailure(e); // IndexedDB unavailable; backed up to legacy storage
+function captureAuditScope(){
+ const scope=auditIdentity();
+ return {scope,check(){
+  if(auditIdentity()!==scope)throw Error('Audit workspace changed; reload before retrying.');
+ }};
+}
+function auditSerial(task){
+ const next=auditTail.then(task);
+ auditTail=next.catch(()=>{});
+ return next;
+}
+function requireAuditReady(scope){
+ scope.check();
+ if(!A.ready||A.scope!==scope.scope)throw Error('Audit history is not ready for this workspace. Reload before retrying.');
+}
+function validateAuditRows(rows){
+ if(!Array.isArray(rows))throw Error('Invalid audit history array');
+ const ids=new Set();
+ for(const x of rows){
+  if(!x||typeof x!=='object'||Array.isArray(x)||typeof x.id!=='string'||!x.id.trim()||
+    ids.has(x.id)||typeof x.action!=='string'||!x.action.trim()||
+    !Number.isFinite(Number(x.ts))||Number(x.ts)<=0||Number(x.ts)>8640000000000000)
+   throw Error('Invalid or duplicate audit history evidence');
+  ids.add(x.id);
  }
+ return rows;
+}
+function auditFallback(){
+ const raw=localStorage.getItem(FALLBACK);
+ return raw===null?[]:validateAuditRows(JSON.parse(raw));
+}
+function auditStorageFailure(e){
+ const detail='Audit history storage needs attention. Existing events are preserved; free storage or export a backup: '+String(e?.message||e);
+ window.IGC_AUDIT_STORAGE_ERROR=detail;console.error(detail);if(typeof msg==='function')msg(detail,'w');
+}
+async function auditDbPut(items,scope){
+ scope.check();
+ const db=await openDb();
+ try{
+  scope.check();
+  // One transaction: a failed write cannot commit the first 500 records and
+  // then report the remainder as if the full operation had succeeded.
+  await new Promise((res,rej)=>{
+   const tx=db.transaction(DB_STORE,'readwrite'),st=tx.objectStore(DB_STORE);
+   tx.oncomplete=res;
+   tx.onerror=()=>rej(tx.error||Error('Cannot save audit events'));
+   tx.onabort=()=>rej(tx.error||Error('Audit transaction aborted'));
+   try{items.forEach(x=>st.put(x))}
+   catch(e){try{tx.abort()}catch{}rej(e)}
+  });
+  scope.check();
+ }finally{db.close()}
+}
+async function dbAll(scope){
+ scope.check();
+ const fallback=auditFallback();
+ let data;
+ try{
+  const db=await openDb();
+  try{
+   scope.check();
+   data=await new Promise((res,rej)=>{
+    const tx=db.transaction(DB_STORE,'readonly'),q=tx.objectStore(DB_STORE).getAll();
+    let rows;
+    q.onsuccess=()=>{rows=q.result||[]};
+    q.onerror=()=>rej(q.error);
+    tx.oncomplete=()=>res(rows);
+    tx.onerror=()=>rej(tx.error||Error('Audit read failed'));
+    tx.onabort=()=>rej(tx.error||Error('Audit read aborted'));
+   });
+  }finally{db.close()}
+ }catch(e){
+  scope.check();auditStorageFailure(e);return fallback;
+ }
+ scope.check();
+ validateAuditRows(data);
+ const known=new Set(data.map(x=>x.id)),missing=fallback.filter(x=>!known.has(x.id));
+ // The fallback remains durable. A failed reconciliation must not discard
+ // already readable IndexedDB history or pretend the log is only fallback.
+ if(missing.length)try{await auditDbPut(missing,scope)}catch(e){scope.check();auditStorageFailure(e)}
+ scope.check();
+ return data.concat(missing);
+}
+async function dbPutMany(items,scope){
+ validateAuditRows(items);scope.check();
+ if(!items.length)return;
+ try{await auditDbPut(items,scope)}
+ catch(e){
+  // Never retry in a different workspace and never replace malformed fallback.
+  scope.check();
+  try{
+   const map=new Map(auditFallback().map(x=>[x.id,x]));
+   items.forEach(x=>map.set(x.id,x));
+   const out=[...map.values()].sort((a,b)=>Number(b.ts)-Number(a.ts));
+   scope.check();localStorage.setItem(FALLBACK,JSON.stringify(out));
+  }catch(storageError){auditStorageFailure(storageError);throw storageError}
+  auditStorageFailure(e);
+ }
+ scope.check();
 }
 
 async function dbClear(){try{const db=await openDb();await new Promise((res,rej)=>{const tx=db.transaction(DB_STORE,'readwrite'),q=tx.objectStore(DB_STORE).clear();q.onsuccess=res;q.onerror=()=>rej(q.error)});db.close()}catch{}try{localStorage.removeItem(FALLBACK)}catch{}}
 function normalizeEvent(x={}){const d=x.device&&typeof x.device==='object'?x.device:{};return {schema:1,id:String(x.id||uid()),ts:Number(x.ts||now()),username:clean(x.username||''),action:String(x.action||'event'),deviceId:String(x.deviceId||d.id||'unknown'),deviceType:normalizeDeviceType(x.deviceType||d.type||'other'),deviceLabel:String(x.deviceLabel||d.label||x.deviceType||'Unknown'),module:String(x.module||'unknown'),batchId:String(x.batchId||''),batchLabel:String(x.batchLabel||''),batchSize:Number(x.batchSize||0),decision:String(x.decision||''),originEventId:String(x.originEventId||''),meta:(x.meta&&typeof x.meta==='object')?x.meta:{}}}
-function dedupeRecent(e){return A.events.some(x=>x.username===e.username&&x.action===e.action&&x.deviceId===e.deviceId&&x.batchId===e.batchId&&Math.abs(Number(x.ts)-Number(e.ts))<1400)}
-async function add(raw,{allowDuplicate=false}={}){const e=normalizeEvent(raw),d=device();if(!e.deviceId||e.deviceId==='unknown'){e.deviceId=d.id;e.deviceType=d.type;e.deviceLabel=d.label}if(!allowDuplicate&&dedupeRecent(e))return null;A.events.push(e);A.events.sort((a,b)=>Number(b.ts)-Number(a.ts));await dbPutMany([e]);scheduleRender();return e}
+function dedupeRecent(e){return A.events.some(x=>x.username===e.username&&x.action===e.action&&x.deviceId===e.deviceId&&x.batchId===e.batchId&&x.module===e.module&&x.decision===e.decision&&x.originEventId===e.originEventId&&Math.abs(Number(x.ts)-Number(e.ts))<1400)}
+async function add(raw,{allowDuplicate=false,scope=captureAuditScope()}={}){
+ const e=normalizeEvent(raw);
+ return auditSerial(async()=>{
+  requireAuditReady(scope);
+  const d=device();if(!e.deviceId||e.deviceId==='unknown'){e.deviceId=d.id;e.deviceType=d.type;e.deviceLabel=d.label}
+  if(!allowDuplicate&&dedupeRecent(e))return null;
+  await dbPutMany([e],scope);requireAuditReady(scope);
+  A.events=[e,...A.events].sort((a,b)=>Number(b.ts)-Number(a.ts));
+  scheduleRender();return e;
+ });
+}
+async function mergeAuditRows(rows,scope=captureAuditScope()){
+ const norm=validateAuditRows(rows).map(normalizeEvent);
+ return auditSerial(async()=>{
+  requireAuditReady(scope);
+  const map=new Map(A.events.map(x=>[x.id,x]));
+  norm.forEach(x=>map.set(x.id,x));
+  await dbPutMany(norm,scope);requireAuditReady(scope);
+  A.events=[...map.values()].sort((a,b)=>Number(b.ts)-Number(a.ts));
+  scheduleRender();return {ok:true,count:norm.length};
+ });
+}
 function batchInfo(details={}){const b=A.batchCtx||activeFocusBatch||activeExtraReviewBatch||{};return {batchId:String(details.batchId||b.auditBatchId||b.id||''),batchLabel:String(details.label||b.label||''),batchSize:Number(details.batchSize||b.rows?.length||0),module:String(details.kind||details.section||b.kind||moduleNow())}}
-async function addReviewEvent(username,details={}){const u=clean(username);if(!u)return;const bi=batchInfo(details),d=device(),decision=String(details.decision||reviewedMeta?.[u]?.reviewReason||reviewedMeta?.[u]?.decision||pendingReviewedMeta?.[u]?.decision||'');const prev=A.events.find(x=>x.username===u&&x.action==='reviewed');if(prev&&decision&&prev.decision&&prev.decision!==decision){await add({username:u,action:'decision_changed',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,decision,meta:{from:prev.decision,to:decision}})}await add({username:u,action:'reviewed',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,decision})}
-async function load(){A.events=(await dbAll()).map(normalizeEvent).sort((a,b)=>Number(b.ts)-Number(a.ts));try{A.active=JSON.parse(localStorage.getItem(ACTIVE_KEY)||'null')}catch{A.active=null}A.ready=true;render();}
+async function addReviewEvent(username,details={}){
+ const u=clean(username);if(!u)return;
+ const scope=captureAuditScope(),bi=batchInfo(details),d=device();
+ const decision=String(details.decision||reviewedMeta?.[u]?.reviewReason||reviewedMeta?.[u]?.decision||pendingReviewedMeta?.[u]?.decision||'');
+ return auditSerial(async()=>{
+  requireAuditReady(scope);
+  const prev=A.events.find(x=>x.username===u&&x.action==='reviewed'&&x.module===bi.module);
+  const common={username:u,deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,decision};
+  const rows=[];
+  if(prev&&decision&&prev.decision&&prev.decision!==decision){
+   const event=normalizeEvent({...common,action:'decision_changed',meta:{from:prev.decision,to:decision}});
+   if(!dedupeRecent(event))rows.push(event);
+  }
+  const reviewed=normalizeEvent({...common,action:'reviewed'});
+  if(!dedupeRecent(reviewed))rows.push(reviewed);
+  await dbPutMany(rows,scope);requireAuditReady(scope);
+  A.events=[...rows,...A.events].sort((a,b)=>Number(b.ts)-Number(a.ts));
+  scheduleRender();
+ });
+}
+async function load(){
+ try{
+  const scope=captureAuditScope();
+  await auditSerial(async()=>{
+   const rows=(await dbAll(scope)).map(normalizeEvent).sort((a,b)=>Number(b.ts)-Number(a.ts));
+   scope.check();
+   let active=null;try{active=JSON.parse(localStorage.getItem(ACTIVE_KEY)||'null')}catch{}
+   scope.check();A.events=rows;A.active=active;A.scope=scope.scope;A.ready=true;render();
+  });
+ }catch(e){A.ready=false;auditStorageFailure(e)}
+}
 function saveActive(){try{A.active?localStorage.setItem(ACTIVE_KEY,JSON.stringify(A.active)):localStorage.removeItem(ACTIVE_KEY)}catch{}}
 function scheduleRender(){clearTimeout(A.renderTimer);A.renderTimer=setTimeout(render,80)}
 function uniqueRecent(events,n){const seen=new Set(),out=[];for(const e of events){const u=clean(e.username);if(!u||seen.has(u))continue;seen.add(u);out.push(e);if(out.length>=n)break}return out}
@@ -14849,10 +14988,21 @@ function filtered(){const dev=document.getElementById('igcAuditDevice')?.value||
 window.igcAuditRender=render;
 function render(){if(!document.getElementById('page-audit'))return;const revD=A.events.filter(x=>x.action==='reviewed'&&x.deviceType==='desktop').length,revA=A.events.filter(x=>x.action==='reviewed'&&x.deviceType==='android').length,aud=A.events.filter(x=>x.action==='audited').length,opened=A.events.filter(x=>['opened','reopened'].includes(x.action)).length,changes=A.events.filter(x=>x.action==='decision_changed').length;const stats=document.getElementById('igcAuditStats');if(stats)stats.innerHTML=`<div class="igc-audit-kpi"><b>${revD}</b><span>revisados Desktop</span></div><div class="igc-audit-kpi"><b>${revA}</b><span>revisados Android</span></div><div class="igc-audit-kpi"><b>${opened}</b><span>perfiles abiertos</span></div><div class="igc-audit-kpi"><b>${aud}</b><span>auditorías completadas</span></div><div class="igc-audit-kpi"><b>${changes}</b><span>decisiones cambiadas</span></div>`;const sess=document.getElementById('igcAuditActive');if(sess){if(A.active?.usernames?.length){sess.classList.add('show');sess.innerHTML=`<div class="igc-audit-session-head"><div><h4>Auditoría activa · ${esc2(A.active.usernames.length)} perfiles</h4><p>${esc2(A.active.label)} · iniciada ${esc2(relative(A.active.createdAt))}. Completar esta auditoría NO cambia la fecha de revisión original.</p></div><span class="igc-audit-device ${esc2(normalizeDeviceType(A.active.originDevice))}">origen ${esc2(A.active.originDevice||'mixto')}</span></div><div class="igc-audit-session-actions"><button class="btn primary" onclick="igcAuditCompleteActive()">✓ Marcar auditoría completada</button><button class="btn" onclick="igcAuditReopenActive()">↗ Reabrir perfiles</button><button class="btn red" onclick="igcAuditCancelActive()">Cancelar auditoría</button></div>`}else{sess.classList.remove('show');sess.innerHTML=''}}const rows=filtered().slice(0,1000),body=document.getElementById('igcAuditBody'),count=document.getElementById('igcAuditCount');if(count)count.textContent=`${filtered().length} eventos · mostrando ${rows.length}`;if(body)body.innerHTML=rows.map(e=>`<tr><td><span class="igc-audit-event">${esc2(eventLabel(e.action))}</span></td><td>${e.username?`<a class="igc-audit-link" href="https://www.instagram.com/${encodeURIComponent(e.username)}/" target="_blank" rel="noopener">@${esc2(e.username)}</a>`:'—'}</td><td><span class="igc-audit-device ${esc2(e.deviceType)}">${esc2(e.deviceLabel||e.deviceType)}</span></td><td>${esc2(moduleLabel(e.module))}</td><td>${esc2(fmt(e.ts))}<br><small>${esc2(relative(e.ts))}</small></td><td>${esc2(e.decision||'—')}</td><td><span class="igc-audit-batch">${esc2(e.batchLabel||'—')}</span></td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--igc-muted)">No hay eventos con estos filtros.</td></tr>'}
 window.igcAuditApplyFilters=function(){render()};
-window.igcAuditExport=function(){const payload={schema:1,exportedAt:now(),device:device(),events:A.events};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`ig_cleaner_audit_${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);msg('Audit Log exportado.','s')};
-window.igcAuditImportFile=async function(input){const f=input?.files?.[0];if(!f)return;try{const data=JSON.parse(await f.text()),arr=Array.isArray(data)?data:data.events;if(!Array.isArray(arr))throw new Error('Formato sin events');const map=new Map(A.events.map(x=>[x.id,x]));for(const x of arr.map(normalizeEvent))map.set(x.id,x);A.events=[...map.values()].sort((a,b)=>Number(b.ts)-Number(a.ts));await dbPutMany(A.events);render();msg(`Audit Log fusionado: ${arr.length} eventos recibidos.`,'s')}catch(e){msg(`No pude importar Audit Log: ${e.message||e}`,'e')}finally{input.value=''}};
-window.igcAuditMergeRemoteEvents=async function(events){if(!Array.isArray(events))return {ok:false,count:0};const map=new Map(A.events.map(x=>[x.id,x]));const norm=events.map(normalizeEvent);norm.forEach(x=>map.set(x.id,x));A.events=[...map.values()].sort((a,b)=>Number(b.ts)-Number(a.ts));await dbPutMany(norm);render();return {ok:true,count:norm.length}};
-window.igcAuditGetEvents=function(){return A.events.map(x=>({...x,meta:{...(x.meta||{})}}))};
+window.igcAuditExport=function(){try{requireAuditReady(captureAuditScope())}catch(e){auditStorageFailure(e);return}const payload={schema:1,exportedAt:now(),device:device(),events:A.events};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`ig_cleaner_audit_${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);msg('Audit Log exportado.','s')};
+window.igcAuditImportFile=async function(input){
+ const f=input?.files?.[0];if(!f)return;
+ try{
+  const scope=captureAuditScope();
+  const data=JSON.parse(await f.text()),arr=Array.isArray(data)?data:data?.events;
+  scope.check();const result=await mergeAuditRows(arr,scope);scope.check();
+  render();msg(`Audit Log merged: ${result.count} received events.`,'s');
+ }catch(e){msg(`Could not import Audit Log: ${e.message||e}`,'e')}finally{input.value=''}
+};
+window.igcAuditMergeRemoteEvents=async function(events){return mergeAuditRows(events)};
+window.igcAuditGetEvents=function(){
+ try{if(!A.ready||A.scope!==auditIdentity())return []}catch{return []}
+ return A.events.map(x=>({...x,meta:{...(x.meta||{})}}));
+};
 window.igcAuditSetDevice=function(type,label,id){const d={id:String(id||`${type}_${uid('dev')}`),type:normalizeDeviceType(type),label:String(label||type||'Device')};localStorage.setItem(DEVICE_KEY,JSON.stringify(d));render();return d};
 
 // Inject navigation + Audit page without touching legacy page markup.
@@ -14860,11 +15010,11 @@ function installUi(){const sys=[...document.querySelectorAll('.igc-nav-group')].
 
 // Keep native opener so Audit can intentionally avoid creating duplicate normal-open events.
 const nativeOpen=window.open.bind(window);window.__igcNativeOpen=nativeOpen;
-window.open=function(url,target,features){try{const m=String(url||'').match(/instagram\.com\/([^/?#]+)/i),u=clean(m?.[1]||'');if(u&&!A.suppressOpen){const d=device(),bi=batchInfo({});add({username:u,action:'opened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize})}}catch{}return nativeOpen(url,target,features)};
-document.addEventListener('click',e=>{const a=e.target?.closest?.('a[href*="instagram.com/"]');if(!a)return;try{const m=String(a.href||'').match(/instagram\.com\/([^/?#]+)/i),u=clean(m?.[1]||'');if(!u)return;const d=device(),bi=batchInfo({});add({username:u,action:'opened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,meta:{via:'anchor'}})}catch{}},true);
+window.open=function(url,target,features){try{const m=String(url||'').match(/instagram\.com\/([^/?#]+)/i),u=clean(m?.[1]||'');if(u&&!A.suppressOpen){const d=device(),bi=batchInfo({});igcAuditReportAsync(add({username:u,action:'opened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize}))}}catch{}return nativeOpen(url,target,features)};
+document.addEventListener('click',e=>{const a=e.target?.closest?.('a[href*="instagram.com/"]');if(!a)return;try{const m=String(a.href||'').match(/instagram\.com\/([^/?#]+)/i),u=clean(m?.[1]||'');if(!u)return;const d=device(),bi=batchInfo({});igcAuditReportAsync(add({username:u,action:'opened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,meta:{via:'anchor'}}))}catch{}},true);
 
 // Wrap the app's canonical history recorder: this captures Review/Mutuals/Followers/Pending focus activity without rewriting parser logic.
-if(typeof window.recordProfileHistory==='function'&&!window.recordProfileHistory.__auditWrapped){const orig=window.recordProfileHistory;const w=function(username,event,details={}){const r=orig.apply(this,arguments);try{const d=device(),bi=batchInfo(details),map={open:'opened',reopen:'reopened',review:'reviewed',unconfirmed:'unconfirmed',snooze:'snoozed'},action=map[event];if(action==='reviewed')addReviewEvent(username,{...details,...bi});else if(action)add({username,action,deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,decision:details.decision||''})}catch{}return r};w.__auditWrapped=true;window.recordProfileHistory=w}
+if(typeof window.recordProfileHistory==='function'&&!window.recordProfileHistory.__auditWrapped){const orig=window.recordProfileHistory;const w=function(username,event,details={}){const r=orig.apply(this,arguments);try{const d=device(),bi=batchInfo(details),map={open:'opened',reopen:'reopened',review:'reviewed',unconfirmed:'unconfirmed',snooze:'snoozed'},action=map[event];if(action==='reviewed')igcAuditReportAsync(addReviewEvent(username,{...details,...bi}));else if(action)igcAuditReportAsync(add({username,action,deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:bi.module,batchId:bi.batchId,batchLabel:bi.batchLabel,batchSize:bi.batchSize,decision:details.decision||''}))}catch{}return r};w.__auditWrapped=true;window.recordProfileHistory=w}
 if(typeof window.setActiveFocusBatch==='function'&&!window.setActiveFocusBatch.__auditWrapped){
  const orig=window.setActiveFocusBatch;
  const w=function(kind,rows,label){
@@ -14879,16 +15029,16 @@ if(typeof window.setActiveFocusBatch==='function'&&!window.setActiveFocusBatch._
    // Failed storage restores a previous cohort. Never relabel that cohort,
    // generate a phantom batch event or retry an unrelated write.
    if(result===true&&activeFocusBatch?.auditBatchId===ctx.id)
-    add({action:'batch_opened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,
+    igcAuditReportAsync(add({action:'batch_opened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,
      module:kind,batchId:ctx.id,batchLabel:label,batchSize:ctx.batchSize,
-     meta:{usernames:ctx.rows.map(x=>x.username)}});
+     meta:{usernames:ctx.rows.map(x=>x.username)}}));
    return result;
   }finally{A.batchCtx=previousContext}
  };
  w.__auditWrapped=true;window.setActiveFocusBatch=w;
 }
 if(typeof window.openConfirmedFocusRows==='function'&&!window.openConfirmedFocusRows.__auditWrapped){const orig=window.openConfirmedFocusRows;const w=function(){const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};w.__auditWrapped=true;window.openConfirmedFocusRows=w}
-if(typeof window.reopenSafeFocusBatch==='function'&&!window.reopenSafeFocusBatch.__auditWrapped){const orig=window.reopenSafeFocusBatch;const w=function(){const b=activeExtraReviewBatch||activeFocusBatch,d=device();if(b?.rows?.length){for(const r of b.rows)add({username:r.username,action:'reopened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:b.kind,batchId:b.auditBatchId||'',batchLabel:b.label,batchSize:b.rows.length})}const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};w.__auditWrapped=true;window.reopenSafeFocusBatch=w}
+if(typeof window.reopenSafeFocusBatch==='function'&&!window.reopenSafeFocusBatch.__auditWrapped){const orig=window.reopenSafeFocusBatch;const w=function(){const b=activeExtraReviewBatch||activeFocusBatch,d=device();if(b?.rows?.length){for(const r of b.rows)igcAuditReportAsync(add({username:r.username,action:'reopened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:b.kind,batchId:b.auditBatchId||'',batchLabel:b.label,batchSize:b.rows.length}))}const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};w.__auditWrapped=true;window.reopenSafeFocusBatch=w}
 // Review ledgers commit synchronously. Inspect changed records before yielding
 // to the event loop: a cancelled or rejected write must not credit old reviews,
 // and a timer must not read a different account's metadata after A-B-A.
@@ -14899,7 +15049,10 @@ function igcAuditReviewChanged(before,after){
  return !!after&&after!==before&&Number(after.reviewedAt)>0&&Number(after.reviewedAt)>=Number(before?.reviewedAt||0);
 }
 function igcAuditReportAsync(promise){
- Promise.resolve(promise).catch(error=>console.warn('Audit review event was not saved',error?.name||'StorageError'));
+ Promise.resolve(promise).catch(error=>{
+  console.warn('Audit event was not saved',error?.name||'StorageError');
+  if(typeof auditStorageFailure==='function')auditStorageFailure(error);
+ });
 }
 if(typeof window.confirmSafeFocusReviewed==='function'&&!window.confirmSafeFocusReviewed.__auditWrapped){
  const orig=window.confirmSafeFocusReviewed;
@@ -15270,16 +15423,20 @@ async function pushEvents(){
  return arr.length;
 }
 async function pullEvents(){
-  // PostgREST may enforce a smaller per-page cap than the requested limit.
-  // Advance by ACTUAL rows, not 1,000, and only commit after an empty final page.
+  // Freeze the full pull, not each page independently; reject A→B→A.
+  const assertSameWorkspace=igcCaptureSyncScope();
   const rows=[],seen=new Set(),pageSize=1000;
   for(let offset=0;offset<=250000;){
+    assertSameWorkspace();
     const page=await rest('audit_events?select=*&order=event_at.desc,id.asc&limit='+
       pageSize+'&offset='+offset,{method:'GET'});
+    assertSameWorkspace();
     if(!Array.isArray(page))throw Error('Sync incompleto: página de historial inválida');
     if(page.length===0){
       const ev=rows.map(eventFromDb);
-      await window.igcAuditMergeRemoteEvents?.(ev);
+      const merged=await window.igcAuditMergeRemoteEvents?.(ev);
+      assertSameWorkspace();
+      if(merged?.ok!==true||merged.count!==ev.length)throw Error('Sync incompleto: audit history not durably merged');
       S.stats.eventsDown=ev.length;
       return ev.length;
     }
