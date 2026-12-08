@@ -236,6 +236,8 @@ async function explorerScenario(){
      const identity=JSON.parse(options.body);
      if(identity.task==='cancel'&&window.__mode==='malformed')
       return {ok:true,json:async()=>({...identity,history_rows:[null]})};
+     if(identity.task==='cancel'&&window.__mode==='invalid-key')
+      return {ok:true,json:async()=>({...identity,history_rows:[],history_invalid_targets:1})};
      const rows=identity.account!==A?[]:identity.task==='cancel'?
       [{username:'cancelled.one',status:'ok',origin:'robot',at}]:[
        ...Array.from({length:35},(_,i)=>({username:'profile.'+String(i).padStart(2,'0'),status:'ok',origin:'robot',at})),
@@ -284,6 +286,10 @@ async function explorerScenario(){
   await page.locator('#igcActTask').selectOption('cancel');
   assert.equal(await page.locator('#igcActCount_today').innerText(),'—');
   assert.match(await page.locator('#igcActPageInfo').innerText(),/unavailable/i);
+  await page.evaluate(()=>{window.__mode='invalid-key';window.igcAutomationActivityRefresh()});
+  await page.waitForFunction(()=>!document.querySelector('#igcActRefresh').disabled);
+  assert.equal(await page.locator('#igcActCount_today').innerText(),'—');
+  assert.equal(await page.locator('#igcActExport').isEnabled(),false);
   await page.evaluate(()=>{window.__mode='full';window.igcAutomationActivityRefresh()});
   await page.locator('#igcActTask').selectOption('all');
   await page.locator('#igcActOutcome').selectOption('all');

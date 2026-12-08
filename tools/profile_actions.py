@@ -2093,8 +2093,14 @@ class ActionRobot:
         # Timestamp/provenance for the full saved journal, not only the
         # most recent active cohort. No cookies, HTTP payloads or secrets.
         history_rows = []
+        history_invalid_targets = 0
         for username, record in journal.items():
-            if valid_username(username) != username:
+            # Legacy raw case variants must reach the read-only reconciler.
+            # Do not normalize or overwrite journal keys on disk, and never
+            # turn URLs / whitespace / malformed keys into valid target IDs.
+            if (not isinstance(username, str)
+                    or not re.fullmatch(r"[A-Za-z0-9._]{1,30}", username)):
+                history_invalid_targets += 1
                 continue
             clean = _public_action_record(record)
             # Keep old warning events visible after a later positive result.
@@ -2102,7 +2108,7 @@ class ActionRobot:
             # also holds diagnostics and possible click/WAL fields which must
             # never leave the local app through activity statistics.
             warning_events = []
-            seen_warning_events = set()
+            seen_warning_events = {}
             past = record.get("attempt_history", []) if isinstance(record, dict) else []
             if isinstance(past, list):
                 for attempt in past:
@@ -2112,19 +2118,19 @@ class ActionRobot:
                     if (state not in ("review", "error", "blocked")
                             or not isinstance(at, str)
                             or not re.fullmatch(
-                                r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z",
+                                r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z",
                                 at)):
                         continue
                     key = (state, at)
+                    origin = "robot" if attempt.get("origin") == "robot" else "unknown"
                     if key in seen_warning_events:
+                        saved = seen_warning_events[key]
+                        if saved["origin"] != origin:
+                            saved["origin"] = "unknown"
                         continue
-                    seen_warning_events.add(key)
-                    warning_events.append({
-                        "status": state,
-                        "origin": ("robot" if attempt.get("origin") == "robot"
-                                   else "unknown"),
-                        "at": at,
-                    })
+                    event = {"status": state, "origin": origin, "at": at}
+                    seen_warning_events[key] = event
+                    warning_events.append(event)
             history_rows.append({
                 "username": username,
                 "status": clean.get("status", "review"),
@@ -2141,7 +2147,8 @@ class ActionRobot:
                 "attempted_usernames": attempted,
                 "visited_usernames": visited,
                 "reusable_usernames": list(dict.fromkeys(reusable)),
-                "history_rows": history_rows}
+                "history_rows": history_rows,
+                "history_invalid_targets": history_invalid_targets}
 
     def _review_batches_file_for(self, owner, account, task):
         base = self._base_for(owner, account, task)

@@ -233,6 +233,8 @@ async function readHistory(account,task,expectedOwner,signal){
  });
  if(!ok||data.owner!==expectedOwner||data.account!==account||data.task!==task||
     !Array.isArray(data.history_rows))throw Error('History could not be verified for the selected account.');
+ if(data.history_invalid_targets!==undefined&&data.history_invalid_targets!==0)
+   throw Error('History contains malformed saved target keys. Preserve the original journal for review.');
  return data.history_rows.map(x=>{
    if(!x||typeof x!=='object'||typeof x.username!=='string'||!HANDLE.test(x.username)||
       !SAVED_STATES.has(x.status))throw Error('History contains unverifiable target evidence.');
