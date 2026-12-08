@@ -110,5 +110,41 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   assert.equal(ctx.igcFocusUnreadableBatch,false);
   assert.equal(ctx.activeFocusBatch,null,"Genuinely missing C cohort is not corruption");
   assert(alerts.some(([m])=>m.includes("rechazó eliminar la tanda")));
+  // Valid JSON is not necessarily valid recovery evidence. An unknown codec,
+  // malformed legacy rows or repeated case variants must not be rewritten.
+  current="A";
+  const invalidCohorts=[
+    {...cohort,storageFormat:99},
+    {...cohort,storageFormat:null},
+    {...cohort,rows:[null]},
+    {...cohort,rows:[{username:"bad/target"}]},
+    {...cohort,rows:[{username:"person.0"},{username:"PERSON.0"}]},
+    {...cohort,rows:[{username:"valid",href:{invalid:true}}]},
+    {...ctx.igcEncodeActiveFocusBatch(cohort),rows:[
+      ctx.igcEncodeActiveFocusBatch(cohort).rows[0],
+      [...ctx.igcEncodeActiveFocusBatch(cohort).rows[0]]
+    ]}
+  ];
+  for(const malformed of invalidCohorts){
+    const raw=JSON.stringify(malformed);
+    storage.set("A::activeFocus",raw);
+    ctx.loadActiveFocusBatch();
+    assert.equal(ctx.igcFocusUnreadableBatch,true,entry+": malformed JSON-shaped cohort must block recovery");
+    assert.equal(ctx.activeFocusBatch,null);
+    ctx.activeFocusBatch=cohort;
+    assert.throws(()=>ctx.saveActiveFocusBatch(),/FocusRecoveryRequired|Hay una tanda guardada ilegible/);
+    assert.equal(storage.get("A::activeFocus"),raw);
+    assert.equal(storage.get("A::reviewed"),originalReviews);
+    assert.equal(storage.get("A::history"),originalHistory);
+    assert.equal(storage.get("B::activeFocus"),exactB);
+  }
+  storage.set("A::activeFocus",JSON.stringify(cohort));ctx.loadActiveFocusBatch();
+  const prior=storage.get("A::activeFocus");
+  ctx.activeFocusBatch={...cohort,rows:[{username:"person.0"},{username:"PERSON.0"}]};
+  assert.throws(()=>ctx.saveActiveFocusBatch(),/Duplicate saved Focus identity/);
+  assert.equal(storage.get("A::activeFocus"),prior);
+  ctx.loadActiveFocusBatch();
+  assert.equal(ctx.activeFocusBatch.rows.length,30);
+  assert.equal(ctx.igcFocusUnreadableBatch,false);
   console.log("PASS "+entry+": malformed Focus preserves bytes and 789 history, blocked overwrite, A-B-A, denied/owner confirmed delete");
 }
