@@ -440,5 +440,24 @@
     "latest_stable": "v120.83",
     "next_reserved": "v120.84",
     "owner_acceptance": false
+  },
+  "granada_english_reconciliation_20261208": {
+    "date": "2026-12-08",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "pr": 143,
+    "head": "a2d5369413d51c4df74d0771c56bfcbd6550526f",
+    "base": "d462140715e2ab02ab0f9ce4a61be327e46adf7c",
+    "branch": "granada/english-runtime-desktop-20261019",
+    "files": 7,
+    "scope": "Recover Windows runtime translations and adapt to two-window and Double Check contracts; preserve legacy storage identifiers",
+    "validation": "Targeted static invariants passed; 6 GitHub workflows started; no exact-head pass or installed acceptance claimed",
+    "ci": "pending",
+    "concurrent_receipt_pr": 418,
+    "concurrent_receipt_merge": "43246271fd507b6fe8f14ba82d8d875b0b069c9f",
+    "latest_stable": "v120.83",
+    "owner_acceptance": false
   }
 }
