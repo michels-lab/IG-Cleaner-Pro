@@ -1494,8 +1494,7 @@ public final class MainActivity extends AppCompatActivity {
             setGlobalStatus("VERIFYING • securing account");
             runAsync(() -> {
                 nativeAccountEpoch.incrementAndGet();
-                api.setEmail(textOf(emailInput));
-                api.verifyOtpAndSetPassword(textOf(codeInput), rawTextOf(newPasswordInput));
+                api.verifyOtpAndSetPassword(textOf(emailInput), textOf(codeInput), rawTextOf(newPasswordInput));
                 touchDevice();
                 mainHandler.post(() -> {
                     setGlobalStatus(isDeveloperEdition()

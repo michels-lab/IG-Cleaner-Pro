@@ -80,8 +80,7 @@ public final class SyncApi {
                 throw new IllegalStateException("No se pudo comprobar el usuario de la sesión. Inicia sesión.");
             saved = updated;
         }
-        setEmail(selected);
-        saveSession(saved);
+        saveSession(saved, selected, true);
     }
 
     /** Add a login without invalidating remembered sessions. Only Sign out forgets one. */
@@ -127,8 +126,11 @@ public final class SyncApi {
 
     public String getInstagramProfileLabel() {
         if (needsInstagramProfileSelection()) return "Select Instagram profile";
-        String label = getEmail().isBlank() ? "" :
-                prefs.getString("instagram_profile_label_" + profileOwnerKey(), "");
+        String label = "";
+        if (!getEmail().isBlank()) {
+            try { label = prefs.getString("instagram_profile_label_" + profileOwnerKey(), ""); }
+            catch (ClassCastException invalid) { /* Preserve malformed historical bytes; use a neutral label. */ }
+        }
         return label == null || label.isBlank() ? ("legacy".equals(activeInstagramProfile) ? "Datos anteriores" : "Instagram") : label;
     }
 
@@ -170,35 +172,21 @@ public final class SyncApi {
             JSONObject session = new JSONObject(rawJson);
             String nextAccess = session.optString("access_token", "");
             String nextRefresh = session.optString("refresh_token", "");
-            if (nextAccess.isBlank()) return;
+            if (nextAccess.isBlank() || nextRefresh.isBlank()) return;
             String incomingOwner = session.optJSONObject("user") == null ? "" :
                     session.optJSONObject("user").optString("email", "").trim();
             long incomingExpiry = tokenExpiry(session);
             // Ignore stale WebView messages from another owner after a switch.
             // Account changes are only committed by verified native login or
             // explicit selection in Switch Account, never by a background frame.
-            if (hasSession() && !incomingOwner.isBlank() &&
-                    !incomingOwner.equalsIgnoreCase(getEmail())) return;
+            if (incomingOwner.isBlank() ||
+                    (hasSession() && !incomingOwner.equalsIgnoreCase(getEmail()))) return;
             // The native client might already have rotated this token. A stale
             // WebView boot callback must not overwrite the newer native pair.
             if (nativeSessionIsNewer() && nextAccess.equals(getAccessToken()) == false
                     && (incomingOwner.isBlank() || incomingOwner.equalsIgnoreCase(getEmail()))
                     && (incomingExpiry == 0 || (expiresAt > 0 && incomingExpiry <= expiresAt))) return;
-            accessToken = nextAccess;
-            expiresAt = incomingExpiry;
-            if (!nextRefresh.isBlank()) refreshToken = nextRefresh;
-            JSONObject user = session.optJSONObject("user");
-            if (user != null && !user.optString("email", "").isBlank()) {
-                setEmail(user.optString("email").trim());
-            }
-            prefs.edit()
-                    .putString("access", accessToken)
-                    .putString("refresh", refreshToken == null ? "" : refreshToken)
-                    .putLong("expires_at", expiresAt)
-                    .putString("email", email == null ? "" : email)
-                    .putBoolean("native_newer", false)
-                    .apply();
-            rememberCurrentSession();
+            saveSession(session, hasSession() ? getEmail() : incomingOwner, false);
         } catch (Exception ignored) {
             // Keep the last known-good native session if the WebView sends malformed data.
         }
@@ -216,8 +204,10 @@ public final class SyncApi {
         return out;
     }
 
-    public void setEmail(String value) {
+    public synchronized void setEmail(String value) {
         String next = value == null ? "" : value.trim();
+        if (hasSession() && !next.equalsIgnoreCase(getEmail()))
+            throw new IllegalStateException("Cannot change the owner of an active session.");
         boolean changed = email != null && !email.isBlank() && !email.equalsIgnoreCase(next);
         email = next;
         if (changed) activeInstagramProfile = "legacy";
@@ -226,26 +216,26 @@ public final class SyncApi {
     }
 
     public void sendOtp(String value) throws Exception {
-        setEmail(value);
-        if (email.isBlank()) throw new IllegalArgumentException("Escribe tu correo.");
+        String requestedEmail = value == null ? "" : value.trim();
+        if (requestedEmail.isBlank()) throw new IllegalArgumentException("Escribe tu correo.");
         requestObject("POST", "/auth/v1/otp",
-                new JSONObject().put("email", email).put("create_user", true),
+                new JSONObject().put("email", requestedEmail).put("create_user", true),
                 false, null);
     }
 
-    public void verifyOtp(String code) throws Exception {
-        if (email.isBlank()) throw new IllegalStateException("Escribe tu correo.");
+    public void verifyOtp(String value, String code) throws Exception {
+        String requestedEmail = value == null ? "" : value.trim();
+        if (requestedEmail.isBlank()) throw new IllegalStateException("Escribe tu correo.");
         String token = code == null ? "" : code.replaceAll("\\s+", "");
         if (token.isBlank()) throw new IllegalArgumentException("Escribe el código del correo.");
 
         JSONObject result = requestObject("POST", "/auth/v1/verify",
                 new JSONObject()
                         .put("type", "email")
-                        .put("email", email)
+                        .put("email", requestedEmail)
                         .put("token", token),
                 false, null);
-        saveSession(result);
-        if (!hasSession()) throw new IOException("Supabase no devolvió una sesión.");
+        saveSession(result, requestedEmail, true);
     }
 
     public void signInWithPassword(String value, String password) throws Exception {
@@ -261,10 +251,7 @@ public final class SyncApi {
                         .put("email", requestedEmail)
                         .put("password", pass),
                 false, null);
-        if (result.optString("access_token", "").isBlank())
-            throw new IOException("No se pudo iniciar sesión.");
-        setEmail(requestedEmail);
-        saveSession(result);
+        saveSession(result, requestedEmail, true);
     }
 
     public void updatePassword(String password) throws Exception {
@@ -276,8 +263,8 @@ public final class SyncApi {
                 true, null);
     }
 
-    public void verifyOtpAndSetPassword(String code, String password) throws Exception {
-        verifyOtp(code);
+    public void verifyOtpAndSetPassword(String email, String code, String password) throws Exception {
+        verifyOtp(email, code);
         // Developer must permit real OTP login, but must not modify the
         // user's production Auth password. Public app behavior is unchanged.
         if (!developerReadOnly) updatePassword(password);
@@ -420,28 +407,46 @@ public final class SyncApi {
         } catch (Exception ignored) { return 0; }
     }
 
-    private void saveSession(JSONObject result) {
-        accessToken = result.optString("access_token", "");
-        expiresAt = tokenExpiry(result);
-        refreshToken = result.optString("refresh_token", refreshToken == null ? "" : refreshToken);
-        JSONObject user = result.optJSONObject("user");
-        if (user != null && !user.optString("email").isBlank()) setEmail(user.optString("email"));
-        prefs.edit()
+    /** Commit a complete pair and its verified owner together, never borrow another
+     * account's refresh token or change preferences on a malformed auth response. */
+    synchronized void saveSession(JSONObject result, String expectedOwner, boolean nativeNewer) throws IOException {
+        JSONObject user = result == null ? null : result.optJSONObject("user");
+        Object rawOwner = user == null ? null : user.opt("email");
+        Object rawAccess = result == null ? null : result.opt("access_token");
+        Object rawRefresh = result == null ? null : result.opt("refresh_token");
+        if (!(rawOwner instanceof String) || !(rawAccess instanceof String) || !(rawRefresh instanceof String))
+            throw new IOException("Authentication response has no complete owner and token pair.");
+        String owner = ((String) rawOwner).trim();
+        String access = (String) rawAccess;
+        String refresh = (String) rawRefresh;
+        long expiry = tokenExpiry(result);
+        if (expectedOwner == null || expectedOwner.isBlank() || owner.isBlank()
+                || !owner.equalsIgnoreCase(expectedOwner.trim()) || access.isBlank()
+                || refresh.isBlank() || expiry <= 0)
+            throw new IOException("Authentication response does not match the requested account.");
+        if (hasSession() && !getEmail().equalsIgnoreCase(owner)) rememberCurrentSession();
+        email = owner;
+        restoreInstagramProfile();
+        accessToken = access;
+        refreshToken = refresh;
+        expiresAt = expiry;
+        prefs.edit().putString("email", email)
                 .putString("access", accessToken)
                 .putString("refresh", refreshToken)
                 .putLong("expires_at", expiresAt)
-                .putBoolean("native_newer", true)
+                .putBoolean("native_newer", nativeNewer)
                 .apply();
         rememberCurrentSession();
     }
 
-    private boolean refreshSession() {
+    private synchronized boolean refreshSession() {
         try {
-            if (refreshToken == null || refreshToken.isBlank()) return false;
+            if (refreshToken == null || refreshToken.isBlank() || getEmail().isBlank()) return false;
+            String expectedOwner = getEmail();
             JSONObject result = requestObject("POST", "/auth/v1/token?grant_type=refresh_token",
                     new JSONObject().put("refresh_token", refreshToken),
                     false, null);
-            saveSession(result);
+            saveSession(result, expectedOwner, true);
             return hasSession();
         } catch (Exception ignored) {
             // Do not destroy the remembered session on a transient auth/network failure.
