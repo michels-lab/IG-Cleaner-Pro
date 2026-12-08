@@ -52,11 +52,11 @@ def _safe_generated_at(value):
         return "unknown"
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return "unknown"
+        return parsed.astimezone(timezone.utc).isoformat()
+    except (ValueError, OverflowError):
         return "unknown"
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        return "unknown"
-    return parsed.astimezone(timezone.utc).isoformat()
 
 
 FINDING_CATALOG = {
@@ -76,11 +76,81 @@ FINDING_CATALOG = {
     "AUDIT_ROOT_IS_SYMLINK": ("error", "Developer audit root is a link; select its real, private workspace directory."),
     "EXTERNAL_JOURNAL_LINK_SKIPPED": ("warning", "Linked action-journal file was skipped to keep the Developer audit inside its local workspace."),
     "BATCH_JOURNAL_UNKNOWN": ("warning", "A pending cohort has no readable matching action journal; do not call its targets untouched or safe to retry."),
+    "JOURNAL_IDENTITY_CONFLICT": ("error", "Several saved records refer to the same case-insensitive profile identity. Preserve them and inspect read-only."),
+    "HISTORICAL_READONLY_INVALID_EVIDENCE": ("warning", "Historical observation lacks valid read-only provenance; do not count it as confirmed."),
+    "HISTORICAL_READONLY_NOT_REQUESTED": ("info", "Read-only observation found no outgoing request; no Cancel clicked and not marked Reviewed."),
+    "HISTORICAL_READONLY_UNAVAILABLE": ("warning", "Read-only observation could not access the target; relationship is unknown."),
+    "BATCH_INVALID_READONLY_EVIDENCE": ("warning", "A saved recheck is outside this cohort, duplicated or lacks valid read-only provenance."),
     "BATCH_INVALID_TARGET": ("warning", "Saved cohort contains malformed or repeated target identities; keep original evidence intact."),
     "BATCH_UNTOUCHED_PROFILES": ("info", "An unfinished approved cohort contains profiles without a recorded attempt. Continue only its owner-authorized exact cohort or explicitly replan."),
     "BATCH_ZERO_RECORDED_TERMINALS": ("warning", "An unfinished cohort has attempted profiles but zero saved terminal action outcomes. Inspect real Issues and Chrome identity, not blind Run retries."),
     "BATCH_UNCERTAIN_ACTIONS": ("error", "Saved cohort includes unverified or potentially clicked outcomes; inspect read-only and never automatically retry them."),
 }
+
+
+def _unique_object(pairs):
+    """Reject exact duplicate JSON keys instead of silently selecting the last."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate-object-key")
+        result[key] = value
+    return result
+
+
+def _read_local_json(path):
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise ValueError("oversized")
+    parsed = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+    # Interpreter recursion limits vary. Bound the decoded structure explicitly,
+    # so a valid but pathologically nested JSON file is consistently rejected.
+    pending = [(parsed, 0)]
+    while pending:
+        node, depth = pending.pop()
+        if depth > 64:
+            raise ValueError("excessive-json-depth")
+        if isinstance(node, dict):
+            pending.extend((value, depth + 1) for value in node.values())
+        elif isinstance(node, list):
+            pending.extend((value, depth + 1) for value in node)
+    return parsed
+
+
+def _identity_index(records):
+    by_identity = {}
+    for key, record in records.items():
+        if isinstance(key, str) and re.fullmatch(r"[A-Za-z0-9._]{1,30}", key):
+            by_identity.setdefault(key.casefold(), []).append(record)
+    return by_identity
+
+
+def _valid_readonly_record(record):
+    if not isinstance(record, dict) or record.get("read_only") is not True:
+        return False
+    value = record.get("at")
+    if not isinstance(value, str) or len(value) > 50:
+        return False
+    try:
+        observed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return (observed.tzinfo is not None and observed.utcoffset() is not None
+                and observed.astimezone(timezone.utc) <= datetime.now(timezone.utc))
+    except (ValueError, OverflowError):
+        return False
+
+
+def _historical_observation(record):
+    if not _valid_readonly_record(record):
+        return None
+    state, status = record.get("observation"), record.get("verification_status")
+    allowed = {
+        "observed_not_following": ("ok", "already_not_following", "already_not_requested"),
+        "observed_not_requested": ("already_not_requested",),
+        "observed_unavailable": ("profile_unavailable",),
+        "still_unresolved": ("review", "error", "blocked"),
+    }
+    return state if isinstance(state, str) and status in allowed.get(state, ()) else None
 
 
 def _safe_status(value):
@@ -177,13 +247,17 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
             if path.stat().st_size > MAX_BYTES:
                 finding_counts["JOURNAL_TOO_LARGE"] += 1
                 continue
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = _read_local_json(path)
             if not isinstance(data, dict):
                 raise ValueError("unexpected-journal-shape")
-        except (OSError, ValueError, UnicodeError):
+        except (OSError, ValueError, UnicodeError, RecursionError):
             finding_counts["JOURNAL_UNREADABLE"] += 1
             continue
-        journals_by_name[path.name] = data
+        identity_index = _identity_index(data)
+        journals_by_name[path.name] = identity_index
+        conflicts = sum(len(records) > 1 for records in identity_index.values())
+        if conflicts:
+            finding_counts["JOURNAL_IDENTITY_CONFLICT"] += conflicts
         for record in data.values():
             result["profiles"] += 1
             if not isinstance(record, dict):
@@ -216,14 +290,19 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
         try:
             if path.stat().st_size > MAX_BYTES:
                 raise ValueError("oversized")
-            batches = json.loads(path.read_text(encoding="utf-8"))
+            batches = _read_local_json(path)
             if not isinstance(batches, list):
                 raise ValueError("unexpected-batch-shape")
             journal_name = path.name.removesuffix("-batch-reviews.json") + ".json"
             scoped_journal = journals_by_name.get(journal_name)
+            pending_in_scope = 0
             for entry in batches:
-                if not isinstance(entry, dict) or entry.get("approved_at") or entry.get("deferred_at"):
+                if not isinstance(entry, dict):
+                    finding_counts["BATCH_REVIEW_UNREADABLE"] += 1
                     continue
+                if entry.get("approved_at") or entry.get("deferred_at"):
+                    continue
+                pending_in_scope += 1
                 # Deferred/archived cohorts are NOT awaiting owner approval.
                 result["unapproved_batches"] += 1
                 finding_counts["BATCH_AWAITING_OWNER_APPROVAL"] += 1
@@ -238,23 +317,31 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
                     # Do not copy any target identity outside this loop.
                     if (not isinstance(username, str)
                             or not re.fullmatch(r"[A-Za-z0-9._]{1,30}", username)
-                            or username in seen):
+                            or username.casefold() in seen):
                         finding_counts["BATCH_INVALID_TARGET"] += 1
                         continue
-                    seen.add(username)
+                    identity = username.casefold()
+                    seen.add(identity)
                     result["pending_batch_targets"] += 1
                     if scoped_journal is None:
                         result["pending_batch_unknown_journal"] += 1
                         continue
-                    if username not in scoped_journal:
+                    if identity not in scoped_journal:
                         # Only a genuinely ABSENT key is unvisited. A present
                         # malformed entry could hide a previously armed click.
                         untouched += 1
                         continue
-                    record = scoped_journal[username]
+                    matching = scoped_journal[identity]
+                    if len(matching) != 1:
+                        uncertain += 1
+                        attempted += 1
+                        continue
+                    record = matching[0]
                     if (isinstance(record, dict)
                             and record.get("status") in ("ok", "already_not_following",
                                                          "already_not_requested")
+                            and (record.get("status") != "already_not_following" or
+                                 str(record.get("message", "")).startswith("Already not following:"))
                             and record.get("issue") != "interrupted_action_uncertain"
                             and ("click_intent" not in record or
                                  (isinstance(record["click_intent"], dict)
@@ -274,10 +361,23 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
                 result["pending_batch_safe_preclick"] += safe_preclick
                 result["pending_batch_uncertain"] += uncertain
                 result["pending_batch_recorded_terminals"] += recorded_terminal
-                if isinstance(entry.get("recheck_results"), dict):
-                    result["pending_batch_readonly_observations"] += sum(
-                        isinstance(row, dict) and bool(row.get("status"))
-                        for row in entry["recheck_results"].values())
+                rechecks = entry.get("recheck_results")
+                if isinstance(rechecks, dict):
+                    indexed = _identity_index(rechecks)
+                    invalid = len(rechecks) - sum(len(records) for records in indexed.values())
+                    for identity, records in indexed.items():
+                        row = records[0] if len(records) == 1 else None
+                        status = row.get("status") if isinstance(row, dict) else None
+                        if (identity in seen and _valid_readonly_record(row)
+                                and isinstance(status, str)
+                                and status in ACTION_STATES | {"profile_unavailable"}):
+                            result["pending_batch_readonly_observations"] += 1
+                        else:
+                            invalid += 1
+                    if invalid:
+                        finding_counts["BATCH_INVALID_READONLY_EVIDENCE"] += invalid
+                elif rechecks is not None:
+                    finding_counts["BATCH_INVALID_READONLY_EVIDENCE"] += 1
                 if scoped_journal is None and seen:
                     finding_counts["BATCH_JOURNAL_UNKNOWN"] += 1
                 if untouched:
@@ -286,7 +386,9 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
                     finding_counts["BATCH_ZERO_RECORDED_TERMINALS"] += 1
                 if uncertain:
                     finding_counts["BATCH_UNCERTAIN_ACTIONS"] += 1
-        except (OSError, ValueError, UnicodeError):
+            if pending_in_scope > 1:
+                finding_counts["MULTIPLE_UNAPPROVED_COHORTS"] += 1
+        except (OSError, ValueError, UnicodeError, RecursionError):
             finding_counts["BATCH_REVIEW_UNREADABLE"] += 1
     for path in root.glob("instagram-actions-*-historical-rechecks.json"):
         if path.is_symlink():
@@ -298,21 +400,28 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
             if path.stat().st_size > MAX_BYTES:
                 finding_counts["HISTORICAL_READONLY_REPORT_UNREADABLE"] += 1
                 continue
-            saved = json.loads(path.read_text(encoding="utf-8"))
-            rows = saved.get("results", {}) if isinstance(saved, dict) else {}
+            saved = _read_local_json(path)
+            rows = saved.get("results") if isinstance(saved, dict) else None
             if not isinstance(rows, dict): raise ValueError("invalid")
-            for row in rows.values():
-                if not isinstance(row, dict): continue
+            categories = {
+                "observed_not_following": "HISTORICAL_READONLY_NOT_FOLLOWING",
+                "observed_not_requested": "HISTORICAL_READONLY_NOT_REQUESTED",
+                "observed_unavailable": "HISTORICAL_READONLY_UNAVAILABLE",
+                "still_unresolved": "HISTORICAL_READONLY_UNRESOLVED",
+            }
+            index = _identity_index(rows)
+            invalid_keys = len(rows) - sum(len(records) for records in index.values())
+            if invalid_keys:
+                finding_counts["HISTORICAL_READONLY_INVALID_EVIDENCE"] += invalid_keys
+            for records in index.values():
+                category = _historical_observation(records[0]) if len(records) == 1 else None
+                if category is None:
+                    finding_counts["HISTORICAL_READONLY_INVALID_EVIDENCE"] += 1
+                    continue
                 result["historical_readonly_observations"] += 1
-                category = row.get("observation")
-                if category == "observed_not_following":
-                    finding_counts["HISTORICAL_READONLY_NOT_FOLLOWING"] += 1
-                elif category == "still_unresolved":
-                    finding_counts["HISTORICAL_READONLY_UNRESOLVED"] += 1
-        except (OSError, ValueError, UnicodeError):
+                finding_counts[categories[category]] += 1
+        except (OSError, ValueError, UnicodeError, RecursionError):
             finding_counts["HISTORICAL_READONLY_REPORT_UNREADABLE"] += 1
-    if result["unapproved_batches"] > 1:
-        finding_counts["MULTIPLE_UNAPPROVED_COHORTS"] += 1
     result["action_status_counts"] = dict(sorted(status_counts.items()))
     result["issue_code_counts"] = dict(sorted(issue_counts.items()))
     result["click_phase_counts"] = dict(sorted(phase_counts.items()))

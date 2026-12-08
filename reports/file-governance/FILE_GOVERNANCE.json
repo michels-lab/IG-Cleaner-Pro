@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 518,
-  "classified_files_total": 514,
-  "docs_content_inspected": 162,
+  "tracked_files_total": 536,
+  "classified_files_total": 532,
+  "docs_content_inspected": 173,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -11,14 +11,14 @@
     "asset": 20,
     "bitacora": 1,
     "build_script": 6,
-    "config": 71,
+    "config": 73,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 158,
-    "index": 5,
+    "document": 168,
+    "index": 6,
     "installer_metadata": 1,
-    "source": 56,
-    "test": 158,
+    "source": 59,
+    "test": 160,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 12
@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "454d19728aaadf1a1cd3567696a65003fed228184ba915ee0c6c4fef76b05857",
-  "evidence_fingerprint": "2a60a5ce7dbc47d358cb4c6733a12ef636989bba57d64595bf44b694708108fd",
+  "inventory_fingerprint": "4f9dbe6726d86fc8266fa5e021fb5117ed2d2acc2f4c61d0bac56c0b919856d4",
+  "evidence_fingerprint": "ae24f1ab38a3e5106285db55cacb0062bb60f6b7feb9bd1a852fdc33dd9c4adc",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -99,7 +99,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "0690f0973b22a96b36a4eb0efaab2d05c3926427"
+      "blob": "5c4c2d7f625723de032c20c19bc91c856be28bad"
     },
     {
       "path": ".github/workflows/desktop-rendered-ui.yml",
@@ -211,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "bcf5ccbb5a5402d6cf8c443d1376457bd0120556"
+      "blob": "26efd62a4906ffbd149d959c33ffbb7e88ee7ec4"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,14 +253,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "985157b55ff6730accc7ddf7d911ed38f3b1b558"
+      "blob": "833cca0f12460ba979352222fee4e7847acc4cd3"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "bd080fb491bf3e4005f657b6cdaec414b3903126"
+      "blob": "137bce94f8bd6680aa88c6485f59a89238a2d3ee"
     },
     {
       "path": "README_SYNC.md",
@@ -305,6 +305,13 @@
       "blob": "1df172db167d296aa620aea3f6eab075f219f22c"
     },
     {
+      "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/NativeExportTest.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "b8a87ab9eb5131867539c6e06cb3e8fdab43a0f6"
+    },
+    {
       "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/RememberedAccountSwitchTest.java",
       "role": "source",
       "purpose": "code/test implementation",
@@ -340,6 +347,13 @@
       "blob": "d457ff04b53f364650dfb96954365435aa45fc81"
     },
     {
+      "path": "android/app/src/main/java/com/michelslab/igcleaner/ExportTransaction.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "cd3deee5211a1737ab140c6fe04dd7ae5b946538"
+    },
+    {
       "path": "android/app/src/main/java/com/michelslab/igcleaner/FocusInsights.java",
       "role": "source",
       "purpose": "code/test implementation",
@@ -351,7 +365,14 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c7e16d87c3b21320b0819aaeb05c7c85c626a4a6"
+      "blob": "ea83c7eae805db375fd0182b50141b1980d88f0b"
+    },
+    {
+      "path": "android/app/src/main/java/com/michelslab/igcleaner/NativeAccountScope.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a64a2d30fb67c0bbeb2a55db03806b05e70e9515"
     },
     {
       "path": "android/app/src/main/java/com/michelslab/igcleaner/ProfileAdapter.java",
@@ -890,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "82d8f28a6cb1d8459293ce511d7a1f7ff6bf9555"
+      "blob": "89f47a363633d2600f05b82757f3bc9a28e168dc"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1618,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "f453157d30fbc2eea0122343ab2d157ca2c2d965"
+      "blob": "d2d45837f8b1b1226193c6ecb0d9125ed7b9535f"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -1908,6 +1929,13 @@
       "blob": "df14febf14ad4b6ef4f539672e4d75f70434fd0c"
     },
     {
+      "path": "docs/audits/2026-12-08-native-export-transaction.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "e44c49c6ee624a614b27af90e0e1c848a3db0051"
+    },
+    {
       "path": "docs/audits/2026-12-08-v12084-integration-preflight.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -1934,6 +1962,90 @@
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
       "blob": "b2fbf3b1f2917c53865f6c419b3e122d619fe57a"
+    },
+    {
+      "path": "docs/chatgpt-sources/README.md",
+      "role": "index",
+      "purpose": "navigation/onboarding",
+      "certainty": "rule",
+      "blob": "8f3893ec2bf5a18f4df14bdc0e858293c709300b"
+    },
+    {
+      "path": "docs/chatgpt-sources/v1.0/InstaCleaner_Source.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "8a4aed99c8ba80fdc6022e50689ba91b0e53d46a"
+    },
+    {
+      "path": "docs/chatgpt-sources/v1.0/manifest.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "37443ae3f24eec8ff99dbfa27612d1122243483c"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/00_MASTER_CONTEXT.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "d13c4c09217643cb6424b5e7b4fd1fbc1321a6df"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/01_ARCHITECTURE.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "a11b9a7930a0d1277ef3c4b06a491431e97680c8"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/02_OWNER_REQUIREMENTS.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "a76a656a05f7eaa23ec5d7587a7f0f37b2a152e1"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/03_GRANADA_PROTOCOL.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "9aa9bd136f65c32280495542c159bc2e7e5fcf98"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/04_AGENT_COORDINATION.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "3b9613e016144011504666f74d671459d06e911b"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/05_QA_AND_RELEASES.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "6d4abba2861cf27cb648feab9042a375173060b6"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/06_HISTORICAL_LESSONS.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "412e7326bfd769e409e50e007d08c86354644da5"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/07_GITHUB_NAVIGATION.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "e07419461d458398b52900ef7c81374c1df1afcf"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/manifest.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "a79c3deaf48e82eb700f21a578eefeb05efe952d"
     },
     {
       "path": "docs/product-reviews/2026-12-08-windows-robot-guardrails.md",
@@ -2136,7 +2248,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a73970cdb12976d7fec7833bd7d677b8627991d2"
+      "blob": "0eb60e36c93e3354e3616aedc761b129c8020e99"
     },
     {
       "path": "tests/android-native-english-contract.py",
@@ -2606,6 +2718,20 @@
       "purpose": "code/test implementation",
       "certainty": "rule",
       "blob": "e804ba8aeb2adaf427eaad0ee77a2f05155fc63c"
+    },
+    {
+      "path": "tests/java/ExportTransactionTest.java",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "1f4e6c525f9d5def4cdbdf3f1a2fd2066d80708a"
+    },
+    {
+      "path": "tests/java/NativeAccountScopeTest.java",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "59c3d0cf4c252f83213881e87035ce143f712076"
     },
     {
       "path": "tests/live-relationships-browser.test.cjs",
@@ -3543,7 +3669,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3a709ec47b4efa0926d7d92d3492bbf926b12501"
+      "blob": "11bd2c51f2d0d3ec85690684ac325f34e1c7607b"
     },
     {
       "path": "tools/run_android_developer_ui.sh",
@@ -3704,11 +3830,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "ee7a0a018f40a70b",
+      "id": "4c631491e37fcb5f",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "4 implementation/config paths changed since this log's last commit; examples: android/app/src/androidTest/java/com/michelslab/igcleaner/FocusInsightsTest.java, android/app/src/main/java/com/michelslab/igcleaner/FocusInsights.java, tests/android-contract.py, tests/android-native-english-contract.py",
+      "observation": "2 implementation/config paths changed since this log's last commit; examples: docs/chatgpt-sources/v1.0/manifest.json, docs/chatgpt-sources/v2.0/manifest.json",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }

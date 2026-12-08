@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#426 native Focus integrated; #427 MediaStore duplicate-name fix and combined contract pending exact CI; #428 Windows read-only evidence integrity pending CI",
-  "last_source_merge": "5b764ec3db83ba8fbc11b4f82ca6b6b440b0a818",
+  "phase": "#427 native export/account integrity integrated; #428 deterministic malformed JSON rejection reconciled; #429 Focus cohort + review audit integrity candidate pending exact CI",
+  "last_source_merge": "3213b556c13f47bc25fc2e3f36fd6844a37af840",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify #427 exact installed duplicate-name and failed-row cleanup tests plus all applicable workflows; verify #428 six negative regressions and Windows runtime; converge before further branches. Preserve five physical P0 milestones and #416, hold v120.84.",
+  "next_step": "Converge #428/#429 against exact combined heads, inspect all failed jobs, preserve previous review/history bytes and no phantom events. Audit remaining low-level history event persistence separately if needed. Physical #371/#360/#377/#164/#172 and startup #416 remain unverified; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -969,6 +969,62 @@
       "scope": "Read-only journal diagnostics: case-insensitive identity and collision rejection, duplicate JSON keys and bounded reads, pending-cohort warning per account scope, historical status/time/read-only provenance, recheck ownership and unique identity, malformed deep JSON/out-of-range dates fail closed",
       "regressions": 6,
       "status": "source committed; exact-head CI not yet completed; no local Python execution claim"
+    },
+    "open_pr_before": 2,
+    "open_pr_after": 2,
+    "issues_before": 19,
+    "issues_after": 19,
+    "stable": "v120.83",
+    "release_hold": true,
+    "owner_acceptance": false
+  },
+  "granada_export_merge_focus_integrity_20261208": {
+    "date": "2026-12-08",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "merged": {
+      "pr": 427,
+      "head": "4ac38cb852be8c64697b451d2b83303a1bf2b581",
+      "merge": "3213b556c13f47bc25fc2e3f36fd6844a37af840",
+      "checks": "4/4 exact-head workflows SUCCESS; general CI 3/3 jobs PASS; installed Android 13 tests at both viewports, NativeExportTest included",
+      "runs": [
+        48174884202,
+        48174884136,
+        48174884096,
+        48174884088
+      ],
+      "installed_job": 147862192497,
+      "previous_failed_run": 48173556936
+    },
+    "windows_audit": {
+      "pr": 428,
+      "failed_head": "1aa39c5cfa70c637c07a862c926138d4780f0871",
+      "failed_run": 48175232896,
+      "failed_job": 147863386884,
+      "failure": "17/18 audit tests PASS, deep JSON fixture accepted by runner decoder and classified INVALID_ACTION_RECORD instead of JOURNAL_UNREADABLE",
+      "repair": "Explicit iterative depth cap 64, keep negative assertion unchanged",
+      "repair_sha": "8a00cc274f47698c01f8b9dc8d01b3d6d7977385",
+      "head": "6c8a0ae8b0b7a34adba9567b1349857a42e22d64",
+      "scope": "Combined with native Android merge; three exact audit blobs preserved, no overlap",
+      "status": "exact combined CI pending"
+    },
+    "focus": {
+      "pr": 429,
+      "head": "328da49e865c004a360d57fb5c4915231848b0f8",
+      "initial": "8b238813e8ee5bbf83d4f16189ebfad58c95b24d",
+      "identity_fix": "5cde1437a91308936726a9f42a407ef65d6344ce",
+      "scope": "Both entrypoints reject malformed/duplicate targets and unknown codecs without overwriting saved cohort or earlier decisions; Desktop audit ID in first durable cohort, no phantom batch_opened after failed storage; synchronous before/after metadata checks for cancelled/failed Focus and manual review, same-millisecond committed replacement, no batch_completed on failed cleanup, duplicate manual selection",
+      "tests": "Expanded existing focus-corrupt-cohort-guard VM fixture: seven malformed shapes, A/B and review/history bytes, no overwrite, wrapper failure and exactly one successful write, old timestamps/cancel, committed review with failed cleanup, manual/bulk/removal",
+      "runs": [
+        48177424943,
+        48177425011,
+        48177424946,
+        48177425024,
+        48177424950
+      ],
+      "status": "source committed; exact CI pending; no local JS test execution claim"
     },
     "open_pr_before": 2,
     "open_pr_after": 2,
