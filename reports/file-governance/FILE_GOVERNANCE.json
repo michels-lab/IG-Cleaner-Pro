@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 512,
-  "classified_files_total": 508,
-  "docs_content_inspected": 156,
+  "tracked_files_total": 513,
+  "classified_files_total": 509,
+  "docs_content_inspected": 157,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 71,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 152,
+    "document": 153,
     "index": 5,
     "installer_metadata": 1,
     "source": 56,
@@ -27,7 +27,7 @@
     "BROKEN_RELATIVE_LINK": 8
   },
   "finding_total": 8,
-  "inventory_fingerprint": "51b94f3d5420c83ddb1997878f629245febab0ed3713582ea6695fa260c3fd2d",
+  "inventory_fingerprint": "ec0e8b849486d7bc480d86103ca977f06951fe62d6786ca300db9e398fa2babe",
   "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
   "files": [
     {
@@ -210,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "7ed1de1e02ed139a8ba3668252d394144bb6ce4b"
+      "blob": "674889e224acc7bd5fcc2fd9975e2434df27bcce"
     },
     {
       "path": ".michelslab/project.yml",
@@ -252,14 +252,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "063a64671ca3333c9a0176851aaea6a3df4540fd"
+      "blob": "34d87718ddefaf336a921db27907299292e5f79e"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "cb3f5a1a15dda7559fee77dfa28de4e459366398"
+      "blob": "2beab91edda3447c2c406cd299cc1d17c4898b15"
     },
     {
       "path": "README_SYNC.md",
@@ -329,7 +329,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "13fd69dff76d462eecf1cdb93ff9ae117d141f1a"
+      "blob": "005793f0bf9731c6ba227ffd86c2638a7b3688b7"
     },
     {
       "path": "android/app/src/main/java/com/michelslab/igcleaner/AccountSessionVault.java",
@@ -861,7 +861,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "0a8dd69a5715fc7b71dab70dde122d3cb6337a19"
+      "blob": "cfe7a458876de162f94270c58b6e65c9e0a07111"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -889,7 +889,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "c2322035c9d533af03758ffc952667a95149fc34"
+      "blob": "42d1eadf3d0ef09cbc53e1448c7dec3f6d2c7c56"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1617,7 +1617,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "c00217af65ccde5b88c7cf99fba23d7ca235e9e8"
+      "blob": "b5a9b958e939adc136ff38d09ad667f7f1cefcb4"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -1879,6 +1879,13 @@
       "blob": "f85e73255390e4b5e34be70a3ed26b3f3a27ad52"
     },
     {
+      "path": "docs/audits/2026-12-08-english-workspace-parity.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "75be8938643b19b5690ea9b70ae679e2fcce9d20"
+    },
+    {
       "path": "docs/audits/2026-12-08-v12084-integration-preflight.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -1911,7 +1918,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "82c6d8d48d9b2699c41fbbabc8deae40dbab32bc"
+      "blob": "6f877e7b4d1b9c1dc55ac5fe49770ef6bd5fcc5e"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -1988,7 +1995,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "4e02815dfb1acc706fe2de122cd278cf387400a8"
+      "blob": "0ef4b0d02db1c1b8d3609054a619007c9e491ef1"
     },
     {
       "path": "release/android-signing.json",
@@ -2142,14 +2149,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0eda445eab1c591965754b4835d93092b54f4d46"
+      "blob": "c7fc7e540f2e04647f3557d091cfd6d72ed25c5f"
     },
     {
       "path": "tests/automation-center-browser.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "ce801f66b49e9f79a53e3d50299ef1d235ac0863"
+      "blob": "3fd4b4af4f8b26317cc99b5338734d4d9afd33de"
     },
     {
       "path": "tests/automation-warning-events.test.cjs",
@@ -2471,7 +2478,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "50316ce62be14c0189d8c45ec4be0efa8b44f5ca"
+      "blob": "7e376964284eb44bf6e9cddb37c5fd9e98c57699"
     },
     {
       "path": "tests/focus-corrupt-cohort-guard.test.cjs",
@@ -2527,7 +2534,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "eb9b2c9b04764801b710a2e512a1826af50e5f09"
+      "blob": "34ea43fcedebaeb220ffb37112ff13b3b3d7ec1f"
     },
     {
       "path": "tests/focus-reopen-recovery.test.cjs",
@@ -2541,7 +2548,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e5b9f1955c1bd5aea5a4a621adced9c89c1466cf"
+      "blob": "b039f2f11184e4856956de5c27800347789efabf"
     },
     {
       "path": "tests/focus-storage-all-modes.test.cjs",
@@ -2555,7 +2562,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c86844f358deb838710d52bc0c02f9667daa3c6b"
+      "blob": "955711a5b3654387c4eff5e8ae25382dc5c6bd3a"
     },
     {
       "path": "tests/focus-unconfirmed-keeps-prior-reviews.test.cjs",
@@ -3017,7 +3024,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "afa65c47b8e6578041ba6a8c2847c70f044093db"
+      "blob": "4535c1a34b45d6c871856463cfd992548e4111f4"
     },
     {
       "path": "tests/test_granada_false_success_resume.py",
@@ -3101,7 +3108,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "ae59708ee9906dcb6dc8554e65948b16f3e26c13"
+      "blob": "3ab2f8f0de171641c6b9ebc43f988321a9cef1ba"
     },
     {
       "path": "tests/test_profile_actions_chromium.py",
@@ -3276,7 +3283,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "bbd2daa87e5913fb496b1d43f380c97c4b4e601e"
+      "blob": "7fc62f9655083887ce6a7845c17a3b27fc08e54b"
     },
     {
       "path": "tools/build_standalone_desktop_html.py",
@@ -3381,7 +3388,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "9c11fe53bfd2e877cf829d217ec254550feb763f"
+      "blob": "70630f34b96ef72e12fa1ea8e9c4008721d4e4dd"
     },
     {
       "path": "tools/ig_structured_probe.py",
