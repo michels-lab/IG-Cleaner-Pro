@@ -24,12 +24,11 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 8
   },
-  "finding_total": 9,
-  "inventory_fingerprint": "4cac1e601225d8043d4c73a9f2c6f7dca6687468dc804987c55be8bb74599064",
-  "evidence_fingerprint": "d71585f8f4b9c2ed2c95eaaa7b9dcca015fd60ee206590e07be864da775ff23d",
+  "finding_total": 8,
+  "inventory_fingerprint": "1d73b32d20d0cd78a5ab57b7ded6699caabdfbc02bb8828e2c7c57e260b5293a",
+  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "26efd62a4906ffbd149d959c33ffbb7e88ee7ec4"
+      "blob": "14d17710b9a75161eb6b9efdcb1475f6b635ecdc"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,14 +252,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "833cca0f12460ba979352222fee4e7847acc4cd3"
+      "blob": "e7383b44225552463e10711b4d3db6309a511811"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "137bce94f8bd6680aa88c6485f59a89238a2d3ee"
+      "blob": "7a29320bcc0096dd458650e8e392923ae2f3b318"
     },
     {
       "path": "README_SYNC.md",
@@ -911,7 +910,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "89f47a363633d2600f05b82757f3bc9a28e168dc"
+      "blob": "c420b73eb3d4b9352968b7daaf289c5b203e1b0d"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1639,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "d2d45837f8b1b1226193c6ecb0d9125ed7b9535f"
+      "blob": "40d555f6783abb32101646c4ec08f769cb8f27fb"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -3834,15 +3833,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "4324d072c49081cc",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "4 implementation/config paths changed since this log's last commit; examples: docs/chatgpt-sources/v1.0/manifest.json, docs/chatgpt-sources/v2.0/manifest.json, tests/test_developer_audit.py, tools/developer_audit.py",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
