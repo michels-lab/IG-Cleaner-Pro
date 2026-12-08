@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#425 Windows diagnostics integrated; #426 English Focus contract repaired; #427 installed export fixture and native identity-scoped backup/delete safeguards; exact CI pending",
-  "last_source_merge": "52b16d0df708ebb489b8f1182afae03261265a57",
+  "phase": "#426 native Focus integrated; #427 MediaStore duplicate-name fix and combined contract pending exact CI; #428 Windows read-only evidence integrity pending CI",
+  "last_source_merge": "5b764ec3db83ba8fbc11b4f82ca6b6b440b0a818",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Converge #426 and #427 after exact CI, reconcile shared android-contract.py assertions (English Focus + native account labels + 13 installed tests), keep five physical P0 milestones and #416 pending; no v120.84 publication until applicable gates pass.",
+  "next_step": "Verify #427 exact installed duplicate-name and failed-row cleanup tests plus all applicable workflows; verify #428 six negative regressions and Windows runtime; converge before further branches. Preserve five physical P0 milestones and #416, hold v120.84.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -922,6 +922,58 @@
     },
     "open_pr_before": 3,
     "open_pr_after": 2,
+    "stable": "v120.83",
+    "release_hold": true,
+    "owner_acceptance": false
+  },
+  "granada_focus_merge_readonly_20261208": {
+    "date": "2026-12-08",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "merged": {
+      "pr": 426,
+      "head": "0e8334b03fb8b2c127940ac8a33c493928700344",
+      "merge": "5b764ec3db83ba8fbc11b4f82ca6b6b440b0a818",
+      "checks": "4/4 exact-head workflows SUCCESS",
+      "runs": [
+        48173022239,
+        48173021901,
+        48173021949,
+        48173022019
+      ]
+    },
+    "native_export": {
+      "pr": 427,
+      "failed_head": "e27a8f4eac7fd7e1bd78c04155efa3bf7cd5599a",
+      "failed_run": 48173556936,
+      "failed_job": 147857509988,
+      "failure": "Installed duplicate-name fixture returned identical path; pending-row name was queried before publication",
+      "prior_ci": "3/3 general CI jobs SUCCESS, Desktop render and Developer runtime SUCCESS, installed About workflow FAIL",
+      "repair": "Query final published DISPLAY_NAME and verify IS_PENDING=0; keep duplicate-byte/cleanup test unchanged; merge Focus source and both shared static regression blocks",
+      "repair_sha": "01cffc7653db4573a01ac46cf38794c9a776122d",
+      "head": "4ac38cb852be8c64697b451d2b83303a1bf2b581",
+      "runs": [
+        48174884136,
+        48174884088,
+        48174884202,
+        48174884096
+      ],
+      "status": "Desktop render SUCCESS, remaining exact combined CI pending"
+    },
+    "windows_audit": {
+      "pr": 428,
+      "head": "1aa39c5cfa70c637c07a862c926138d4780f0871",
+      "initial": "b94b79b4d9818478e020b3d89e2adc5805262c41",
+      "scope": "Read-only journal diagnostics: case-insensitive identity and collision rejection, duplicate JSON keys and bounded reads, pending-cohort warning per account scope, historical status/time/read-only provenance, recheck ownership and unique identity, malformed deep JSON/out-of-range dates fail closed",
+      "regressions": 6,
+      "status": "source committed; exact-head CI not yet completed; no local Python execution claim"
+    },
+    "open_pr_before": 2,
+    "open_pr_after": 2,
+    "issues_before": 19,
+    "issues_after": 19,
     "stable": "v120.83",
     "release_hold": true,
     "owner_acceptance": false

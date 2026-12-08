@@ -335,6 +335,13 @@ jobs:
           test -n "$SDKMANAGER" && test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Exercise native fail-closed export transaction (JDK)
+        run: |
+          mkdir -p "$RUNNER_TEMP/igc-export-tests"
+          javac -d "$RUNNER_TEMP/igc-export-tests" app/src/main/java/com/michelslab/igcleaner/ExportTransaction.java app/src/main/java/com/michelslab/igcleaner/NativeAccountScope.java ../tests/java/ExportTransactionTest.java ../tests/java/NativeAccountScopeTest.java
+          java -cp "$RUNNER_TEMP/igc-export-tests" com.michelslab.igcleaner.ExportTransactionTest
+          java -cp "$RUNNER_TEMP/igc-export-tests" com.michelslab.igcleaner.NativeAccountScopeTest
+
       - name: Build real Android app path
         run: gradle :app:assembleDebug
       - name: Verify exactly one embedded Workspace

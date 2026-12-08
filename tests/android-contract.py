@@ -165,15 +165,48 @@ for token in ("You followed:", "Followed you:", "Request sent:", "Last review:",
 for token in ("createDoubleCheckBatch", "fetchDoubleCheckCycle", "persistDoubleCheckCycle",
               "focus_double_check_cycle", "renderDoubleCheckStats",
               "createFocusHistoryCard", "FocusInsights.detail(this, item",
-              "Confirmar Double Check", "setSingleChoiceItems(decisions"):
+              "Confirm Double Check", "setSingleChoiceItems(decisions"):
     assert token in main, f"Native Double Check/last-batch missing: {token}"
 for token in ("followingAndFollowerDatesHaveCorrectDirectionAndHistory",
               "oldDesktopBatchDatesSurviveNewSnapshotAndUnknownsStayUnknown",
               "pendingAndLastBatchUseOwnDatesAndSourceDevice"):
     assert token in focus_test, f"Missing runtime Focus insight QA: {token}"
-assert "OK \\(12 tests\\)" in (ROOT / "tools/run_android_about_ui.sh").read_text(encoding="utf-8"), "Android instrumentation must cover the full public native suite including the Developer-only test class skipped on the public flavor"
+assert "OK \\(13 tests\\)" in (ROOT / "tools/run_android_about_ui.sh").read_text(encoding="utf-8"), "Android instrumentation must cover the full public native suite including the Developer-only test class skipped on the public flavor"
 print("Android UX/Focus/privacy/About regression contract passed.")
 
 # Real Home screens must now be checked in the packaged Android runtime.
 assert 'realHomeRendersNavigationAndWorkspace' in testcode
 assert 'screenshot("home","initial")' in testcode and 'R.id.bottomNav' in testcode
+
+# Native exports are staged and are not reported as successful until publish.
+for token in ("MediaStore.Downloads.IS_PENDING, 1", "MediaStore.Downloads.IS_PENDING, 0",
+              "ExportTransaction.write(bytes", "Files.move(staged.toPath(), target.toPath())",
+              "Files.deleteIfExists(staged.toPath())", "getContentResolver().delete(outUri, null, null)"):
+    assert token in main, f"Native export staging missing: {token}"
+assert main.count("ExportTransaction.write(bytes") == 2
+# Historical values are not rewritten; translate generated captions at display time.
+for token in ('displayInstagramLabel(instagramProfileName(row))',
+              'displayInstagramLabel(api.getInstagramProfileLabel())',
+              '.put("label", "Datos anteriores")',
+              'String[] codes = {"reviewed", "keep", "suspicious_keep"}'):
+    assert token in main, f"Native display/persisted state boundary missing: {token}"
+for token in ('"Cancelar"', '"Asignar datos anteriores"', '"Confirmar Double Check"',
+              '"Ciclo Double Check completado"', '"Toca para abrir en Instagram"'):
+    assert token not in main, f"Untranslated Android UI: {token}"
+
+# Installed runtime must exercise the real native export adapter and not merely the JDK helper.
+export_test = (ROOT / "android/app/src/androidTest/java/com/michelslab/igcleaner/NativeExportTest.java").read_text(encoding="utf-8")
+for token in ('saveBytesToDownloads', 'assertArrayEquals', 'IS_PENDING', 'assertNotEquals', 'failed export left a row'):
+    assert token in export_test, f"Native installed export regression missing: {token}"
+
+# Confirmation context must survive asynchronous dialogs unchanged and reject A-B-A.
+for token in ('final AtomicLong nativeAccountEpoch', 'scope.matches(api.hasSession()',
+              'showFinalInstagramDeleteConfirmation(key, username, label, scope)',
+              'deleteSyncedCloudData(scope)', 'fetchAllCloudRows(table, scope)',
+              'fetchInstagramProfileCloudRows(table, key, scope)',
+              'if (!isCurrentNativeScope(scope)) return;'):
+    assert token in main, f"Native account operation scope guard missing: {token}"
+for marker in ('api.deleteInstagramProfile(key, username);', 'api.deleteUnscoped(table + "?user_id=not.is.null");'):
+    position = main.index(marker)
+    assert 'requireNativeScope(scope);' in main[max(0, position-100):position], "Mutation lacks immediate scope guard"
+assert 'MediaStore.QUERY_ARG_MATCH_PENDING' in export_test, "Fixture must inspect pending rows, not merely visible exports"
