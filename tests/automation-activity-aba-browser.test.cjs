@@ -217,4 +217,88 @@ async function pinnedIdentityScenario(){
   console.log('Native History: unnamed profile, invisible ABA generation and empty registry PASS');
  }finally{await browser.close()}
 }
-(async()=>{await scenario();await stalledBridgeScenario();await pinnedIdentityScenario()})().catch(error=>{console.error(error);process.exitCode=1});
+async function explorerScenario(){
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:850}});
+  await page.setContent('<main id="page-automations"><div class="igc-page-flow"><section id="igcAutomationCommandCenter"></section></div></main>');
+  await page.evaluate(({A,B,OWNER})=>{
+   window.location.hash='#igc-robot=1234.'+'a'.repeat(32);
+   window.IGC_INSTAGRAM_PROFILES={owner:OWNER,active:A,generation:1,accounts:[
+    {account_key:A,username:'first.account'},{account_key:B,username:'second.account'}]};
+   const at=new Date().toISOString(),old=new Date(Date.now()-60000).toISOString();
+   window.__mode='full';window.__csv=[];
+   const original=URL.createObjectURL.bind(URL);
+   URL.createObjectURL=blob=>{window.__csv.push(blob.text());return original(blob)};
+   HTMLAnchorElement.prototype.click=function(){};
+   window.fetch=async(url,options={})=>{
+    if(String(url).includes('/api/actions/history')){
+     const identity=JSON.parse(options.body);
+     if(identity.task==='cancel'&&window.__mode==='malformed')
+      return {ok:true,json:async()=>({...identity,history_rows:[null]})};
+     const rows=identity.account!==A?[]:identity.task==='cancel'?
+      [{username:'cancelled.one',status:'ok',origin:'robot',at}]:[
+       ...Array.from({length:35},(_,i)=>({username:'profile.'+String(i).padStart(2,'0'),status:'ok',origin:'robot',at})),
+       {username:'old.conflict',status:'ok',origin:'robot',at:old},
+       {username:'OLD.CONFLICT',status:'review',origin:'robot',at:'2026-02-30T12:00:00Z'},
+       {username:'tie.conflict',status:'ok',origin:'robot',at},
+       {username:'TIE.CONFLICT',status:'review',origin:'robot',at},
+       {username:'future.record',status:'ok',origin:'robot',at:'2099-01-01T00:00:00Z'},
+       {username:'legacy.record',status:'ok',origin:'unknown',at},
+       {username:'no.click',status:'already_not_following',origin:'robot',at},
+       {username:'warning.one',status:'review',origin:'robot',at}];
+     return {ok:true,json:async()=>({...identity,history_rows:rows})};
+    }
+    return {ok:true,json:async()=>({owner:OWNER,lanes:[]})};
+   };
+  },{A,B,OWNER});
+  await page.addScriptTag({content:script});
+  await page.waitForFunction(()=>document.querySelector('#igcActCount_today')?.textContent==='36');
+  await page.waitForFunction(()=>!document.querySelector('#igcActExport').disabled);
+  assert.equal(await page.locator('#igcActMetric_conflict').innerText(),'1');
+  assert.equal(await page.locator('#igcActMetric_untimed').innerText(),'2');
+  assert.equal(await page.locator('#igcActHistory .igc-act-history-row').count(),15);
+  assert.match(await page.locator('#igcActPageInfo').innerText(),/1–15 of 42 records/);
+  await page.locator('#igcActNext').click();
+  assert.match(await page.locator('#igcActPageInfo').innerText(),/16–30 of 42 records/);
+  await page.locator('#igcActNext').click();
+  assert.equal(await page.locator('#igcActHistory .igc-act-history-row').count(),12);
+  assert.equal(await page.locator('#igcActNext').isEnabled(),false);
+  await page.locator('#igcActSearch').fill('@profile.34');
+  assert.equal(await page.locator('#igcActHistory .igc-act-history-row').count(),1);
+  assert.match(await page.locator('#igcActHistory').innerText(),/profile\.34/);
+  assert.equal(await page.locator('#igcActCount_today').innerText(),'36','List search must not change verified account totals');
+  await page.locator('#igcActExport').click();
+  const csv=await page.evaluate(async()=>await window.__csv[0]);
+  assert.match(csv,/"unfollow","profile\.34","verified","robot"/);
+  assert(!csv.includes('profile.33')&&!csv.includes(OWNER)&&!csv.includes(A));
+  await page.locator('#igcActSearch').fill('');
+  await page.locator('#igcActOutcome').selectOption('untimed');
+  assert.equal(await page.locator('#igcActHistory .igc-act-history-row').count(),2);
+  assert.match(await page.locator('#igcActHistory').innerText(),/timestamp unavailable or future/);
+  await page.locator('#igcActOrigin').selectOption('robot');
+  assert.equal(await page.locator('#igcActHistory .igc-act-history-row').count(),2,'Provenance filter cannot hide conflicting time evidence');
+  await page.evaluate(()=>{window.__mode='malformed';window.igcAutomationActivityRefresh()});
+  await page.waitForFunction(()=>document.querySelector('#igcActCount_today')?.textContent==='≥35');
+  assert.equal(await page.locator('#igcActExport').isEnabled(),false,'No incomplete CSV presented as complete');
+  await page.locator('#igcActTask').selectOption('cancel');
+  assert.equal(await page.locator('#igcActCount_today').innerText(),'—');
+  assert.match(await page.locator('#igcActPageInfo').innerText(),/unavailable/i);
+  await page.evaluate(()=>{window.__mode='full';window.igcAutomationActivityRefresh()});
+  await page.locator('#igcActTask').selectOption('all');
+  await page.locator('#igcActOutcome').selectOption('all');
+  await page.waitForFunction(()=>!document.querySelector('#igcActExport').disabled);
+  await page.locator('#igcActSearch').fill('@profile.34');
+  const stale=await page.evaluate(B=>{
+   const p=window.IGC_INSTAGRAM_PROFILES;p.active=B;p.generation++;
+   document.querySelector('#igcActExport').click();
+   return {count:window.__csv.length,search:document.querySelector('#igcActSearch').value};
+  },B);
+  assert.equal(stale.count,1,'Export must reject stale account within same browser task');
+  assert.equal(stale.search,'','Clear private search on account change');
+  await page.waitForFunction(()=>document.querySelector('#igcActCount_today')?.textContent==='0');
+  await page.close();
+  console.log('History explorer: full paging, filtering, strict timestamps, partial data, local CSV and account-switch guard PASS');
+ }finally{await browser.close()}
+}
+(async()=>{await scenario();await stalledBridgeScenario();await pinnedIdentityScenario();await explorerScenario()})().catch(error=>{console.error(error);process.exitCode=1});

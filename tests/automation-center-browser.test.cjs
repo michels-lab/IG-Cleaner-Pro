@@ -103,6 +103,12 @@ const {chromium}=require('playwright');
      await page.locator('#igcActMorePeriods summary').click();
      assert(await page.locator('#igcActCount_h2').isVisible(),
        'Detailed 2h counters open only on demand');
+     for(const id of ['igcActSearch','igcActOutcome','igcActPrev','igcActNext','igcActExport']){
+       const control=page.locator('#'+id);
+       assert(await control.isVisible(),'History control visible: '+id);
+       const r=await control.boundingBox();
+       assert(r&&r.x>=-2&&r.x+r.width<=width+2,'History control must fit '+width+': '+id);
+     }
    }else{
      assert(await page.locator('#igcAutomationActivitySection').isVisible());
      assert(!await page.locator('#igcActionRobotSection').isVisible(),
