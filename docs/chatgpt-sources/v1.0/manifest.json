@@ -1,0 +1,16 @@
+{
+  "schema": "michels-lab-chatgpt-sources-v1",
+  "project": "InstaCleaner",
+  "repository": "michels-lab/IG-Cleaner-Pro",
+  "sources_version": "1.0",
+  "date": "2026-12-08",
+  "reference_commit": "3bfe66b35da58bee28a5afb761f30f34260f988d",
+  "files": [
+    {
+      "name": "InstaCleaner_Source.md",
+      "bytes": 19810,
+      "sha256": "1be461a43b50a4fed8d5bf95ec8c26b7568fe6e29fef2314415253ebfbd6d4e1",
+      "git_blob_sha": "8a4aed99c8ba80fdc6022e50689ba91b0e53d46a"
+    }
+  ]
+}
