@@ -77,3 +77,39 @@ assert(src.includes("Recheck explícito: \${already.length} de \${rows.length}")
 assert(src.includes("recordRowsHistory(already,'reopen',{kind,label:'manual all selected'})"),
  "Explicit re-open still records the visit in the scoped journal");
 console.log("PASS: Review, Mutuals, Followers, Pending ordinary batches never repeat handled profiles; explicit Recheck preserved");
+
+for(const entry of ["index.html","android/app/src/main/assets/ig_cleaner_workspace.html","desktop/ig_cleaner_pro_v120_27_synced_companion.html"]){
+ const html=fs.readFileSync(path.join(__dirname,"..",entry),"utf8");
+ const begin=html.indexOf("function igcManualEventTime("),end=html.indexOf("function igcStandardActivityTop(",begin);
+ assert(begin>=0&&end>begin,entry);
+ const now=Date.parse("2026-12-08T12:00:00Z"),ts=now-1000;
+ const items=[
+   {id:"valid",type:"focus",ts,data:{count:30}},
+   {id:"valid",type:"focus",ts,data:{count:30}},
+   {id:"zero",type:"open",ts,data:{count:0}},
+   {id:"bad",type:"focus",ts,data:{count:"NaN"}},
+   {id:"future",type:"focus",ts:now+1000,data:{count:40}},
+   {id:"conflict",type:"reopen",ts,data:{count:3}},
+   {id:"conflict",type:"reopen",ts,data:{count:4}},
+   {id:"scaled",type:"open",ts:ts*1000,count:2},
+   {id:"second",type:"open",ts:Math.floor(ts/1000),count:"5"},
+   {id:"missing",type:"focus",ts,data:{requested:30}},
+   {id:"review",type:"verify",ts,data:{count:99}},
+   {id:"historical",type:"focus",ts:now-25*3600000,data:{count:6}}
+ ];
+ const sandbox={Date:{now:()=>now},igcModuleActionItems:()=>items,
+    todayStartTsMs:()=>Date.parse("2026-12-08T00:00:00Z"),
+    IGC_MODULE_SESSION_STARTED_AT:now-5000,actionLog:Array(500).fill({})};
+ vm.createContext(sandbox);
+ vm.runInContext(html.slice(begin,end),sandbox,{timeout:1500});
+ const m=sandbox.igcOpenMetrics("review");
+ assert.equal(m.session,37,entry+": no duplicate/zero/future/fake count");
+ assert.equal(m.today,37);assert.equal(m.h1,37);assert.equal(m.h2,37);assert.equal(m.h3,37);
+ assert.equal(m.week,43);assert.equal(m.unknown,4);assert.equal(m.retentionLimited,true);
+ assert.equal(sandbox.igcManualEventTime({ts:Date.parse("2099-01-01T00:00:00Z")},now),null);
+ assert.equal(sandbox.igcManualRequestedCount({data:{count:0},count:20}),0);
+ assert(html.includes("Recorded profile-open requests"));
+ assert(html.includes("Not proof that Chrome opened a tab or that a profile was reviewed."));
+ assert(html.includes("Older records may be missing (500-event limit)."));
+ console.log("PASS "+entry+": exact manual activity request counts, windows, invalid/future evidence and retention disclosure");
+}

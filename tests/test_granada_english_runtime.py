@@ -16,7 +16,8 @@ class GranadaRuntimeLanguageTests(unittest.TestCase):
     def test_visible_dashboard_and_recent_activity_use_english(self):
         for phrase in (
             "reviewed this session", "protected this session", "resolved this session",
-            "relationship changed", "opened this session", "opened in last 7 days",
+            "relationship changed", "requested this session", "requested in last 7 days",
+            "Recorded profile-open requests", "requested today",
             "PRIORITY ACTIVITY", "LAST ACTION", "No saved actions in this section.",
             "High pace: consider pausing", "Not enough activity to estimate.",
             "All clear", "No significant inconsistencies were found",
