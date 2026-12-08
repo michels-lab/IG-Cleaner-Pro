@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 550,
-  "classified_files_total": 546,
-  "docs_content_inspected": 185,
+  "tracked_files_total": 551,
+  "classified_files_total": 547,
+  "docs_content_inspected": 186,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 180,
+    "document": 181,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "212a108d0ab17eb6422e3df19ad040c5e969e4fba9d51cf91502713c0b11c6a7",
-  "evidence_fingerprint": "237db7fcfe341d49328ac9ed690e6db5e676f70ee9f471bed477371cb8a4081a",
+  "inventory_fingerprint": "631e9cea9f2317dedb9aafe944da6789e316c89cfb4c122fcfce923e63b7a03a",
+  "evidence_fingerprint": "39bf9283d8f05b0dfdd4296cf91697c2ad37291ba05b28e64bbbf73bcc8ec80e",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -1971,6 +1971,13 @@
       "blob": "e10ba32699ae3778c73bccbe1cc9d4754996a9fd"
     },
     {
+      "path": "docs/audits/2026-12-08-windows-restore-consistency.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "02f8a11fd8aced4b0999fa39f574906af65bc968"
+    },
+    {
       "path": "docs/audits/2026-12-08-windows-robot-recheck-isolation.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -3487,7 +3494,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a74f7039466d70f688f3e025abb6932a8048049e"
+      "blob": "5cbbe13d19bda961d4b0e9fb337e9deca0fa9bb6"
     },
     {
       "path": "tests/windows-automations-owner-contract.py",
@@ -3844,7 +3851,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c0f7dd8530d7862a8d59fa71a6a1f597b4147f88"
+      "blob": "7717c1f696f300ff9f227e16a624b64e27a03621"
     },
     {
       "path": "tools/windows_workspace_picker.py",
@@ -3928,11 +3935,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "0d50720b27dd0e96",
+      "id": "5c07bc68effbf8d9",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "5 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/audit-durable-history.test.cjs, tests/cloud-audit-pagination.test.cjs, tests/focus-corrupt-cohort-guard.test.cjs",
+      "observation": "7 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/audit-durable-history.test.cjs, tests/cloud-audit-pagination.test.cjs, tests/focus-corrupt-cohort-guard.test.cjs, tests/test_windows_updater.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
