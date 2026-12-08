@@ -304,6 +304,7 @@
   "latest_granada": {
     "date": "2026-12-08",
     "task_id": "ig-cleaner-windows-recheck-20261208",
+    "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/419",
     "branch": "granada-instacleaner-codex",
     "base_main_sha": "f9b8ddfff505101feda7fe3e7e9a895a31075c6e",
     "source_sha": "b39ac88deebc972f18dc9ab659be33d0e26628be",
