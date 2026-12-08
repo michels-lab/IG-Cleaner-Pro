@@ -78,6 +78,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicLong;
 
 public final class MainActivity extends AppCompatActivity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -90,6 +91,8 @@ public final class MainActivity extends AppCompatActivity {
     // Each native sync gets a distinct generation. Returning A -> B -> A
     // must never accept the delayed response from the *first* A request.
     private volatile long workspaceSyncGeneration = 0L;
+    // Separate identity epoch: ordinary workspace refresh must not invalidate a backup.
+    private final AtomicLong nativeAccountEpoch = new AtomicLong();
 
     private MaterialToolbar toolbar;
     private BottomNavigationView bottomNav;
@@ -1141,11 +1144,25 @@ public final class MainActivity extends AppCompatActivity {
         }, true);
     }
 
-    private JSONArray fetchInstagramProfileCloudRows(String table, String key) throws Exception {
+    private NativeAccountScope captureNativeAccountScope() {
+        return new NativeAccountScope(api.getEmail(), api.getInstagramProfile(), nativeAccountEpoch.get());
+    }
+
+    private boolean isCurrentNativeScope(NativeAccountScope scope) {
+        return scope.matches(api.hasSession(), api.getEmail(), api.getInstagramProfile(), nativeAccountEpoch.get());
+    }
+
+    private void requireNativeScope(NativeAccountScope scope) {
+        if (!isCurrentNativeScope(scope))
+            throw new IllegalStateException("Account or profile changed. Start the operation again.");
+    }
+
+    private JSONArray fetchInstagramProfileCloudRows(String table, String key, NativeAccountScope scope) throws Exception {
         JSONArray out = new JSONArray();
         String scoped = "legacy".equals(key) ? table : "instagram_" + table;
         String accountFilter = "legacy".equals(key) ? "" : "&account_key=eq." + key;
         for (int offset = 0; ; offset += 1000) {
+            requireNativeScope(scope);
             JSONArray rows = api.getUnscoped(scoped + "?select=*" + accountFilter
                     + "&limit=1000&offset=" + offset);
             for (int i = 0; i < rows.length(); i++) out.put(rows.get(i));
@@ -1155,12 +1172,17 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private void exportSelectedInstagramProfileBackup(String key, String label, Runnable onSaved) {
-        if (!api.hasSession()) {
-            Snackbar.make(content, "Sign in to export the backup.", Snackbar.LENGTH_LONG).show();
+        exportSelectedInstagramProfileBackup(key, label, onSaved, captureNativeAccountScope());
+    }
+
+    private void exportSelectedInstagramProfileBackup(String key, String label, Runnable onSaved, NativeAccountScope scope) {
+        if (!isCurrentNativeScope(scope) || !scope.profile.equals(key)) {
+            Snackbar.make(content, "Account or profile changed. Start the backup again.", Snackbar.LENGTH_LONG).show();
             return;
         }
         setGlobalStatus("EXPORTING • backup of " + displayInstagramLabel(label));
         runAsync(() -> {
+            requireNativeScope(scope);
             JSONArray accountRows = api.getUnscoped(
                     "instagram_accounts?select=*&account_key=eq." + key);
             if (accountRows.length() != 1) throw new IllegalStateException("Profile not found; nothing was exported.");
@@ -1169,23 +1191,25 @@ public final class MainActivity extends AppCompatActivity {
             for (String table : new String[]{
                     "list_snapshots", "profile_state", "audit_events",
                     "focus_batches", "focus_batch_items", "workspace_state"}) {
-                JSONArray rows = fetchInstagramProfileCloudRows(table, key);
+                JSONArray rows = fetchInstagramProfileCloudRows(table, key, scope);
                 tables.put(table, rows);
                 counts.put(table, rows.length());
             }
             JSONObject payload = new JSONObject()
                     .put("schema", "ig-cleaner-instagram-profile-cloud-export-v1")
                     .put("exportedAt", Instant.now().toString())
-                    .put("owner", api.getEmail())
+                    .put("owner", scope.owner)
                     .put("account_key", key)
                     .put("account", accountRows.getJSONObject(0))
                     .put("counts", counts).put("tables", tables)
                     .put("note", "Only synced cloud data is included. Unsynced local data and the original ZIP require a separate backup.");
+            requireNativeScope(scope);
             String saved = saveBytesToDownloads(
                     "IG-Cleaner-Instagram-" + key + "-" + System.currentTimeMillis() + ".json",
                     "application/json",
                     payload.toString(2).getBytes(StandardCharsets.UTF_8));
             mainHandler.post(() -> {
+                if (!isCurrentNativeScope(scope)) return;
                 setGlobalStatus("BACKUP SAVED • " + saved);
                 Snackbar.make(content, "Backup: " + saved, Snackbar.LENGTH_LONG).show();
                 if (onSaved != null) onSaved.run();
@@ -1194,7 +1218,8 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private void confirmDeleteInstagramProfile() {
-        final String key = api.getInstagramProfile();
+        final NativeAccountScope scope = captureNativeAccountScope();
+        final String key = scope.profile;
         if ("legacy".equals(key)) {
             Snackbar.make(content, "Legacy data is protected.", Snackbar.LENGTH_LONG).show();
             return;
@@ -1204,27 +1229,33 @@ public final class MainActivity extends AppCompatActivity {
             return;
         }
         runAsync(() -> {
+            requireNativeScope(scope);
             JSONArray rows = api.getUnscoped(
                     "instagram_accounts?select=account_key,username,label&account_key=eq." + key);
             if (rows.length() != 1) throw new IllegalStateException("Profile does not exist. Refresh your profiles.");
             JSONObject row = rows.getJSONObject(0);
             String username = instagramUsername(row);
             String label = instagramProfileName(row);
-            mainHandler.post(() -> new MaterialAlertDialogBuilder(this)
+            mainHandler.post(() -> {
+                if (!isCurrentNativeScope(scope)) return;
+                new MaterialAlertDialogBuilder(this)
                     .setTitle("Back up before deleting " + displayInstagramLabel(label))
                     .setItems(new String[]{
                         "Save synced backup and continue",
                         "Continue without backup (synced history will be lost)"
                     }, (dialog, which) -> {
+                        if (!isCurrentNativeScope(scope)) return;
                         if (which == 0) exportSelectedInstagramProfileBackup(key, label,
-                                () -> showFinalInstagramDeleteConfirmation(key, username, label));
-                        else showFinalInstagramDeleteConfirmation(key, username, label);
+                                () -> showFinalInstagramDeleteConfirmation(key, username, label, scope), scope);
+                        else showFinalInstagramDeleteConfirmation(key, username, label, scope);
                     })
-                    .setNegativeButton("Cancel", null).show());
+                    .setNegativeButton("Cancel", null).show();
+            });
         }, true);
     }
 
-    private void showFinalInstagramDeleteConfirmation(String key, String username, String label) {
+    private void showFinalInstagramDeleteConfirmation(String key, String username, String label, NativeAccountScope scope) {
+        if (!isCurrentNativeScope(scope) || !scope.profile.equals(key)) return;
         String required = username.isBlank()
                 ? "DELETE " + key.substring(Math.max(0, key.length() - 6))
                 : "@" + username;
@@ -1243,8 +1274,7 @@ public final class MainActivity extends AppCompatActivity {
                         return;
                     }
                     runAsync(() -> {
-                        if (!key.equals(api.getInstagramProfile()))
-                            throw new IllegalStateException("Instagram profile changed. Confirm again.");
+                        requireNativeScope(scope);
                         api.deleteInstagramProfile(key, username);
                         clearWorkspaceCacheForProfile(key);
                         // A confirmed profile deletion changes active scope.
@@ -1292,6 +1322,7 @@ public final class MainActivity extends AppCompatActivity {
             if ("account_native".equals(currentScreen)) showNativeAccountScreen();
             return;
         }
+        nativeAccountEpoch.incrementAndGet();
         ++workspaceSyncGeneration; // Cancel any in-flight result from the previous profile.
         api.setInstagramProfile(key, label);
         // Never display another Instagram profile's in-memory or cached rows.
@@ -1385,6 +1416,7 @@ public final class MainActivity extends AppCompatActivity {
             v.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
             setGlobalStatus("SIGNING IN • password");
             runAsync(() -> {
+                nativeAccountEpoch.incrementAndGet();
                 api.signInWithPassword(textOf(emailInput), rawTextOf(passwordInput));
                 touchDevice();
                 mainHandler.post(() -> {
@@ -1415,6 +1447,7 @@ public final class MainActivity extends AppCompatActivity {
         verifyCode.setOnClickListener(v -> {
             setGlobalStatus("VERIFYING • securing account");
             runAsync(() -> {
+                nativeAccountEpoch.incrementAndGet();
                 api.setEmail(textOf(emailInput));
                 api.verifyOtpAndSetPassword(textOf(codeInput), rawTextOf(newPasswordInput));
                 touchDevice();
@@ -1551,6 +1584,7 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private void resetAfterAccountChange(boolean preserveActiveWebView) {
+        nativeAccountEpoch.incrementAndGet();
         ++workspaceSyncGeneration; // Discard old-owner Home async completions.
         // A session adopted FROM the active embedded HTML must not destroy the
         // very WebView completing its login flow. Native account switching
@@ -1810,10 +1844,11 @@ public final class MainActivity extends AppCompatActivity {
         }, true);
     }
 
-    private JSONArray fetchAllCloudRows(String table) throws Exception {
+    private JSONArray fetchAllCloudRows(String table, NativeAccountScope scope) throws Exception {
         JSONArray all = new JSONArray();
         int offset = 0;
         while (true) {
+            requireNativeScope(scope);
             JSONArray page = api.getUnscoped(table + "?select=*&limit=1000&offset=" + offset);
             for (int i = 0; i < page.length(); i++) all.put(page.get(i));
             if (page.length() < 1000) break;
@@ -1827,12 +1862,14 @@ public final class MainActivity extends AppCompatActivity {
             Snackbar.make(content, "Sign in first.", Snackbar.LENGTH_LONG).show();
             return;
         }
+        final NativeAccountScope scope = captureNativeAccountScope();
         setGlobalStatus("EXPORTING • synchronized cloud data");
         runAsync(() -> {
+            requireNativeScope(scope);
             JSONObject root = new JSONObject()
                     .put("schema", "ig-cleaner-cloud-export-v1")
                     .put("exportedAt", Instant.now().toString())
-                    .put("account", api.getEmail())
+                    .put("account", scope.owner)
                     .put("device", new JSONObject()
                             .put("id", deviceId)
                             .put("type", "android")
@@ -1843,7 +1880,7 @@ public final class MainActivity extends AppCompatActivity {
             JSONObject counts = new JSONObject();
             int total = 0;
             for (String table : SYNC_TABLES) {
-                JSONArray rows = fetchAllCloudRows(table);
+                JSONArray rows = fetchAllCloudRows(table, scope);
                 tables.put(table, rows);
                 counts.put(table, rows.length());
                 total += rows.length();
@@ -1851,6 +1888,7 @@ public final class MainActivity extends AppCompatActivity {
             root.put("counts", counts);
             root.put("tables", tables);
 
+            requireNativeScope(scope);
             String fileName = "IG-Cleaner-Pro-cloud-export-" + System.currentTimeMillis() + ".json";
             String savedLabel = saveBytesToDownloads(
                     fileName,
@@ -1858,6 +1896,7 @@ public final class MainActivity extends AppCompatActivity {
                     root.toString(2).getBytes(StandardCharsets.UTF_8));
             int finalTotal = total;
             mainHandler.post(() -> {
+                if (!isCurrentNativeScope(scope)) return;
                 setGlobalStatus("EXPORTED • " + finalTotal + " synchronized rows");
                 Snackbar.make(content, "Cloud export: " + savedLabel, Snackbar.LENGTH_LONG).show();
             });
@@ -1875,24 +1914,29 @@ public final class MainActivity extends AppCompatActivity {
             return;
         }
 
+        final NativeAccountScope scope = captureNativeAccountScope();
         new MaterialAlertDialogBuilder(this)
                 .setTitle("Delete synchronized cloud data?")
                 .setMessage("This deletes the cloud copy for this IG Cleaner account. Your original Instagram export and independent local backups are not deleted.")
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Continue", (firstDialog, firstWhich) ->
+                .setPositiveButton("Continue", (firstDialog, firstWhich) -> {
+                        if (!isCurrentNativeScope(scope)) return;
                         new MaterialAlertDialogBuilder(this)
                                 .setTitle("Final confirmation")
                                 .setMessage("Delete all synchronized lists, review state, Focus batches, audit events and device rows? The app will sign out afterward so auto-sync cannot immediately upload them again.")
                                 .setNegativeButton("Cancel", null)
                                 .setPositiveButton("Delete cloud", (secondDialog, secondWhich) ->
-                                        deleteSyncedCloudData())
-                                .show())
+                                        deleteSyncedCloudData(scope))
+                                .show();
+                })
                 .show();
     }
 
-    private void deleteSyncedCloudData() {
+    private void deleteSyncedCloudData(NativeAccountScope scope) {
+        if (!isCurrentNativeScope(scope)) return;
         setGlobalStatus("DELETING • synchronized cloud data");
         runAsync(() -> {
+            requireNativeScope(scope);
             String[] deleteOrder = new String[]{
                     "instagram_focus_batch_items",
                     "instagram_focus_batches",
@@ -1910,9 +1954,11 @@ public final class MainActivity extends AppCompatActivity {
                     "devices"
             };
             for (String table : deleteOrder) {
+                requireNativeScope(scope);
                 api.deleteUnscoped(table + "?user_id=not.is.null");
             }
 
+            requireNativeScope(scope);
             clearWorkspaceCache();
             syncedFollowing = new JSONArray();
             syncedFollowers = new JSONArray();
@@ -1920,8 +1966,9 @@ public final class MainActivity extends AppCompatActivity {
             syncedWorkspaceState = new JSONObject();
             syncedReviewStateAvailable = false;
             api.logout();
+            nativeAccountEpoch.incrementAndGet();
 
-            mainHandler.post(() -> {
+            postAccountTransitionAndWait(() -> {
                 setGlobalStatus("CLOUD DATA DELETED • signed out");
                 showNativeAccountScreen();
                 Snackbar.make(content,
@@ -1966,8 +2013,9 @@ public final class MainActivity extends AppCompatActivity {
             // owner/session tokens in parallel with Focus's IO mutations.
             io.execute(() -> {
                 String oldOwner = api.getEmail();
+                boolean oldSession = api.hasSession();
                 api.adoptWebSession(sessionJson);
-                if (!oldOwner.equalsIgnoreCase(api.getEmail())) {
+                if (!oldOwner.equalsIgnoreCase(api.getEmail()) || oldSession != api.hasSession()) {
                     try {
                         postAccountTransitionAndWait(() -> {
                             resetAfterAccountChange(true);

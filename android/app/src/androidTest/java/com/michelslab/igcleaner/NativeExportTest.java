@@ -5,6 +5,7 @@ import android.content.ContentUris;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import androidx.test.core.app.ActivityScenario;
@@ -43,10 +44,21 @@ public final class NativeExportTest {
     private static List<Uri> rows(ContentResolver resolver, String prefix) {
         List<Uri> result = new ArrayList<>();
         // UUID-only fixture prefix avoids matching or touching any real export.
-        try (Cursor cursor = resolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                new String[]{MediaStore.Downloads._ID},
-                MediaStore.Downloads.RELATIVE_PATH + "=? AND " + MediaStore.Downloads.DISPLAY_NAME + " LIKE ?",
-                new String[]{RELATIVE_PATH, prefix + "%"}, null)) {
+        String selection = MediaStore.Downloads.RELATIVE_PATH + "=? AND " + MediaStore.Downloads.DISPLAY_NAME + " LIKE ?";
+        String[] args = {RELATIVE_PATH, prefix + "%"};
+        String[] projection = {MediaStore.Downloads._ID};
+        Cursor queried;
+        if (Build.VERSION.SDK_INT >= 30) {
+            Bundle query = new Bundle();
+            query.putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection);
+            query.putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args);
+            query.putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE);
+            queried = resolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, projection, query, null);
+        } else {
+            queried = resolver.query(MediaStore.setIncludePending(MediaStore.Downloads.EXTERNAL_CONTENT_URI),
+                    projection, selection, args, null);
+        }
+        try (Cursor cursor = queried) {
             assertNotNull("Downloads query unavailable", cursor);
             while (cursor.moveToNext()) result.add(ContentUris.withAppendedId(
                     MediaStore.Downloads.EXTERNAL_CONTENT_URI, cursor.getLong(0)));

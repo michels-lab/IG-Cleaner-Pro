@@ -196,3 +196,15 @@ for token in ('"Cancelar"', '"Asignar datos anteriores"', '"Confirmar Double Che
 export_test = (ROOT / "android/app/src/androidTest/java/com/michelslab/igcleaner/NativeExportTest.java").read_text(encoding="utf-8")
 for token in ('saveBytesToDownloads', 'assertArrayEquals', 'IS_PENDING', 'assertNotEquals', 'failed export left a row'):
     assert token in export_test, f"Native installed export regression missing: {token}"
+
+# Confirmation context must survive asynchronous dialogs unchanged and reject A-B-A.
+for token in ('final AtomicLong nativeAccountEpoch', 'scope.matches(api.hasSession()',
+              'showFinalInstagramDeleteConfirmation(key, username, label, scope)',
+              'deleteSyncedCloudData(scope)', 'fetchAllCloudRows(table, scope)',
+              'fetchInstagramProfileCloudRows(table, key, scope)',
+              'if (!isCurrentNativeScope(scope)) return;'):
+    assert token in main, f"Native account operation scope guard missing: {token}"
+for marker in ('api.deleteInstagramProfile(key, username);', 'api.deleteUnscoped(table + "?user_id=not.is.null");'):
+    position = main.index(marker)
+    assert 'requireNativeScope(scope);' in main[max(0, position-100):position], "Mutation lacks immediate scope guard"
+assert 'MediaStore.QUERY_ARG_MATCH_PENDING' in export_test, "Fixture must inspect pending rows, not merely visible exports"
