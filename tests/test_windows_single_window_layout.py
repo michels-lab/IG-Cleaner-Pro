@@ -79,11 +79,39 @@ class WindowsIndependentWindowTests(unittest.TestCase):
                             server.server_close()
             self.assertEqual((original / "OriginalOwnerSessionMarker").read_text(), "KEEP")
             self.assertFalse((legacy / "instagram-browser-secondary").exists())
-            self.assertEqual(
-                Path(__file__).resolve().parents[1].joinpath(
-                    "tools/ig_cleaner_desktop.py").read_text(encoding="utf-8").count(
-                    "collector = window_collector("), 2,
+            # Check the two real startup paths separately from the new
+            # disposable diagnostic. A global textual call count used to
+            # reject any extra safe read-only consumer of the shared mapping.
+            import ast
+            tree = ast.parse((ROOT / "tools/ig_cleaner_desktop.py").read_text(encoding="utf-8"))
+            funcs = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
+            def mapping_calls(node):
+                return [n for n in ast.walk(node) if isinstance(n, ast.Call)
+                        and isinstance(n.func, ast.Name)
+                        and n.func.id == "window_collector"]
+            main = funcs["main"]
+            smoke = [n for n in ast.walk(main) if isinstance(n, ast.If)
+                     and ast.unparse(n.test) == "args.smoke_startup"]
+            self.assertEqual(len(smoke), 1)
+            smoke_calls = mapping_calls(smoke[0])
+            main_calls = mapping_calls(main)
+            self.assertEqual(len(smoke_calls), 1)
+            self.assertEqual(len(main_calls), 2,
                 "Installed Windows smoke and normal launch must share isolation mapping")
+            normal_call = next(n for n in main_calls if n not in smoke_calls)
+            self.assertEqual(ast.unparse(normal_call.args[2]), "workspace")
+            self.assertEqual(ast.unparse(smoke_calls[0].args[2]), "args.workspace or 'primary'")
+            diagnostic = funcs["_diagnostic_isolated_controllers"]
+            calls = mapping_calls(diagnostic)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual([ast.unparse(arg) for arg in calls[0].args],
+                             ["root", "root / 'legacy'", "slot"])
+            self.assertTrue(any(isinstance(n, ast.With) and any(
+                isinstance(item.context_expr, ast.Call)
+                and isinstance(item.context_expr.func, ast.Name)
+                and item.context_expr.func.id == "TemporaryDirectory"
+                for item in n.items) for n in ast.walk(diagnostic)),
+                "Diagnostic must own a disposable temporary root, never the saved user profile")
             for invalid in ("", "../primary", "PRIMARY", "third"):
                 with self.assertRaises(ValueError):
                     app.window_collector(home, legacy, invalid)
