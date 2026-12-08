@@ -1,3 +1,15 @@
+## Granada GRANDE 8-dic-2026 — Focus Android integrado, exportación real y evidencia Windows
+
+**58% → 58% (7/12 P0).** [#426](https://github.com/michels-lab/IG-Cleaner-Pro/pull/426) integrado en `5b764ec3db83ba8fbc11b4f82ca6b6b440b0a818` tras **4/4 workflows exactos SUCCESS** de `0e8334b03fb8b2c127940ac8a33c493928700344`, incluido Android instalado. Delta previo de main exclusivamente documental/file governance. Fechas y procedencia de Focus, cobertura y revisiones no verificables ya convergidas en fuente.
+
+[#427](https://github.com/michels-lab/IG-Cleaner-Pro/pull/427): [fallo real de emulador](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48173556936/job/147857509988) en nombres duplicados; el candidato consultaba DISPLAY_NAME antes de publicar la fila MediaStore. Se mueve la consulta después de IS_PENDING=0 y se exige nombre no vacío y estado publicado; fixture de bytes duplicados y cleanup intacto. CI general anterior 3/3 SUCCESS, Desktop y Developer SUCCESS, About FAIL. Candidato `4ac38cb852be8c64697b451d2b83303a1bf2b581` reconcilia #426 y conserva ambos contratos estáticos (Focus en inglés + 13 tests instalados + guardas de exportación/cuenta). [CI combinado](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48174884136) pendiente, Desktop render SUCCESS.
+
+[#428](https://github.com/michels-lab/IG-Cleaner-Pro/pull/428) independiente: auditoría Windows de solo lectura, normalización de identidad y conflicto de mayúsculas, rechazo de claves JSON duplicadas y lectura acotada, alerta de cohortes por scope en vez de global, validación de evidencia histórica y reevaluaciones del lote (identidad, estado, fecha y read_only), degradación segura ante JSON profundo o fechas fuera de rango. Seis regresiones negativas añadidas al suite existente. Candidato `1aa39c5cfa70c637c07a862c926138d4780f0871`; CI exacto pendiente, no se declara ejecución Python local. No se modifican diarios reales, no se amplían acciones ni reintentos de robots.
+
+PR abiertos 2→2 (1 integrado, 1 nuevo, 1 reparado), 19→19 issues. Estable [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83) 9 activos. v120.84 retenida; cinco hitos físicos y #416 pendientes. No publicación ni aceptación física.
+
+---
+
 ## Granada GRANDE 8-dic-2026 — diagnóstico Windows integrado y protección nativa de cuentas Android
 
 **58% → 58% (7/12 P0).** [#425](https://github.com/michels-lab/IG-Cleaner-Pro/pull/425) fusionado en `52b16d0df708ebb489b8f1182afae03261265a57` tras **4/4 workflows exactos SUCCESS** de `036134421bd1c260ed1ab58ef6897045ac6e1e3a`, incluido [Windows instalado](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48171004414). Delta de main previo al merge exclusivamente documentación/file governance.
