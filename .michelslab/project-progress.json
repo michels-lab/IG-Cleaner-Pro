@@ -321,6 +321,8 @@
     "merge": "merged",
     "merge_sha": "c0b5e00439de0c99bf5a2116f16d1ca67f203e86",
     "merge_tree_matches_tested_pr": true,
+    "merge_sha_ci": "6/6 workflows successful",
+    "merge_sha_windows_installed_run": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48101303444",
     "local_windows_tests": "168 actions, 86 dual, 8 historical Recheck, 6 interlock all passed; Profile Counts 101 passed, 10 skipped",
     "latest_public_release": "v120.83",
     "release_source_sha": "23a4759b0aae444e876f54017050f59a252720e3",

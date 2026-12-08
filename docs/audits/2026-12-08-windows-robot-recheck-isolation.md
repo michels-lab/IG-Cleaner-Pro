@@ -14,4 +14,6 @@ Windows Python 3.12 passed 168 action tests, 86 dual-window/worker tests, 8 hist
 
 The exact [PR head](https://github.com/michels-lab/IG-Cleaner-Pro/pull/419/checks) `13ff214ccfd874ef25822a40e4e88e23ba3d7c9b` passed 8/8 checks. The [Windows job](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48092484780/job/147569569366) passed the offline Chromium regressions, installed-app launch, upgrade, uninstall and fixture preservation. GitHub integrated the same tree in `c0b5e00439de0c99bf5a2116f16d1ca67f203e86`. Physical two-login and live action acceptance remain open. The published stable v120.83 predates this work.
 
+All six workflows on merge SHA `c0b5e00439de0c99bf5a2116f16d1ca67f203e86` completed successfully. The [post-merge Windows job](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48101303444) repeated the busy-resource and stale-cohort regressions and verified installed launch, upgrade, uninstall and local fixture preservation.
+
 The work is independent of the Automations History read changes in [#413](https://github.com/michels-lab/IG-Cleaner-Pro/pull/413). The release receipt, manifest, and release authorization lifecycle are tracked in [#418](https://github.com/michels-lab/IG-Cleaner-Pro/pull/418). [Progress](../PROJECT_PROGRESS.md) · [Scope decision](../product-reviews/2026-12-08-windows-robot-guardrails.md).

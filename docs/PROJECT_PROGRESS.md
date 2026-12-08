@@ -22,6 +22,8 @@ P0 [#416](https://github.com/michels-lab/IG-Cleaner-Pro/issues/416): v120.82 fal
 
 GitHub confirma [v120.83 estable](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83) publicada el 25-nov-2026, con 9 activos y [4/4 jobs del publicador](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602). Este corte usa esa fuente por encima de las entradas históricas. El recibo y los metadatos de distribución siguen en [#418](https://github.com/michels-lab/IG-Cleaner-Pro/pull/418). El History fijado al perfil sigue en [#413](https://github.com/michels-lab/IG-Cleaner-Pro/pull/413).
 
+El SHA del merge de #419 pasó **6/6 workflows en `main`**. La ejecución posterior a la integración repitió las regresiones de Recheck y las pruebas instaladas de Windows. [Ejecución en `main`](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48101303444).
+
 Quedan cinco hitos en condiciones reales, cuota [#371](https://github.com/michels-lab/IG-Cleaner-Pro/issues/371), dos ventanas y sesiones [#377](https://github.com/michels-lab/IG-Cleaner-Pro/issues/377), contador Focus al recargar [#360](https://github.com/michels-lab/IG-Cleaner-Pro/issues/360), Unfollow [#164](https://github.com/michels-lab/IG-Cleaner-Pro/issues/164) y Cancel Pending [#172](https://github.com/michels-lab/IG-Cleaner-Pro/issues/172). El arranque del hotfix en el equipo del propietario [#416](https://github.com/michels-lab/IG-Cleaner-Pro/issues/416) sigue pendiente por separado.
 
 ---
