@@ -18,6 +18,7 @@ from profile_counts_robot import valid_username
 from profile_lists_live import read_live_friendship_list, LiveListsRateLimited
 from live_scan_settings import effective_settings, validate_settings, PRESETS, LIMITS
 from robot_interlock import ActionLease
+from chrome_lane_interlock import ChromeLaneLease, ChromeLaneBusy
 
 
 class LiveRelationships:
@@ -211,7 +212,21 @@ class LiveRelationships:
 
     def _run_with_lease(self,lease):
         try:
-            self._run()
+            try:
+                with ChromeLaneLease(self.session_dir):
+                    if self.stop_event.is_set():
+                        with self.lock:
+                            self.status,self.message="paused","Live verification stopped; no partial lists were saved."
+                        return
+                    self._run()
+            except ChromeLaneBusy:
+                with self.lock:
+                    self.status="paused" if self.stop_event.is_set() else "blocked"
+                    self.message=(
+                        "This Instagram Chrome workspace is already in use or could not be reserved. "
+                        "Close the other Chrome robot and retry. "
+                        "Previous saved snapshots are historical only; no incomplete negative results."
+                    )
         finally:
             lease.release()
 

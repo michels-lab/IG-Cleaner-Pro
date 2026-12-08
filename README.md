@@ -1,3 +1,7 @@
+## Current verified status — December 8, 2026
+
+Official stable: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83), nine assets, publisher 4/4. Post-release source: [#420](https://github.com/michels-lab/IG-Cleaner-Pro/pull/420) merged with 7/7 jobs; [Chrome lane isolation audit](docs/audits/2026-12-08-chrome-lane-collector-live-isolation.md). #413 and #418 remain pending; physical owner acceptance not verified. No new release.
+
 ## Granada 25-nov-2026 — v120.83 FINAL publicada: reparación de arranque
 
 [Release oficial](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83), exact tagged source `23a4759b0aae444e876f54017050f59a252720e3`, [publicador #45568444602](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602) **4/4 SUCCESS**, nueve activos SHA-256. Instalador Windows y selector nativo instalado (dos botones y Cancel), actualización y conservación de datos, render visual y Android firmado en emulador aprobados. [Recibo](docs/GRANADA_V12083_FINAL_RECEIPT_2026-11-25.md). #416 aceptación física pendiente; #413 desarrollo independiente excluido. Ruta P0 **58% (7/12)**; v120.84 reservada sin autorización. No RC/beta.
@@ -146,6 +150,8 @@ The **original Instagram export is processed locally**, and raw Instagram ZIP/JS
 ## Run or develop
 
 For Desktop, download the standalone `.html` asset from the latest GitHub release and open it locally. Developers can also use `index.html`; check the distribution manifest for the supported release artifact. For Android, install the signed APK supplied with the release. Keep app signing identity, browser state keys and Focus history compatible across upgrades.
+
+On December 8, 2026, GitHub lists **v120.83** as the latest stable release with nine assets, including Windows Setup, standalone Desktop HTML, and the signed Android APK. The Windows Recheck safeguards merged after eight successful checks, including installed Windows validation. [Stable downloads](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83) · [Windows robot audit](docs/audits/2026-12-08-windows-robot-recheck-isolation.md).
 
 Before changing product behavior, read [PROJECT_LOG.md](PROJECT_LOG.md), [Current Handoff](docs/CURRENT_HANDOFF.md), and [AGENTS.md](AGENTS.md). Preserve independent workspaces, Focus 20/30/40, Recheck/Double Check, history, protection, backup and user data. 
 

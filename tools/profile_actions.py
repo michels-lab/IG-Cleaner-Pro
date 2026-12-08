@@ -1921,7 +1921,7 @@ class ProtectedBatchCollision(ValueError):
         )
 
 
-from robot_interlock import ActionLease, ScopedActionLease
+from robot_interlock import ActionLease, ActionSessionBusy, ScopedActionLease
 from chrome_lane_interlock import ChromeLaneLease, ChromeLaneBusy
 
 class ActionRobot:
@@ -2802,7 +2802,7 @@ class ActionRobot:
             self.cancel_batch_id = ""
             self.status, self.message = ("starting",
                 "Re-auditing unresolved historical profiles (read-only, no actions).")
-            self.worker = threading.Thread(target=self._run, daemon=True)
+            self.worker = threading.Thread(target=self._run_readonly_recheck, daemon=True)
             self.worker.start()
             return self.snapshot()
 
@@ -2866,7 +2866,8 @@ class ActionRobot:
             self.status, self.message = "starting", (
                 "Reopening only Review and untouched profiles in Chrome (read-only)."
                 if only_issues else "Rechecking unapproved batch in Chrome (read-only).")
-            self.worker = threading.Thread(target=self._run, daemon=True)
+            self.worker = threading.Thread(target=self._run_readonly_recheck,
+                                           args=(tuple(entry["targets"]),), daemon=True)
             self.worker.start()
             return self.snapshot()
 
@@ -3124,7 +3125,20 @@ class ActionRobot:
                 return self.snapshot()
         return {**result, "running": False, "cancel_requested": False}
 
-    def _run_with_lease(self, lease):
+    def _run_readonly_recheck(self, saved_targets=None):
+        # A browser-only read still writes observations to the local journal.
+        # Serialize with approval, batch replacement and other processes' writers.
+        try:
+            lease = self._lease_factory(self.data_dir, self.owner, self.account).acquire()
+        except ActionSessionBusy:
+            with self.lock:
+                self.status = "paused" if self.stop_event.is_set() else "blocked"
+                self.message = ("Could not reserve the saved action journal. Finish the other "
+                                "robot or check journal access, then retry the read-only check.")
+            return
+        self._run_with_lease(lease, saved_targets=saved_targets)
+
+    def _run_with_lease(self, lease, *, saved_targets=None):
         # The worker owns the canonical action WAL lease AND its exact Chrome
         # profile. A read-only identity robot using this directory must never
         # silently become an action browser or share its authenticated tabs.
@@ -3133,12 +3147,29 @@ class ActionRobot:
         try:
             try:
                 with ChromeLaneLease(self.session_dir):
-                    if not self.stop_event.is_set():
-                        self._run()
+                    if self.stop_event.is_set():
+                        with self.lock:
+                            self.status, self.message = "paused", "Paused before opening Chrome."
+                        return
+                    if saved_targets is not None:
+                        # Revalidate the exact ordered cohort once its writers are excluded.
+                        try:
+                            pending = self._pending_review(self.owner, self.account, self.task)
+                            if (not pending or pending["id"] != self.active_batch_id
+                                    or tuple(pending["targets"]) != saved_targets):
+                                raise ValueError("The saved batch changed. Reload it before rechecking.")
+                        except ValueError as exc:
+                            with self.lock:
+                                self.status, self.message = "blocked", str(exc)
+                            return
+                    self._run()
             except ChromeLaneBusy:
                 with self.lock:
                     self.status = "paused" if self.stop_event.is_set() else "blocked"
                     self.message = (
+                        "This Instagram Chrome workspace is already in use or could not be reserved. "
+                        "Close the other Chrome robot and retry the read-only check."
+                        if self.review_only else
                         "This Instagram Chrome workspace is already owned by "
                         "another supervised robot. Stop that account's Chrome "
                         "identity lane first, then explicitly resume this "
@@ -3806,8 +3837,7 @@ class ActionRobot:
                         tab = action_tabs.tabs[warm_user]
                         tab["status"] = "loading_profile"
                         visits = register_visit(visits_file, visits)
-                        started = visits[-1]
-                        tab["visit_started_at"] = started
+                        tab["visit_started_at"] = visits[-1]
                         # Write-ahead profile-visit record prevents a later NEW
                         # cohort from re-opening a URL after a crash/forced close.
                         self._reserve_target_visit(warm_user)
@@ -3821,8 +3851,9 @@ class ActionRobot:
                             # Retain the tab and record a safe diagnostic later.
                             tab["status"] = "prefetch_pending"
                         finally:
-                            visits = finish_visit(visits_file, visits,
-                                                  started_at=started)
+                            # This serial navigation owns the last slot. Two visits
+                            # can have the same timestamp on Windows.
+                            visits = finish_visit(visits_file, visits)
                             rests = finish_batch_visit(
                                 rests_file, rests,
                                 self.batch_size if self.rest_minutes > 0 else 0,
@@ -3930,13 +3961,10 @@ class ActionRobot:
                             break
                         with self.lock:
                             self.open_review_tabs = action_tabs.overview()
-                    if prepared_item and prepared_item.get("visit_started_at") is not None:
-                        current_visit_started = prepared_item["visit_started_at"]
-                    elif live_snapshot:
-                        current_visit_started = None  # No target profile visit occurred.
-                    else:
+                    needs_visit = not live_snapshot and not (
+                        prepared_item and prepared_item.get("visit_started_at") is not None)
+                    if needs_visit:
                         visits = register_visit(visits_file, visits)
-                        current_visit_started = visits[-1]
 
                     # Sequential: this is the only staged target.
                     # Legacy: focus previously staged ten tabs in turn.
@@ -4006,10 +4034,8 @@ class ActionRobot:
                         else:
                             result, details = "error", "The action could not be verified: " + str(exc)[:200]
                     finally:
-                        if not live_snapshot and not (prepared_item and
-                                prepared_item.get("visit_started_at") is not None):
-                            visits = finish_visit(
-                                visits_file, visits, started_at=current_visit_started)
+                        if needs_visit:
+                            visits = finish_visit(visits_file, visits)
                             rests = finish_batch_visit(
                                 rests_file, rests,
                                 self.batch_size if self.rest_minutes > 0 else 0,

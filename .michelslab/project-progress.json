@@ -3,14 +3,14 @@
   "project": "IG Cleaner Pro",
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
-  "as_of": "2026-11-24",
-  "scope": "P0 12 milestones; v120.83 official startup hotfix; 5 physical acceptance milestones pending",
+  "as_of": "2026-12-08",
+  "scope": "P0 12 milestones; v120.83 published; five physical acceptance gates pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.83 FINAL published 4/4 SUCCESS; #416 physical startup pending; #413 independent CI; P0 7/12",
-  "last_source_merge": "940e657ca465580f5bcf02da01b24fefcb147dfa",
+  "phase": "PR #420 integrated after 7/7 jobs; #413 refreshed against main, CI pending; #418 receipt pending; physical startup #416 unverified",
+  "last_source_merge": "fd187883f5c384f8f9bf5a99cb692cf3ba586494",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Owner normal launch v120.83; then physical P0 acceptance. #413 independent source CI; v120.84 unauthorized.",
+  "next_step": "Converge #413 and #418 with exact-head CI, then evaluate stable release gates; physical P0 acceptance remains pending.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -304,13 +304,75 @@
       "note": "50% is 6/12 fixed acceptance milestones. PR #399 source merged and 5/5 checks passing; live Chrome popups/account actions remain unverified."
     }
   ],
+  "latest_granada": {
+    "date": "2026-12-08",
+    "task_id": "ig-cleaner-windows-recheck-20261208",
+    "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/419",
+    "branch": "granada-instacleaner-codex",
+    "base_main_sha": "f9b8ddfff505101feda7fe3e7e9a895a31075c6e",
+    "source_sha": "b39ac88deebc972f18dc9ab659be33d0e26628be",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "scope": "Windows Recheck journal and Chrome admission, stale cohort rejection, and same-tick visit ledger recovery",
+    "exact_head_ci": "8/8 success",
+    "tested_pr_sha": "13ff214ccfd874ef25822a40e4e88e23ba3d7c9b",
+    "windows_installed_run": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48092484780/job/147569569366",
+    "merge": "merged",
+    "merge_sha": "c0b5e00439de0c99bf5a2116f16d1ca67f203e86",
+    "merge_tree_matches_tested_pr": true,
+    "local_windows_tests": "168 actions, 86 dual, 8 historical Recheck, 6 interlock all passed; Profile Counts 101 passed, 10 skipped",
+    "latest_public_release": "v120.83",
+    "release_source_sha": "23a4759b0aae444e876f54017050f59a252720e3",
+    "release_publisher_run": 45568444602,
+    "release_assets": 9,
+    "owner_physical_acceptance": "pending",
+    "pending_issues": [
+      371,
+      377,
+      360,
+      164,
+      172
+    ],
+    "parked_prs": [
+      413,
+      418,
+      143
+    ],
+    "audit": "docs/audits/2026-12-08-windows-robot-recheck-isolation.md"
+  },
+  "candidate_chrome_lane_granada": {
+    "date": "2026-12-08",
+    "branch": "granada/chrome-lease-collector-live-20261208",
+    "base_main_sha": "077a0034a27ef50eaf58ec78f0989e7cdb5b54f9",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "scope": "ChromeLaneLease cross-process isolation for Collector, LiveRelationships, and DeveloperLiveProbe",
+    "local_windows_tests": "test_chrome_lane_collector_live_isolation 4/4, test_profile_counts_bridge 19/19, test_live_relationship_snapshot 9/9, test_developer_live_probe 5/5, test_robot_interlock 6/6, test_historical_recheck 8/8",
+    "ci_status": "merged",
+    "latest_public_release": "v120.83",
+    "audit": "docs/audits/2026-12-08-chrome-lane-collector-live-isolation.md",
+    "pr": 420,
+    "tested_pr_sha": "d7b6638d05de8e58f38a7b48ebdd0ad5903d98a8",
+    "merge_sha": "fd187883f5c384f8f9bf5a99cb692cf3ba586494",
+    "exact_head_ci": "7/7 jobs SUCCESS across five workflows",
+    "merge_tree_matches_tested_pr": true,
+    "history_pr": 413,
+    "history_candidate": "52f73192b3404ed0ac61a456fc1178abdd92b963",
+    "history_ci": "pending",
+    "receipt_pr": 418,
+    "owner_physical_acceptance": false
+  },
   "candidate_granada": {
     "date": "2026-11-25",
     "prs": [
       413
     ],
-    "head": "94081371beec878b0c3b5ca4b553a8a9d43ceebb",
-    "status": "open pending exact-head CI",
+    "head": "52f73192b3404ed0ac61a456fc1178abdd92b963",
+    "status": "open refreshed exact-head CI pending",
     "release": "v120.83 published; v120.84 unauthorized"
   },
   "last_granada_20261124_release": {
@@ -340,5 +402,24 @@
     "published_at": "2026-11-25T07:38:40Z",
     "progress_before": 58,
     "progress_after": 58
+  },
+  "granada_convergence_20261208": {
+    "date": "2026-12-08",
+    "pr": 420,
+    "branch": "granada/chrome-lease-collector-live-20261208",
+    "tested_pr_sha": "d7b6638d05de8e58f38a7b48ebdd0ad5903d98a8",
+    "merge_sha": "fd187883f5c384f8f9bf5a99cb692cf3ba586494",
+    "exact_head_ci": "7/7 jobs SUCCESS across five workflows",
+    "merge_tree_matches_tested_pr": true,
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "history_pr": 413,
+    "history_candidate": "52f73192b3404ed0ac61a456fc1178abdd92b963",
+    "history_ci": "pending",
+    "receipt_pr": 418,
+    "latest_public_release": "v120.83",
+    "owner_physical_acceptance": false
   }
 }
