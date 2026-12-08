@@ -52,11 +52,11 @@ def _safe_generated_at(value):
         return "unknown"
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            return "unknown"
+        return parsed.astimezone(timezone.utc).isoformat()
+    except (ValueError, OverflowError):
         return "unknown"
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        return "unknown"
-    return parsed.astimezone(timezone.utc).isoformat()
 
 
 FINDING_CATALOG = {
@@ -80,6 +80,7 @@ FINDING_CATALOG = {
     "HISTORICAL_READONLY_INVALID_EVIDENCE": ("warning", "Historical observation lacks valid read-only provenance; do not count it as confirmed."),
     "HISTORICAL_READONLY_NOT_REQUESTED": ("info", "Read-only observation found no outgoing request; no Cancel clicked and not marked Reviewed."),
     "HISTORICAL_READONLY_UNAVAILABLE": ("warning", "Read-only observation could not access the target; relationship is unknown."),
+    "BATCH_INVALID_READONLY_EVIDENCE": ("warning", "A saved recheck is outside this cohort, duplicated or lacks valid read-only provenance."),
     "BATCH_INVALID_TARGET": ("warning", "Saved cohort contains malformed or repeated target identities; keep original evidence intact."),
     "BATCH_UNTOUCHED_PROFILES": ("info", "An unfinished approved cohort contains profiles without a recorded attempt. Continue only its owner-authorized exact cohort or explicitly replan."),
     "BATCH_ZERO_RECORDED_TERMINALS": ("warning", "An unfinished cohort has attempted profiles but zero saved terminal action outcomes. Inspect real Issues and Chrome identity, not blind Run retries."),
@@ -113,19 +114,22 @@ def _identity_index(records):
     return by_identity
 
 
-def _historical_observation(record):
+def _valid_readonly_record(record):
     if not isinstance(record, dict) or record.get("read_only") is not True:
-        return None
+        return False
     value = record.get("at")
     if not isinstance(value, str) or len(value) > 50:
-        return None
+        return False
     try:
         observed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        if observed.tzinfo is None or observed.utcoffset() is None:
-            return None
-        if observed.astimezone(timezone.utc) > datetime.now(timezone.utc):
-            return None
+        return (observed.tzinfo is not None and observed.utcoffset() is not None
+                and observed.astimezone(timezone.utc) <= datetime.now(timezone.utc))
     except (ValueError, OverflowError):
+        return False
+
+
+def _historical_observation(record):
+    if not _valid_readonly_record(record):
         return None
     state, status = record.get("observation"), record.get("verification_status")
     allowed = {
@@ -234,7 +238,7 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
             data = _read_local_json(path)
             if not isinstance(data, dict):
                 raise ValueError("unexpected-journal-shape")
-        except (OSError, ValueError, UnicodeError):
+        except (OSError, ValueError, UnicodeError, RecursionError):
             finding_counts["JOURNAL_UNREADABLE"] += 1
             continue
         identity_index = _identity_index(data)
@@ -345,10 +349,23 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
                 result["pending_batch_safe_preclick"] += safe_preclick
                 result["pending_batch_uncertain"] += uncertain
                 result["pending_batch_recorded_terminals"] += recorded_terminal
-                if isinstance(entry.get("recheck_results"), dict):
-                    result["pending_batch_readonly_observations"] += sum(
-                        isinstance(row, dict) and bool(row.get("status"))
-                        for row in entry["recheck_results"].values())
+                rechecks = entry.get("recheck_results")
+                if isinstance(rechecks, dict):
+                    indexed = _identity_index(rechecks)
+                    invalid = len(rechecks) - sum(len(records) for records in indexed.values())
+                    for identity, records in indexed.items():
+                        row = records[0] if len(records) == 1 else None
+                        status = row.get("status") if isinstance(row, dict) else None
+                        if (identity in seen and _valid_readonly_record(row)
+                                and isinstance(status, str)
+                                and status in ACTION_STATES | {"profile_unavailable"}):
+                            result["pending_batch_readonly_observations"] += 1
+                        else:
+                            invalid += 1
+                    if invalid:
+                        finding_counts["BATCH_INVALID_READONLY_EVIDENCE"] += invalid
+                elif rechecks is not None:
+                    finding_counts["BATCH_INVALID_READONLY_EVIDENCE"] += 1
                 if scoped_journal is None and seen:
                     finding_counts["BATCH_JOURNAL_UNKNOWN"] += 1
                 if untouched:
@@ -359,7 +376,7 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
                     finding_counts["BATCH_UNCERTAIN_ACTIONS"] += 1
             if pending_in_scope > 1:
                 finding_counts["MULTIPLE_UNAPPROVED_COHORTS"] += 1
-        except (OSError, ValueError, UnicodeError):
+        except (OSError, ValueError, UnicodeError, RecursionError):
             finding_counts["BATCH_REVIEW_UNREADABLE"] += 1
     for path in root.glob("instagram-actions-*-historical-rechecks.json"):
         if path.is_symlink():
@@ -391,7 +408,7 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
                     continue
                 result["historical_readonly_observations"] += 1
                 finding_counts[categories[category]] += 1
-        except (OSError, ValueError, UnicodeError):
+        except (OSError, ValueError, UnicodeError, RecursionError):
             finding_counts["HISTORICAL_READONLY_REPORT_UNREADABLE"] += 1
     result["action_status_counts"] = dict(sorted(status_counts.items()))
     result["issue_code_counts"] = dict(sorted(issue_counts.items()))
