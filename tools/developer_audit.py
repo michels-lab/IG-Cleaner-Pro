@@ -103,7 +103,19 @@ def _read_local_json(path):
         raw = stream.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError("oversized")
-    return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+    parsed = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+    # Interpreter recursion limits vary. Bound the decoded structure explicitly,
+    # so a valid but pathologically nested JSON file is consistently rejected.
+    pending = [(parsed, 0)]
+    while pending:
+        node, depth = pending.pop()
+        if depth > 64:
+            raise ValueError("excessive-json-depth")
+        if isinstance(node, dict):
+            pending.extend((value, depth + 1) for value in node.values())
+        elif isinstance(node, list):
+            pending.extend((value, depth + 1) for value in node)
+    return parsed
 
 
 def _identity_index(records):
