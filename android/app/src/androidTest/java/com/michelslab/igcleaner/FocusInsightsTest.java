@@ -69,6 +69,16 @@ public final class FocusInsightsTest {
         assertTrue(mixed.contains("Follow order: unknown across different snapshots"));
         assertFalse(mixed.contains("You followed first"));
         assertTrue(mixed.contains("follower coverage unknown"));
+        JSONObject malformedCoverage = new JSONObject().put("followersEvidence", new JSONObject());
+        assertTrue(FocusInsights.detail(ctx, old, "mutual", currentFollowing,
+                new HashMap<>(), new HashMap<>(), malformedCoverage).contains("follower coverage unknown"));
+        JSONObject foreign = new JSONObject().put("username", "alpha").put("context",
+                new JSONObject().put("row", new JSONObject().put("username", "other")
+                        .put("dateMain", 1731000000L).put("dateOther", 1730000000L)));
+        String foreignDetail = FocusInsights.detail(ctx, foreign, "mutual", new HashMap<>(),
+                new HashMap<>(), new HashMap<>(), new JSONObject());
+        assertTrue(foreignDetail.contains("You followed: No date"));
+        assertFalse(foreignDetail.contains("(saved batch)"));
 
         JSONObject missing = new JSONObject().put("username", "beta");
         String unknown = FocusInsights.detail(ctx, missing, "main",
@@ -112,8 +122,25 @@ public final class FocusInsightsTest {
         assertFalse(invalid.contains("(saved batch)"));
         JSONObject futureReview = new JSONObject().put("pendingReviewedMeta",
                 new JSONObject().put("request", new JSONObject().put("reviewedAt", Long.MAX_VALUE)));
-        assertFalse(FocusInsights.detail(ctx, oldPending, "pending", new HashMap<>(),
-                new HashMap<>(), new HashMap<>(), futureReview).contains("Last review:"));
+        String invalidReview = FocusInsights.detail(ctx, oldPending, "pending", new HashMap<>(),
+                new HashMap<>(), new HashMap<>(), futureReview);
+        assertFalse(invalidReview.contains("Last review:"));
+        assertTrue(invalidReview.contains("recorded timestamp not verified"));
+        JSONObject invalidIso = new JSONObject().put("username", "request")
+                .put("reviewed_at", "invalid").put("decision", "cancel");
+        String invalidIsoDetail = FocusInsights.detail(ctx, invalidIso, "pending", new HashMap<>(),
+                new HashMap<>(), new HashMap<>(), new JSONObject());
+        assertTrue(invalidIsoDetail.contains("recorded timestamp not verified"));
+        assertFalse(invalidIsoDetail.contains("Decision: cancel"));
+        JSONObject newerBatch = new JSONObject().put("username", "request")
+                .put("reviewed_at", "2026-10-08T14:30:00Z").put("decision", "keep");
+        JSONObject olderReview = new JSONObject().put("pendingReviewedMeta",
+                new JSONObject().put("request", new JSONObject().put("reviewedAt", 1735000000000L)
+                        .put("decision", "cancel")));
+        String newest = FocusInsights.detail(ctx, newerBatch, "pending", new HashMap<>(),
+                new HashMap<>(), new HashMap<>(), olderReview);
+        assertTrue(newest.contains("Decision: keep"));
+        assertFalse(newest.contains("Decision: cancel"));
 
         JSONObject batch = new JSONObject().put("created_at", "2026-10-07T14:30:00Z")
                 .put("completed_at", "2026-10-08T14:30:00Z")

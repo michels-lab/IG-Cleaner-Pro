@@ -49,26 +49,29 @@ final class FocusInsights {
                 " · " + relative;
     }
 
-    private static String dateTime(Context ctx, String iso) {
-        if (iso == null || iso.isBlank()) return "No date";
+    private static long isoMillis(String iso) {
+        if (iso == null || iso.isBlank()) return 0L;
         try {
-            Date value = Date.from(java.time.Instant.parse(iso));
-            if (!validReviewTime(value.getTime())) return "No date";
-            return DateFormat.getMediumDateFormat(ctx).format(value) +
-                    " · " + DateFormat.getTimeFormat(ctx).format(value);
-        } catch (Exception ignored) { return "No date"; }
+            long ms = java.time.Instant.parse(iso).toEpochMilli();
+            return ms > 0L && ms <= System.currentTimeMillis() ? ms : 0L;
+        } catch (Exception ignored) { return 0L; }
     }
 
-    private static boolean validReviewTime(long value) {
-        return value > 0L && validSeconds(value) > 0L;
-    }
-
-    private static String dateTimeMillis(Context ctx, long milliseconds) {
-        if (!validReviewTime(milliseconds)) return "No date";
-        long ms = milliseconds < 100000000000L ? milliseconds * 1000L : milliseconds;
+    private static String formatMillis(Context ctx, long ms) {
+        if (ms <= 0L) return "No date";
         Date value = new Date(ms);
         return DateFormat.getMediumDateFormat(ctx).format(value) +
                 " · " + DateFormat.getTimeFormat(ctx).format(value);
+    }
+
+    private static String dateTime(Context ctx, String iso) {
+        return formatMillis(ctx, isoMillis(iso));
+    }
+
+    private static long reviewMillis(long value) {
+        if (value <= 0L) return 0L;
+        long ms = value < 100000000000L ? value * 1000L : value;
+        return ms <= System.currentTimeMillis() ? ms : 0L;
     }
 
     private static String order(long following, long follower) {
@@ -91,6 +94,9 @@ final class FocusInsights {
         String user = item.optString("username", "").toLowerCase(Locale.ROOT);
         JSONObject rawContext = item.optJSONObject("context");
         JSONObject row = rawContext == null ? null : rawContext.optJSONObject("row");
+        // Legacy rows may omit the handle; explicit mismatches cannot supply dates or risk.
+        if (row != null && row.has("username")
+                && !user.equals(row.optString("username", "").toLowerCase(Locale.ROOT))) row = null;
         JSONObject followingRecord = following.get(user);
         JSONObject followerRecord = followers.get(user);
         JSONObject pendingRecord = pending.get(user);
@@ -138,7 +144,7 @@ final class FocusInsights {
             if (followingRecord != null && followerRecord != null) lines.add("Relationship: mutual (synchronized lists)");
             else if (followingRecord != null) {
                 JSONObject evidence = workspaceState == null ? null : workspaceState.optJSONObject("followersEvidence");
-                if (evidence == null)
+                if (evidence == null || !(evidence.opt("partial") instanceof Boolean))
                     lines.add("Relationship: NOT VERIFIED · follower coverage unknown");
                 else if (evidence.optBoolean("partial", false))
                     lines.add("Relationship: NOT VERIFIED · absent from partial HTML");
@@ -156,14 +162,19 @@ final class FocusInsights {
         JSONObject historyMap = workspaceState == null ? null : workspaceState.optJSONObject("profileHistory");
         JSONObject history = historyMap == null ? null : historyMap.optJSONObject(user);
 
-        if (reviews != null && validReviewTime(reviews.optLong("reviewedAt", 0L))) {
-            lines.add("Last review: " + dateTimeMillis(ctx, reviews.optLong("reviewedAt", 0L)));
-            String decision = reviews.optString("decision", reviews.optString("reviewReason", ""));
+        long metadataReview = reviews == null ? 0L : reviewMillis(reviews.optLong("reviewedAt", 0L));
+        String itemReview = item.optString("reviewed_at", "");
+        long batchReview = isoMillis(itemReview);
+        if (metadataReview > 0L || batchReview > 0L) {
+            // Use the newest valid timestamp and its own decision, not a mixed pair.
+            boolean metadataIsNewest = metadataReview >= batchReview;
+            lines.add("Last review: " + formatMillis(ctx, Math.max(metadataReview, batchReview)));
+            String decision = metadataIsNewest
+                    ? reviews.optString("decision", reviews.optString("reviewReason", ""))
+                    : item.optString("decision", "");
             if (!decision.isBlank()) lines.add("Decision: " + decision);
-        } else if (!item.optString("reviewed_at", "").isBlank()) {
-            lines.add("Last review: " + dateTime(ctx, item.optString("reviewed_at", "")));
-            if (!item.optString("decision", "").isBlank())
-                lines.add("Decision: " + item.optString("decision"));
+        } else if (reviews != null || !itemReview.isBlank()) {
+            lines.add("Review: recorded timestamp not verified");
         } else {
             lines.add("Review: no confirmed review in available data");
         }
@@ -175,9 +186,9 @@ final class FocusInsights {
             if (opened > 0 || reopened > 0 || reviewed > 0)
                 lines.add("History: " + opened + " opens · " + reopened +
                         " reopens · " + reviewed + " reviews");
-            if (reviews == null && validReviewTime(history.optLong("lastReviewed", 0L)))
-                lines.add("Last recorded review: " +
-                        dateTimeMillis(ctx, history.optLong("lastReviewed", 0L)));
+            long historicalReview = reviewMillis(history.optLong("lastReviewed", 0L));
+            if (historicalReview > Math.max(metadataReview, batchReview))
+                lines.add("Last recorded review: " + formatMillis(ctx, historicalReview));
         }
         if (row != null) {
             String riskLevel = switch (row.optString("riskLevel", "").toLowerCase(Locale.ROOT)) {
