@@ -15020,6 +15020,7 @@ function ownAuditUsername(){
 }
 function uniqueRecent(events,n){
  const seen=new Set(),out=[],own=ownAuditUsername();
+ if(!Number.isFinite(n)||n<=0)return out;
  for(const e of events){
   const u=auditUsername(e?.username);
   if(!u||u===own||seen.has(u)||typeof e.id!=='string'||!e.id.trim())continue;
@@ -15076,9 +15077,10 @@ async function startAuditFromEvents(events,label,originDevice,n=20){
 window.igcAuditOpenLastReviewed=function(source,n=20){const e=A.events.filter(x=>x.deviceType===source&&x.action==='reviewed');return startAuditFromEvents(e,`Últimos ${n} revisados en ${source==='android'?'Android':'Desktop'}`,source,n)};
 window.igcAuditOpenLastOpened=function(source,n=20){const e=A.events.filter(x=>x.deviceType===source&&['opened','reopened'].includes(x.action));return startAuditFromEvents(e,`Últimos ${n} abiertos en ${source==='android'?'Android':'Desktop'}`,source,n)};
 window.igcAuditOpenUnconfirmed=function(n=20){
- const opens=A.events.filter(x=>['opened','reopened'].includes(x.action)),out=[];
+ const opens=A.events.filter(x=>['opened','reopened'].includes(x.action)),out=[],latestReview=new Map();
+ for(const e of A.events)if(e.action==='reviewed')latestReview.set(e.username,Math.max(latestReview.get(e.username)||0,Number(e.ts)||0));
  for(const e of uniqueRecent(opens,opens.length)){
-  if(!A.events.some(x=>x.username===e.username&&x.action==='reviewed'&&Number(x.ts)>=Number(e.ts)))out.push(e);
+  if((latestReview.get(e.username)||0)<Number(e.ts))out.push(e);
   if(out.length>=n)break;
  }
  return startAuditFromEvents(out,`Últimos ${out.length} abiertos sin revisión confirmada`,'mixed',n)
@@ -15132,14 +15134,22 @@ window.igcAuditCompleteActive=async function(){
   });
  }catch(e){auditStorageFailure(e);render();return false}
 };
-window.igcAuditReopenActive=function(){
+window.igcAuditReopenActive=async function(){
  try{
-  const scope=captureAuditScope();requireActiveAuditReady(scope);
-  if(!A.active){msg('No active audit session.','w');return false}
-  if(A.events.some(e=>e.batchId===A.active.id&&e.action==='audit_session_completed'))
-   throw Error('Audit completion was saved. Finish session cleanup instead of reopening.');
-  const count=openUsernames(A.active.usernames,scope);
-  msg(`${count} profile opening requests issued. Actual visits are not verified.`,'i');return true;
+  const scope=captureAuditScope(),requested=A.active?.id;
+  return await auditSerial(async()=>{
+   requireActiveAuditReady(scope);
+   if(!requested||A.active?.id!==requested){msg('No matching active audit session.','w');return false}
+   if(A.events.some(e=>e.batchId===requested&&e.action==='audit_session_completed'))
+    throw Error('Audit completion was saved. Finish session cleanup instead of reopening.');
+   const active=A.active,own=ownAuditUsername(),common=auditSessionCommon(active,device()),at=now();
+   const rows=active.usernames.flatMap((u,i)=>u===own?[]:[normalizeEvent({...common,id:uid('audit_request'),
+     username:u,action:'audit_open_requested',ts:at,originEventId:active.originEventIds[i],
+     meta:{originDevice:active.originDevice,verified:false,reopen:true}})]);
+   await commitAuditSessionRows(rows,scope);
+   const count=openUsernames(active.usernames,scope);
+   msg(`${count} profile opening requests issued. Actual visits are not verified.`,'i');return true;
+  });
  }catch(e){auditStorageFailure(e);return false}
 };
 window.igcAuditCancelActive=async function(){
