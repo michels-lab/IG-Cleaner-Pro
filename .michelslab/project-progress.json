@@ -116,7 +116,8 @@
         "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45358286199",
         "https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md",
         "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83",
-        "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602"
+        "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602",
+        "https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/docs/GRANADA_V12083_FINAL_RECEIPT_2026-11-25.md"
       ]
     }
   ],
@@ -368,13 +369,13 @@
     "owner_physical_acceptance": false
   },
   "candidate_granada": {
-    "date": "2026-11-24",
+    "date": "2026-11-25",
     "prs": [
-      413,
-      414
+      413
     ],
-    "status": "open pending exact-head CI",
-    "release": "v120.82 published; v120.83 unauthorized"
+    "head": "52f73192b3404ed0ac61a456fc1178abdd92b963",
+    "status": "open refreshed exact-head CI pending",
+    "release": "v120.83 published; v120.84 unauthorized"
   },
   "last_granada_20261124_release": {
     "tag": "v120.82",
@@ -400,7 +401,9 @@
     "run": 45568444602,
     "assets": 9,
     "success": "4/4",
-    "published_at": "2026-11-25T07:38:40Z"
+    "published_at": "2026-11-25T07:38:40Z",
+    "progress_before": 58,
+    "progress_after": 58
   },
   "granada_convergence_20261208": {
     "date": "2026-12-08",
