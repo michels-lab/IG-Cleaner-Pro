@@ -171,7 +171,7 @@ for token in ("followingAndFollowerDatesHaveCorrectDirectionAndHistory",
               "oldDesktopBatchDatesSurviveNewSnapshotAndUnknownsStayUnknown",
               "pendingAndLastBatchUseOwnDatesAndSourceDevice"):
     assert token in focus_test, f"Missing runtime Focus insight QA: {token}"
-assert "OK \\(13 tests\\)" in (ROOT / "tools/run_android_about_ui.sh").read_text(encoding="utf-8"), "Android instrumentation must cover the full public native suite including the Developer-only test class skipped on the public flavor"
+assert "OK \\(15 tests\\)" in (ROOT / "tools/run_android_about_ui.sh").read_text(encoding="utf-8"), "Android instrumentation must cover the full public native suite including the Developer-only test class skipped on the public flavor"
 print("Android UX/Focus/privacy/About regression contract passed.")
 
 # Real Home screens must now be checked in the packaged Android runtime.
@@ -210,3 +210,22 @@ for marker in ('api.deleteInstagramProfile(key, username);', 'api.deleteUnscoped
     position = main.index(marker)
     assert 'requireNativeScope(scope);' in main[max(0, position-100):position], "Mutation lacks immediate scope guard"
 assert 'MediaStore.QUERY_ARG_MATCH_PENDING' in export_test, "Fixture must inspect pending rows, not merely visible exports"
+
+# No native cache/selection may derive its active namespace from Java's 32-bit email hash.
+assert "NativeAccountScope.storageWorkspaceKey(api.getEmail(), api.getInstagramProfile())" in main
+assert "NativeAccountScope.storageWorkspaceKey(api.getEmail(), profileKey)" in main
+assert "NativeAccountScope.storageOwnerKey(getEmail())" in sync_api
+assert "needsInstagramProfileSelection()" in sync_api
+assert "if (!isCurrentNativeScope(selectionScope)) return;" in main
+assert "|| !isCurrentNativeScope(summaryScope)" in main
+assert 'if (!requireConfirmedInstagramWorkspace()) return;' in main
+assert "JSONArray restoredFollowing = new JSONArray(following);" in main
+assert main.index("JSONObject restoredState = state.isBlank()") < main.index("syncedFollowing = restoredFollowing;")
+
+# Auth owner and token pair must be checked before any persisted or active owner change.
+assert "saveSession(result, requestedEmail, true)" in sync_api
+assert "saveSession(result, expectedOwner, true)" in sync_api
+assert "refreshToken = result.optString" not in sync_api
+assert "api.setEmail(textOf(emailInput))" not in main
+assert "new WorkspaceBridge(workspaceWebView)" in main
+assert "Cannot change the owner of an active session." in sync_api

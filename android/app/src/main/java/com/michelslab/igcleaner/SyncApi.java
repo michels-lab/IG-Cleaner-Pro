@@ -80,8 +80,7 @@ public final class SyncApi {
                 throw new IllegalStateException("No se pudo comprobar el usuario de la sesión. Inicia sesión.");
             saved = updated;
         }
-        setEmail(selected);
-        saveSession(saved);
+        saveSession(saved, selected, true);
     }
 
     /** Add a login without invalidating remembered sessions. Only Sign out forgets one. */
@@ -97,25 +96,64 @@ public final class SyncApi {
     }
 
     public String getInstagramProfile() { return activeInstagramProfile; }
+
+    private String profileOwnerKey() {
+        return NativeAccountScope.storageOwnerKey(getEmail());
+    }
+
+    /** Old hash-keyed preferences have no owner provenance. Keep them intact;
+     * require a deliberate selection instead of attributing them to this login. */
+    public boolean needsInstagramProfileSelection() {
+        if (getEmail().isBlank()) return false;
+        String currentKey = "instagram_profile_" + profileOwnerKey();
+        if (prefs.contains(currentKey)) {
+            try {
+                String stored = prefs.getString(currentKey, "");
+                return stored == null || !stored.matches("(legacy|ig_[a-z0-9_-]{8,64})");
+            } catch (ClassCastException invalid) { return true; }
+        }
+        String legacyKey = Integer.toHexString(getEmail().trim().toLowerCase(Locale.ROOT).hashCode());
+        return prefs.contains("instagram_profile_" + legacyKey);
+    }
+
+    private void restoreInstagramProfile() {
+        activeInstagramProfile = "legacy";
+        if (getEmail().isBlank() || needsInstagramProfileSelection()) return;
+        String stored = prefs.getString("instagram_profile_" + profileOwnerKey(), "legacy");
+        if (stored != null && stored.matches("(legacy|ig_[a-z0-9_-]{8,64})"))
+            activeInstagramProfile = stored;
+    }
+
     public String getInstagramProfileLabel() {
-        String label = prefs.getString("instagram_profile_label_" + profileOwnerKey(), "");
+        if (needsInstagramProfileSelection()) return "Select Instagram profile";
+        String label = "";
+        if (!getEmail().isBlank()) {
+            try { label = prefs.getString("instagram_profile_label_" + profileOwnerKey(), ""); }
+            catch (ClassCastException invalid) { /* Preserve malformed historical bytes; use a neutral label. */ }
+        }
         return label == null || label.isBlank() ? ("legacy".equals(activeInstagramProfile) ? "Datos anteriores" : "Instagram") : label;
     }
-    public void setInstagramProfile(String key, String label) {
-        setInstagramProfile(key);
-        prefs.edit().putString("instagram_profile_label_" + profileOwnerKey(),
-                label == null || label.isBlank() ? "Instagram" : label).apply();
+
+    public synchronized void setInstagramProfile(String key, String label) {
+        String normalized = key == null ? "legacy" : key.trim().toLowerCase(Locale.ROOT);
+        if (!normalized.matches("(legacy|ig_[a-z0-9_-]{8,64})"))
+            throw new IllegalArgumentException("Invalid Instagram profile key");
+        String ownerKey = profileOwnerKey();
+        // Selection and label form one preference transaction.
+        prefs.edit().putString("instagram_profile_" + ownerKey, normalized)
+                .putString("instagram_profile_label_" + ownerKey,
+                        label == null || label.isBlank() ? "Instagram" : label).apply();
+        activeInstagramProfile = normalized;
     }
 
     public void setInstagramProfile(String key) {
-        String normalized = key == null ? "legacy" : key.trim().toLowerCase(Locale.ROOT);
-        if (!normalized.matches("(legacy|ig_[a-z0-9_-]{8,64})"))
-            throw new IllegalArgumentException("Instagram account key inválido");
-        activeInstagramProfile = normalized;
-        prefs.edit().putString("instagram_profile_" + profileOwnerKey(), normalized).apply();
+        setInstagramProfile(key, "legacy".equals(key) ? "Datos anteriores" : "Instagram");
     }
-    private String profileOwnerKey() {
-        return Integer.toHexString(getEmail().toLowerCase(Locale.ROOT).hashCode());
+
+    private void requireConfirmedProfile(String tableQuery) {
+        String table = tableQuery.split("\\?", 2)[0];
+        if (SCOPED_IG_TABLES.contains(table) && needsInstagramProfileSelection())
+            throw new IllegalStateException("Select your Instagram profile before restoring or changing its workspace.");
     }
 
     public String getEmail() { return email == null ? "" : email; }
@@ -134,35 +172,21 @@ public final class SyncApi {
             JSONObject session = new JSONObject(rawJson);
             String nextAccess = session.optString("access_token", "");
             String nextRefresh = session.optString("refresh_token", "");
-            if (nextAccess.isBlank()) return;
+            if (nextAccess.isBlank() || nextRefresh.isBlank()) return;
             String incomingOwner = session.optJSONObject("user") == null ? "" :
                     session.optJSONObject("user").optString("email", "").trim();
             long incomingExpiry = tokenExpiry(session);
             // Ignore stale WebView messages from another owner after a switch.
             // Account changes are only committed by verified native login or
             // explicit selection in Switch Account, never by a background frame.
-            if (hasSession() && !incomingOwner.isBlank() &&
-                    !incomingOwner.equalsIgnoreCase(getEmail())) return;
+            if (incomingOwner.isBlank() ||
+                    (hasSession() && !incomingOwner.equalsIgnoreCase(getEmail()))) return;
             // The native client might already have rotated this token. A stale
             // WebView boot callback must not overwrite the newer native pair.
             if (nativeSessionIsNewer() && nextAccess.equals(getAccessToken()) == false
                     && (incomingOwner.isBlank() || incomingOwner.equalsIgnoreCase(getEmail()))
                     && (incomingExpiry == 0 || (expiresAt > 0 && incomingExpiry <= expiresAt))) return;
-            accessToken = nextAccess;
-            expiresAt = incomingExpiry;
-            if (!nextRefresh.isBlank()) refreshToken = nextRefresh;
-            JSONObject user = session.optJSONObject("user");
-            if (user != null && !user.optString("email", "").isBlank()) {
-                setEmail(user.optString("email").trim());
-            }
-            prefs.edit()
-                    .putString("access", accessToken)
-                    .putString("refresh", refreshToken == null ? "" : refreshToken)
-                    .putLong("expires_at", expiresAt)
-                    .putString("email", email == null ? "" : email)
-                    .putBoolean("native_newer", false)
-                    .apply();
-            rememberCurrentSession();
+            saveSession(session, hasSession() ? getEmail() : incomingOwner, false);
         } catch (Exception ignored) {
             // Keep the last known-good native session if the WebView sends malformed data.
         }
@@ -180,36 +204,38 @@ public final class SyncApi {
         return out;
     }
 
-    public void setEmail(String value) {
+    public synchronized void setEmail(String value) {
         String next = value == null ? "" : value.trim();
+        if (hasSession() && !next.equalsIgnoreCase(getEmail()))
+            throw new IllegalStateException("Cannot change the owner of an active session.");
         boolean changed = email != null && !email.isBlank() && !email.equalsIgnoreCase(next);
         email = next;
         if (changed) activeInstagramProfile = "legacy";
-        activeInstagramProfile = prefs.getString("instagram_profile_" + profileOwnerKey(), "legacy");
+        restoreInstagramProfile();
         prefs.edit().putString("email", email).apply();
     }
 
     public void sendOtp(String value) throws Exception {
-        setEmail(value);
-        if (email.isBlank()) throw new IllegalArgumentException("Escribe tu correo.");
+        String requestedEmail = value == null ? "" : value.trim();
+        if (requestedEmail.isBlank()) throw new IllegalArgumentException("Escribe tu correo.");
         requestObject("POST", "/auth/v1/otp",
-                new JSONObject().put("email", email).put("create_user", true),
+                new JSONObject().put("email", requestedEmail).put("create_user", true),
                 false, null);
     }
 
-    public void verifyOtp(String code) throws Exception {
-        if (email.isBlank()) throw new IllegalStateException("Escribe tu correo.");
+    public void verifyOtp(String value, String code) throws Exception {
+        String requestedEmail = value == null ? "" : value.trim();
+        if (requestedEmail.isBlank()) throw new IllegalStateException("Escribe tu correo.");
         String token = code == null ? "" : code.replaceAll("\\s+", "");
         if (token.isBlank()) throw new IllegalArgumentException("Escribe el código del correo.");
 
         JSONObject result = requestObject("POST", "/auth/v1/verify",
                 new JSONObject()
                         .put("type", "email")
-                        .put("email", email)
+                        .put("email", requestedEmail)
                         .put("token", token),
                 false, null);
-        saveSession(result);
-        if (!hasSession()) throw new IOException("Supabase no devolvió una sesión.");
+        saveSession(result, requestedEmail, true);
     }
 
     public void signInWithPassword(String value, String password) throws Exception {
@@ -225,10 +251,7 @@ public final class SyncApi {
                         .put("email", requestedEmail)
                         .put("password", pass),
                 false, null);
-        if (result.optString("access_token", "").isBlank())
-            throw new IOException("No se pudo iniciar sesión.");
-        setEmail(requestedEmail);
-        saveSession(result);
+        saveSession(result, requestedEmail, true);
     }
 
     public void updatePassword(String password) throws Exception {
@@ -240,8 +263,8 @@ public final class SyncApi {
                 true, null);
     }
 
-    public void verifyOtpAndSetPassword(String code, String password) throws Exception {
-        verifyOtp(code);
+    public void verifyOtpAndSetPassword(String email, String code, String password) throws Exception {
+        verifyOtp(email, code);
         // Developer must permit real OTP login, but must not modify the
         // user's production Auth password. Public app behavior is unchanged.
         if (!developerReadOnly) updatePassword(password);
@@ -269,6 +292,7 @@ public final class SyncApi {
     }
 
     public JSONArray get(String tableQuery) throws Exception {
+        requireConfirmedProfile(tableQuery);
         return getUnscoped(scopeQuery(tableQuery, activeInstagramProfile));
     }
 
@@ -278,6 +302,7 @@ public final class SyncApi {
     }
 
     public void upsert(String table, String conflict, JSONArray rows) throws Exception {
+        requireConfirmedProfile(table);
         boolean scoped = !"legacy".equals(activeInstagramProfile) && SCOPED_IG_TABLES.contains(table);
         if (scoped) {
             table = "instagram_" + table;
@@ -303,6 +328,7 @@ public final class SyncApi {
     }
 
     public void patch(String tableQuery, JSONObject body) throws Exception {
+        requireConfirmedProfile(tableQuery);
         Map<String, String> headers = new HashMap<>();
         headers.put("Prefer", "return=minimal");
         raw("PATCH", "/rest/v1/" + scopeQuery(tableQuery, activeInstagramProfile),
@@ -310,6 +336,7 @@ public final class SyncApi {
     }
 
     public void delete(String tableQuery) throws Exception {
+        requireConfirmedProfile(tableQuery);
         deleteUnscoped(scopeQuery(tableQuery, activeInstagramProfile));
     }
 
@@ -360,9 +387,7 @@ public final class SyncApi {
         accessToken = prefs.getString("access", "");
         refreshToken = prefs.getString("refresh", "");
         expiresAt = prefs.getLong("expires_at", 0);
-        activeInstagramProfile = prefs.getString("instagram_profile_" + profileOwnerKey(), "legacy");
-        if (!activeInstagramProfile.matches("(legacy|ig_[a-z0-9_-]{8,64})"))
-            activeInstagramProfile = "legacy";
+        restoreInstagramProfile();
         // Upgrade the existing signed-in account into encrypted multi-login
         // storage without requiring an extra password prompt.
         rememberCurrentSession();
@@ -382,28 +407,46 @@ public final class SyncApi {
         } catch (Exception ignored) { return 0; }
     }
 
-    private void saveSession(JSONObject result) {
-        accessToken = result.optString("access_token", "");
-        expiresAt = tokenExpiry(result);
-        refreshToken = result.optString("refresh_token", refreshToken == null ? "" : refreshToken);
-        JSONObject user = result.optJSONObject("user");
-        if (user != null && !user.optString("email").isBlank()) setEmail(user.optString("email"));
-        prefs.edit()
+    /** Commit a complete pair and its verified owner together, never borrow another
+     * account's refresh token or change preferences on a malformed auth response. */
+    synchronized void saveSession(JSONObject result, String expectedOwner, boolean nativeNewer) throws IOException {
+        JSONObject user = result == null ? null : result.optJSONObject("user");
+        Object rawOwner = user == null ? null : user.opt("email");
+        Object rawAccess = result == null ? null : result.opt("access_token");
+        Object rawRefresh = result == null ? null : result.opt("refresh_token");
+        if (!(rawOwner instanceof String) || !(rawAccess instanceof String) || !(rawRefresh instanceof String))
+            throw new IOException("Authentication response has no complete owner and token pair.");
+        String owner = ((String) rawOwner).trim();
+        String access = (String) rawAccess;
+        String refresh = (String) rawRefresh;
+        long expiry = tokenExpiry(result);
+        if (expectedOwner == null || expectedOwner.isBlank() || owner.isBlank()
+                || !owner.equalsIgnoreCase(expectedOwner.trim()) || access.isBlank()
+                || refresh.isBlank() || expiry <= 0)
+            throw new IOException("Authentication response does not match the requested account.");
+        if (hasSession() && !getEmail().equalsIgnoreCase(owner)) rememberCurrentSession();
+        email = owner;
+        restoreInstagramProfile();
+        accessToken = access;
+        refreshToken = refresh;
+        expiresAt = expiry;
+        prefs.edit().putString("email", email)
                 .putString("access", accessToken)
                 .putString("refresh", refreshToken)
                 .putLong("expires_at", expiresAt)
-                .putBoolean("native_newer", true)
+                .putBoolean("native_newer", nativeNewer)
                 .apply();
         rememberCurrentSession();
     }
 
-    private boolean refreshSession() {
+    private synchronized boolean refreshSession() {
         try {
-            if (refreshToken == null || refreshToken.isBlank()) return false;
+            if (refreshToken == null || refreshToken.isBlank() || getEmail().isBlank()) return false;
+            String expectedOwner = getEmail();
             JSONObject result = requestObject("POST", "/auth/v1/token?grant_type=refresh_token",
                     new JSONObject().put("refresh_token", refreshToken),
                     false, null);
-            saveSession(result);
+            saveSession(result, expectedOwner, true);
             return hasSession();
         } catch (Exception ignored) {
             // Do not destroy the remembered session on a transient auth/network failure.
