@@ -4,6 +4,16 @@ P0 [#416](https://github.com/michels-lab/IG-Cleaner-Pro/issues/416): v120.82 fal
 
 ---
 
+## Granada 8-dic-2026 — aislamiento de Recheck en Windows
+
+**58% → 58% (7/12 hitos P0).** Los guardas Windows de Recheck y la contabilidad de visitas del mismo instante pasaron las pruebas locales en `b39ac88deebc972f18dc9ab659be33d0e26628be`. La validación de CI y la integración se registran por separado. [Auditoría y regresiones](audits/2026-12-08-windows-robot-recheck-isolation.md).
+
+GitHub confirma [v120.83 estable](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83) publicada el 25-nov-2026, con 9 activos y [4/4 jobs del publicador](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602). Este corte usa esa fuente por encima de las entradas históricas. El recibo y los metadatos de distribución siguen en [#418](https://github.com/michels-lab/IG-Cleaner-Pro/pull/418). El History fijado al perfil sigue en [#413](https://github.com/michels-lab/IG-Cleaner-Pro/pull/413).
+
+Quedan cinco hitos en condiciones reales, cuota [#371](https://github.com/michels-lab/IG-Cleaner-Pro/issues/371), dos ventanas y sesiones [#377](https://github.com/michels-lab/IG-Cleaner-Pro/issues/377), contador Focus al recargar [#360](https://github.com/michels-lab/IG-Cleaner-Pro/issues/360), Unfollow [#164](https://github.com/michels-lab/IG-Cleaner-Pro/issues/164) y Cancel Pending [#172](https://github.com/michels-lab/IG-Cleaner-Pro/issues/172). El arranque del hotfix en el equipo del propietario [#416](https://github.com/michels-lab/IG-Cleaner-Pro/issues/416) sigue pendiente por separado.
+
+---
+
 ## Granada v120.82 FINAL publicada — 24-nov-2026
 
 [Release oficial](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.82), exact tagged source `84b84e7a5dec057a869b72fe149dfde3f037cf00`, [publicador #45358286199](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45358286199) **4/4 SUCCESS**, 9 activos con SHA-256, Windows Setup instalado/iniciado/desinstalado, Android firmado instalado/iniciado en emulador y capturas Home/About verificadas. [Recibo](docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md). #409/#410/#411 incluidos. #413 y #414 son desarrollo posterior independiente; no incluidos. Avance **58% (7/12)**, aceptación física sigue pendiente #371/#377/#360/#164/#172. Autorización única consumida; v120.83 reservada no autorizada. No RC ni beta.

@@ -139,6 +139,8 @@ The **original Instagram export is processed locally**, and raw Instagram ZIP/JS
 
 For Desktop, download the standalone `.html` asset from the latest GitHub release and open it locally. Developers can also use `index.html`; check the distribution manifest for the supported release artifact. For Android, install the signed APK supplied with the release. Keep app signing identity, browser state keys and Focus history compatible across upgrades.
 
+On December 8, 2026, GitHub lists **v120.83** as the latest stable release with nine assets, including Windows Setup, standalone Desktop HTML, and the signed Android APK. The Windows Recheck safeguards are branch work with local offline validation. [Stable downloads](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83) · [Windows robot audit](docs/audits/2026-12-08-windows-robot-recheck-isolation.md).
+
 Before changing product behavior, read [PROJECT_LOG.md](PROJECT_LOG.md), [Current Handoff](docs/CURRENT_HANDOFF.md), and [AGENTS.md](AGENTS.md). Preserve independent workspaces, Focus 20/30/40, Recheck/Double Check, history, protection, backup and user data. 
 
 ## Identity and licensing
