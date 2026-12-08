@@ -221,7 +221,14 @@ async function explorerScenario(){
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
   const page=await browser.newPage({viewport:{width:390,height:850}});
-  await page.setContent('<main id="page-automations"><div class="igc-page-flow"><section id="igcAutomationCommandCenter"></section></div></main>');
+  // Match the real four-tab navigation: an existing History panel is
+  // visible only after the user selects it. Do not force-click hidden controls.
+  await page.setContent('<main id="page-automations"><div class="igc-page-flow"><section id="igcAutomationCommandCenter"><button id="historyTab" aria-controls="igcAutomationActivitySection">History</button></section><section id="igcAutomationActivitySection" hidden></section></div></main>');
+  await page.evaluate(()=>{
+   document.querySelector('#historyTab').addEventListener('click',()=>{
+    document.querySelector('#igcAutomationActivitySection').hidden=false;
+   });
+  });
   await page.evaluate(({A,B,OWNER})=>{
    window.location.hash='#igc-robot=1234.'+'a'.repeat(32);
    window.IGC_INSTAGRAM_PROFILES={owner:OWNER,active:A,generation:1,accounts:[
@@ -255,6 +262,9 @@ async function explorerScenario(){
    };
   },{A,B,OWNER});
   await page.addScriptTag({content:script});
+  assert.equal(await page.locator('#igcActNext').isVisible(),false,'History starts hidden until navigation');
+  await page.locator('#historyTab').click();
+  assert.equal(await page.locator('#igcActNext').isVisible(),true);
   await page.waitForFunction(()=>document.querySelector('#igcActCount_today')?.textContent==='36');
   await page.waitForFunction(()=>!document.querySelector('#igcActExport').disabled);
   assert.equal(await page.locator('#igcActMetric_conflict').innerText(),'1');
