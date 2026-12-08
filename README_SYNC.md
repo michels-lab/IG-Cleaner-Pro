@@ -1,8 +1,24 @@
+## Granada v120.82 FINAL publicada — 24-nov-2026
+
+[Release oficial](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.82), exact tagged source `84b84e7a5dec057a869b72fe149dfde3f037cf00`, [publicador #45358286199](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45358286199) **4/4 SUCCESS**, 9 activos con SHA-256, Windows Setup instalado/iniciado/desinstalado, Android firmado instalado/iniciado en emulador y capturas Home/About verificadas. [Recibo](docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md). #409/#410/#411 incluidos. #413 y #414 son desarrollo posterior independiente; no incluidos. Avance **58% (7/12)**, aceptación física sigue pendiente #371/#377/#360/#164/#172. Autorización única consumida; v120.83 reservada no autorizada. No RC ni beta.
+
+---
+
+## v120.82 — FINAL release requested (24-Nov-2026)
+
+Owner explicitly authorized official stable distribution for subsequent physical testing. Source #409, #410 and #411 integrated; #411 6/6 exact-head SUCCESS. Latest published remains v120.81 until governed publisher succeeds. All exact-source installer, signed APK, rendered UI and checksum gates remain mandatory. P0 58% (7/12), five real-account/device milestones pending. No RC, beta or Developer publication.
+
+- [#409](https://github.com/michels-lab/IG-Cleaner-Pro/pull/409): account-bound cloud DELETE and export, preserve local history on registry refresh.
+- [#410](https://github.com/michels-lab/IG-Cleaner-Pro/pull/410): reject hidden/offscreen/transparent identity controls.
+- [#411](https://github.com/michels-lab/IG-Cleaner-Pro/pull/411): independent Automations batch status and 8-second local journal deadline, partial/unknown counts and retry.
+
+---
+
 # Instagram Cleaner Pro — Desktop + Android + Supabase Sync
 
-> **Auth email issue (2026-10-11):** Signup can send a `localhost:3000` confirmation link while the app asks for a six-digit OTP. Hosted Supabase Auth templates and Brevo sender configuration must be corrected server-side. Canonical code-only email templates, safe verification helper and dashboard instructions: [Auth email setup](docs/AUTH_EMAIL_SETUP.md). Source templates do not imply that production mail is already changed. Public stable remains v120.41.
+> **Auth email issue (2026-10-11):** Hosted Supabase Auth/Brevo email templates remain a separate unresolved infrastructure check; successful GitHub release does not certify OTP deliverability.
 
-Current published stable: **v120.44**, official [GitHub stable release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.44), validated [governed workflow](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/38525933376), exact source `90337e23b8bb91b3b2720f73a958c85cea152f77`. The next development target **v120.45 is not authorized for publication**. Real Windows/Samsung and Instagram live sessions remain unverified.
+Current published stable: **v120.82**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.82), [publisher 4/4 SUCCESS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45358286199), 9 SHA-256 assets. The next reserved development version **v120.83 is authorized for governed FINAL publication only after exact-source gates pass**. One-time v120.82 permission consumed; physical acceptance remains open.
 
 ## v120.41 — Safe app-user switch and Desktop Instagram registry refresh
 
@@ -99,11 +115,11 @@ Manual/device validation is still required before calling the Android stable art
 
 ## Release rule
 
-The next governed release target is **v120.42** and GitHub `prerelease` must be **false**; the build version must advance and be validated before authorization.
+The next reserved release target is **v120.83**, authorized only for governed FINAL publication after exact-source gates pass. v120.82 published from 84b84e7a5dec057a869b72fe149dfde3f037cf00; one-use authorization consumed. Mandatory exact-source and device acceptance gates remain.
 
 Authority: `release/distribution-manifest.json`.
 
-Publication is never automatic and requires explicit user authorization. A stable Android artifact must not be a debug/`.beta` package presented as stable; it must be a proper release artifact with signing continuity established, or Android publication remains blocked.
+A guarded publication request must carry the owner's explicit scoped authorization (including the standing Operación Granada FINAL-only rule) and still pass every exact-source release gate. A stable Android artifact must not be a debug/`.beta` package presented as stable; it must be a proper release artifact with signing continuity established, or Android publication remains blocked.
 
 The **primary Desktop artifact is a single standalone offline HTML** that embeds the canonical About identity images; an **optional secondary ZIP bundle** includes these original files separately:
 - `IG-Cleaner-Pro.html`;

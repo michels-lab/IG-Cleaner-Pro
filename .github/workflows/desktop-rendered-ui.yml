@@ -28,7 +28,7 @@ concurrency:
 jobs:
   desktop-chromium-render:
     name: Launch distributable HTML; screenshot Home and About
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
@@ -39,6 +39,10 @@ jobs:
         run: |
           npm install --no-save playwright@1.57.0
           npx playwright install --with-deps chromium
+      - name: 'GRANADA owner identity: render offscreen/transparent DOM and require visible proof'
+        run: |
+          python3 -m pip install playwright==1.57.0
+          python3 -m unittest discover -s tests -p 'test_profile_counts_home_identity.py' -v
       - name: Build and smoke actual standalone Desktop HTML before capture
         run: |
           python3 tools/build_standalone_desktop_html.py \
@@ -49,6 +53,12 @@ jobs:
           node tests/desktop-standalone-smoke.cjs artifacts/desktop-visual/IG-Cleaner-Pro-standalone-tested.html
       - name: Verify actual Desktop Chromium file-to-localhost Profile Counts bridge
         run: node tests/profile-counts-browser-e2e.cjs artifacts/desktop-visual/IG-Cleaner-Pro-standalone-tested.html
+      - name: Verify GRANADA four-section Automations navigation in real Chromium
+        run: node tests/automation-center-browser.test.cjs artifacts/desktop-visual/IG-Cleaner-Pro-standalone-tested.html
+      - name: Read-only LIVE Followers/Following snapshot in real browser
+        run: node tests/live-relationships-browser.test.cjs artifacts/desktop-visual/IG-Cleaner-Pro-standalone-tested.html
+      - name: Verify one Instagram account per workspace at compact and wide widths
+        run: node tests/dual-workspace-sidebar-browser.test.cjs artifacts/desktop-visual/IG-Cleaner-Pro-standalone-tested.html
       - name: Click Switch Accounts and restore a separate saved login in Chromium
         run: node tests/auth-account-switch-browser.test.cjs artifacts/desktop-visual/IG-Cleaner-Pro-standalone-tested.html
       - name: Capture real compact and wide Desktop visual tests from built artifact
@@ -71,6 +81,8 @@ jobs:
         if: always()
         with:
           name: ig-cleaner-real-desktop-ui-${{ github.sha }}
-          path: artifacts/desktop-visual/
+          path: |
+            artifacts/desktop-visual/
+            artifacts/automation-center/
           retention-days: 30
           if-no-files-found: warn

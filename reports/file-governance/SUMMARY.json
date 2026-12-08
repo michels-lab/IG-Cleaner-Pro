@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "audit_kind": "deterministic_full_tracked_tree",
+  "tracked_files_total": 507,
+  "classified_files_total": 503,
+  "docs_content_inspected": 152,
+  "large_docs_skipped": 2,
+  "excluded_reports": 4,
+  "roles": {
+    "agent": 9,
+    "asset": 20,
+    "bitacora": 1,
+    "build_script": 6,
+    "config": 71,
+    "database_migration": 7,
+    "database_schema": 1,
+    "document": 148,
+    "index": 5,
+    "installer_metadata": 1,
+    "source": 56,
+    "test": 157,
+    "text_metadata": 2,
+    "web_ui": 7,
+    "workflow": 12
+  },
+  "finding_counts": {
+    "BROKEN_RELATIVE_LINK": 5
+  },
+  "finding_total": 5,
+  "inventory_fingerprint": "c9f16d9bf4c0b962df4678e72208bbf65a3fa44bde67df8bda66f625ab32382a",
+  "evidence_fingerprint": "f615da13c74e30b26e2e42bdc63f6ed29d44115958de37195b332b5499f57e9f",
+  "untracked_audited": false,
+  "ignored_audited": false,
+  "binary_contents_audited": false,
+  "scientific_validation": "NOT_CHECKED",
+  "app_installed_acceptance": "NOT_CHECKED",
+  "deletion_approved": false
+}

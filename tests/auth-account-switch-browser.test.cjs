@@ -53,6 +53,33 @@ const {chromium}=require("playwright");
       JSON.stringify(snapshot)+"; "+error.message);
   });
   assert(await modal.isVisible(),"Switch Account must open a chooser, not sign out");
+  // An unrelated bootstrap reload can arrive AFTER the user's click, before
+  // the chooser is fully displayed. Recover only that explicit READ-ONLY
+  // chooser request; never automatically switch or discard the local review.
+  await page.evaluate(()=>window.igcSyncSwitchAccount());
+  const originalChooserAt=await page.evaluate(()=>
+    JSON.parse(sessionStorage.getItem("igc_v120_login_chooser_intent_v1"))?.at);
+  assert.equal(typeof originalChooserAt,"number");
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#igcLoginChooser").waitFor({state:"visible",timeout:15000});
+  assert.equal(await page.evaluate(()=>
+    JSON.parse(sessionStorage.getItem("igc_v120_login_chooser_intent_v1"))?.at),
+    originalChooserAt,"Restoring a read-only chooser must NOT extend its 12s expiry");
+  assert.equal(await page.locator("#igcLoginChooser").count(),1,
+    "Cold-start reload restores exactly one read-only chooser");
+  assert.equal(await page.evaluate(()=>
+    JSON.parse(localStorage.getItem("igc_v12027_supabase_session")).user.email),
+    "first@example.test","Restoring a chooser must not choose a different account");
+  assert.equal(await page.evaluate(()=>localStorage.getItem("ig_v13_done")),
+    '["review-stays-local"]',"Restored chooser preserves prior review state");
+  // A legitimate startup synchronization can be in progress when the chooser
+  // is opened. The chooser is read-only; selecting an account is not permitted
+  // until both the action robot and account sync report safe admission.
+  await page.waitForFunction(()=>window.igcSyncSwitchState?.().ready===true,
+    null,{timeout:20000}).catch(async error=>{
+    const gate=await page.evaluate(()=>window.igcSyncSwitchState?.()||{code:"missing"});
+    throw new Error("Switch Account remained unsafe to select ("+gate.code+"): "+error.message);
+  });
   const options=modal.locator("button");
   assert((await options.count())>=4,"Two logins, add and cancel expected");
   await options.filter({hasText:"second@example.test"}).click();
@@ -91,7 +118,223 @@ const {chromium}=require("playwright");
   assert.equal(stored.review,'["review-stays-local"]');
   assert(!errors.some(x=>/igcSyncSwitchAccount|activateRemembered|SyntaxError/.test(x)),
       "No Switch Account script errors: "+JSON.stringify(errors));
-  console.log("PASS: real Chromium shows account chooser, selects second user, retains first login and reviews");
+  // Regression #264: a robot can become active AFTER the chooser checks its
+  // admission gate but BEFORE the saved-account activation checks its own.
+  // Previously the UI closed the chooser first and then silently vetoed the
+  // account change, leaving the operator with no selector or explanation.
+  await page.getByRole("button",{name:"Cambiar cuenta"}).click();
+  const racedChooser=page.locator("#igcLoginChooser");
+  await racedChooser.waitFor({state:"visible",timeout:5000});
+  await page.evaluate(()=>{
+    window.__switchRaceChecks=0;
+    window.igcAutoSwitchGuard=()=>++window.__switchRaceChecks===1;
+  });
+  await racedChooser.locator("button").filter({hasText:"first@example.test"}).click();
+  await page.waitForFunction(()=>
+    window.__switchRaceChecks>=2 &&
+    document.querySelector("#igcLoginChooser")?.open &&
+    document.querySelector("#igcLoginChooser")?.textContent?.includes("Pause the Instagram robot"),
+    null,{timeout:10000});
+  assert(await racedChooser.isVisible(),
+    "An activation denied by a LATE robot guard must keep saved accounts visible");
+  assert(await racedChooser.locator("button").filter({hasText:"first@example.test"}).isEnabled(),
+    "The rejected switch must restore controls for a later valid choice");
+  assert.equal(await page.evaluate(()=>
+    JSON.parse(localStorage.getItem("igc_v12027_supabase_session")).user.email),
+    "second@example.test","Late robot veto must NEVER mutate the signed-in user");
+  assert.equal(await page.evaluate(()=>localStorage.getItem("ig_v13_done")),
+    '["review-stays-local"]',"Late guard veto preserves local review history");
+  await page.evaluate(()=>{window.igcAutoSwitchGuard=()=>true});
+  await racedChooser.getByText("Cancelar",{exact:true}).click();
+  assert.equal(await page.evaluate(()=>
+    sessionStorage.getItem("igc_v120_login_chooser_intent_v1")),null,
+    "Cancel must clear chooser intent synchronously, not await the close event");
+  // Cancel means cancel: even a subsequent reload must NOT resurrect the
+  // chooser or replay any pending account switch.
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.waitForFunction(()=>window.igcSyncSwitchState?.().code!==undefined,
+    null,{timeout:15000});
+  await page.waitForTimeout(250);
+  assert.equal(await page.locator("#igcLoginChooser").count(),0,
+    "An explicitly dismissed chooser must not reappear after reload");
+  await page.evaluate(()=>showPage("sync"));
+  await page.locator("#igcSyncSignedIn").waitFor({state:"visible"});
+  // Simulate a token refresh failure on a remembered but expired session.
+  // Async failure must also keep the chooser; no phantom logout or change.
+  await page.evaluate(()=>{
+    const key="igc_v120_login_accounts_v1";
+    const wallet=JSON.parse(localStorage.getItem(key));
+    wallet["first@example.test"].expires_at=1;
+    localStorage.setItem(key,JSON.stringify(wallet));
+  });
+  await page.getByRole("button",{name:"Cambiar cuenta"}).click();
+  const expiredChooser=page.locator("#igcLoginChooser");
+  await expiredChooser.waitFor({state:"visible",timeout:5000});
+  await expiredChooser.locator("button").filter({hasText:"first@example.test"}).click();
+  await page.waitForFunction(()=>
+    document.querySelector("#igcLoginChooser")?.open &&
+    document.querySelector("#igcLoginChooser")?.textContent?.includes("No se cambió de cuenta."),
+    null,{timeout:15000});
+  assert.equal(await page.evaluate(()=>
+    JSON.parse(localStorage.getItem("igc_v12027_supabase_session")).user.email),
+    "second@example.test","Failed expired-session refresh cannot change owners");
+  assert(await expiredChooser.locator("button").filter({hasText:"first@example.test"}).isEnabled());
+  await expiredChooser.getByText("Cancelar",{exact:true}).click();
+  // Regression: a REMEMBERED session refresh must NOT provisionally overwrite
+  // the currently signed-in owner during a pending HTTP response. If a robot
+  // starts in the meantime, the final gate denies switching after response.
+  await page.evaluate(()=>{
+    const original=window.fetch;
+    window.__originalSwitchFetch=original;
+    window.__switchRefreshRequested=false;
+    window.fetch=(url,opts)=>{
+      if(String(url).includes("/auth/v1/token?grant_type=refresh_token")){
+        window.__switchRefreshRequested=true;
+        return new Promise(resolve=>{
+          window.__resolveSwitchRefresh=()=>resolve({ok:true,text:async()=>JSON.stringify({
+            access_token:"offline-renewed-first",refresh_token:"offline-new-refresh",
+            expires_at:Math.floor(Date.now()/1000)+3600,
+            user:{id:"fixture-user-first",email:"first@example.test"}
+          })});
+        });
+      }
+      return original(url,opts);
+    };
+  });
+  await page.getByRole("button",{name:"Cambiar cuenta"}).click();
+  const pendingChooser=page.locator("#igcLoginChooser");
+  await pendingChooser.waitFor({state:"visible"});
+  await pendingChooser.locator("button").filter({hasText:"first@example.test"}).click();
+  await page.waitForFunction(()=>window.__switchRefreshRequested &&
+    typeof window.__resolveSwitchRefresh==="function",null,{timeout:10000});
+  assert.equal(await page.evaluate(()=>
+    JSON.parse(localStorage.getItem("igc_v12027_supabase_session")).user.email),
+    "second@example.test","An in-flight token refresh may NOT persist another owner early");
+  assert.equal(await page.locator("#igcSyncAccount").innerText(),"second@example.test");
+  await page.evaluate(()=>{
+    window.igcAutoSwitchGuard=()=>false;
+    window.__resolveSwitchRefresh();
+  });
+  await page.waitForFunction(()=>
+    document.querySelector("#igcLoginChooser")?.open &&
+    document.querySelector("#igcLoginChooser")?.textContent?.includes("Pause the Instagram robot"),
+    null,{timeout:10000});
+  assert.equal(await page.evaluate(()=>
+    JSON.parse(localStorage.getItem("igc_v12027_supabase_session")).user.email),
+    "second@example.test","A newly activated robot vetoes a completed refresh before commit");
+  await page.evaluate(()=>{
+    window.fetch=window.__originalSwitchFetch;
+    window.igcAutoSwitchGuard=()=>true;
+  });
+  await pendingChooser.getByText("Cancelar",{exact:true}).click();
+  await page.evaluate(()=>{
+    const key="igc_v120_login_accounts_v1";
+    const wallet=JSON.parse(localStorage.getItem(key));
+    wallet["first@example.test"].expires_at=Math.floor(Date.now()/1000)+3600;
+    localStorage.setItem(key,JSON.stringify(wallet));
+  });
+  // Simulate a real action robot starting AFTER the chooser was displayed.
+  // The account button must not close it or change session mid-action.
+  await page.waitForFunction(()=>window.igcSyncSwitchState?.().ready===true,
+    null,{timeout:20000});
+  await page.getByRole("button",{name:"Cambiar cuenta"}).click();
+  const protectedChooser=page.locator("#igcLoginChooser");
+  await protectedChooser.waitFor({state:"visible",timeout:5000});
+  await page.evaluate(()=>{window.igcAutoSwitchGuard=()=>false});
+  assert.equal(await page.evaluate(()=>window.igcSyncSwitchState().code),"automation_active");
+  await protectedChooser.locator("button").filter({hasText:"first@example.test"}).click();
+  assert(await protectedChooser.isVisible(),"Robot action veto must preserve the chooser for later manual review");
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("igc_v12027_supabase_session")).user.email),
+    "second@example.test","Robot veto must not switch current saved owner");
+  await page.evaluate(()=>{window.igcAutoSwitchGuard=()=>true});
+  await protectedChooser.getByText("Cancelar",{exact:true}).click();
+  // The robot may become active between paint of the account button and
+  // the click. Showing the read-only chooser must not be vetoed; changing
+  // accounts from it is still guarded on every selection.
+  await page.evaluate(()=>{window.igcAutoSwitchGuard=()=>false});
+  await page.getByRole("button",{name:"Cambiar cuenta"}).click();
+  const activeChooser=page.locator("#igcLoginChooser");
+  await activeChooser.waitFor({state:"visible",timeout:5000});
+  assert.match(await activeChooser.innerText(),/Pause the Instagram robot/);
+  await activeChooser.locator("button").filter({hasText:"first@example.test"}).click();
+  assert.equal(await page.evaluate(()=>
+    JSON.parse(localStorage.getItem("igc_v12027_supabase_session")).user.email),
+    "second@example.test","An active robot must NEVER change the signed-in owner.");
+  assert(await activeChooser.isVisible(),"A vetoed choice must leave the chooser readable");
+  await page.evaluate(()=>{window.igcAutoSwitchGuard=()=>true});
+  await activeChooser.getByText("Cancelar",{exact:true}).click();
+  // An explicitly expired/malformed chooser intent cannot resurrect
+  // stale dialogs on a later restart. Only recent user intent is recoverable.
+  await page.evaluate(()=>{
+    sessionStorage.setItem("igc_v120_login_chooser_intent_v1",
+      JSON.stringify({owner:"second@example.test",at:Date.now()-60000,read_only:true}));
+  });
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.waitForFunction(()=>window.igcSyncSwitchState?.().code!==undefined,
+    null,{timeout:15000});
+  await page.waitForTimeout(250);
+  assert.equal(await page.locator("#igcLoginChooser").count(),0,
+    "Expired chooser intent must not silently re-open");
+  assert.equal(await page.evaluate(()=>
+    sessionStorage.getItem("igc_v120_login_chooser_intent_v1")),null,
+    "Expired intent should be removed");
+  // An intent from another Supabase owner must not appear in this
+  // owner's window; this is a read-only visibility boundary as well as an
+  // action-admission boundary.
+  await page.evaluate(()=>{
+    sessionStorage.setItem("igc_v120_login_chooser_intent_v1",
+      JSON.stringify({owner:"first@example.test",at:Date.now(),read_only:true}));
+  });
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.waitForFunction(()=>window.igcSyncSwitchState?.().code!==undefined,
+    null,{timeout:15000});
+  await page.waitForTimeout(250);
+  assert.equal(await page.locator("#igcLoginChooser").count(),0,
+    "A stale chooser from account A must never appear for account B");
+  assert.equal(await page.evaluate(()=>
+    sessionStorage.getItem("igc_v120_login_chooser_intent_v1")),null);
+  // Native Escape dismissal must also clear its intent synchronously,
+  // before the dialog's asynchronous 'close' event can be interrupted.
+  await page.evaluate(()=>showPage("sync"));
+  await page.locator("#igcSyncSignedIn").waitFor({state:"visible"});
+  await page.getByRole("button",{name:"Cambiar cuenta"}).click();
+  const escapeChooser=page.locator("#igcLoginChooser");
+  await escapeChooser.waitFor({state:"visible"});
+  await escapeChooser.press("Escape");
+  assert.equal(await page.evaluate(()=>
+    sessionStorage.getItem("igc_v120_login_chooser_intent_v1")),null);
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.waitForFunction(()=>window.igcSyncSwitchState?.().code!==undefined,
+    null,{timeout:15000});
+  await page.waitForTimeout(250);
+  assert.equal(await page.locator("#igcLoginChooser").count(),0,
+    "Escape must not restore the dismissed selector on reload");
+  // Repeat cold-start reloads after the legitimate account change. Both
+  // sessions and local history must survive, with no phantom logout or
+  // intermittent missing chooser while initialization/sync is settling.
+  for(let cycle=1;cycle<=4;cycle++){
+   await page.reload({waitUntil:"domcontentloaded"});
+   await page.locator("#igcAppShell").waitFor({state:"visible",timeout:15000});
+   await page.evaluate(()=>showPage("sync"));
+   await page.locator("#igcSyncSignedIn").waitFor({state:"visible",timeout:15000});
+   await page.getByRole("button",{name:"Cambiar cuenta"}).click();
+   const reopened=page.locator("#igcLoginChooser");
+   await reopened.waitFor({state:"visible",timeout:8000}).catch(async error=>{
+    const gate=await page.evaluate(()=>window.igcSyncSwitchState?.()?.code||"missing");
+    throw new Error("Cold-start cycle "+cycle+" failed to show chooser, gate="+gate+
+      ": "+error.message);
+   });
+   assert.match(await reopened.innerText(),/first@example\.test/);
+   assert.match(await reopened.innerText(),/second@example\.test/);
+   assert.equal(await page.evaluate(()=>
+     JSON.parse(localStorage.getItem("igc_v12027_supabase_session")).user.email),
+     "second@example.test","The chooser must not switch owner without selecting one.");
+   assert.equal(await page.evaluate(()=>
+     localStorage.getItem("ig_v13_done")),'["review-stays-local"]');
+   await reopened.getByText("Cancelar",{exact:true}).click();
+  }
+  console.log("PASS: four cold-start account chooser reloads, active robot read-only chooser, no unsafe change");
+  console.log("PASS: real Chromium chooser supports startup sync, account change and late robot veto");
   await context.close();
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

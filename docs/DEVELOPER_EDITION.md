@@ -1,3 +1,20 @@
+## 2026-10-20 — GRANADA: governed Developer twins in official release (source, not published)
+
+- Added `androidDeveloper` and `windowsDeveloper` assets to `release/distribution-manifest.json`. Official publisher must build **both** independent Developer outputs, inspect them, include them in SHA256SUMS, upload them and confirm them after publication. Stable original outputs remain mandatory.
+- Android `:app:assembleDeveloper`: local emulator checks may continue with debug key. Official release requires `IGC_ANDROID_SIGNED_DEVELOPER_REQUIRED=true` and the same persistent production signing configuration/certificate as the normal `:app:assembleRelease`; signed Developer becomes nondebuggable. Package `com.michelslab.igcleaner.developer`, separate app storage and display identity. Fail if unsigned, wrong package, wrong version or certificate mismatch.
+- Windows source builds and smoke-tests its independent Developer Setup in the **official publisher job** (not only its development PR): separate Inno AppId, installation path and forced `--developer` entry point; installed healthcheck/launch/uninstall and production-data sentinel. Official publish job checks both Windows installers' .sha256 hashes and sizes.
+- Android Developer emulator also installs public **debug** (.beta) and Developer side by side and checks both package IDs after installation. Signed production APKs are validated separately in guarded publication; emulator debug tests alone are *not* signing proof.
+- Added `tests/developer-release-contract.py` and Android Developer CI trigger for manifest, release policy and these gates. Release remains **manual authorization only**. No publication command or release request update made. Original `v120.54` remains last stable and owner real Instagram Unfollow/Cancel verification stays unperformed.
+- On authorized v120.55 release only, normal version/build metadata will need synchronized bump and exact-commit visual+Windows+Android gates; no user's real account is used during CI and no future approval is presumed.
+
+## 2026-10-20 — GRANADA P0 Developer QA source candidate (NOT SHIPPED)
+
+Developer is normally read-only, with a **distinct owner-approved real-action test mode on Windows**. The owner explicitly requires Developer to exercise real Unfollow/Cancel Pending actions to prove that Instagram's live selectors and post-click verification work. This mode accepts 1–10 exact usernames, lists them in an explicit irreversible-action confirmation, requires owner+Instagram account proof and verified complete Followers evidence for Unfollow, uses canonical protected/journal/batch guards to avoid future replays, and never starts from a freeform chat message. Original journal and account can change only after user approval. Do not launch public and Developer action workers simultaneously.
+
+The minimal local chat stores user instructions per account, dispatches existing bounded audits (read-only by default), compares saved read-only diagnostics, and supports **Copy for ChatGPT** with TXT fallback and owner-note privacy confirmation. It is **not connected directly to ChatGPT**, so the user pastes an exported report in the ChatGPT conversation and can paste instructions back to Developer.
+
+Source integration on branch `granada/p0-developer-mainline-integrated-20261020`, not official stable. Live Instagram actions, separate installed Developer Windows Setup, Android Developer signed APK, signed-in auth and security challenge handling require owner/governed release acceptance. See `docs/GRANADA_DEVELOPER_CHAT_REAL_ACTION_TEST_2026-10-20.md` and main robot ten-wave PR #177. v120.54 remains released, v120.55 not authorized.
+
 ## 2026-10-19 — Developer real-login preservation: OTP, device registration and production write barriers
 
 Found a **real user login regression** caused by trying to perform production writes from an otherwise read-only Developer Edition. A valid native Android password or OTP login was followed by `touchDevice()` (Supabase device upsert) and thus could appear failed despite authentication. Both normal-user auth and production safety are now separate:

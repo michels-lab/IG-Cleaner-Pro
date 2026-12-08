@@ -4,21 +4,26 @@ const source=fs.readFileSync(path.join(__dirname,'../desktop/ig_cleaner_pro_v120
 const script=source.match(/<script id="igc-automations-plan">([\s\S]*?)<\/script>/);
 assert(script,'Action script not found');
 const store=new Map(),calls=[],texts=[],opened=[];
-let batchFixture=null;
+let lastReviewDialog=null;
+let batchFixture=null, startFailure=null;
 const elements={};
 for(const id of ['igcAutoRows','igcAutoMetrics','igcAutoExecutionMetrics'])elements[id]={
  children:[],replaceChildren(){this.children=[]},appendChild(node){this.children.push(node)}
 };
 for(const id of ['igcAutoStatus','igcAutoLiveStatus'])elements[id]={textContent:''};
+elements.igcAutoCommandFeedback={textContent:'',style:{display:'none'}};
 elements.igcAutoOpenTabs={textContent:'',style:{display:'none'}};
 for(const [id,value] of Object.entries({igcAutoSearch:'',igcAutoBatch:'2',igcAutoRest:'5',igcAutoGap:'5'}))elements[id]={value};
-elements.igcAutoProgress={value:0};elements.igcAutoPause={disabled:false};elements.igcAutoResume={disabled:false};
+elements.igcAutoProgress={value:0};elements.igcAutoPause={disabled:false};elements.igcAutoResume={disabled:false};elements.igcAutoRun={disabled:false};
 elements.igcActionAuthFallback={style:{display:'none'}};
 elements.igcAutoBatchApproval={style:{display:'none'}};
 elements.igcAutoBatchApprovalDetails={textContent:''};
-for(const id of ['igcAutoApproveBatch','igcAutoRecheckBatch','igcAutoOpenBatchIssues'])elements[id]={disabled:false};
+for(const id of ['igcAutoApproveBatch','igcAutoRecheckBatch','igcAutoOpenBatchIssues','igcAutoReviewOnly','igcAutoRetryReviewed'])elements[id]={disabled:false};
 const document={hidden:false,getElementById:id=>elements[id]||null,
- createElement:tag=>({tag,children:[],textContent:'',appendChild(node){this.children.push(node)},
+ body:{append(node){if(node.tag==='dialog')lastReviewDialog=node}},
+ createElement:tag=>({tag,children:[],textContent:'',style:{},appendChild(node){this.children.push(node)},
+  append(...nodes){this.children.push(...nodes)},remove(){},close(){this.open=false},
+  showModal(){this.open=true},setAttribute(){},
   addEventListener(type,fn){if(type==='click')this.click=fn}})};
 const context={owner:'owner_A',active:'ig_A',accounts:[{account_key:'ig_A',username:'my.profile'}]};
 const p={
@@ -33,17 +38,20 @@ const mockFetch=async(url,options)=>{
  calls.push({type,data,url});
  assert.equal(options.headers['X-IGC-Bridge-Token'],'0123456789abcdefghijabcdefgh');
  if(type==='history')return {ok:true,json:async()=>({
-   owner:context.owner,account:context.active,task:data.task,attempted_usernames:[]
+   owner:context.owner,account:context.active,task:data.task,attempted_usernames:[],visited_usernames:[]
  })};
  if(type==='review-batch')return {ok:true,json:async()=>({
     owner:context.owner,account:context.active,task:data.task,batch:batchFixture
  })};
+ if(type==='start'&&startFailure)return {ok:false,json:async()=>({error:startFailure})};
  if(type==='approve-batch'){
   const result={approved_usernames:['keep.me'],unresolved_usernames:['skip.me']};
   batchFixture=null;
   return {ok:true,json:async()=>result};
  }
- return {ok:true,json:async()=>type==='status'?p:{...p,message:'fixture action started'}};
+ return {ok:true,json:async()=>type==='status'?p:
+   type==='start'?{...p,message:p.status==='idle'?p.message:'fixture action started',status:p.status==='idle'?'idle':'starting',running:p.status!=='idle'}:
+   {...p,message:'fixture action started'}};
 };
 const localStorage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v)};
 const ctx={document,localStorage,
@@ -59,9 +67,17 @@ const ctx={document,localStorage,
  currentMode:'following',makeReviewMeta:(row,reason,source)=>({mode:'following',
  relation:row.relation,relationGood:false,followsBack:false,isFollower:false,
  reviewedAt:Date.now(),reviewReason:reason,reviewSource:source}),
- saveReviewedState(){},renderAll(){},
+ LS_DONE:'done',LS_REVIEW_META:'reviewMeta',
+ msg(){},renderAll(){},
  fetch:mockFetch,setInterval(){},Error};
-vm.createContext(ctx);vm.runInContext(script[1],ctx);
+vm.createContext(ctx);
+// Exercise the real two-key Reviewed persistence contract rather than a no-op.
+const reviewedStart=source.indexOf('function saveReviewedState(mutate){');
+const reviewedEnd=source.indexOf('function clearHiddenSelection(){',reviewedStart);
+assert(reviewedStart>=0&&reviewedEnd>reviewedStart,
+  'Production transactional Reviewed persistence must be present');
+vm.runInContext(source.slice(reviewedStart,reviewedEnd),ctx);
+vm.runInContext(script[1],ctx);
 assert.equal(ctx.window.igcAutoSwitchGuard(),false,
  'Unknown active robot status must block switching to another account');
 (async()=>{
@@ -81,22 +97,31 @@ assert.equal(ctx.window.igcAutoSwitchGuard(),false,
  assert.equal(requests[1].data.task,'cancel');
  assert.deepEqual(requests[1].data.targets,['request.one']);
  ctx.window.V119_HTML={partial:true};
+ elements.igcAutoAuditSource={value:'live_lists'}; // explicit opt-in in Audit only
  ctx.window.igcAutoChoose('audit');
  await ctx.window.igcAutoStart();
  const readOnly=calls.filter(c=>c.type==='start').at(-1);
  assert.equal(readOnly.data.task,'audit');
  assert.equal(readOnly.data.followers_evidence,false,'Optional audit must not require complete exports');
+ assert.equal(readOnly.data.audit_source,'live_lists','Opt-in live lists must reach Windows start');
+ assert.equal(requests[1].data.audit_source,'visible','Cancel must never use live-list mode');
  assert(texts.at(-1).includes('READ-ONLY'));
  ctx.window.igcAutoChoose('unfollow');
  await ctx.window.igcAutoStart();
  assert.equal(calls.filter(c=>c.type==='start').length,3,'Partial HTML must reject an unfollow but allow optional audit');
  ctx.window.V119_HTML={partial:false};
+ p.owner_profile_visits=4; // owner checks are not Unfollow successes
  p.open_review_tabs=[{username:'needs.review',status:'review'},
                      {username:'pending.inspect',status:'checking'}];
  await ctx.window.igcAutoPoll();
+ assert(elements.igcAutoExecutionMetrics.children.some(c=>
+   c.textContent==='Owner identity checks (read-only): 4'),
+   'Identity fallback navigation count must be independently visible');
  assert.equal(elements.igcAutoOpenTabs.style.display,'block');
  assert.match(elements.igcAutoOpenTabs.textContent,/@needs.review/);
  assert(elements.igcAutoOpenTabs.textContent.includes('2/10'));
+ assert.equal(elements.igcAutoRun.disabled,true,'Run disabled while robot is active');
+ assert.match(elements.igcAutoStatus.textContent,/ROBOT · UNFOLLOW · RUNNING/);
  p.current_wait={username:'needs.review',phase:'waiting_relationship_control',
                  elapsed_seconds:7,timeout_seconds:20};
  await ctx.window.igcAutoPoll();
@@ -143,6 +168,8 @@ assert.equal(ctx.window.igcAutoSwitchGuard(),false,
    'Human CAPTCHA block must expose safe manual Pending/Following options');
  assert.equal(elements.igcAutoResume.disabled,true,
    'Blocked CAPTCHA should not be retried through Resume');
+ assert.equal(elements.igcAutoRun.disabled,true,'Blocked CAPTCHA cannot restart via Run');
+ assert.match(elements.igcAutoStatus.textContent,/security check/);
  assert.match(elements.igcAutoLiveStatus.textContent,/security check/);
  context.owner='owner_B';context.active='ig_B';
  await ctx.window.igcAutoPoll();
@@ -153,6 +180,7 @@ assert.equal(ctx.window.igcAutoSwitchGuard(),false,
  await ctx.window.igcAutoPoll();
  assert.equal(elements.igcActionAuthFallback.style.display,'none');
  assert.equal(elements.igcAutoResume.disabled,false);
+ assert.equal(elements.igcAutoRun.disabled,false,'Paused robot allows next owner-authorized Run');
  // The backend action journal is separate from owner-approved reviewed state.
  p.status='partial';p.running=false;p.task='unfollow';p.owner='owner_A';p.account='ig_A';
  batchFixture={id:'batch123',targets:['keep.me','skip.me','untouched.three'],approved_at:null,
@@ -166,7 +194,11 @@ assert.equal(ctx.window.igcAutoSwitchGuard(),false,
  assert.equal(ctx.doneSet.size,0,'Robot success must not mark anything reviewed without owner approval');
  // Run continues untouched action targets, not a read-only verification pass.
  ctx.window.igcAutoChoose('unfollow');
+ // Continue the saved three-profile cohort only when the selected size
+ // matches it. Mismatches must not silently launch an older 40-person batch.
+ elements.igcAutoBatch.value='3';
  await ctx.window.igcAutoStart();
+ elements.igcAutoBatch.value='2';
  assert.equal(calls.filter(c=>c.type==='start').length,4,
    'Run must start actual actions for the saved unapproved cohort');
  assert.equal(calls.filter(c=>c.type==='recheck-batch').length,0,
@@ -194,6 +226,10 @@ assert.equal(ctx.window.igcAutoSwitchGuard(),false,
  const approved=calls.find(c=>c.type==='approve-batch');assert(approved);
  assert.equal(approved.data.confirmation,'reviewed:batch123');
  assert(ctx.doneSet.has('keep.me'),'Owner-confirmed verified profile must become reviewed');
+ assert(JSON.parse(store.get('done')||'[]').includes('keep.me'),
+   'Robot approval is successful only after Reviewed is durable');
+ assert(Object.prototype.hasOwnProperty.call(JSON.parse(store.get('reviewMeta')||'{}'),'keep.me'),
+   'Approval must persist metadata, not only the Reviewed badge');
  assert(!ctx.doneSet.has('skip.me'),'Unresolved result must remain not reviewed');
  assert.equal(elements.igcAutoBatchApproval.style.display,'none');
  await ctx.window.igcAutoRecheckHistory();
@@ -206,5 +242,213 @@ assert.equal(ctx.window.igcAutoSwitchGuard(),false,
  assert(texts.at(-1).includes('No Unfollow/Cancel action'),
    'History scan must require one explicit explanation of its no-click behavior');
  assert(!calls.some(c=>c.type==='approve-batch' && c.data.confirmation==='history-read-only:unfollow'));
- console.log('Automations execution, old-error automatic read-only re-audit, owner switching and batch approval: PASS');
+ // Verified absent requests are completed non-click outcomes, not cancel clicks.
+ p.status='complete';p.running=false;p.task='cancel';p.total=1;
+ p.successful=0;p.already_not_requested=1;p.remaining=0;
+ batchFixture={id:'cancel-verified',targets:['request.one'],approved_at:null,
+  action_results:{'request.one':{status:'already_not_requested'}},recheck_results:{}};
+ ctx.window.igcAutoChoose('cancel');
+ await ctx.window.igcAutoPoll();
+ assert.match(elements.igcAutoExecutionMetrics.children.map(x=>x.textContent).join(' | '),
+  /Cancellations confirmed: 0.*Already no pending request: 1/);
+ assert.match(elements.igcAutoBatchApprovalDetails.textContent,/verified no pending request \(no click\)/);
+ assert.equal(elements.igcAutoApproveBatch.disabled,false,
+  'Completed no-click result may be approved explicitly, never auto-Reviewed');
+
+ // Screenshot-equivalent saved cohort: 10 targets, 2 unresolved and 8
+ // untouched must be sent to the Windows action endpoint, not read-only audit.
+ const ten=Array.from({length:10},(_,i)=>'saved.'+i);
+ batchFixture={id:'screen-ten',targets:ten,approved_at:null,
+   action_results:{'saved.0':{status:'review'},'saved.1':{status:'review'}},
+   recheck_results:{}};
+ p.running=false;p.status='paused';p.task='unfollow';p.owner=context.owner;
+ p.account=context.active;
+ ctx.window.igcAutoChoose('unfollow');
+ // Mode switch hydrates the account's saved size preference. Mimic the
+ // owner's CURRENT visible choice after switching the action lane.
+ elements.igcAutoBatch.value='10';
+ const startCount=calls.filter(c=>c.type==='start').length;
+ await ctx.window.igcAutoStart();
+ const submitted=calls.filter(c=>c.type==='start');
+ assert.equal(submitted.length,startCount+1,
+   'Screenshot-equivalent saved batch must reach real action start endpoint');
+ assert.equal(submitted.at(-1).data.batch_id,'screen-ten');
+ assert.equal(submitted.at(-1).data.targets.length,10);
+ assert.equal(submitted.at(-1).data.task,'unfollow');
+ assert(texts.at(-1).includes('8 targets are untouched or proven no-click'),
+   'Owner consent must distinguish 8 eligible versus 2 unresolved targets');
+ assert.match(elements.igcAutoCommandFeedback.textContent,/ACTION ACCEPTED/);
+ batchFixture=null;
+ // P0: An actual rejected Windows admission must remain visible after
+ // background poll/rerender instead of silently appearing as Queue prepared.
+ p.running=false;p.status='idle';p.owner=context.owner;p.account=context.active;
+ p.task='unfollow';p.message='No active Chrome worker';
+ // Use a deliberately untouched SAVED cohort, rather than the initial
+ // reviewed/skipped fixtures which have no remaining eligible targets.
+ batchFixture={id:'denied-cohort',targets:['refuse.me'],approved_at:null,
+   action_results:{},recheck_results:{}};
+ startFailure='The saved Windows cohort is blocked by a local journal conflict.';
+ ctx.window.igcAutoChoose('unfollow');
+ elements.igcAutoBatch.value='1';
+ await ctx.window.igcAutoStart();
+ assert.match(elements.igcAutoCommandFeedback.textContent,/ACTION BLOCKED/);
+ assert.match(elements.igcAutoCommandFeedback.textContent,/journal conflict/);
+ assert.equal(elements.igcAutoCommandFeedback.style.display,'block');
+ await ctx.window.igcAutoPoll();
+ ctx.window.igcAutoRender();
+ assert.match(elements.igcAutoCommandFeedback.textContent,/journal conflict/);
+ assert.match(elements.igcAutoStatus.textContent,/ACTION BLOCKED/);
+ assert.equal(elements.igcAutoRun.disabled,false,
+   'Rejected start can be retried by explicit click after resolving the issue');
+ startFailure=null;
+ // A backend returning a success HTTP status without an active worker
+ // must not be presented as "Unfollow started".
+ await ctx.window.igcAutoStart();
+ assert.match(elements.igcAutoCommandFeedback.textContent,/Windows did not start the robot/);
+ assert.match(elements.igcAutoCommandFeedback.textContent,/No active Chrome worker/);
+ assert(!/Queue prepared/.test(elements.igcAutoStatus.textContent));
+
+ // P0: Cancelling an old PAUSED job is distinct from Pause/Resume.
+ // The current backend task, not the currently selected queue tab,
+ // must be sent with the exact saved cohort ID and explicit consent.
+ p.status='paused';p.running=false;p.task='cancel';
+ batchFixture={id:'old-cancel',targets:['request.one'],approved_at:null,
+   action_results:{'request.one':{status:'review'}},recheck_results:{}};
+ p.review_batch=batchFixture; // Status API exposes the authoritative saved cohort.
+ ctx.window.igcAutoChoose('unfollow');
+ await ctx.window.igcAutoPoll();
+ await ctx.window.igcAutoCancel();
+ const cancellation=calls.filter(c=>c.type==='cancel-batch').at(-1);
+ assert(cancellation,'Cancel batch must call the real local Windows endpoint');
+ assert.equal(cancellation.data.task,'cancel','Use actual running/paused task, not selected Unfollow view');
+ assert.equal(cancellation.data.batch_id,'old-cancel');
+ assert.equal(cancellation.data.confirmation,'cancel-batch:old-cancel');
+ assert(texts.some(t=>t.includes('WITHOUT marking any profile Reviewed')),
+   'Cancellation requires informed owner consent; never silently mark all Reviewed');
+ // GRANADA regression: a final target was not checked when Chrome closed.
+ // Review scans are read-only; ambiguous prior clicks cannot be repeated.
+ p.status='partial';p.running=false;p.task='unfollow';p.owner=context.owner;
+ p.account=context.active;p.total=1;p.message='Some profiles need review';
+ batchFixture={id:'recovery-batch',targets:['ok.user','uncertain.user','last.untouched'],approved_at:null,
+  action_results:{
+   'ok.user':{status:'ok',message:'Action confirmed'},
+   'uncertain.user':{status:'review',safe_no_click:false,message:'Click may have occurred'},
+   'last.untouched':{status:'pending',safe_no_click:false}},
+  recheck_results:{}};
+ ctx.window.igcAutoChoose('unfollow');
+ await ctx.window.igcAutoPoll();
+ assert.equal(elements.igcAutoReviewOnly.disabled,false);
+ const beforeReview=calls.filter(c=>c.type==='start').length;
+ await ctx.window.igcAutoInspectReviewProfiles();
+ const scan=calls.filter(c=>c.type==='recheck-batch').at(-1);
+ assert(scan&&scan.data.review_profiles_only===true);
+ assert.equal(scan.data.batch_id,'recovery-batch');
+ assert.equal(calls.filter(c=>c.type==='start').length,beforeReview,
+   'Review inspection may not start a relationship-changing job');
+ batchFixture.recheck_results={
+  'uncertain.user':{status:'still_following',observation_only:true,read_only:true,
+                    message:'Still Following - old click uncertain'},
+  'last.untouched':{status:'still_following',observation_only:true,read_only:true,
+                    message:'Still Following - no earlier click'}};
+ await ctx.window.igcAutoPoll();
+ ctx.window.igcAutoShowBatchReview();
+ assert(lastReviewDialog&&lastReviewDialog.open);
+ const table=lastReviewDialog.children.find(x=>x.tag==='div'&&x.children.some(c=>c.tag==='table')).children[0];
+ const reviewRows=table.children.find(x=>x.tag==='tbody').children;
+ assert.equal(reviewRows[0].className,'igc-result-review','Uncertain Review must appear FIRST');
+ assert.equal(reviewRows[0].children[0].textContent,'@uncertain.user');
+ assert.equal(reviewRows[1].className,'igc-result-review','Read-only observation must remain Review');
+ assert.equal(reviewRows[1].children[0].textContent,'@last.untouched');
+ assert.equal(reviewRows[2].className,'igc-result-ok','Confirmed OK must be LAST');
+ assert.equal(reviewRows[2].children[0].textContent,'@ok.user');
+ lastReviewDialog.close();
+ const prevStart=calls.filter(c=>c.type==='start').length;
+ await ctx.window.igcAutoRetryReviewed();
+ const retryRequest=calls.filter(c=>c.type==='start');
+ assert.equal(retryRequest.length,prevStart+1);
+ assert.deepEqual(retryRequest.at(-1).data.review_retry_usernames,['last.untouched'],
+   'Only proven no-click targets can retry');
+ assert.equal(retryRequest.at(-1).data.review_retry_confirmation,
+   'review-retry:recovery-batch:last.untouched');
+ assert.equal(retryRequest.at(-1).data.targets.length,3,
+   'Keep original saved cohort scope');
+ assert(texts.some(t=>t.includes('FIRST PASS IS READ-ONLY')));
+ assert(texts.some(t=>t.includes('Uncertain clicks are never retried')));
+ assert.match(source,/id="igc-batch-review-result-colors"/);
+
+ // Owner screenshot 2026-10-26: Instagram reports unavailable page, not
+ // a robot failure. Keep separate colors and do not invent an Unfollow.
+ batchFixture={id:'unavailable-display',targets:['verified.user','unavailable.user','uncertain.user'],
+  approved_at:null,action_results:{
+   'verified.user':{status:'ok',message:'Unfollow verified'},
+   'unavailable.user':{status:'profile_unavailable',message:'Instagram page unavailable; no click'},
+   'uncertain.user':{status:'review',possible_click:true,message:'Possible click remains uncertain'}},
+  recheck_results:{'uncertain.user':{status:'profile_unavailable',read_only:true,
+                      observation_only:true,message:'Now unavailable; prior click uncertain'}}};
+ p.status='complete';p.running=false;p.owner=context.owner;p.account=context.active;
+ p.task='unfollow';p.profile_unavailable=1;p.errors=1;p.successful=1;
+ ctx.window.igcAutoChoose('unfollow');
+ await ctx.window.igcAutoPoll();
+ assert.match(elements.igcAutoBatchApprovalDetails.textContent,/1 unavailable \(no action\)/);
+ ctx.window.igcAutoShowBatchReview();
+ assert(lastReviewDialog?.open);
+ const unavailableTable=lastReviewDialog.children
+   .find(x=>x.tag==='div'&&x.children.some(c=>c.tag==='table')).children[0];
+ const colored=unavailableTable.children.find(x=>x.tag==='tbody').children;
+ assert.equal(colored[0].className,'igc-result-review','Possible click must be first, yellow');
+ assert.equal(colored[0].children[0].textContent,'@uncertain.user');
+ assert.match(colored[0].children[1].textContent,/Previous relationship click remains uncertain/,
+   'Read-only unavailable scan MUST NOT conceal a previous potentially clicked Unfollow');
+ assert.equal(colored[1].className,'igc-result-unavailable','Unavailable must be neither green nor yellow Review');
+ assert.match(colored[1].children[1].textContent,/Unavailable · no action/);
+ assert.equal(colored[2].className,'igc-result-ok','Verified action must come after the Review and Unavailable');
+ assert.equal(colored[2].children[0].textContent,'@verified.user');
+ // Keep this assertion below to prove earlier possible click is not green.
+ assert.match(colored[0].children[1].textContent,/Previous relationship click remains uncertain/,
+   'Read-only unavailable scan MUST NOT conceal a previous potentially clicked Unfollow');
+ assert(lastReviewDialog.children.some(c=>c.textContent?.includes('1 unavailable (no click)')),
+   'Modal summary must count separate unavailable profile');
+ lastReviewDialog.close();
+ assert.equal(elements.igcAutoApproveBatch.disabled,false,
+   'Unavailable profile must not require individual manual Review before batch approval');
+
+ // Another batch: two yellow, two untouched, one unavailable and three
+ // green mixed in chronological order. VISUAL ordering only; exact original
+ // cohort, WAL and targets must stay unmodified for approval and replays.
+ const mixedTargets=['ok.first','warn.first','pending.first','unavailable.first',
+  'warn.second','ok.second','pending.second','absent.confirmed'];
+ batchFixture={id:'mixed-priority',targets:mixedTargets.slice(),approved_at:null,
+  action_results:{
+   'ok.first':{status:'ok',message:'Verified'},
+   'warn.first':{status:'review',message:'Uncertain click',possible_click:true},
+   'pending.first':{status:'pending'},
+   'unavailable.first':{status:'profile_unavailable',message:'No profile'},
+   'warn.second':{status:'error',message:'Owner may need to inspect'},
+   'ok.second':{status:'ok',message:'Verified'},
+   'pending.second':{status:'pending'},
+   'absent.confirmed':{status:'already_not_following',message:'No click needed'},
+  },recheck_results:{}};
+ const savedExact=JSON.stringify(batchFixture);
+ p.status='partial';p.running=false;p.task='unfollow';
+ await ctx.window.igcAutoPoll();
+ ctx.window.igcAutoShowBatchReview();
+ const priorityRows=lastReviewDialog.children.find(x=>x.tag==='div'&&
+    x.children.some(z=>z.tag==='table')).children[0].children
+   .find(x=>x.tag==='tbody').children;
+ assert.deepEqual(priorityRows.map(x=>x.children[0].textContent),[
+   '@warn.first','@warn.second','@pending.first','@pending.second',
+   '@unavailable.first','@ok.first','@ok.second','@absent.confirmed']);
+ assert.deepEqual(priorityRows.map(x=>x.className),[
+   'igc-result-review','igc-result-review','igc-result-untouched',
+   'igc-result-untouched','igc-result-unavailable','igc-result-ok',
+   'igc-result-ok','igc-result-ok']);
+ assert.equal(JSON.stringify(batchFixture),savedExact,
+  'Sorting must never change canonical owner-approved targets or saved results');
+ assert(lastReviewDialog.children.some(x=>x.textContent?.includes('Review first')),
+  'The batch dialog must explain its verification-first ordering');
+ assert.equal(elements.igcAutoApproveBatch.disabled,true,
+  'Visual sorting does not approve or act on pending profiles');
+ lastReviewDialog.close();
+
+ console.log('Automations execution + Review-only recovery, green/yellow results and safe retry: PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});

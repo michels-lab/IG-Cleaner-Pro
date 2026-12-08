@@ -20,9 +20,17 @@ import webbrowser
 from profile_counts_instagram import (signed_in_handle, challenge_detected, safe_to_probe_owner_from_home, preserve_instagram_auth_page, read_following_visible,
                                       write_following_cache, read_following_cache, reconcile_following_discovery,
                                       verify_selected_owner_profile, FollowingControlUnavailable)
-from profile_actions import ActionRobot
+from profile_actions import ActionRobot, ProtectedBatchCollision
+from action_chrome_profiles import ActionChromeProfiles
+from live_relationship_snapshot import LiveRelationships
+from robot_interlock import ActionSessionBusy
+from chrome_lane_interlock import ChromeLaneLease, ChromeLaneBusy
+from dual_chrome_sessions import DualChromeSessions
+from dual_robot_lanes import DualRobotLanes
+from dual_action_preflight import DualActionPreflight
+from dual_action_workspaces import DualActionWorkspaces
 
-from profile_counts_robot import collect_visible_counts, iso_now, read_results, save_results, valid_username
+from profile_counts_robot import collect_visible_counts, iso_now, read_results, save_results, valid_username, valid_saved_measurement
 from profile_counts_audit import (audit_cycle_path, dated_history_path, new_cycle,
                                   resume_cycle, mark_attempt, append_dated_reading,
                                   seed_latest_readings, read_dated_page)
@@ -67,6 +75,7 @@ class Collector:
         self.queue_source = ""
         self.current_profile = ""
         self.actions = None
+        self.live_relationships = None
         self.import_stage = None  # ephemeral, owner-scoped upload until commit
         self.audit_mode = "first_pass"
         self.audit_cycle = None
@@ -162,6 +171,8 @@ class Collector:
         with self.browser_admission, self.lock:
             if self.actions and self.actions.worker and self.actions.worker.is_alive():
                 raise ValueError("An Instagram action robot is running. Pause it before Profile Counts.")
+            if self.live_relationships and self.live_relationships.worker and self.live_relationships.worker.is_alive():
+                raise ValueError("Pause the live Followers/Following verification before Profile Counts.")
             if use_stage:
                 stage = self.import_stage
                 if (not stage or stage["owner"] != owner or stage["account"] != account or
@@ -219,7 +230,7 @@ class Collector:
                     self.audit_cycle = new_cycle(cycle_file, self.usernames, saved)
                 self.progress = len(self.audit_cycle["done"])
             else:
-                self.progress = sum(saved.get(u, {}).get("status") == "ok" for u in self.usernames)
+                self.progress = sum(valid_saved_measurement(saved.get(u)) for u in self.usernames)
             self.max_per_window, self.window_minutes, self.min_delay_seconds = count, minutes, delay
             self.pause_every, self.pause_minutes = rest_count, rest_minutes
             self.wait_until = 0
@@ -263,6 +274,8 @@ class Collector:
         with self.browser_admission, self.lock:
             if self.actions and self.actions.worker and self.actions.worker.is_alive():
                 raise ValueError("Pause the active Instagram action robot before starting Profile Counts.")
+            if self.live_relationships and self.live_relationships.worker and self.live_relationships.worker.is_alive():
+                raise ValueError("Pause the live Followers/Following verification before Profile Counts.")
             if self.worker and self.worker.is_alive():
                 raise ValueError("A collection is already running. Stop it before starting another.")
             self.owner, self.account, self.usernames = owner, account, normalized
@@ -280,7 +293,7 @@ class Collector:
             saved = read_results(self.result_path())
             seed_latest_readings(dated_history_path(self.result_path()), saved)
             self.total = len(normalized)
-            self.progress = sum(u in saved and saved[u].get("status") == "ok" for u in normalized)
+            self.progress = sum(valid_saved_measurement(saved.get(u)) for u in normalized)
             self.message = ("Saved results restored; select Start to continue."
                             if load_only else "Opening visible browser...")
             self.status = "idle" if load_only else "starting"
@@ -301,255 +314,279 @@ class Collector:
     def _run(self):
         browser = None
         try:
-            from playwright.sync_api import sync_playwright
-            self.session_dir.mkdir(parents=True, exist_ok=True)
-            with sync_playwright() as pw:
-                launch_args = dict(
-                    user_data_dir=str(self.session_dir),
-                    headless=False,
-                    viewport={"width": 1180, "height": 860},
-                )
-                # The Windows portable EXE ships the Playwright driver, not a
-                # 150 MB Chromium download. Prefer a locally installed Chrome
-                # when frozen; source installs can use playwright Chromium.
-                if getattr(sys, "frozen", False):
-                    browser = pw.chromium.launch_persistent_context(channel="chrome", **launch_args)
-                else:
-                    try:
-                        browser = pw.chromium.launch_persistent_context(**launch_args)
-                    except Exception:
-                        browser = pw.chromium.launch_persistent_context(channel="chrome", **launch_args)
-                # Persistent Chrome may reopen at Instagram's manual CAPTCHA or
-                # login screen. Never force Home over an active human challenge.
-                open_pages = [p for p in browser.pages if not p.is_closed()]
-                page = next((p for p in open_pages if preserve_instagram_auth_page(p)),
-                            open_pages[0] if open_pages else browser.new_page())
-                if not preserve_instagram_auth_page(page):
-                    page.goto("https://www.instagram.com/", wait_until="domcontentloaded", timeout=45_000)
-                if self.autonomous:
-                    self._update("login", "Sign in to Instagram; your account will be detected automatically.")
-                    # Instagram changes its sidebar markup and may open the
-                    # logged-in profile in another tab. Check every browser tab,
-                    # but never guess an identity from an arbitrary profile URL.
-                    login_started = time.monotonic()
-                    needs_attention_sent = False
-                    owner_profile_probed = False
-                    while not self.stop_signal.is_set():
-                        pages = [p for p in browser.pages if not p.is_closed()]
-                        if any(challenge_detected(p) for p in pages):
-                            # A real security checkpoint belongs to the user
-                            # and Instagram. Do not navigate, probe identity,
-                            # refresh, or resume collection while it is visible.
-                            # Keep Chrome open for optional HUMAN verification.
-                            # If Instagram redirects to login again, detection
-                            # remains idle until ownership is positively proven.
-                            self._update(
-                                "needs_verification",
-                                "Instagram requires manual CAPTCHA/security verification. "
-                                "The robot is waiting without navigating or changing accounts. "
-                                "If verification returns to login, do not repeatedly retry the robot; "
-                                "check Instagram account access in regular Chrome. "
-                                "You can Pause safely; saved results remain intact."
-                            )
-                            self.stop_signal.wait(3)
-                            continue
-                        identified = {u for p in pages if (u := signed_in_handle(p))}
-                        if len(identified) > 1:
-                            self._update("account_mismatch", "Different Instagram sessions were detected. Close extra accounts and retry.")
-                            return
-                        handle = next(iter(identified), None)
-                        if handle:
-                            break
-                        elapsed = time.monotonic() - login_started
-                        if (elapsed > 15 and not owner_profile_probed and
-                                self.expected_handle and not self.stop_signal.is_set() and
-                                safe_to_probe_owner_from_home(page)):
-                            # A collapsed Instagram Home can omit Profile nav.
-                            # Probe only from Home; never interrupt login/recaptcha.
-                            # Visit the *selected* own profile once and require
-                            # visible Edit profile evidence; expected alone is
-                            # never treated as proof of the signed-in account.
-                            owner_profile_probed = True
-                            try:
-                                handle = verify_selected_owner_profile(page, self.expected_handle)
-                            except Exception:
-                                handle = None  # transient/auth/navigation failures stay unverified
-                            if handle:
-                                break
-                        if elapsed > 40 and not needs_attention_sent:
-                            # Keep Chrome open so the owner can finish logging in or
-                            # reload, rather than closing the window mid-auth.
-                            self._update("needs_attention",
-                                         "Instagram is open but its logged-in profile cannot be identified. Use the Chrome window opened by Insta Cleaner and reload Instagram. Detection continues automatically.")
-                            needs_attention_sent = True
-                        self.stop_signal.wait(3)
-                    if self.stop_signal.is_set():
-                        self._update("paused", "Stopped before starting.")
-                        return
-                    self.detected_handle = handle
-                    if self.expected_handle and self.expected_handle != handle:
-                        self._update("account_mismatch",
-                                     "Instagram signed in as: @"+handle+
-                                     ". Insta Cleaner currently selected: @"+self.expected_handle+
-                                     " selected. Accounts will not be mixed.")
-                        return
-
-                    if not self.discover_following:
-                        if not self.usernames:
-                            self._update("needs_attention", "No imported Following list was provided.")
-                            return
-                        self._update(
-                            "running",
-                            f"Verified @{handle}. Reading counts for {len(self.usernames):,} "
-                            "already imported profiles; Following discovery is not required."
-                        )
-                    else:
-                        cached = read_following_cache(self.followings_path(), handle)
-                        self.usernames = cached
-                        self.total = len(cached)
-                        self._update("discovering", "Reading the Following list of @"+handle+"...")
-                        def save_batch(users, complete):
-                            retained = reconcile_following_discovery(cached, users, complete)
-                            with self.lock:
-                                self.usernames = retained
-                                self.total = len(retained)
-                                self.discovery_complete = bool(complete)
-                                self.message = ("Following profiles found: "+str(len(retained))+
-                                                (" profiles (provisional list)." if not complete else " profiles."))
-                            write_following_cache(self.followings_path(), handle, retained, complete)
-                        # A recognized owner does not guarantee Instagram exposes
-                        # a /following/ anchor. Keep Chrome open and allow the owner
-                        # to open Following manually; retry without erasing caches.
-                        while not self.stop_signal.is_set():
-                            try:
-                                users, complete = read_following_visible(
-                                    page, handle, on_batch=save_batch,
-                                    stop_signal=self.stop_signal)
-                                break
-                            except FollowingControlUnavailable as exc:
-                                self._update(
-                                    "needs_attention",
-                                    str(exc) + " Open Following on your own profile "
-                                    "in the Instagram Chrome window. Detection will retry "
-                                    "automatically; your saved counts are preserved."
-                                )
-                                self.stop_signal.wait(4)
-                        if self.stop_signal.is_set():
-                            self._update("paused", "Collection paused; saved results were preserved.")
-                            return
-                        save_batch(users, complete)
-                        # Visit the reconciled queue, not the shortened browser snapshot.
-                        users = list(self.usernames)
-                        if not users:
-                            self._update("needs_attention",
-                                         "Could not read the visible Following list. Check Instagram; no profiles will be invented.")
-                            return
-                        if self.stop_signal.is_set():
-                            self._update("paused", "Search interrupted; partial Following list saved.")
-                            return
-                        self._update("running", "Following list "+("complete" if complete else "partial")+
-                                     "; collecting visible counts...")
-                else:
-                    self._update("login", "Sign in to Instagram and select I have signed in.")
-                    while not self.stop_signal.is_set() and not self.login_ready.wait(0.25):
-                        pass
-                    if self.stop_signal.is_set():
-                        self._update("paused", "Stopped before starting.")
-                        return
-
-                saved = read_results(self.result_path())
-                visits_file = history_path(self.result_path())
-                visits = load_history(visits_file, saved)
-                rests_file = batch_path(self.result_path())
-                rests = load_batch_state(rests_file)
-                if self.audit_mode == "oldest_first":
-                    if not self.audit_cycle:
-                        raise RuntimeError("A user-confirmed re-audit cycle is required.")
-                    done = set(self.audit_cycle["done"])
-                    remaining = [u for u in self.audit_cycle["targets"] if u not in done]
-                else:
-                    remaining = [u for u in self.usernames if saved.get(u, {}).get("status") != "ok"]
-                self._update("running", "Re-auditing oldest measurements..."
-                             if self.audit_mode == "oldest_first" else
-                             "Checking visible Instagram profiles...")
-                for index, username in enumerate(remaining, 1):
-                    if self.stop_signal.is_set():
-                        self._update("paused", "Paused; saved results were preserved.")
-                        return
-                    while True:
-                        waiting = max(
-                            wait_required(visits, self.max_per_window, self.window_minutes,
-                                          self.min_delay_seconds),
-                            batch_wait(rests, self.pause_every, self.pause_minutes),
-                        )
-                        if waiting <= 0:
-                            break
-                        with self.lock:
-                            self.wait_until = time.time() + waiting
-                            self.message = (f"Pausa programada: {int(waiting + 0.999)} s antes de "
-                                            f"@{username}.")
-                        if self.stop_signal.wait(waiting):
-                            self._update("paused", "Paused; saved results were preserved.")
-                            return
-                    with self.lock:
-                        self.wait_until = 0
-                        self.current_profile = username
-                    # Persist a budget event BEFORE navigating. Crashes and
-                    # blocked/login pages cannot silently reset the cooldown.
-                    visits = register_visit(visits_file, visits)
-                    try:
-                        status, counts = collect_visible_counts(page, username)
-                    finally:
-                        visits = finish_visit(visits_file, visits)
-                        rests = finish_batch_visit(rests_file, rests, self.pause_every,
-                                                   self.pause_minutes)
-                    if status in ("login_required", "blocked"):
-                        self._update("blocked", "Instagram required verification or limited requests. The job stopped without attempting to bypass restrictions.")
-                        return
-                    row = {
-                        "username": username, "followers": "", "following": "",
-                        "checked_at": iso_now(), "source": "instagram_visible_profile_browser",
-                        "status": status, "approximate": "false"
-                    }
-                    if counts:
-                        row.update(followers=str(counts[0]), following=str(counts[1]),
-                                   approximate=str(bool(counts[2])).lower())
-                    # A later blocked/failed recheck never erases the last
-                    # successful observation from the latest-results index.
-                    previous = saved.get(username, {})
-                    if previous.get("status") != "ok" or status == "ok":
-                        if status == "ok":
-                            append_dated_reading(dated_history_path(self.result_path()), row)
-                        saved[username] = row
-                        save_results(self.result_path(), saved)
-                    if self.audit_mode == "oldest_first":
-                        # Journal completion AFTER all durable per-profile writes.
-                        self.audit_cycle = mark_attempt(audit_cycle_path(self.result_path()),
-                                                        self.audit_cycle, username)
-                        completed = len(self.audit_cycle["done"])
-                        denominator = len(self.audit_cycle["targets"])
-                    else:
-                        completed = sum(u in saved and saved[u].get("status") == "ok" for u in self.usernames)
-                        denominator = self.total
-                    self._update("running", f"@{username}: {status}. Completed {completed}/{denominator}.", completed)
+            if self.stop_signal.is_set():
+                self._update("paused", "Paused before opening Chrome.")
+                return
+            with ChromeLaneLease(self.session_dir):
                 if self.stop_signal.is_set():
-                    self._update("paused", "Paused; progress was saved.")
+                    self._update("paused", "Paused before opening Chrome.")
                     return
-                unresolved = any(saved.get(u, {}).get("status") != "ok" for u in self.usernames)
-                if self.audit_mode == "oldest_first":
-                    done = len(self.audit_cycle["done"])
-                    total = len(self.audit_cycle["targets"])
-                    self._update("complete" if done == total else "partial",
-                                 f"Re-audit completed {done}/{total} selected profiles. "
-                                 "All valid dated readings were preserved.")
-                    return
-                self._update("complete" if not unresolved and
-                             (self.queue_source == "imported" or not self.autonomous or self.discovery_complete)
-                             else "partial",
-                             "Imported profile counts processed. The import is a snapshot, not proof of live followback."
-                             if self.queue_source == "imported" else
-                             "Data collected. "+("Following complete." if self.discovery_complete else
-                             "The Following list may be incomplete and requires browser review."))
+                try:
+                    from playwright.sync_api import sync_playwright
+                    self.session_dir.mkdir(parents=True, exist_ok=True)
+                    with sync_playwright() as pw:
+                            launch_args = dict(
+                                user_data_dir=str(self.session_dir),
+                                headless=False,
+                                viewport={"width": 1180, "height": 860},
+                            )
+                            # The Windows portable EXE ships the Playwright driver, not a
+                            # 150 MB Chromium download. Prefer a locally installed Chrome
+                            # when frozen; source installs can use playwright Chromium.
+                            if getattr(sys, "frozen", False):
+                                browser = pw.chromium.launch_persistent_context(channel="chrome", **launch_args)
+                            else:
+                                try:
+                                    browser = pw.chromium.launch_persistent_context(**launch_args)
+                                except Exception:
+                                    browser = pw.chromium.launch_persistent_context(channel="chrome", **launch_args)
+                            # Persistent Chrome may reopen at Instagram's manual CAPTCHA or
+                            # login screen. Never force Home over an active human challenge.
+                            open_pages = [p for p in browser.pages if not p.is_closed()]
+                            page = next((p for p in open_pages if preserve_instagram_auth_page(p)),
+                                        open_pages[0] if open_pages else browser.new_page())
+                            if not preserve_instagram_auth_page(page):
+                                page.goto("https://www.instagram.com/", wait_until="domcontentloaded", timeout=45_000)
+                            if self.autonomous:
+                                self._update("login", "Sign in to Instagram; your account will be detected automatically.")
+                                # Instagram changes its sidebar markup and may open the
+                                # logged-in profile in another tab. Check every browser tab,
+                                # but never guess an identity from an arbitrary profile URL.
+                                login_started = time.monotonic()
+                                needs_attention_sent = False
+                                owner_profile_probed = False
+                                while not self.stop_signal.is_set():
+                                    pages = [p for p in browser.pages if not p.is_closed()]
+                                    if any(challenge_detected(p) for p in pages):
+                                        # A real security checkpoint belongs to the user
+                                        # and Instagram. Do not navigate, probe identity,
+                                        # refresh, or resume collection while it is visible.
+                                        # Keep Chrome open for optional HUMAN verification.
+                                        # If Instagram redirects to login again, detection
+                                        # remains idle until ownership is positively proven.
+                                        self._update(
+                                            "needs_verification",
+                                            "Instagram requires manual CAPTCHA/security verification. "
+                                            "The robot is waiting without navigating or changing accounts. "
+                                            "If verification returns to login, do not repeatedly retry the robot; "
+                                            "check Instagram account access in regular Chrome. "
+                                            "You can Pause safely; saved results remain intact."
+                                        )
+                                        self.stop_signal.wait(3)
+                                        continue
+                                    identified = {u for p in pages if (u := signed_in_handle(p))}
+                                    if len(identified) > 1:
+                                        self._update("account_mismatch", "Different Instagram sessions were detected. Close extra accounts and retry.")
+                                        return
+                                    handle = next(iter(identified), None)
+                                    if handle:
+                                        break
+                                    elapsed = time.monotonic() - login_started
+                                    if (elapsed > 15 and not owner_profile_probed and
+                                            self.expected_handle and not self.stop_signal.is_set() and
+                                            safe_to_probe_owner_from_home(page)):
+                                        # A collapsed Instagram Home can omit Profile nav.
+                                        # Probe only from Home; never interrupt login/recaptcha.
+                                        # Visit the *selected* own profile once and require
+                                        # visible Edit profile evidence; expected alone is
+                                        # never treated as proof of the signed-in account.
+                                        owner_profile_probed = True
+                                        try:
+                                            handle = verify_selected_owner_profile(page, self.expected_handle)
+                                        except Exception:
+                                            handle = None  # transient/auth/navigation failures stay unverified
+                                        if handle:
+                                            break
+                                    if elapsed > 40 and not needs_attention_sent:
+                                        # Keep Chrome open so the owner can finish logging in or
+                                        # reload, rather than closing the window mid-auth.
+                                        self._update("needs_attention",
+                                                     "Instagram is open but its logged-in profile cannot be identified. Use the Chrome window opened by Insta Cleaner and reload Instagram. Detection continues automatically.")
+                                        needs_attention_sent = True
+                                    self.stop_signal.wait(3)
+                                if self.stop_signal.is_set():
+                                    self._update("paused", "Stopped before starting.")
+                                    return
+                                self.detected_handle = handle
+                                if self.expected_handle and self.expected_handle != handle:
+                                    self._update("account_mismatch",
+                                                 "Instagram signed in as: @"+handle+
+                                                 ". Insta Cleaner currently selected: @"+self.expected_handle+
+                                                 " selected. Accounts will not be mixed.")
+                                    return
+
+                                if not self.discover_following:
+                                    if not self.usernames:
+                                        self._update("needs_attention", "No imported Following list was provided.")
+                                        return
+                                    self._update(
+                                        "running",
+                                        f"Verified @{handle}. Reading counts for {len(self.usernames):,} "
+                                        "already imported profiles; Following discovery is not required."
+                                    )
+                                else:
+                                    cached = read_following_cache(self.followings_path(), handle)
+                                    self.usernames = cached
+                                    self.total = len(cached)
+                                    self._update("discovering", "Reading the Following list of @"+handle+"...")
+                                    def save_batch(users, complete):
+                                        retained = reconcile_following_discovery(cached, users, complete)
+                                        with self.lock:
+                                            self.usernames = retained
+                                            self.total = len(retained)
+                                            self.discovery_complete = bool(complete)
+                                            self.message = ("Following profiles found: "+str(len(retained))+
+                                                            (" profiles (provisional list)." if not complete else " profiles."))
+                                        write_following_cache(self.followings_path(), handle, retained, complete)
+                                    # A recognized owner does not guarantee Instagram exposes
+                                    # a /following/ anchor. Keep Chrome open and allow the owner
+                                    # to open Following manually; retry without erasing caches.
+                                    while not self.stop_signal.is_set():
+                                        try:
+                                            users, complete = read_following_visible(
+                                                page, handle, on_batch=save_batch,
+                                                stop_signal=self.stop_signal)
+                                            break
+                                        except FollowingControlUnavailable as exc:
+                                            self._update(
+                                                "needs_attention",
+                                                str(exc) + " Open Following on your own profile "
+                                                "in the Instagram Chrome window. Detection will retry "
+                                                "automatically; your saved counts are preserved."
+                                            )
+                                            self.stop_signal.wait(4)
+                                    if self.stop_signal.is_set():
+                                        self._update("paused", "Collection paused; saved results were preserved.")
+                                        return
+                                    save_batch(users, complete)
+                                    # Visit the reconciled queue, not the shortened browser snapshot.
+                                    users = list(self.usernames)
+                                    if not users:
+                                        self._update("needs_attention",
+                                                     "Could not read the visible Following list. Check Instagram; no profiles will be invented.")
+                                        return
+                                    if self.stop_signal.is_set():
+                                        self._update("paused", "Search interrupted; partial Following list saved.")
+                                        return
+                                    self._update("running", "Following list "+("complete" if complete else "partial")+
+                                                 "; collecting visible counts...")
+                            else:
+                                self._update("login", "Sign in to Instagram and select I have signed in.")
+                                while not self.stop_signal.is_set() and not self.login_ready.wait(0.25):
+                                    pass
+                                if self.stop_signal.is_set():
+                                    self._update("paused", "Stopped before starting.")
+                                    return
+
+                            saved = read_results(self.result_path())
+                            visits_file = history_path(self.result_path())
+                            visits = load_history(visits_file, saved)
+                            rests_file = batch_path(self.result_path())
+                            rests = load_batch_state(rests_file)
+                            if self.audit_mode == "oldest_first":
+                                if not self.audit_cycle:
+                                    raise RuntimeError("A user-confirmed re-audit cycle is required.")
+                                done = set(self.audit_cycle["done"])
+                                remaining = [u for u in self.audit_cycle["targets"] if u not in done]
+                            else:
+                                remaining = [u for u in self.usernames if not valid_saved_measurement(saved.get(u))]
+                            self._update("running", "Re-auditing oldest measurements..."
+                                         if self.audit_mode == "oldest_first" else
+                                         "Checking visible Instagram profiles...")
+                            for index, username in enumerate(remaining, 1):
+                                if self.stop_signal.is_set():
+                                    self._update("paused", "Paused; saved results were preserved.")
+                                    return
+                                while True:
+                                    waiting = max(
+                                        wait_required(visits, self.max_per_window, self.window_minutes,
+                                                      self.min_delay_seconds),
+                                        batch_wait(rests, self.pause_every, self.pause_minutes),
+                                    )
+                                    if waiting <= 0:
+                                        break
+                                    with self.lock:
+                                        self.wait_until = time.time() + waiting
+                                        self.message = (f"Pausa programada: {int(waiting + 0.999)} s antes de "
+                                                        f"@{username}.")
+                                    if self.stop_signal.wait(waiting):
+                                        self._update("paused", "Paused; saved results were preserved.")
+                                        return
+                                with self.lock:
+                                    self.wait_until = 0
+                                    self.current_profile = username
+                                # Persist a budget event BEFORE navigating. Crashes and
+                                # blocked/login pages cannot silently reset the cooldown.
+                                visits = register_visit(visits_file, visits)
+                                try:
+                                    status, counts = collect_visible_counts(page, username)
+                                finally:
+                                    visits = finish_visit(visits_file, visits)
+                                    rests = finish_batch_visit(rests_file, rests, self.pause_every,
+                                                               self.pause_minutes)
+                                if status in ("login_required", "blocked"):
+                                    self._update("blocked", "Instagram required verification or limited requests. The job stopped without attempting to bypass restrictions.")
+                                    return
+                                row = {
+                                    "username": username, "followers": "", "following": "",
+                                    "checked_at": iso_now(), "source": "instagram_visible_profile_browser",
+                                    "status": status, "approximate": "false"
+                                }
+                                if counts:
+                                    row.update(followers=str(counts[0]), following=str(counts[1]),
+                                               approximate=str(bool(counts[2])).lower())
+                                # A later blocked/failed recheck never erases the last
+                                # successful observation from the latest-results index.
+                                previous = saved.get(username, {})
+                                if not valid_saved_measurement(previous) or status == "ok":
+                                    if status == "ok":
+                                        append_dated_reading(dated_history_path(self.result_path()), row)
+                                    saved[username] = row
+                                    save_results(self.result_path(), saved)
+                                if self.audit_mode == "oldest_first":
+                                    # Journal completion AFTER all durable per-profile writes.
+                                    self.audit_cycle = mark_attempt(audit_cycle_path(self.result_path()),
+                                                                    self.audit_cycle, username)
+                                    completed = len(self.audit_cycle["done"])
+                                    denominator = len(self.audit_cycle["targets"])
+                                else:
+                                    completed = sum(valid_saved_measurement(saved.get(u)) for u in self.usernames)
+                                    denominator = self.total
+                                self._update("running", f"@{username}: {status}. Completed {completed}/{denominator}.", completed)
+                            if self.stop_signal.is_set():
+                                self._update("paused", "Paused; progress was saved.")
+                                return
+                            unresolved = any(not valid_saved_measurement(saved.get(u)) for u in self.usernames)
+                            if self.audit_mode == "oldest_first":
+                                done = len(self.audit_cycle["done"])
+                                total = len(self.audit_cycle["targets"])
+                                self._update("complete" if done == total else "partial",
+                                             f"Re-audit completed {done}/{total} selected profiles. "
+                                             "All valid dated readings were preserved.")
+                                return
+                            self._update("complete" if not unresolved and
+                                         (self.queue_source == "imported" or not self.autonomous or self.discovery_complete)
+                                         else "partial",
+                                         "Imported profile counts processed. The import is a snapshot, not proof of live followback."
+                                         if self.queue_source == "imported" else
+                                         "Data collected. "+("Following complete." if self.discovery_complete else
+                                         "The Following list may be incomplete and requires browser review."))
+                finally:
+                    if browser is not None:
+                        try:
+                            browser.close()
+                        except Exception:
+                            pass
+                        browser = None
+        except ChromeLaneBusy:
+            if self.stop_signal.is_set():
+                self._update("paused", "Paused before opening Chrome.")
+            else:
+                self._update(
+                    "error",
+                    "This Instagram Chrome workspace is already in use or could not be reserved. "
+                    "Close the other Chrome robot and retry.",
+                )
         except Exception as exc:
             self._update("error", "Browser error: " + str(exc)[:240])
         finally:
@@ -617,7 +654,7 @@ class Collector:
     def snapshot(self):
         with self.lock:
             saved = read_results(self.result_path()) if self.owner and self.account else {}
-            good = sum(saved.get(u, {}).get("status") == "ok" for u in self.usernames)
+            good = sum(valid_saved_measurement(saved.get(u)) for u in self.usernames)
             error = sum(saved.get(u, {}).get("status") == "error" for u in self.usernames)
             unavailable = sum(saved.get(u, {}).get("status") == "unavailable" for u in self.usernames)
             analyzed = good + error + unavailable
@@ -671,20 +708,67 @@ class Collector:
             if not self.owner or not self.account:
                 return []
             saved = read_results(self.result_path())
-            return [saved[u] for u in self.usernames if u in saved]
+            rows = []
+            for username in self.usernames:
+                if username not in saved:
+                    continue
+                row = saved[username]
+                if row.get("status") == "ok" and not valid_saved_measurement(row):
+                    # Only sanitize the API response. Do not rewrite the CSV:
+                    # owner evidence and historic timestamps must remain intact.
+                    rows.append({**row, "status": "invalid_evidence",
+                                 "evidence_warning": "Previous success record is missing verified counts or date; recheck required."})
+                else:
+                    rows.append(row)
+            return rows
 
 
 def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                  *, developer_mode=False, audit_root=None):
-    # Developer twin is strictly read-only. Its separate local workspace cannot
-    # run Instagram jobs or alter production logs through the loopback API.
+    # Developer remains read-only by default. The ONLY relationship-changing
+    # path is exact-target owner-confirmed Developer action testing. This path
+    # writes canonical shared journals under a cross-process admission lease.
     if developer_mode:
         from developer_audit import run_audit, ai_prompt
+        from developer_live_probe import DeveloperLiveProbe
     audit_root = Path(audit_root) if audit_root is not None else collector.data_dir
-    actions = ActionRobot(collector, collector.data_dir, collector.session_dir)
+    live_probe = (DeveloperLiveProbe(audit_root, collector.session_dir)
+                  if developer_mode else None)
+    # One shared persistent Chrome user-data-dir previously survived switching
+    # the visible Instagram workspace and could still be signed in to the OLD
+    # handle. Use a stable private Chrome directory PER owner/account instead;
+    # never copy the old cookies or claim that app-switch means IG login.
+    action_chrome_profiles = ActionChromeProfiles(collector.session_dir)
+    # Public and Developer keep their original journal scope and OS leases.
+    # Their configured legacy session parents stay distinct where installed.
+    dev_action_tests = (ActionRobot(
+        collector, audit_root, collector.session_dir,
+        session_for_scope=action_chrome_profiles.directory)
+        if developer_mode else None)
+    developer_session_gate = threading.RLock()
+    actions = ActionRobot(
+        collector, collector.data_dir, collector.session_dir,
+        session_for_scope=action_chrome_profiles.directory)
     collector.actions = actions
+    live_relationships = LiveRelationships(collector, actions, collector.data_dir, collector.session_dir)
+    collector.live_relationships = live_relationships
+    # Chrome login cookies MUST live outside exportable counts/journal data.
+    # Keep them next to the legacy browser session, never inside data_dir.
+    # Native Windows account slots have separately signed-in action browsers.
+    # Keep auxiliary manual Chrome sessions isolated too. Slot 1 retains its
+    # original directory and any pre-existing sessions without migration.
+    dual_root = ("account-browser-profiles-secondary"
+                 if collector.session_dir.name == "instagram-browser-secondary"
+                 else "account-browser-profiles")
+    dual_chrome_sessions = DualChromeSessions(collector.session_dir.parent / dual_root)
+    dual_robot_lanes = (DualRobotLanes(dual_chrome_sessions) if not developer_mode else None)
+    dual_action_preflight = (DualActionPreflight(dual_chrome_sessions, actions)
+                             if not developer_mode else None)
+    dual_action_workspaces = (DualActionWorkspaces(
+        dual_chrome_sessions, collector, collector.data_dir, actions)
+        if not developer_mode else None)
     class Handler(BaseHTTPRequestHandler):
-        def _header(self, code, content_type="application/json"):
+        def _header(self, code, content_type="application/json", content_length=None):
             self.send_response(code)
             self.send_header("Content-Type", content_type + "; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
@@ -694,18 +778,49 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
             self.send_header("Access-Control-Allow-Headers", "X-IGC-Bridge-Token, Content-Type")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Private-Network", "true")
+            if content_length is not None:
+                self.send_header("Content-Length", str(content_length))
             self.end_headers()
 
         def _send(self, code, data):
             payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
-            self._header(code)
+            # Explicit framing avoids treating a denied loopback POST as a
+            # missing/retryable action response when the socket closes.
+            self._header(code, content_length=len(payload))
             self.wfile.write(payload)
+
+        def _drain_rejected_post_body(self):
+            """Finish a SMALL denied POST before replying with JSON 403.
+
+            On Windows, closing the loopback socket with unread request bytes
+            may send TCP RST and hide the intentional 403 from the client.
+            Never accept a missing/invalid token or read an unbounded payload.
+            """
+            if self.command != "POST":
+                return
+            declared = self.headers.get("Content-Length", "")
+            if not declared.isascii() or not declared.isdecimal():
+                return
+            size = int(declared)
+            if not 0 < size <= 65536:
+                return
+            previous = self.connection.gettimeout()
+            try:
+                self.connection.settimeout(1.0)
+                self.rfile.read(size)
+            except (OSError, TimeoutError):
+                # Deny regardless of malformed or interrupted body.
+                pass
+            finally:
+                self.connection.settimeout(previous)
 
         def _authorized(self):
             if self.headers.get("Origin") not in (None, "null"):
+                self._drain_rejected_post_body()
                 self._send(403, {"error": "Only the local Insta Cleaner app is allowed."})
                 return False
             if not secrets.compare_digest(self.headers.get("X-IGC-Bridge-Token", ""), token):
+                self._drain_rejected_post_body()
                 self._send(403, {"error": "Invalid local access token."})
                 return False
             return True
@@ -736,6 +851,25 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                 self._send(200, collector.following())
             elif self.path == "/api/actions/status":
                 self._send(200, actions.snapshot())
+            elif self.path.startswith("/api/actions/dual-robots/status?") and not developer_mode:
+                from urllib.parse import urlsplit, parse_qs
+                params = parse_qs(urlsplit(self.path).query)
+                owner = params.get("owner", [""])[0]
+                try:
+                    self._send(200, dual_robot_lanes.snapshot(owner))
+                except ValueError as exc:
+                    self._send(400, {"error": str(exc)})
+            elif self.path.startswith("/api/actions/dual-action-workspaces/status?") and not developer_mode:
+                from urllib.parse import urlsplit, parse_qs
+                owner = parse_qs(urlsplit(self.path).query).get("owner", [""])[0]
+                try:
+                    self._send(200, dual_action_workspaces.status(owner))
+                except ValueError as exc:
+                    self._send(400, {"error": str(exc)})
+            elif self.path == "/api/developer/live-status" and developer_mode:
+                self._send(200, live_probe.snapshot())
+            elif self.path == "/api/developer/action-status" and developer_mode:
+                self._send(200, dev_action_tests.snapshot())
             elif self.path == "/api/update/status":
                 self._send(200, updater.snapshot() if updater else
                            {"status":"unavailable","message":"Native Windows updater is not attached."})
@@ -745,7 +879,7 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
         def do_POST(self):
             if not self._authorized():
                 return
-            if self.path not in ("/api/start", "/api/load", "/api/stop", "/api/resume", "/api/auto", "/api/queue/init", "/api/queue/append", "/api/continue", "/api/config", "/api/actions/start", "/api/actions/history", "/api/actions/pause", "/api/actions/continue", "/api/actions/protect", "/api/actions/skip", "/api/actions/review-batch", "/api/actions/approve-batch", "/api/actions/recheck-batch", "/api/actions/recheck-history", "/api/actions/history-recheck-status", "/api/actions/open-profile", "/api/developer/audit", "/api/update/check", "/api/update/download", "/api/update/cancel", "/api/update/install"):
+            if self.path not in ("/api/start", "/api/load", "/api/stop", "/api/resume", "/api/auto", "/api/queue/init", "/api/queue/append", "/api/continue", "/api/config", "/api/actions/start", "/api/actions/history", "/api/actions/pause", "/api/actions/cancel-batch", "/api/actions/continue", "/api/actions/protect", "/api/actions/skip", "/api/actions/review-batch", "/api/actions/approve-batch", "/api/actions/defer-protected-batch", "/api/actions/replan-batch", "/api/actions/new-batch", "/api/actions/deferred-batches", "/api/actions/recheck-batch", "/api/actions/recheck-history", "/api/actions/history-recheck-status", "/api/actions/open-profile", "/api/actions/open-dual-chrome", "/api/actions/dual-robots/start", "/api/actions/dual-robots/stop", "/api/actions/dual-robots/stop-one", "/api/actions/dual-robots/restart-one", "/api/actions/dual-robots/preflight", "/api/actions/dual-action-workspaces/configure", "/api/actions/dual-action-workspaces/preflight-new-one", "/api/actions/dual-action-workspaces/start-one", "/api/actions/dual-action-workspaces/pause-one", "/api/actions/dual-action-workspaces/cancel-batch-one", "/api/actions/dual-action-workspaces/review-one", "/api/actions/dual-action-workspaces/archived-one", "/api/actions/dual-action-workspaces/archived-detail-one", "/api/actions/dual-action-workspaces/open-review-one", "/api/actions/dual-action-workspaces/approve-one", "/api/actions/live-start", "/api/actions/live-stop", "/api/actions/live-results", "/api/developer/audit", "/api/developer/live-start", "/api/developer/live-stop", "/api/developer/action-start", "/api/developer/action-stop", "/api/update/check", "/api/update/download", "/api/update/cancel", "/api/update/install"):
                 self._send(404, {"error": "Ruta desconocida."})
                 return
             try:
@@ -756,9 +890,53 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                 data = json.loads(body or b"{}")
                 if not isinstance(data, dict):
                     raise ValueError("Invalid request.")
-                if developer_mode and self.path != "/api/developer/audit":
-                    raise ValueError("Developer Edition is read-only. Relationship and update actions are disabled.")
-                if self.path == "/api/developer/audit" and developer_mode:
+                if developer_mode and self.path not in (
+                        "/api/developer/audit", "/api/developer/live-start",
+                        "/api/developer/live-stop", "/api/developer/action-start",
+                        "/api/developer/action-stop"):
+                    raise ValueError("Developer Edition permits only diagnostics and explicitly owner-approved bounded action tests; normal robot/update commands are disabled.")
+                if self.path == "/api/developer/live-start" and developer_mode:
+                    with developer_session_gate:
+                        if (dev_action_tests.worker and
+                                dev_action_tests.worker.is_alive()):
+                            raise ValueError("Pause the Developer live action test before opening read-only Chrome.")
+                        result = live_probe.start(data)
+                elif self.path == "/api/developer/live-stop" and developer_mode:
+                    result = live_probe.stop()
+                elif self.path == "/api/developer/action-start" and developer_mode:
+                    with developer_session_gate:
+                        if live_probe.worker and live_probe.worker.is_alive():
+                            raise ValueError("Finish read-only Developer Chrome inspection first.")
+                        task, targets = data.get("task"), data.get("targets")
+                        if (task not in ("unfollow", "cancel") or
+                                not isinstance(targets, list) or
+                                not 1 <= len(targets) <= 10 or
+                                any(not isinstance(user, str) or valid_username(user) != user for user in targets) or
+                                len(set(targets)) != len(targets)):
+                            raise ValueError("A live Developer test requires 1–10 distinct exact Instagram targets and Unfollow or Cancel.")
+                        expected_consent = "LIVE_TEST:" + task + ":" + ",".join(targets)
+                        if (data.get("explicit_consent") != expected_consent or
+                                data.get("acknowledge_real_changes") is not True):
+                            raise ValueError("Explicit confirmation of the exact profiles and irreversible real Instagram actions is required.")
+                        if task == "unfollow" and data.get("followers_evidence") is not True:
+                            raise ValueError("Confirm your verified Followers evidence before the real Unfollow test.")
+                        # Run the exact existing verified action robot, with all
+                        # its account/target/owner identity, protected exclusions,
+                        # previous-click no-replay and saved batch guards.
+                        # Never allow the client to bypass the journal authority.
+                        request = dict(data)
+                        request["batch_size"] = len(targets)
+                        request["gap_seconds"] = max(10, float(data.get("gap_seconds") or 10))
+                        request["rest_minutes"] = 0
+                        request["confirmation"] = task + ":" + str(len(targets))
+                        result = dev_action_tests.start(request)
+                elif self.path == "/api/developer/action-stop" and developer_mode:
+                    result = dev_action_tests.pause(data)
+                elif self.path in (
+                        "/api/developer/live-start", "/api/developer/live-stop",
+                        "/api/developer/action-start", "/api/developer/action-stop"):
+                    raise ValueError("Developer live diagnostics/actions require the separate Developer Edition.")
+                elif self.path == "/api/developer/audit" and developer_mode:
                     report = run_audit(audit_root)
                     result = {"report": report,
                               "ai_prompt": ai_prompt(report, data.get("client_checks"))}
@@ -779,12 +957,82 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                         result = updater.install()
                     else:
                         raise ValueError("Unknown update action.")
+                elif self.path == "/api/actions/open-dual-chrome":
+                    result = dual_chrome_sessions.open_pair(data)
+                elif self.path == "/api/actions/dual-robots/start":
+                    result = dual_robot_lanes.start_pair(data)
+                elif self.path == "/api/actions/dual-robots/stop":
+                    result = dual_robot_lanes.stop_pair(data)
+                elif self.path == "/api/actions/dual-robots/stop-one":
+                    result = dual_robot_lanes.stop_one(data)
+                elif self.path == "/api/actions/dual-robots/restart-one":
+                    result = dual_robot_lanes.restart_one(data)
+                elif self.path == "/api/actions/dual-robots/preflight":
+                    if dual_action_preflight is None:
+                        raise ValueError("Dual account action inspection is not available in Developer Edition.")
+                    result = dual_action_preflight.inspect(data)
+                elif self.path == "/api/actions/dual-action-workspaces/configure":
+                    if dual_action_workspaces is None:
+                        raise ValueError("Dual action workspaces are disabled in Developer Edition.")
+                    result = dual_action_workspaces.configure(data)
+                elif self.path == "/api/actions/dual-action-workspaces/preflight-new-one":
+                    if dual_action_workspaces is None:
+                        raise ValueError("Dual action workspaces are disabled in Developer Edition.")
+                    result = dual_action_workspaces.preflight_new_one(data)
+                elif self.path == "/api/actions/dual-action-workspaces/start-one":
+                    if dual_action_workspaces is None:
+                        raise ValueError("Dual action workspaces are disabled in Developer Edition.")
+                    result = dual_action_workspaces.start_one(data)
+                elif self.path == "/api/actions/dual-action-workspaces/pause-one":
+                    if dual_action_workspaces is None:
+                        raise ValueError("Dual action workspaces are disabled in Developer Edition.")
+                    result = dual_action_workspaces.pause_one(data)
+                elif self.path == "/api/actions/dual-action-workspaces/cancel-batch-one":
+                    if dual_action_workspaces is None:
+                        raise ValueError("Dual action workspaces are disabled in Developer Edition.")
+                    result = dual_action_workspaces.cancel_batch_one(data)
+                elif self.path == "/api/actions/dual-action-workspaces/review-one":
+                    if dual_action_workspaces is None:
+                        raise ValueError("Dual action workspaces are disabled in Developer Edition.")
+                    result = dual_action_workspaces.review_one(data)
+                elif self.path == "/api/actions/dual-action-workspaces/archived-one":
+                    if dual_action_workspaces is None:
+                        raise ValueError("Dual action workspaces are disabled in Developer Edition.")
+                    result = dual_action_workspaces.archived_one(data)
+                elif self.path == "/api/actions/dual-action-workspaces/archived-detail-one":
+                    if dual_action_workspaces is None:
+                        raise ValueError("Dual action workspaces are disabled in Developer Edition.")
+                    result = dual_action_workspaces.archived_detail_one(data)
+                elif self.path == "/api/actions/dual-action-workspaces/open-review-one":
+                    if dual_action_workspaces is None:
+                        raise ValueError("Dual action workspaces are disabled in Developer Edition.")
+                    result = dual_action_workspaces.open_review_one(data)
+                elif self.path == "/api/actions/dual-action-workspaces/approve-one":
+                    if dual_action_workspaces is None:
+                        raise ValueError("Dual action workspaces are disabled in Developer Edition.")
+                    result = dual_action_workspaces.approve_one(data)
+                elif self.path == "/api/actions/live-settings":
+                    result = live_relationships.configuration(data)
+                elif self.path == "/api/actions/live-start":
+                    result = live_relationships.start(data)
+                elif self.path == "/api/actions/live-stop":
+                    result = live_relationships.pause(data)
+                elif self.path == "/api/actions/live-results":
+                    result = live_relationships.results(data)
                 elif self.path == "/api/actions/history":
                     result = actions.attempted_history(data)
                 elif self.path == "/api/actions/review-batch":
                     result = actions.batch_review(data)
                 elif self.path == "/api/actions/approve-batch":
                     result = actions.approve_batch(data)
+                elif self.path == "/api/actions/defer-protected-batch":
+                    result = actions.defer_protected_batch(data)
+                elif self.path == "/api/actions/replan-batch":
+                    result = actions.replan_incomplete_batch(data)
+                elif self.path == "/api/actions/new-batch":
+                    result = actions.set_aside_incomplete_batch(data)
+                elif self.path == "/api/actions/deferred-batches":
+                    result = actions.deferred_batch_history(data)
                 elif self.path == "/api/actions/open-profile":
                     result = actions.open_profile(data)
                 elif self.path == "/api/actions/recheck-batch":
@@ -799,6 +1047,8 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                     result = actions.start(data, resume=True)
                 elif self.path == "/api/actions/pause":
                     result = actions.pause(data)
+                elif self.path == "/api/actions/cancel-batch":
+                    result = actions.cancel_current_batch(data)
                 elif self.path == "/api/actions/protect":
                     result = actions.protect(data)
                 elif self.path == "/api/actions/skip":
@@ -822,6 +1072,24 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                 else:
                     result = collector.resume()
                 self._send(200, result)
+            except ProtectedBatchCollision as exc:
+                # A conflict is not a partial start. Return the exact
+                # normalized collision set to the local owner-only UI so it
+                # can replan without reusing the first approval.
+                self._send(409, {
+                    "error": str(exc),
+                    "code": "stale_protected_batch",
+                    "protected_usernames": exc.usernames,
+                    "conflicting_count": len(exc.usernames),
+                    "batch_size": exc.batch_size,
+                    "task": exc.task,
+                    "retry_requires_confirmation": True,
+                })
+            except ActionSessionBusy as exc:
+                self._send(409, {"error": str(exc),
+                                 "code": "cross_process_action_busy",
+                                 "retry_requires_confirmation": False,
+                                 "safe_no_click": True})
             except (ValueError, json.JSONDecodeError) as exc:
                 self._send(400, {"error": str(exc)})
 
@@ -833,6 +1101,15 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
     # Native Windows launcher owns this server and pauses jobs before exit.
     server.actions = actions
     server.collector = collector
+    server.live_relationships = live_relationships
+    server.dual_chrome_sessions = dual_chrome_sessions
+    server.dual_robot_lanes = dual_robot_lanes
+    server.dual_action_preflight = dual_action_preflight
+    server.dual_action_workspaces = dual_action_workspaces
+    # The native host must also stop/await the Developer-only browser worker
+    # and action lease before closing the loopback server or app process.
+    server.dev_action_tests = dev_action_tests
+    server.live_probe = live_probe
     return server
 
 
@@ -866,6 +1143,7 @@ def main():
         server.serve_forever()
     except KeyboardInterrupt:
         collector.stop()
+        collector.live_relationships.stop_event.set()
         print("Robot stopped. Saved results remain available for resuming.")
     finally:
         server.server_close()

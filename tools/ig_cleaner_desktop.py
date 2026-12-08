@@ -22,6 +22,10 @@ import secrets
 
 from profile_counts_bridge import Collector, build_server
 from windows_updater import WindowsUpdater, numeric_version
+from automation_activity_ui import AUTOMATION_ACTIVITY_PANEL
+from windows_workspace_picker import (chrome_workspace_path, instance_mutex_name,
+                                      instagram_robot_session_path, ui_document_path,
+                                      select_workspace)
 
 
 APP_NAME = "Insta Cleaner Pro"
@@ -51,13 +55,20 @@ def bundled_html() -> Path:
     return base / "ui" / BUNDLED_HTML
 
 
-def prepare_html(source: Path, destination: Path) -> Path:
-    """Copy only on content change, atomically, without touching workspace data."""
+def prepare_html(source: Path, destination: Path, *, automation_activity=False) -> Path:
+    """Copy on content change, adding only the single-account activity view."""
     if not source.is_file():
         raise FileNotFoundError("The installed executable is missing the Insta Cleaner interface.")
     incoming = source.read_bytes()
     if len(incoming) < 100_000:
         raise ValueError("The bundled interface is incomplete.")
+    if automation_activity:
+        # One statistics/history disclosure for this window's account only.
+        marker = b"</body>"
+        position = incoming.rfind(marker)
+        if position < 0 or b"igcAutomationActivityPanel" in incoming:
+            raise ValueError("The Windows activity panel cannot be inserted safely.")
+        incoming = incoming[:position] + AUTOMATION_ACTIVITY_PANEL.encode("utf-8") + incoming[position:]
     if destination.is_file() and hashlib.sha256(destination.read_bytes()).digest() == hashlib.sha256(incoming).digest():
         return destination
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -71,6 +82,18 @@ def prepare_html(source: Path, destination: Path) -> Path:
     finally:
         temporary.unlink(missing_ok=True)
     return destination
+
+
+def window_collector(home: Path, legacy: Path, workspace: str, *, developer=False) -> Collector:
+    """Share the canonical WAL, never the two Windows robot Chrome sessions.
+
+    A new second window may sign in separately, while the primary window keeps
+    its exact historical on-disk Instagram browser identity across upgrades.
+    This constructor does not open Chrome, sign in or write user files.
+    """
+    session_root = home if developer else legacy
+    data_root = home / "audit-scratch" if developer else legacy / "profile-counts"
+    return Collector(data_root, instagram_robot_session_path(session_root, workspace))
 
 
 def chrome_path() -> Path:
@@ -88,15 +111,15 @@ def chrome_path() -> Path:
 
 def chrome_app_args(executable: Path, page: Path, workspace: Path, port: int, token: str, *, developer=False):
     if not (1 <= port <= 65535) or not token:
-        raise ValueError("El puente local no se ha inicializado.")
+        raise ValueError("The local bridge has not been initialized.")
     url = page.resolve().as_uri() + "#igc-robot=" + str(port) + "." + token + ("&igc-developer=1" if developer else "")
     return [str(executable), "--no-first-run", "--no-default-browser-check",
             "--disable-background-mode", "--user-data-dir=" + str(workspace),
             "--app=" + url]
 
 
-def acquire_single_instance(*, developer=False):
-    """Prevent reopening a second window with a dead port/token for the same profile."""
+def acquire_single_instance(*, developer=False, workspace='primary'):
+    """Block duplicate launches of ONE account slot; allow both slots simultaneously."""
     if sys.platform != "win32":
         return None
     import ctypes
@@ -105,12 +128,12 @@ def acquire_single_instance(*, developer=False):
     kernel32.CreateMutexW.restype = ctypes.c_void_p
     kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
     kernel32.CloseHandle.restype = ctypes.c_bool
-    handle = kernel32.CreateMutexW(None, False, "Local\\MichelsLab_InstaCleanerPro_Developer" if developer else "Local\\MichelsLab_InstaCleanerPro_Desktop")
+    handle = kernel32.CreateMutexW(None, False, instance_mutex_name(workspace, developer=developer))
     if not handle:
-        raise OSError("No se pudo reservar la instancia de Insta Cleaner.")
+        raise OSError("The Insta Cleaner instance could not be reserved.")
     if ctypes.get_last_error() == 183:
         kernel32.CloseHandle(handle)
-        raise RuntimeError("Insta Cleaner Pro is already running. Use the existing window.")
+        raise RuntimeError("This account window is already open. Choose the other available window at startup.")
     return handle
 
 
@@ -133,8 +156,32 @@ def stop_safely(server) -> None:
     """Do not lose a just-clicked action when the application window closes."""
     actions = server.actions
     actions.stop_event.set()
+    developer_actions = getattr(server, "dev_action_tests", None)
+    developer_probe = getattr(server, "live_probe", None)
+    live_relationships = getattr(server, "live_relationships", None)
+    if live_relationships is not None:
+        live_relationships.stop_event.set()
+    if developer_actions is not None:
+        developer_actions.stop_event.set()
+    if developer_probe is not None:
+        developer_probe.stop()
+    # Stop/close both independently supervised Chrome contexts before exiting.
+    # An identity-only robot cannot leave an untracked background browser.
+    dual_lanes = getattr(server, "dual_robot_lanes", None)
+    if dual_lanes is not None:
+        dual_lanes.shutdown()
+    dual_action_workspaces = getattr(server, "dual_action_workspaces", None)
+    if dual_action_workspaces is not None:
+        dual_action_workspaces.shutdown()
     server.collector.stop()
-    for job in (actions.worker, server.collector.worker):
+    jobs = [actions.worker, server.collector.worker]
+    if live_relationships is not None:
+        jobs.append(live_relationships.worker)
+    if developer_actions is not None:
+        jobs.append(developer_actions.worker)
+    if developer_probe is not None:
+        jobs.append(developer_probe.worker)
+    for job in jobs:
         if job and job.is_alive():
             job.join(timeout=60)
     server.shutdown()
@@ -145,31 +192,39 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Insta Cleaner Pro Windows con robot integrado")
     parser.add_argument("--healthcheck", action="store_true")
     parser.add_argument("--developer", action="store_true",
-                        help="Launch isolated, read-only Developer Edition with local audit/export.")
+                        help="Launch isolated Developer Edition; diagnostics are read-only by default, with separately consented live action tests.")
+    parser.add_argument("--workspace", choices=("primary", "secondary"),
+                        help="Choose an isolated window directly; otherwise Windows asks at startup.")
     parser.add_argument("--smoke-startup", action="store_true",
                         help="Initialize the installed UI and local controller without Instagram.")
+    parser.add_argument("--smoke-chooser", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
+        if args.smoke_chooser:
+            for choice, expected in (("primary", "primary"), ("secondary", "secondary"), ("cancel", None)):
+                if select_workspace(developer=args.developer, _smoke_choice=choice) != expected:
+                    raise RuntimeError("Native account chooser smoke test selected the wrong window.")
+            return 0
         source = bundled_html()
         if args.smoke_startup:
             # Test the REAL installed executable's file:// and local backend
             # startup path. No sign-in, network calls, browser automation, or
             # destructive workspace resets. Used by silent Setup acceptance.
             home = app_home() / "developer-edition" if args.developer else app_home()
-            page = prepare_html(source, home / BUNDLED_HTML)
+            page = prepare_html(source, ui_document_path(home, args.workspace or "primary", BUNDLED_HTML),
+                                automation_activity=not args.developer)
             if page.stat().st_size < 100_000:
                 raise RuntimeError("The installed interface is incomplete.")
             browser = chrome_path()
             if not browser.is_file():
                 raise FileNotFoundError("Chrome is required for the Windows app.")
-            chrome_workspace = home / "workspace-browser"
+            chrome_workspace = chrome_workspace_path(home, args.workspace or "primary")
             chrome_workspace.mkdir(parents=True, exist_ok=True)
             legacy = Path.home() / ".ig-cleaner-pro"
             manager = (None if args.developer else
                        WindowsUpdater(app_version(), home, legacy / "profile-counts"))
-            collector = (Collector(home / "audit-scratch", home / "instagram-browser")
-                         if args.developer else
-                         Collector(legacy / "profile-counts", legacy / "instagram-browser"))
+            collector = window_collector(
+                home, legacy, args.workspace or "primary", developer=args.developer)
             server = build_server(collector, "installer-smoke-session-token", 0,
                                   updater=manager, developer_mode=args.developer,
                                   audit_root=legacy / "profile-counts")
@@ -181,7 +236,7 @@ def main(argv=None) -> int:
             return 0
         if args.healthcheck:
             if not source.is_file() or source.stat().st_size < 100_000:
-                raise RuntimeError("Falta la interfaz Desktop dentro del ejecutable.")
+                raise RuntimeError("The executable is missing the Desktop interface.")
             from playwright.sync_api import sync_playwright
             with sync_playwright() as playwright:
                 if not playwright.chromium:
@@ -194,19 +249,23 @@ def main(argv=None) -> int:
             print("PASS: UI embebida, controlador Playwright y servidor local disponibles.")
             return 0
 
-        mutex = acquire_single_instance(developer=args.developer)
+        workspace = args.workspace or (select_workspace(developer=args.developer) if sys.platform == "win32" else "primary")
+        if workspace is None:
+            return 0  # Explicit Cancel; do not start backend, browser or robot.
+        mutex = acquire_single_instance(developer=args.developer, workspace=workspace)
         try:
             home = app_home() / "developer-edition" if args.developer else app_home()
-            page = prepare_html(source, home / BUNDLED_HTML)
+            page = prepare_html(source, ui_document_path(home, workspace, BUNDLED_HTML),
+                                automation_activity=not args.developer)
             browser = chrome_path()
-            chrome_workspace = home / "workspace-browser"
+            chrome_workspace = chrome_workspace_path(home, workspace)
             chrome_workspace.mkdir(parents=True, exist_ok=True)
-            # Keep existing result and Instagram session paths, so an upgrade
-            # retains earlier robot results and the signed-in Instagram browser.
+            # Keep the primary Windows robot session unchanged across upgrades;
+            # each secondary-window robot has a separate Chrome login root.
+            # Canonical owner/account-scoped action results remain shared.
             legacy = Path.home() / ".ig-cleaner-pro"
-            collector = (Collector(home / "audit-scratch", home / "instagram-browser")
-                         if args.developer else
-                         Collector(legacy / "profile-counts", legacy / "instagram-browser"))
+            collector = window_collector(
+                home, legacy, workspace, developer=args.developer)
             token = secrets.token_urlsafe(32)
             updater = (None if args.developer else
                        WindowsUpdater(app_version(), home, legacy / "profile-counts"))
@@ -214,17 +273,33 @@ def main(argv=None) -> int:
                 collector, token, 0, updater=updater,
                 developer_mode=args.developer, audit_root=legacy / "profile-counts")
             worker = threading.Thread(target=server.serve_forever, daemon=True)
-            worker.start()
-            # Version awareness starts automatically, but never downloads,
-            # installs or changes Instagram state without explicit approval.
-            if updater is not None:
-                updater.check()
             try:
+                worker.start()
+            except Exception:
+                # A bound loopback socket must not outlive a failed startup.
+                # Thread.start failed: serve_forever never began, so calling
+                # shutdown() here would block indefinitely. Close only socket.
+                server.server_close()
+                raise
+            try:
+                # Update discovery is optional and may fail (offline Windows,
+                # blocked thread creation, denied updater cache). It must not
+                # strand the local action controller or prevent app startup.
+                if updater is not None:
+                    try:
+                        updater.check()
+                    except Exception as error:
+                        print("Insta Cleaner: update check unavailable (" +
+                              type(error).__name__ + "); launching installed version.",
+                              file=sys.stderr)
                 chrome = subprocess.Popen(chrome_app_args(
                     browser, page, chrome_workspace, server.server_port, token,
                     developer=args.developer))
                 chrome.wait()
             finally:
+                # Protect update discovery, process spawn and window lifecycle.
+                # Even when Chrome cannot start, stop both robot lanes and
+                # release the loopback listener before freeing the slot mutex.
                 stop_safely(server)
             return 0
         finally:

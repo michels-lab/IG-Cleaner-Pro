@@ -20,7 +20,7 @@ except ImportError:
 
 def fake_profile(locale="en", private=False, account="my.profile", result="follow",
                  blocked=False, request_unfollow=False, warning_handle="target.user",
-                 include_warning=True):
+                 include_warning=True, persist=True):
     following, unfollow, follow = (("Siguiendo", "Dejar de seguir", "Seguir")
                                    if locale == "es" else
                                    ("Following", "Unfollow", "Follow"))
@@ -58,9 +58,37 @@ def fake_profile(locale="en", private=False, account="my.profile", result="follo
     <script>
      const label={follow!r}, privateFlow={str(private).lower()},
            blocked={str(blocked).lower()}, result={result!r},
-           requestUnfollow={str(request_unfollow).lower()};
-     window.__steps=[];
-     function recordStep(value) {{ window.__steps.push(value); console.log("IGC_STEP:" + value); }}
+           requestUnfollow={str(request_unfollow).lower()},
+           persistenceEnabled={str(persist).lower()};
+     // Browser-local fixture ONLY: simulate Instagram committing a relationship
+     // to an independent state retained over a fresh document navigation.
+     // Real negative server-rejection fixtures disable this persistence.
+     // Hash the original fixture markup so separate subtests and layouts
+     // in the SAME Playwright tab never inherit each other's fake results.
+     const fixtureMarkup=document.body.innerHTML;
+     let fixtureHash=2166136261;
+     for(let i=0;i<fixtureMarkup.length;i++)
+       fixtureHash=Math.imul(fixtureHash ^ fixtureMarkup.charCodeAt(i),16777619);
+     const suffix=(fixtureHash>>>0).toString(36);
+     const fakeRelationKey='igc_test_server_relationship_v1_'+suffix;
+     const fakeStepsKey='igc_test_step_history_v1_'+suffix;
+     const fakeGet=k=>{{ try {{ return sessionStorage.getItem(k) }} catch(_) {{ return null }} }};
+     const fakeSet=(k,v)=>{{ try {{ sessionStorage.setItem(k,v) }} catch(_) {{ }} }};
+     window.__steps=JSON.parse(fakeGet(fakeStepsKey)||'[]');
+     const lastCommitted=fakeGet(fakeRelationKey);
+     if(lastCommitted&&persistenceEnabled) {{
+       document.addEventListener('DOMContentLoaded',()=>{{
+         const control=document.querySelector('#relationship');
+         if(control)control.textContent=lastCommitted==='followback'
+           ?(document.documentElement.lang==='es'?'Seguir también':'Follow Back')
+           :(document.documentElement.lang==='es'?'Seguir':'Follow');
+       }});
+     }}
+     function recordStep(value) {{
+       window.__steps.push(value);
+       fakeSet(fakeStepsKey,JSON.stringify(window.__steps));
+       console.log("IGC_STEP:" + value);
+     }}
      function openRelationship() {{
        recordStep('open');
        if(requestUnfollow) {{
@@ -92,6 +120,8 @@ def fake_profile(locale="en", private=False, account="my.profile", result="follo
        if(result==='follow')document.querySelector('#relationship').textContent=label;
        if(result==='followback')document.querySelector('#relationship').textContent=
          document.documentElement.lang==='es'?'Seguir también':'Follow Back';
+       if(persistenceEnabled&&!blocked&&(result==='follow'||result==='followback'))
+         fakeSet(fakeRelationKey,result);
        if(blocked)document.body.insertAdjacentHTML('beforeend','<span>Try again later</span>');
      }}
     </script>
@@ -225,18 +255,35 @@ class RealBrowserSelectorTests(unittest.TestCase):
         recorded_steps = []
         self.page.on("console", lambda msg: recorded_steps.append(msg.text.split("IGC_STEP:", 1)[1])
                      if msg.text.startswith("IGC_STEP:") else None)
-        # Intercept all Instagram URLs, even accidental external navigations.
-        self.page.route("https://www.instagram.com/**",
-                        lambda route: route.fulfill(status=200, content_type="text/html", body=html))
+        # An optimistic browser label is not a saved Instagram relationship.
+        # Offline responses emulate a real server that persists the new state
+        # only AFTER the mutation was successfully clicked. The fresh GET
+        # produces independent evidence and must never trigger another click.
+        initial = html
+        starting_label = ">Siguiendo</button>" if locale == "es" else ">Following</button>"
         if task == "cancel" and not pending_already_following and not missing_profile:
-            self.page.add_init_script("""document.addEventListener('DOMContentLoaded',()=>{
-                document.querySelector('#relationship').textContent =
-                    document.documentElement.lang==='es'?'Solicitado':'Requested';
-            });""")
+            initial = initial.replace(
+                starting_label,
+                ">Solicitado</button>" if locale == "es" else ">Requested</button>", 1)
         if missing_profile:
-            self.page.add_init_script("""document.addEventListener('DOMContentLoaded',()=>{
-                document.querySelector('#relationship').textContent = 'Unknown status';
-            });""")
+            initial = initial.replace(starting_label, ">Unknown status</button>", 1)
+        persisted = initial
+        if result in ("follow", "followback") and not blocked:
+            persisted = html.replace(
+                ">Siguiendo</button>" if locale == "es" else ">Following</button>",
+                (">Seguir también</button>" if result == "followback" else ">Seguir</button>")
+                if locale == "es" else
+                (">Follow Back</button>" if result == "followback" else ">Follow</button>"),
+                1)
+        if result == "unchanged" or blocked:
+            persisted = initial
+        visits = []
+        def offline_route(route):
+            visits.append(route.request.url)
+            route.fulfill(status=200, content_type="text/html",
+                          body=initial if len(visits) == 1 else persisted)
+        self.page.route("https://www.instagram.com/**", offline_route)
+        self._last_action_visits = visits
         status, message = perform_visible_action(
             self.page, "target.user", task, "my.profile",
             (lambda _: not protected))
@@ -273,9 +320,28 @@ class RealBrowserSelectorTests(unittest.TestCase):
                 status, relation, details = perform_visible_followback_audit(
                     self.page, "target.user", "my.profile")
                 self.assertEqual((status,relation),("ok","follows_you" if follows else "not_following"),details)
+                # This 50-target audit must not revisit the owner's profile
+                # 50 times. Reuse the verified owner page + existing dialog.
+                status2, relation2, details2 = perform_visible_followback_audit(
+                    self.page, "target.user", "my.profile")
+                self.assertEqual((status2,relation2),(status,relation),details2)
                 self.assertEqual(self.page.evaluate("window.__dangerous"),[])
                 self.page.unroute_all()
 
+
+    def test_followback_audit_navigation_failure_is_readonly_and_bounded(self):
+        from unittest.mock import Mock, patch
+        page = Mock()
+        page.url = "https://www.instagram.com/"
+        with patch("profile_actions.signed_in_handle", return_value="my.profile"):
+            page.goto.side_effect = TimeoutError("fixture navigation failed")
+            status, relation, details = perform_visible_followback_audit(
+                page, "target.user", "my.profile")
+        self.assertEqual((status, relation), ("review", "unverified"))
+        self.assertIn("Owner Followers page unavailable", details)
+        self.assertEqual(page.goto.call_count, 1)
+        self.assertEqual(page.goto.call_args.kwargs["timeout"], 15000)
+        self.assertFalse(page.locator.called, "A failed read-only visit must not click anything")
 
     def test_login_detects_editable_owner_profile_without_profile_nav(self):
         from profile_counts_instagram import signed_in_handle
@@ -671,8 +737,9 @@ class RealBrowserSelectorTests(unittest.TestCase):
             lambda _: True, preloaded=True)
         self.assertEqual(result, "ok", message)
         self.assertEqual(
-            sum("/target.user/" in url for url in visits), 1,
-            "Preloaded target page must not be fetched again before acting")
+            sum("/target.user/" in url for url in visits), 2,
+            "Preloaded target uses one initial GET and exactly one post-click "
+            "independent verification GET; there must be no pre-click double navigation")
         self.assertEqual(self.page.evaluate("window.__steps"),
                          ["open", "unfollow", "confirmed"])
 
@@ -721,6 +788,33 @@ class RealBrowserSelectorTests(unittest.TestCase):
         self.assertEqual(self.page.evaluate("window.__steps"),
                          ["open", "unfollow", "confirmed"])
 
+    def test_collapsed_owner_nav_two_actual_chrome_profile_visits_on_slow_settle(self):
+        """Real Chrome fallback count: two owner navigations, not five."""
+        import profile_actions
+        owner_visits = []
+        target = """<!doctype html><html><body>
+        <header><h1>target.user</h1><button>Following</button></header>
+        </body></html>"""
+        owner = """<!doctype html><html><body>
+        <header><h2>my.profile</h2><button>Edit profile</button></header>
+        </body></html>"""
+        def fixture(route):
+            if route.request.url.rstrip("/").endswith("/my.profile"):
+                owner_visits.append(route.request.url)
+                route.fulfill(status=200,content_type="text/html",body=owner)
+            else:
+                route.fulfill(status=200,content_type="text/html",body=target)
+        self.context.route("https://www.instagram.com/**", fixture)
+        self.page.goto("https://www.instagram.com/target.user/")
+        with patch.object(profile_actions, "_follow_state",
+                          side_effect=[None, None, None, "follow", "follow"]):
+            result, detail = profile_actions._verify_final_state(
+                self.page, "my.profile", "target.user", checks=5)
+        self.assertEqual(result, "ok", detail)
+        self.assertEqual(len(owner_visits), 2,
+            "One owner fallback before read-only settling and one before success.")
+        self.context.unroute_all()
+
     def test_post_click_transient_owner_failure_rechecks_without_reclick(self):
         from unittest.mock import patch
         import profile_actions
@@ -743,6 +837,68 @@ class RealBrowserSelectorTests(unittest.TestCase):
         self.assertEqual(result, "ok", message)
         self.assertEqual(self.page.evaluate("window.__steps"),
                          ["open", "unfollow", "confirmed"])
+
+    def test_cancel_no_request_verified_without_click_public_private_locales(self):
+        import profile_actions
+        for locale, label, private in (
+            ("en", "Follow", False),
+            ("en", "Follow Back", True),
+            ("es", "Seguir", False),
+            ("es", "Seguir también", True),
+        ):
+            with self.subTest(locale=locale, label=label, private=private):
+                self.context.unroute_all()
+                original = "Siguiendo" if locale == "es" else "Following"
+                html = fake_profile(locale=locale, private=private).replace(
+                    ">" + original + "</button>", ">" + label + "</button>", 1)
+                self.context.route("https://www.instagram.com/**",
+                    lambda route: route.fulfill(
+                        status=200, content_type="text/html", body=html))
+                with patch.object(profile_actions, "ACTION_CONTROL_WAIT_MS", 2000), \
+                     patch.object(profile_actions, "CANCEL_NO_REQUEST_MIN_WAIT_MS", 700):
+                    status, message = perform_visible_action(
+                        self.page, "target.user", "cancel", "my.profile", lambda _: True)
+                self.assertEqual(status, "already_not_requested", message)
+                self.assertIn("No Cancel Request clicked", message)
+                self.assertEqual(self.page.evaluate("window.__steps"), [])
+
+    def test_cancel_delayed_requested_takes_precedence_over_follow(self):
+        import profile_actions
+        html = fake_profile().replace(">Following</button>", ">Follow</button>", 1)
+        html = html.replace("</script>", (
+            "setTimeout(() => document.querySelector('#relationship').textContent='Requested', 700);"
+            "</script>"))
+        visits = []
+        events = []
+        self.page.on("console", lambda msg: events.append(
+            msg.text.split("IGC_STEP:", 1)[1])
+            if msg.text.startswith("IGC_STEP:") else None)
+        persisted = fake_profile().replace(">Following</button>", ">Follow</button>", 1)
+        def serve(route):
+            visits.append(route.request.url)
+            route.fulfill(status=200, content_type="text/html",
+                          body=html if len(visits) == 1 else persisted)
+        self.context.route("https://www.instagram.com/**", serve)
+        with patch.object(profile_actions, "ACTION_CONTROL_WAIT_MS", 2200), \
+             patch.object(profile_actions, "CANCEL_NO_REQUEST_MIN_WAIT_MS", 1300):
+            status, message = perform_visible_action(
+                self.page, "target.user", "cancel", "my.profile", lambda _: True)
+        self.assertEqual(status, "ok", message)
+        self.assertEqual(events, ["open", "confirmed"])
+        self.assertEqual(len(visits), 2, "Exactly one reload; no second Cancel click")
+
+    def test_cancel_sidebar_follow_is_not_exact_target_evidence(self):
+        import profile_actions
+        html = fake_profile().replace(">Following</button>", ">Loading...</button>", 1)
+        html = html.replace("<header>", '<aside><button>Follow</button></aside><header>', 1)
+        self.context.route("https://www.instagram.com/**",
+            lambda route: route.fulfill(status=200, content_type="text/html", body=html))
+        with patch.object(profile_actions, "ACTION_CONTROL_WAIT_MS", 650), \
+             patch.object(profile_actions, "CANCEL_NO_REQUEST_MIN_WAIT_MS", 0):
+            status, message = perform_visible_action(
+                self.page, "target.user", "cancel", "my.profile", lambda _: True)
+        self.assertEqual(status, "review", message)
+        self.assertEqual(self.page.evaluate("window.__steps"), [])
 
     def test_already_not_following_advances_without_a_relationship_click(self):
         """Owner request: Follow / Follow Back means no Unfollow is needed."""
@@ -798,10 +954,91 @@ class RealBrowserSelectorTests(unittest.TestCase):
         self.assertEqual(status, "already_not_following", message)
         self.assertEqual(self.page.evaluate("window.__steps"), [])
 
+    def test_selected_mutual_following_executes_visible_unfollow_with_wal(self):
+        """Follows you does not imply already not-following or justify skipping."""
+        from unittest.mock import patch
+        html = fake_profile(result="followback")
+        html = html.replace("<h1>target.user</h1>",
+                            "<h1>target.user</h1><span>Follows you</span>", 1)
+        persisted = html.replace(">Following</button>", ">Follow Back</button>", 1)
+        visits, phases, events = [], [], []
+        self.page.on("console", lambda msg: events.append(msg.text.split("IGC_STEP:", 1)[1])
+                     if msg.text.startswith("IGC_STEP:") else None)
+        def serve(route):
+            visits.append(route.request.url)
+            route.fulfill(status=200, content_type="text/html",
+                          body=html if len(visits) == 1 else persisted)
+        self.page.route("https://www.instagram.com/**", serve)
+        with patch("instagram_unfollow_reference.reference_unfollow",
+                   side_effect=AssertionError("Unreliable GraphQL must not be default")):
+            status, message = perform_visible_action(
+                self.page, "target.user", "unfollow", "my.profile",
+                lambda _: True, on_pre_click=phases.append)
+        self.assertEqual(status, "ok", message)
+        self.assertIn("Follow Back", message)
+        self.assertEqual(phases, ["relationship_control", "unfollow_menu"])
+        self.assertEqual(events, ["open", "unfollow", "confirmed"])
+        self.assertEqual(len(visits), 2)
+
+    def test_selected_mutual_following_not_removed_stays_review_not_green(self):
+        html = fake_profile(result="follow", persist=False)
+        html = html.replace("<h1>target.user</h1>",
+                            "<h1>target.user</h1><span>Follows you</span>", 1)
+        phases = []
+        self.page.route("https://www.instagram.com/**",
+            lambda route: route.fulfill(status=200, content_type="text/html", body=html))
+        status, note = perform_visible_action(
+            self.page, "target.user", "unfollow", "my.profile",
+            lambda _: True, on_pre_click=phases.append)
+        self.assertEqual(status, "review", note)
+        self.assertIn("Pending verification:", note)
+        self.assertIn("Do not repeat", note)
+        self.assertEqual(phases, ["relationship_control", "unfollow_menu"])
+
     def test_public_english_popup(self):
         status, message, events = self.attempt()
         self.assertEqual(status, "ok", message)
         self.assertEqual(events, ["open", "unfollow", "confirmed"])
+        self.assertEqual(len(self._last_action_visits), 2,
+                         "A successful Unfollow needs its own read-only reload")
+
+    def test_immediate_optimistic_unfollow_follow_is_not_persisted_success(self):
+        # The UI flips to Follow after clicking but a freshly loaded server
+        # response still says Following. NEVER claim an Unfollow or re-click.
+        initial = fake_profile(result="follow", persist=False)
+        visits, events = [], []
+        self.page.on("console", lambda msg: events.append(msg.text)
+                     if msg.text.startswith("IGC_STEP:") else None)
+        def serve(route):
+            visits.append(route.request.url)
+            route.fulfill(status=200, content_type="text/html", body=initial)
+        self.page.route("https://www.instagram.com/**", serve)
+        status, message = perform_visible_action(
+            self.page, "target.user", "unfollow", "my.profile", lambda _: True)
+        self.assertEqual(status, "review", message)
+        self.assertIn("Do not repeat", message)
+        self.assertEqual(len(visits), 2, "One original load and one verification GET")
+        self.assertEqual(events, ["IGC_STEP:open", "IGC_STEP:unfollow",
+                                  "IGC_STEP:confirmed"])
+
+    def test_immediate_optimistic_cancel_follow_is_not_persisted_success(self):
+        # The UI flips to Follow after click; server still replies Requested.
+        initial = fake_profile(
+            request_unfollow=True, result="follow", persist=False).replace(
+            ">Following</button>", ">Requested</button>", 1)
+        visits, events = [], []
+        self.page.on("console", lambda msg: events.append(msg.text)
+                     if msg.text.startswith("IGC_STEP:") else None)
+        def serve(route):
+            visits.append(route.request.url)
+            route.fulfill(status=200, content_type="text/html", body=initial)
+        self.page.route("https://www.instagram.com/**", serve)
+        status, message = perform_visible_action(
+            self.page, "target.user", "cancel", "my.profile", lambda _: True)
+        self.assertEqual(status, "review", message)
+        self.assertIn("still displays Requested", message)
+        self.assertEqual(len(visits), 2)
+        self.assertEqual(events, ["IGC_STEP:open", "IGC_STEP:confirmed"])
 
     def test_public_spanish_popup(self):
         status, message, events = self.attempt(locale="es")

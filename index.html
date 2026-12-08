@@ -3800,13 +3800,189 @@ function safeBatchRow(row){
     relationGood:!!row.relationGood
   };
 }
+const IGC_FOCUS_ROW_FIELDS=['username','href','name','relation','riskScore','riskLevel','riskReasons','timestamp','dateMain','dateOther','iFollow','isFollower','followsBack','relationGood'];
+function igcEncodeActiveFocusBatch(batch){
+  if(!batch)return null;
+  return {...batch,storageFormat:2,
+    rows:(batch.rows||[]).map(row=>IGC_FOCUS_ROW_FIELDS.map(field=>
+      row[field]===undefined?null:(field==='href'&&row[field]===null?{_igcExplicitNullHref:1}:row[field])))};
+}
+// A second lossless encoding is attempted ONLY after the normal v2 save is
+// rejected for quota. A canonical URL is represented by an empty field, and
+// four boolean flags by one small integer. No confirmed state is rewritten.
+function igcEncodeFocusBatchQuota(batch){
+  if(!batch)return null;
+  return {...batch,storageFormat:3,rows:(batch.rows||[]).map(row=>{
+    const user=row.username;
+    const href=row.href;
+    const canonical='https://www.instagram.com/'+user+'/';
+    const flags=(row.iFollow?1:0)|(row.isFollower?2:0)|(row.followsBack?4:0)|(row.relationGood?8:0);
+    return [user,href===canonical?0:(href===undefined?null:(href===null?1:href)),row.name||'',row.relation||'',
+      row.riskScore||0,row.riskLevel||'',row.riskReasons||[],row.timestamp||0,
+      row.dateMain||0,row.dateOther||0,flags];
+  })};
+}
+// Lossless third-stage quota fallback: share repeated display metadata inside
+// ONE unconfirmed Focus cohort, never rewrite Reviewed/Pending/history keys.
+// Noncanonical URLs, row order, exact risk reasons and every flag still round-trip.
+function igcEncodeFocusBatchDictionary(batch){
+  const compact=igcEncodeFocusBatchQuota(batch);
+  if(!compact||!Array.isArray(compact.rows))return compact;
+  const stringsCount=new Map(), reasonsCount=new Map();
+  for(const row of compact.rows){
+    for(const i of [2,3,5]){
+      const value=row[i];
+      if(typeof value==='string'&&value.length>=4)
+        stringsCount.set(value,(stringsCount.get(value)||0)+1);
+    }
+    if(Array.isArray(row[6])){
+      const value=JSON.stringify(row[6]);
+      if(value.length>=10)reasonsCount.set(value,(reasonsCount.get(value)||0)+1);
+    }
+  }
+  const strings=[...stringsCount].filter(([,n])=>n>1).map(([v])=>v);
+  const reasonLists=[...reasonsCount].filter(([,n])=>n>1).map(([v])=>JSON.parse(v));
+  const stringIds=new Map(strings.map((value,i)=>[value,i]));
+  const reasonIds=new Map(reasonLists.map((value,i)=>[JSON.stringify(value),i]));
+  return {...compact,storageFormat:4,dictionary:{strings,reasonLists},
+    rows:compact.rows.map(row=>{
+      const values=[...row];
+      for(const i of [2,3,5])
+        if(typeof values[i]==='string'&&stringIds.has(values[i]))values[i]=stringIds.get(values[i]);
+      if(Array.isArray(values[6])){
+        const key=JSON.stringify(values[6]);
+        if(reasonIds.has(key))values[6]={_igcFocusDict:reasonIds.get(key)};
+      }
+      return values;
+    })};
+}
+function igcDecodeActiveFocusBatch(saved){
+  if(saved.storageFormat===4){
+    const dictionary=saved.dictionary;
+    if(!dictionary||!Array.isArray(dictionary.strings)||!Array.isArray(dictionary.reasonLists)||
+       dictionary.strings.some(v=>typeof v!=='string')||
+       dictionary.reasonLists.some(v=>!Array.isArray(v)))
+      throw Error('Invalid dictionary Focus cohort');
+    const rows=saved.rows.map(row=>{
+      if(!Array.isArray(row)||row.length!==11)throw Error('Invalid dictionary Focus row');
+      const values=[...row];
+      for(const i of [2,3,5]){
+        if(typeof values[i]==='number'){
+          if(!Number.isSafeInteger(values[i])||values[i]<0||values[i]>=dictionary.strings.length)
+            throw Error('Invalid dictionary Focus string reference');
+          values[i]=dictionary.strings[values[i]];
+        }
+      }
+      const reasons=values[6];
+      if(reasons&&typeof reasons==='object'&&!Array.isArray(reasons)){
+        const keys=Object.keys(reasons),id=reasons._igcFocusDict;
+        if(keys.length!==1||keys[0]!=='_igcFocusDict'||!Number.isSafeInteger(id)||
+           id<0||id>=dictionary.reasonLists.length)
+          throw Error('Invalid dictionary Focus reasons reference');
+        values[6]=dictionary.reasonLists[id];
+      }
+      return values;
+    });
+    const {storageFormat,dictionary:unusedDictionary,...cohort}=saved;
+    return igcDecodeActiveFocusBatch({...cohort,storageFormat:3,rows});
+  }
+
+  if(!saved||!Array.isArray(saved.rows))return saved;
+  if(saved.storageFormat===3){
+    const {storageFormat,...cohort}=saved;
+    return {...cohort,rows:saved.rows.map(values=>{
+      if(!Array.isArray(values)||values.length!==11||
+         typeof values[0]!=='string'||!values[0]||
+         typeof values[10]!=='number'||!Number.isInteger(values[10])||
+         values[10]<0||values[10]>15)throw Error('Invalid quota-safe Focus row');
+      const [username,href,name,relation,riskScore,riskLevel,riskReasons,
+        timestamp,dateMain,dateOther,flags]=values;
+      if((typeof href!=='string'&&href!==0&&href!==1&&href!==null)||typeof name!=='string'||typeof relation!=='string')throw Error('Invalid quota-safe Focus fields');
+      return safeBatchRow({username,
+        href:href===0?'https://www.instagram.com/'+username+'/':(href===null?undefined:(href===1?null:href)),
+        name,relation,riskScore,riskLevel,riskReasons,timestamp,dateMain,dateOther,
+        iFollow:!!(flags&1),isFollower:!!(flags&2),
+        followsBack:!!(flags&4),relationGood:!!(flags&8)});
+    })};
+  }
+  if(saved.storageFormat!==2)return saved;
+  const {storageFormat,...cohort}=saved;
+  return {...cohort,rows:saved.rows.map(values=>{
+    if(!Array.isArray(values)||values.length!==IGC_FOCUS_ROW_FIELDS.length)throw Error('Invalid compact Focus row');
+    const row={};
+    IGC_FOCUS_ROW_FIELDS.forEach((field,index)=>{
+      const value=values[index];
+      // Legacy v2 null meant absent. Newly saved explicit-null href has its
+      // own tagged value so old v2 records still decode unchanged.
+      if(field==='href'&&value&&typeof value==='object'&&!Array.isArray(value)&&
+         Object.keys(value).length===1&&value._igcExplicitNullHref===1)row[field]=null;
+      else if(value!==null&&value!==undefined)row[field]=value;
+    });
+    if(typeof row.username!=='string'||!row.username)throw Error('Invalid Focus username');
+    return safeBatchRow(row);
+  })};
+}
 function saveActiveFocusBatch(){
-  if(activeFocusBatch)localStorage.setItem(LS_ACTIVE_FOCUS_BATCH,JSON.stringify(activeFocusBatch));
-  else localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);
+  // An unreadable persisted batch is NOT an empty queue: never overwrite it
+  // during a new Focus attempt, a backup import or an implicit cleanup.
+  if(globalThis.igcFocusUnreadableBatch){
+    const error=new Error('Hay una tanda guardada ilegible. Exporta respaldo y decide su recuperación explícitamente antes de abrir otra tanda.');
+    error.name='FocusRecoveryRequired';
+    throw error;
+  }
+  if(!activeFocusBatch){localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);return}
+  const usual=JSON.stringify(igcEncodeActiveFocusBatch(activeFocusBatch));
+  // Keep only size, fixed storage key and format in volatile diagnostics;
+  // never expose cohort values, profile handles, full URLs or browser secrets.
+  const recordAttempt=(format,payload)=>{
+    if(typeof window!=='undefined')window.igcFocusWriteAttempt={
+      key:LS_ACTIVE_FOCUS_BATCH,format,bytes:2*(String(LS_ACTIVE_FOCUS_BATCH).length+payload.length)
+    };
+  };
+  const clearAttempt=()=>{
+    if(typeof window!=='undefined'){
+      window.igcFocusWriteAttempt=null;
+      window.igcLastFocusStorageError='';
+    }
+  };
+  recordAttempt('v2',usual);
+  try{localStorage.setItem(LS_ACTIVE_FOCUS_BATCH,usual);clearAttempt()}
+  catch(error){
+    // A SecurityError or broken storage engine must remain a hard failure.
+    // The alternate representation is only for exhausted storage quota.
+    if(!(/quota/i.test(String(error?.name||''))||
+         /quota/i.test(String(error?.message||''))))throw error;
+    const small=JSON.stringify(igcEncodeFocusBatchQuota(activeFocusBatch));
+    if(small.length>=usual.length)throw error;
+    recordAttempt('v3',small);
+    try{localStorage.setItem(LS_ACTIVE_FOCUS_BATCH,small);clearAttempt()}
+    catch(compactError){
+      if(!(/quota/i.test(String(compactError?.name||''))||
+           /quota/i.test(String(compactError?.message||''))))throw compactError;
+      const dictionary=JSON.stringify(igcEncodeFocusBatchDictionary(activeFocusBatch));
+      if(dictionary.length>=small.length)throw compactError;
+      recordAttempt('v4',dictionary);
+      localStorage.setItem(LS_ACTIVE_FOCUS_BATCH,dictionary);
+      clearAttempt();
+    }
+  }
 }
 function loadActiveFocusBatch(){
-  try{activeFocusBatch=JSON.parse(localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)||'null')}catch{activeFocusBatch=null}
-  if(activeFocusBatch&&(!Array.isArray(activeFocusBatch.rows)||!activeFocusBatch.rows.length))activeFocusBatch=null;
+  try{
+    const raw=localStorage.getItem(LS_ACTIVE_FOCUS_BATCH);
+    if(raw===null){activeFocusBatch=null;globalThis.igcFocusUnreadableBatch=false;return;}
+    const restored=igcDecodeActiveFocusBatch(JSON.parse(raw));
+    if(!restored||!Array.isArray(restored.rows)||!restored.rows.length)
+      throw Error('Invalid saved Focus cohort shape');
+    activeFocusBatch=restored;
+    globalThis.igcFocusUnreadableBatch=false;
+  }catch(e){
+    // Preserve every byte of the unconfirmed prior cohort for owner recovery.
+    // A new Start/Retry must never replace this damaged source of evidence.
+    console.error('Focus: saved cohort could not be decoded',e);
+    activeFocusBatch=null;
+    globalThis.igcFocusUnreadableBatch=true;
+  }
 }
 function activeBatchUserSet(kind){
   if(!activeFocusBatch||activeFocusBatch.kind!==kind)return new Set();
@@ -3852,18 +4028,71 @@ function renderActiveBatchDock(){
   });
   return;
 }
+function igcFocusStorageDiagnostic(error,batch){
+  const code=String(error?.name||'StorageError').replace(/[^A-Za-z]/g,'').slice(0,40)||'StorageError';
+  const attempt=typeof window!=='undefined'?window.igcFocusWriteAttempt:null;
+  const key=typeof attempt?.key==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(attempt.key)
+    ?attempt.key:'FocusBatch';
+  const format=attempt?.format==='v4'?'v4':(attempt?.format==='v3'?'v3':'v2');
+  const attempted=Number.isSafeInteger(attempt?.bytes)&&attempt.bytes>=0
+    ?attempt.bytes+' bytes':'unknown';
+  let batchKiB='unknown',totalMiB='unknown';
+  try{batchKiB=(JSON.stringify(igcEncodeActiveFocusBatch(batch)).length*2/1024).toFixed(1)+' KiB'}catch{}
+  try{
+    if(typeof localStorage.length==='number'&&typeof localStorage.key==='function'){
+      let chars=0;
+      for(let i=0;i<localStorage.length;i++){
+        const key=localStorage.key(i);
+        chars+=String(key||'').length+String(localStorage.getItem(key)||'').length;
+      }
+      totalMiB=(chars*2/1048576).toFixed(2)+' MiB';
+    }
+  }catch{}
+  // No error.message or localStorage VALUES enter the report: those can contain usernames.
+  return code+' · key '+key+' · format '+format+' · attempted '+attempted+
+    ' · tamaño de tanda '+batchKiB+' · almacenamiento usado '+totalMiB+' (estimated)';
+}
 function setActiveFocusBatch(kind,rows,label){
+  // Preserve the original public 3-argument signature for Desktop contracts.
+  // Internal Focus callers can opt into an initial second-pass mode and can
+  // defer history until the independent Pending ledger commits.
+  const reviewMode=arguments[3]||'';
+  const deferHistory=arguments[4]===true;
+  const previous=activeFocusBatch,previousExtra=activeExtraReviewBatch;
   activeFocusBatch={kind,label,rows:(rows||[]).map(safeBatchRow),openedAt:Date.now(),status:'opened_unconfirmed'};
-  recordRowsHistory(activeFocusBatch.rows,'open',{kind,label});
+  // Pending Double Check must be on disk from the FIRST cohort write. A
+  // separate second write could fail, leaving a normal Pending cohort which
+  // misinterprets the owner's already-reviewed second-pass decisions.
+  if(reviewMode==='double'&&kind==='pending')activeFocusBatch.reviewMode='double';
   activeExtraReviewBatch=activeFocusBatch;
-  saveActiveFocusBatch();
-  renderActiveBatchDock();
+  // Persist the unconfirmed cohort FIRST. An exhausted browser storage quota
+  // must never silently turn a failed open into a saved 'open' history event.
+  try{saveActiveFocusBatch()}catch(e){
+    console.error('Focus: cannot persist active batch',e);
+    try{if(typeof window!=='undefined')window.igcLastFocusStorageError=igcFocusStorageDiagnostic(e,activeFocusBatch)}catch{}
+    activeFocusBatch=previous;
+    activeExtraReviewBatch=previousExtra;
+    try{msg('Error de almacenamiento: no se pudo guardar la tanda. No abrí perfiles ni alteré revisiones; exporta respaldo.','e')}catch{}
+    return false;
+  }
+  // History is secondary evidence; failure must not hide the confirmation UI.
+  if(!deferHistory){
+    try{recordRowsHistory(activeFocusBatch.rows,'open',{kind,label})}
+    catch(e){console.error('Focus: open history not persisted',e);
+      try{msg('Aviso: no pude guardar el historial de aperturas. Exporta un respaldo de datos antes de continuar.','w')}catch{}}
+  }
+  try{renderActiveBatchDock()}catch(e){console.error('Focus: batch dock render failed',e)}
+  return true;
 }
 function clearActiveFocusBatch(){
+  if(globalThis.igcFocusUnreadableBatch)
+    throw Error('Unreadable saved Focus cohort: explicit owner recovery required before deletion.');
+  // Commit the persistent delete before clearing the displayed cohort.
+  // The previous two-delete path could leave RAM empty after SecurityError
+  // while the old batch still existed on disk and would return on reload.
+  localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);
   activeFocusBatch=null;
   activeExtraReviewBatch=null;
-  try{localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH)}catch{}
-  saveActiveFocusBatch();
   renderActiveBatchDock();
 }
 function activeBatchRowResolved(row,kind){
@@ -3894,34 +4123,62 @@ function activeBatchRowResolved(row,kind){
 }
 function pruneResolvedActiveFocusBatch(){
   if(!activeFocusBatch||!Array.isArray(activeFocusBatch.rows)||!activeFocusBatch.rows.length)return false;
-  const before=activeFocusBatch.rows.length;
-  const kind=activeFocusBatch.kind;
-  activeFocusBatch.rows=activeFocusBatch.rows.filter(r=>!activeBatchRowResolved(r,kind));
-  const after=activeFocusBatch.rows.length;
-  if(after===0){
+  const previous=activeFocusBatch,previousExtra=activeExtraReviewBatch;
+  const remaining=previous.rows.filter(r=>!activeBatchRowResolved(r,previous.kind));
+  if(remaining.length===previous.rows.length)return false;
+  // Do not mutate the in-memory cohort until persistent storage has committed.
+  // Otherwise a rejected write can make the UI disagree with the saved cohort
+  // after a reload, silently recycling/reducing the wrong Focus targets.
+  if(remaining.length===0){
+    try{localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH)}
+    catch(e){
+      console.error('Focus: cannot remove fully resolved durable cohort',e);
+      return false;
+    }
     activeFocusBatch=null;
     activeExtraReviewBatch=null;
-    try{localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH)}catch{}
-    return before>0;
-  }
-  if(after!==before){
-    activeExtraReviewBatch=activeFocusBatch;
-    saveActiveFocusBatch();
     return true;
   }
-  return false;
+  const next={...previous,rows:remaining};
+  activeFocusBatch=next;
+  try{saveActiveFocusBatch()}
+  catch(e){
+    activeFocusBatch=previous;
+    activeExtraReviewBatch=previousExtra;
+    console.error('Focus: cannot persist resolved-row cleanup',e);
+    return false;
+  }
+  activeExtraReviewBatch=next;
+  return true;
 }
 function forceClearStuckFocusBatch(){
-  if(!activeFocusBatch&&!localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)){msg('No hay tanda atorada que borrar.','i');return;}
-  if(!confirm('¿Borrar la tanda activa atorada? Esto NO borra revisiones ni decisiones guardadas; solo oculta/limpia el popup de tanda activa.'))return;
+  let raw;
+  try{raw=localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)}
+  catch(e){
+    msg('No pude leer la tanda guardada. No eliminé nada; exporta respaldo y revisa los permisos.','e');
+    return false;
+  }
+  if(!activeFocusBatch&&raw===null){
+    globalThis.igcFocusUnreadableBatch=false;
+    msg('No hay ninguna tanda atascada.','i');
+    return false;
+  }
+  if(!confirm('¿Eliminar SOLO la tanda activa atascada? No se borran Reviewed, Pending, protegidos ni historial. Si el registro está ilegible, sus perfiles sin confirmar no podrán reconstruirse. Exporta respaldo antes de confirmar.'))return false;
+  try{localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH)}
+  catch(e){
+    // A refused storage deletion must not clear the corresponding RAM state.
+    msg('El navegador rechazó eliminar la tanda. Conservé su registro y tus revisiones.','e');
+    return false;
+  }
   activeFocusBatch=null;
   activeExtraReviewBatch=null;
-  try{localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH)}catch{}
+  globalThis.igcFocusUnreadableBatch=false;
   renderActiveBatchDock();
   renderPendingRequests?.();
   renderFollowersMutualTab?.();
   renderModuleDashboard?.();
-  msg('Popup/tanda activa atorada borrada. Tus revisiones guardadas se conservan.','s');
+  msg('Solo la tanda atascada fue eliminada. Tus revisiones e historial siguen guardados.','s');
+  return true;
 }
 function recoverActiveFocusBatch(){
   if(cleanupResolvedActiveBatch('recover'))return;
@@ -3932,6 +4189,7 @@ function recoverActiveFocusBatch(){
 }
 function reopenActiveFocusBatch(){
   if(!activeFocusBatch||!activeFocusBatch.rows?.length){msg('No hay tanda activa para reabrir.','w');return;}
+  if(!igcEnsurePendingOpenedBeforeTabs(activeFocusBatch))return false;
   activeFocusBatch.rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
   recordRowsHistory(activeFocusBatch.rows,'reopen',{kind:activeFocusBatch.kind,label:activeFocusBatch.label});
   logAction('reopen',`Reabrir tanda activa ${activeFocusBatch.label}: ${activeFocusBatch.rows.length}`,{count:activeFocusBatch.rows.length,source:activeFocusBatch.kind});
@@ -3955,8 +4213,146 @@ function cancelActiveFocusBatch(){
 }
 setInterval(renderActiveBatchDock,60000);
 
-function saveProfileHistory(){localStorage.setItem(LS_PROFILE_HISTORY,JSON.stringify(profileHistory||{}));}
-function loadProfileHistory(){try{profileHistory=JSON.parse(localStorage.getItem(LS_PROFILE_HISTORY)||'{}')||{}}catch{profileHistory={}}}
+let igcProfileHistoryLoadError=false;
+function igcHistoryFieldNames(){
+  return ['username','opened','reopened','reviewed','unconfirmed','snoozed','lastOpened','lastReviewed','lastDecision','lastSection','events'];
+}
+function igcPackHistoryEvents(events){
+  if(!Array.isArray(events))return events;
+  return events.map(ev=>{
+    if(ev&&typeof ev==='object'&&!Array.isArray(ev)&&Object.keys(ev).length===3
+      &&Object.prototype.hasOwnProperty.call(ev,'ts')
+      &&Object.prototype.hasOwnProperty.call(ev,'event')
+      &&Object.prototype.hasOwnProperty.call(ev,'details'))return [0,ev.ts,ev.event,ev.details];
+    return [1,ev];
+  });
+}
+function igcUnpackHistoryEvents(events){
+  if(!Array.isArray(events))return events;
+  return events.map(ev=>{
+    if(!Array.isArray(ev)||!ev.length)throw Error('Invalid compact history event');
+    if(ev[0]===0&&ev.length===4)return {ts:ev[1],event:ev[2],details:ev[3]};
+    if(ev[0]===1&&ev.length===2)return ev[1];
+    throw Error('Invalid compact history event tag');
+  });
+}
+function igcPackProfileHistory(history){
+  const fields=igcHistoryFieldNames();
+  return {__igcHistoryCompact:2,rows:Object.entries(history||{}).map(([user,entry])=>{
+    if(!entry||typeof entry!=='object'||Array.isArray(entry))return [user,-1,entry];
+    let mask=0;
+    const values=fields.map((field,i)=>{
+      if(!Object.prototype.hasOwnProperty.call(entry,field))return null;
+      mask|=(1<<i);
+      return field==='events'?igcPackHistoryEvents(entry[field]):entry[field];
+    });
+    const extras={};
+    for(const [key,value] of Object.entries(entry))if(!fields.includes(key))extras[key]=value;
+    return [user,mask,...values,extras];
+  })};
+}
+function igcUnpackProfileHistory(saved){
+  // v3 shares v2's exact field-mask decoder. Re-expand only dictionary-backed
+  // event details, then reuse its strict row validation and prototype-safe keys.
+  if(saved&&saved.__igcHistoryCompact===3){
+    if(!Array.isArray(saved.rows)||!Array.isArray(saved.dictionary))
+      throw Error('Invalid v3 profile history');
+    const eventField=2+igcHistoryFieldNames().indexOf('events');
+    const rows=saved.rows.map(record=>{
+      if(!Array.isArray(record))throw Error('Invalid v3 history row');
+      if(record[1]===-1)return record;
+      const events=record[eventField];
+      if(!Array.isArray(events))return record;
+      const expanded=events.map(ev=>{
+        if(!Array.isArray(ev)||!ev.length)throw Error('Invalid v3 history event');
+        if(ev[0]===1&&ev.length===2)return ev;
+        if(ev[0]!==0||ev.length!==3||!Number.isSafeInteger(ev[2])||
+           ev[2]<0||ev[2]>=saved.dictionary.length)
+          throw Error('Invalid v3 event dictionary reference');
+        const pair=saved.dictionary[ev[2]];
+        if(!Array.isArray(pair)||pair.length!==2)
+          throw Error('Invalid v3 event dictionary record');
+        return [0,ev[1],pair[0],pair[1]];
+      });
+      const clone=record.slice();
+      clone[eventField]=expanded;
+      return clone;
+    });
+    return igcUnpackProfileHistory({__igcHistoryCompact:2,rows});
+  }
+  if(!saved||saved.__igcHistoryCompact!==2)return saved||{};
+  if(!Array.isArray(saved.rows))throw Error('Invalid compact profile history');
+  const fields=igcHistoryFieldNames(),result={};
+  for(const record of saved.rows){
+    if(!Array.isArray(record)||typeof record[0]!=='string')throw Error('Invalid compact profile history row');
+    const [username,mask]=record;
+    if(mask===-1&&record.length===3){Object.defineProperty(result,username,{value:record[2],enumerable:true,writable:true,configurable:true});continue;}
+    if(!Number.isInteger(mask)||mask<0||mask>=1<<fields.length||record.length!==fields.length+3)throw Error('Invalid compact profile history fields');
+    const entry={};
+    fields.forEach((field,index)=>{
+      if(mask&(1<<index))entry[field]=field==='events'?igcUnpackHistoryEvents(record[index+2]):record[index+2];
+    });
+    const extras=record[fields.length+2];
+    if(!extras||typeof extras!=='object'||Array.isArray(extras))throw Error('Invalid compact profile history extras');
+    for(const [key,value] of Object.entries(extras))Object.defineProperty(entry,key,{value,enumerable:true,writable:true,configurable:true});
+    Object.defineProperty(result,username,{value:entry,enumerable:true,writable:true,configurable:true});
+  }
+  return result;
+}
+function igcPackProfileHistoryV3(history){
+  // Shared dictionary for repeated (event, details) pairs across all users.
+  // Nothing is discarded: unknown event shapes remain literal v2 records.
+  const packed=igcPackProfileHistory(history);
+  const eventField=2+igcHistoryFieldNames().indexOf('events');
+  const dictionary=[],seen=new Map();
+  const rows=packed.rows.map(record=>{
+    if(!Array.isArray(record)||record[1]===-1)return record;
+    const events=record[eventField];
+    if(!Array.isArray(events))return record;
+    const next=record.slice();
+    next[eventField]=events.map(ev=>{
+      if(!Array.isArray(ev)||ev[0]!==0||ev.length!==4)return ev;
+      const pair=[ev[2],ev[3]],key=JSON.stringify(pair);
+      let id=seen.get(key);
+      if(id===undefined){id=dictionary.length;dictionary.push(pair);seen.set(key,id)}
+      return [0,ev[1],id];
+    });
+    return next;
+  });
+  return {__igcHistoryCompact:3,dictionary,rows};
+}
+function igcCompactHistoryText(history){
+  // Keep the smallest exact representation. Plain and v2 remain readable;
+  // v3 never increases storage or changes exported in-memory history.
+  const plain=JSON.stringify(history||{});
+  const compact2=JSON.stringify(igcPackProfileHistory(history||{}));
+  const compact3=JSON.stringify(igcPackProfileHistoryV3(history||{}));
+  return [plain,compact2,compact3].reduce((best,text)=>text.length<best.length?text:best);
+}
+function saveProfileHistory(){
+  if(igcProfileHistoryLoadError)throw Error('Cannot overwrite unreadable saved profile history; restore a backup first');
+  localStorage.setItem(LS_PROFILE_HISTORY,igcCompactHistoryText(profileHistory));
+}
+function loadProfileHistory(){
+  try{
+    const raw=localStorage.getItem(LS_PROFILE_HISTORY)||'{}';
+    const persisted=JSON.parse(raw);
+    profileHistory=igcUnpackProfileHistory(persisted);
+    igcProfileHistoryLoadError=false;
+    // Older v2 compact ledgers may still be much larger than v3. Migrate
+    // atomically in the SAME key, only if shorter. Quota denial leaves every
+    // original saved byte intact and the decoded in-memory history usable.
+    const compact=igcCompactHistoryText(profileHistory);
+    if(compact.length<raw.length){
+      try{localStorage.setItem(LS_PROFILE_HISTORY,compact)}
+      catch(e){console.warn('Focus history compaction deferred: browser storage write failed',e?.name||e)}
+    }
+  }catch(e){
+    igcProfileHistoryLoadError=true;
+    console.error('Focus: history storage could not be loaded; writes blocked to prevent losing confirmed history',e);
+    profileHistory={};
+  }
+}
 function saveGuidedSession100(){if(guidedSession100)localStorage.setItem(LS_GUIDED_SESSION_100,JSON.stringify(guidedSession100));else localStorage.removeItem(LS_GUIDED_SESSION_100)}
 function loadGuidedSession100(){try{guidedSession100=JSON.parse(localStorage.getItem(LS_GUIDED_SESSION_100)||'null')}catch{guidedSession100=null}}
 function ensureProfileHistory(username){
@@ -3977,8 +4373,35 @@ function recordProfileHistory(username,event,details={}){
   h.events=(h.events||[]).concat([{ts:now,event,details:{...details,label:details.label||''}}]).slice(-25);
 }
 function recordRowsHistory(rows,event,details={}){
-  (rows||[]).forEach(r=>recordProfileHistory(r.username,event,details));
-  saveProfileHistory();
+  // A failed write must not leave phantom open/reopen events in RAM, which
+  // could later be persisted by an unrelated action or vanish after reload.
+  if(igcProfileHistoryLoadError)throw Error('Cannot modify unreadable saved profile history');
+  const before=new Map();
+  try{
+    for(const row of rows||[]){
+      const username=cleanUsername(row?.username||'');
+      if(!username)continue;
+      if(!before.has(username)){
+        const original=profileHistory[username];
+        before.set(username,original?{ref:original,fields:{...original}}:null);
+      }
+      recordProfileHistory(username,event,details);
+    }
+    saveProfileHistory();
+  }catch(error){
+    // Restore in-place so any existing consumers of a history record see the
+    // previous counters, dates, metadata and original events array.
+    for(const [username,saved] of before){
+      if(!saved){delete profileHistory[username];continue}
+      const original=saved.ref;
+      for(const key of Object.keys(original)){
+        if(!Object.prototype.hasOwnProperty.call(saved.fields,key))delete original[key];
+      }
+      Object.assign(original,saved.fields);
+      profileHistory[username]=original;
+    }
+    throw error;
+  }
 }
 
 function profileHistoryOf(rowOrUsername){
@@ -6770,10 +7193,13 @@ function openDoubleCheckNoMeSigueN(n=30){
     return;
   }
 
-  rows.forEach(r=>seen.add(r.username));
-  saveDoubleCheckSeen(seen);
-
-  setActiveFocusBatch('main',rows,`double check no me siguen ${n}`);
+  if(setActiveFocusBatch('main',rows,`double check no me siguen ${n}`)===false)return false;
+  const nextSeen=new Set(seen);
+  rows.forEach(r=>nextSeen.add(r.username));
+  try{saveDoubleCheckSeen(nextSeen)}catch(error){
+    msg('Double Check guardado como tanda recuperable, pero falló el registro del ciclo. No abrí perfiles.','w');
+    return false;
+  }
   rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
   showSafeFocusPopup('main',rows,`double check no me siguen ${n}`);
 
@@ -6840,7 +7266,7 @@ function openRecheckNotFollowingN(n=30){
     return;
   }
 
-  setActiveFocusBatch('main',rows,`revisión nueva no me siguen ${n}`);
+  if(setActiveFocusBatch('main',rows,`revisión nueva no me siguen ${n}`)===false)return false;
   rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
   showSafeFocusPopup('main',rows,`revisión nueva no me siguen ${n}`);
   logAction('focus',`revisión nueva no me siguen ${n}: ${rows.length} perfiles abiertos`,{count:rows.length,source:'recheck_not_following',requested:n});
@@ -9753,68 +10179,34 @@ function reopenExtraFocusBatch(){
 }
 
 function markExtraFocusNotReviewed(){
+  // This legacy modal must use the SAME non-destructive path as the principal
+  // Focus dialog. Never delete a decision from a prior Recheck/Double Check.
   const b=activeExtraReviewBatch;
-  if(!b||!b.rows||!b.rows.length){msg('No hay tanda activa.','w');return}
-  if(b.kind==='pending'){
-    b.rows.forEach(r=>{
-      pendingOpenedSet.delete(r.username);
-      if(pendingReviewedMeta&&pendingReviewedMeta[r.username])delete pendingReviewedMeta[r.username];
-    });
-    savePendingOpened();
-    savePendingReviewedMeta();
-    logAction('pending_not_reviewed',`Pending no revisados: ${b.rows.length}`,{count:b.rows.length,source:'pending'});
-    renderPendingRequests();
-    renderModuleDashboard();
-    closeExtraFocusModal();
-    msg(`No se marcaron como revisados. Los ${b.rows.length} pending volverán a salir en focos futuros.`,'w');
-    return;
-  }
-  if(b.kind==='mutual'){
-    b.rows.forEach(r=>{
-      doneSet.delete(r.username);
-      if(reviewedMeta&&reviewedMeta[r.username]?.reviewSource==='followers_mutual_focus')delete reviewedMeta[r.username];
-    });
-    saveReviewedMeta();
-    saveSet(LS_DONE,doneSet);
-    logAction('mutual_not_reviewed',`Seguidores que sigo no revisados: ${b.rows.length}`,{count:b.rows.length,source:'followers_mutual'});
-    buildRows();
-    applyFilters();
-    renderFollowersMutualTab();
-    renderModuleDashboard();
-    closeExtraFocusModal();
-    msg(`No se marcaron como revisados. Los ${b.rows.length} seguidores que sigo volverán a salir en focos futuros.`,'w');
-    return;
-  }
-  closeExtraFocusModal();
+  if(!b||!b.rows||!b.rows.length){msg('No hay tanda activa.','w');return false}
+  return markSafeFocusNotReviewed();
 }
-
 function confirmExtraFocusReviewed(){
   const b=activeExtraReviewBatch;
-  if(!b||!b.rows||!b.rows.length){msg('No hay tanda activa.','w');return}
+  if(!b||!b.rows||!b.rows.length){msg('No hay tanda activa.','w');return false}
   const decision=document.getElementById('extraFocusDecision')?.value||'reviewed';
-  if(b.kind==='pending'&&!confirm(`¿Seguro que SÍ pudiste revisar estos ${b.rows.length} pending requests y quieres guardarlos como "${pendingDecisionLabel(decision)}"?\n\nSi no cargaron o no los pudiste revisar, cancela y usa "No pude revisar todavía".`))return;
-  if(b.kind==='mutual'&&!confirm(`¿Seguro que SÍ pudiste revisar estos ${b.rows.length} seguidores que sigo y quieres guardarlos como "${pendingDecisionLabel(decision)}"?\n\nSi no cargaron o no los pudiste revisar, cancela y usa "No pude revisar todavía".`))return;
-  const now=Date.now();
-  // Cierra visualmente de inmediato; luego guarda y re-renderiza.
-  closeSafeFocusPopup();
-  closeFocusDialogAfterDecision?.();
-  if(b.kind==='pending'){
-    b.rows.forEach(r=>{pendingReviewedMeta[r.username]={reviewedAt:now,decision,label:b.label,riskScore:r.riskScore,riskLevel:r.riskLevel,riskReasons:r.riskReasons||[]};pendingOpenedSet.add(r.username);recordProfileHistory(r.username,'review',{kind:'pending',decision,label:b.label})});
-    savePendingReviewedMeta();savePendingOpened();
-    logAction('verify',`Pending marcado: ${b.rows.length} · ${decision}`,{count:b.rows.length,source:'pending',decision});
-    renderPendingRequests();
-  }else if(b.kind==='mutual'){
-    b.rows.forEach(r=>{const meta=makeReviewMeta(r,decision,'followers_mutual_focus');meta.mode='followers';reviewedMeta[r.username]=meta;doneSet.add(r.username);if(['keep','suspicious_keep'].includes(decision))protectedSet.add(r.username)});
-    saveReviewedMeta();saveSet(LS_DONE,doneSet);saveSet(LS_PROT,protectedSet);
-    logAction('verify',`Seguidores que sigo marcados: ${b.rows.length} · ${decision}`,{count:b.rows.length,source:'followers_mutual',decision});
-    buildRows();applyFilters();renderFollowersMutualTab();
+  if(['pending','mutual'].includes(b.kind)&&
+     !confirm('¿Revisaste realmente los '+b.rows.length+' perfiles y quieres guardar la decisión '+pendingDecisionLabel(decision)+'?'))return false;
+  if(!igcCommitFocusDecision(b,decision))return false;
+  igcRecordCommittedFocusHistory(b,decision);
+  try{clearActiveFocusBatch()}catch(error){
+    msg('Revisiones guardadas, pero el navegador no pudo cerrar la tanda persistida. Conserva un respaldo y vuelve a cargar.','w');
+    return false;
   }
+  closeExtraFocusModal();closeSafeFocusPopup();closeFocusDialogAfterDecision?.();
+  if(b.kind==='pending')renderPendingRequests();
+  else{buildRows();applyFilters();if(b.kind==='mutual')renderFollowersMutualTab();}
   renderModuleDashboard();
-  forceLiveRefresh(`Marcados ${b.rows.length} perfiles como ${decision}`);
-  clearActiveFocusBatch();
-  closeExtraFocusModal();
-  msg(`Tanda marcada: ${b.rows.length} perfiles · ${decision}.`,'s');
   cleanupResolvedActiveBatch('after-decision');
+  forceLiveRefresh('Marcados '+b.rows.length+' perfiles como '+decision);
+  logAction('verify','Tanda confirmada: '+b.rows.length+' · '+decision,
+    {count:b.rows.length,source:b.kind,decision});
+  msg('Tanda guardada: '+b.rows.length+' perfiles · '+pendingDecisionLabel(decision)+'.','s');
+  return true;
 }
 function snoozeExtraFocusBatch(days){
   const b=activeExtraReviewBatch;
@@ -10072,7 +10464,7 @@ function launchReopenFocusBatch(rows,label,n=30,source='recheck_not_following'){
   const target=Number(n||rows.length)||rows.length;
   const finalRows=rows.slice(0,target);
 
-  setActiveFocusBatch('main',finalRows,label);
+  if(setActiveFocusBatch('main',finalRows,label)===false)return false;
   finalRows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
 
   // Siempre mostrar confirmación después de abrir, incluyendo recheck/double check.
@@ -10268,7 +10660,7 @@ function launchRecheckFocusBatchV95(rows,label,n=30,source='recheck_not_followin
   const finalRows=rows.slice(0,target);
 
   // Keep active batch so the confirmation buttons know what to save.
-  setActiveFocusBatch('main',finalRows,label);
+  if(setActiveFocusBatch('main',finalRows,label)===false)return false;
 
   finalRows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
 
@@ -10472,7 +10864,7 @@ function v96OpenNoMeSigueRecheck(n=30,mode='recheck'){
   }
 
   const label=mode==='double'?`double check no me siguen ${n}`:`revisar de nuevo no me siguen ${n}`;
-  setActiveFocusBatch('main',rows,label);
+  if(setActiveFocusBatch('main',rows,label)===false)return false;
   activeExtraReviewBatch=activeFocusBatch;
 
   // Abrir inmediatamente dentro del click.
@@ -10575,11 +10967,12 @@ function resetDoubleCheckCycle(show=true){
 </select>
 </div>
 </div><div class="safe-confirm-preview" id="safeConfirmPreview"><b>Confirmación segura:</b> revisa las pestañas antes de guardar. Nada se marca hasta que confirmes.</div><div class="safe-focus-actions">
-<button class="btn primary" onclick="confirmSafeFocusReviewed()">✅ Sí pude revisar / guardar decisión</button>
-<button class="btn" onclick="reopenSafeFocusBatch()">🔁 Volver a abrir perfiles</button>
-<button class="btn orange" onclick="markSafeFocusNotReviewed()">❌ No pude revisar todavía</button>
-<button class="btn orange" onclick="snoozeSafeFocusBatch(7)">⏸ Pausar 7 días</button>
-<button class="btn orange" onclick="snoozeSafeFocusBatch(30)">⏸ Pausar 30 días</button>
+<button class="btn primary" id="safeFocusConfirmBtn" onclick="confirmSafeFocusReviewed()">✅ Sí pude revisar / guardar decisión</button>
+<button class="btn" id="safeFocusReopenBtn" onclick="reopenSafeFocusBatch()">🔁 Volver a abrir perfiles</button>
+<button class="btn primary" id="safeFocusRetryStorageBtn" onclick="igcRetryFailedFocus()" style="display:none">↻ Reintentar guardar y abrir</button>
+<button class="btn orange" id="safeFocusNotReviewedBtn" onclick="markSafeFocusNotReviewed()">❌ No pude revisar todavía</button>
+<button class="btn orange" id="safeFocusSnooze7Btn" onclick="snoozeSafeFocusBatch(7)">⏸ Pausar 7 días</button>
+<button class="btn orange" id="safeFocusSnooze30Btn" onclick="snoozeSafeFocusBatch(30)">⏸ Pausar 30 días</button>
 <button class="btn red" onclick="closeSafeFocusPopup()">Cerrar sin marcar</button>
 </div></div><div class="safe-focus-list" id="safeFocusList"></div></div></div>
 </div>
@@ -10588,12 +10981,12 @@ function closeSafeFocusPopup(){const p=document.getElementById('safeFocusPopup')
 function showSafeFocusPopup(kind,rows,label){
   const unresolved=(rows||[]).filter(r=>!activeBatchRowResolved(r,kind));
   if(!unresolved.length){clearActiveFocusBatch();closeSafeFocusPopup();msg('Esta tanda ya estaba resuelta; limpié el popup atorado.','s');return;}
-  if(!activeFocusBatch||activeFocusBatch.kind!==kind||activeFocusBatch.label!==label){setActiveFocusBatch(kind,unresolved,label);}
+  if(!activeFocusBatch||activeFocusBatch.kind!==kind||activeFocusBatch.label!==label){if(setActiveFocusBatch(kind,unresolved,label)===false)return false;}
   activeExtraReviewBatch=activeFocusBatch||{kind,rows:[...unresolved],label,openedAt:Date.now()};
   if(kind==='pending')lastPendingBatch=[...(rows||[])];
   if(kind==='mutual')lastMutualBatch=[...(rows||[])];
   const title=kind==='pending'?'Revisión de pending requests':(kind==='followers'?'Revisión de followers':(kind==='mutual'?'Revisión de mutuos':'Revisión de following'));
-  const text=kind==='pending'?`Se abrieron ${rows.length} pending requests. Revisa las pestañas de Instagram y regresa aquí para confirmar.`:(kind==='followers'?`Se abrieron ${rows.length} followers. Revisa las pestañas de Instagram y regresa aquí para confirmar.`:(kind==='mutual'?`Se abrieron ${rows.length} followers mutuos. Revisa las pestañas de Instagram y regresa aquí para confirmar.`:`Se abrieron ${rows.length} seguidos que no te siguen. Revisa las pestañas de Instagram y regresa aquí para confirmar.`));
+  const text=`Tanda guardada de ${rows.length} perfiles. Se solicitarán sus pestañas, pero Chrome puede bloquear algunas o todas. Usa Abrir junto a cada perfil y confirma únicamente lo que revisaste.`;
   const titleEl=document.getElementById('safeFocusTitle');if(titleEl)titleEl.textContent=title;
   const textEl=document.getElementById('safeFocusText');if(textEl)textEl.textContent=text;
   const decision=document.getElementById('safeFocusDecision');if(decision)decision.value=kind==='pending'?'still_pending':'reviewed';
@@ -10602,63 +10995,217 @@ function showSafeFocusPopup(kind,rows,label){
   if(list)list.innerHTML=(rows||[]).map(r=>`<div class="safe-focus-row"><div class="igc-focus-ident"><span class="igc-avatar">${esc((r.username||'?').slice(0,1).toUpperCase())}</span><div><b>@${esc(r.username)}</b><small>${esc(focusContextText(r,kind))}</small></div></div><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></div>`).join('');
   const popup=document.getElementById('safeFocusPopup');if(popup){popup.style.display='flex';popup.classList.add('show');}
 }
-function reopenSafeFocusBatch(){const b=activeExtraReviewBatch;if(!b||!b.rows||!b.rows.length){msg('No hay una tanda activa para reabrir.','w');return}b.rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));logAction('reopen',`Reabrir ${b.label}: ${b.rows.length} perfiles`,{count:b.rows.length,source:b.kind});forceLiveRefresh(`Reabiertos ${b.rows.length} perfiles de ${b.label}`)}
+function reopenSafeFocusBatch(){const b=activeExtraReviewBatch;if(!b||!b.rows||!b.rows.length){msg('No hay una tanda activa para reabrir.','w');return}if(!igcEnsurePendingOpenedBeforeTabs(b))return false;b.rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));logAction('reopen',`Reabrir ${b.label}: ${b.rows.length} perfiles`,{count:b.rows.length,source:b.kind});forceLiveRefresh(`Solicité reabrir ${b.rows.length} pestañas de ${b.label}; Chrome puede bloquearlas`)}
 function markSafeFocusNotReviewed(){
-  const b=activeExtraReviewBatch||activeFocusBatch;if(!b||!b.rows||!b.rows.length){forceClearStuckFocusBatch();msg('No hay tanda activa real; limpié el estado atorado.','w');return}
-  if(b.kind==='pending'){
-    b.rows.forEach(r=>{pendingOpenedSet.delete(r.username);if(pendingReviewedMeta&&pendingReviewedMeta[r.username])delete pendingReviewedMeta[r.username];recordProfileHistory(r.username,'unconfirmed',{kind:'pending',label:b.label})});
-    savePendingOpened();savePendingReviewedMeta();saveProfileHistory();logAction('pending_not_reviewed',`Pending no revisados: ${b.rows.length}`,{count:b.rows.length,source:'pending'});renderPendingRequests();renderModuleDashboard();clearActiveFocusBatch();closeSafeFocusPopup();msg(`No se marcaron como revisados. Los ${b.rows.length} pending volverán a salir en focos futuros.`,'w');maybeContinueGuidedSession(b.kind,b.label,'sin_confirmar');return;
+  const b=activeExtraReviewBatch||activeFocusBatch;
+  if(!b||!b.rows||!b.rows.length){
+    forceClearStuckFocusBatch();
+    msg('No hay tanda activa real; no se guardaron revisiones nuevas.','w');
+    return false;
   }
-  if(b.kind==='followers'){
-    b.rows.forEach(r=>{doneSet.delete(r.username);if(reviewedMeta&&reviewedMeta[r.username]?.reviewSource==='followers_focus')delete reviewedMeta[r.username];recordProfileHistory(r.username,'unconfirmed',{kind:'followers',label:b.label})});
-    saveReviewedMeta();saveSet(LS_DONE,doneSet);saveProfileHistory();logAction('followers_not_reviewed',`Followers no revisados: ${b.rows.length}`,{count:b.rows.length,source:'followers'});buildRows();applyFilters();renderFollowersAllWorkspace?.();renderModuleDashboard();clearActiveFocusBatch();closeSafeFocusPopup();msg(`No se marcaron como revisados. Los ${b.rows.length} followers volverán a salir en focos futuros.`,'w');maybeContinueGuidedSession(b.kind,b.label,'sin_confirmar');return;
+  if(!igcCommitFocusUnconfirmed(b))return false;
+  try{clearActiveFocusBatch()}catch(error){
+    msg('No se pudo cerrar la tanda guardada. Revisa el almacenamiento antes de reintentar; tus decisiones anteriores siguen intactas.','w');
+    return false;
   }
-  if(b.kind==='mutual'){
-    b.rows.forEach(r=>{doneSet.delete(r.username);if(reviewedMeta&&reviewedMeta[r.username]?.reviewSource==='followers_mutual_focus')delete reviewedMeta[r.username];recordProfileHistory(r.username,'unconfirmed',{kind:'mutual',label:b.label})});
-    saveReviewedMeta();saveSet(LS_DONE,doneSet);saveProfileHistory();logAction('mutual_not_reviewed',`Seguidores que sigo no revisados: ${b.rows.length}`,{count:b.rows.length,source:'followers_mutual'});buildRows();applyFilters();renderFollowersMutualTab();renderModuleDashboard();clearActiveFocusBatch();closeSafeFocusPopup();msg(`No se marcaron como revisados. Los ${b.rows.length} seguidores que sigo volverán a salir en focos futuros.`,'w');maybeContinueGuidedSession(b.kind,b.label,'sin_confirmar');return;
+  if(b.kind==='pending')renderPendingRequests();
+  else{buildRows();applyFilters();
+    if(b.kind==='followers')renderFollowersAllWorkspace?.();
+    if(b.kind==='mutual')renderFollowersMutualTab?.();
   }
-  if(b.kind==='main'){
-    b.rows.forEach(r=>recordProfileHistory(r.username,'unconfirmed',{kind:'main',label:b.label}));
-    saveProfileHistory();
-    logAction('main_not_reviewed',`Seguidos no me siguen no revisados: ${b.rows.length}`,{count:b.rows.length,source:'session_100_main'});
-    buildRows();applyFilters();renderModuleDashboard();clearActiveFocusBatch();closeSafeFocusPopup();
-    msg(`No se marcaron como revisados. Los ${b.rows.length} seguidos volverán a salir en sesiones futuras.`,'w');
-    maybeContinueGuidedSession(b.kind,b.label,'sin_confirmar');
-    return;
+  renderModuleDashboard();
+  closeSafeFocusPopup();closeExtraFocusModal();
+  logAction('focus_unconfirmed','Intento sin revisar: '+b.rows.length,
+    {count:b.rows.length,source:b.kind,reviewMode:b.reviewMode||''});
+  msg('No se agregaron ni borraron decisiones de revisión anteriores. La tanda quedó sin confirmar.','w');
+  maybeContinueGuidedSession(b.kind,b.label,'sin_confirmar');
+  return true;
+}
+function igcCommitFocusDecision(batch,decision){
+  // Focus decisions are authoritative only after EVERY required localStorage
+  // ledger is durable. Never show a lower counter or close Review on a
+  // successful first write followed by a rejected second/third write.
+  const kind=batch?.kind,rows=batch?.rows||[];
+  if(!['main','followers','mutual','pending'].includes(kind)||!rows.length){
+    msg('Tanda de Focus inválida; no se modificaron revisiones.','w');return false;
   }
-  closeSafeFocusPopup();
+  const now=Date.now(),writes=[];
+  let nextPendingMeta,nextOpened,nextMeta,nextDone,nextProtected;
+  if(kind==='pending'){
+    nextPendingMeta={...(pendingReviewedMeta||{})};
+    nextOpened=new Set(pendingOpenedSet||[]);
+    for(const row of rows){
+      const previous=nextPendingMeta[row.username]||{};
+      const history=Array.isArray(previous.previousReviews)?previous.previousReviews:[];
+      const archived=batch.reviewMode==='double'&&previous.reviewedAt
+        ?history.concat([{reviewedAt:previous.reviewedAt,decision:previous.decision,
+                         label:previous.label||'',riskScore:previous.riskScore||0}]).slice(-25)
+        :history;
+      nextPendingMeta[row.username]={reviewedAt:now,decision,label:batch.label,
+        riskScore:row.riskScore,riskLevel:row.riskLevel,riskReasons:row.riskReasons||[],
+        ...(archived.length?{previousReviews:archived}:{}),
+        ...(batch.reviewMode==='double'?{reviewSource:'pending_double_check'}:{})};
+      nextOpened.add(row.username);
+    }
+    writes.push([LS_PENDING_REVIEW_META,JSON.stringify(nextPendingMeta)],
+                [LS_PENDING_OPENED,JSON.stringify([...nextOpened])]);
+  }else{
+    nextMeta={...(reviewedMeta||{})};
+    nextDone=new Set(doneSet||[]);
+    nextProtected=new Set(protectedSet||[]);
+    const mode=kind==='main'?'following':'followers';
+    const source=kind==='main'?'session_100_main':
+      (kind==='mutual'?'followers_mutual_focus':'followers_focus');
+    for(const row of rows){
+      const meta=makeReviewMeta(row,decision,source);
+      meta.mode=mode;
+      if(mode==='following')meta.iFollow=true;
+      nextMeta[row.username]=meta;
+      nextDone.add(row.username);
+      if(kind!=='main'&&['keep','suspicious_keep'].includes(decision))
+        nextProtected.add(row.username);
+    }
+    writes.push([LS_REVIEW_META,JSON.stringify(nextMeta)],
+                [LS_DONE,JSON.stringify([...nextDone])]);
+    if(kind!=='main'&&['keep','suspicious_keep'].includes(decision))
+      writes.push([LS_PROT,JSON.stringify([...nextProtected])]);
+  }
+  const before=new Map();
+  try{
+    for(const [key] of writes)before.set(key,localStorage.getItem(key));
+  }catch(error){
+    msg('No se pudo leer el almacenamiento de Focus. Tanda y decisiones intactas.','w');
+    return false;
+  }
+  const written=[];
+  try{
+    for(const [key,value] of writes){
+      localStorage.setItem(key,value);
+      written.push(key);
+    }
+  }catch(error){
+    let rollbackFailed=false;
+    for(const key of written.reverse()){
+      try{
+        const prior=before.get(key);
+        if(prior===null)localStorage.removeItem(key);
+        else localStorage.setItem(key,prior);
+      }catch(recoveryError){
+        rollbackFailed=true;
+        console.warn?.('Focus: ledger rollback needs owner backup',recoveryError?.name||'StorageError');
+      }
+    }
+    msg(rollbackFailed
+      ?'Error de almacenamiento: no pude restaurar todos los registros. NO confirmé la tanda; exporta respaldo y revisa los datos antes de continuar.'
+      :'Error de almacenamiento: NO confirmé la tanda. Conservé Reviewed, Pending y la revisión actual para reintentar.','w');
+    return false;
+  }
+  // Commit RAM only after the last verified persistent write. Account-scoped
+  // storage proxy already chooses the exact Instagram profile for every key.
+  if(kind==='pending'){
+    pendingReviewedMeta=nextPendingMeta;
+    pendingOpenedSet=nextOpened;
+  }else{
+    reviewedMeta=nextMeta;
+    doneSet=nextDone;
+    if(kind!=='main'&&['keep','suspicious_keep'].includes(decision))
+      protectedSet=nextProtected;
+  }
+  try{window.igcQueueStateSync?.('focus-bulk-review-committed')}catch(error){
+    console.warn?.('Focus: background sync scheduling unavailable',error?.name||'SyncError');
+  }
+  return true;
+}
+function igcRecordCommittedFocusHistory(batch,decision){
+  // Chronological history is supplementary; a full history database may need
+  // a backup even when authoritative Reviewed/Pending keys already committed.
+  try{
+    recordRowsHistory(batch.rows||[],'review',
+      {kind:batch.kind,label:batch.label,decision,mode:batch.reviewMode==='double'?'double_check':(batch.reviewMode||'')});
+    return true;
+  }catch(error){
+    console.warn?.('Focus: review history not saved',error?.name||'StorageError');
+    msg('La decisión Reviewed/Pending quedó guardada, pero no el historial secundario. Exporta un respaldo.','w');
+    return false;
+  }
+}
+function igcCommitFocusUnconfirmed(batch){
+  // An unfinished second look is never permission to undo an older Reviewed
+  // result. Unconfirmed history must be durable BEFORE releasing the cohort.
+  const pending=batch.kind==='pending'&&batch.reviewMode!=='double';
+  const oldOpened=pending?new Set(pendingOpenedSet||[]):null;
+  let oldStored=null,wroteOpened=false;
+  if(pending){
+    const next=new Set(pendingOpenedSet||[]);
+    for(const row of batch.rows||[]){
+      if(!pendingReviewedMeta?.[row.username]?.reviewedAt)next.delete(row.username);
+    }
+    try{
+      oldStored=localStorage.getItem(LS_PENDING_OPENED);
+      localStorage.setItem(LS_PENDING_OPENED,JSON.stringify([...next]));
+      pendingOpenedSet=next;
+      wroteOpened=true;
+    }catch(error){
+      msg('Error de almacenamiento: no se pudo guardar el reintento Pending. Conservé la tanda y todas las decisiones anteriores.','w');
+      return false;
+    }
+  }
+  try{
+    recordRowsHistory(batch.rows||[],'unconfirmed',
+      {kind:batch.kind,label:batch.label,
+       mode:batch.reviewMode==='double'?'double_check':(batch.reviewMode||'')});
+  }catch(error){
+    let rollbackFailed=false;
+    if(wroteOpened){
+      try{
+        if(oldStored===null)localStorage.removeItem(LS_PENDING_OPENED);
+        else localStorage.setItem(LS_PENDING_OPENED,oldStored);
+        pendingOpenedSet=oldOpened;
+      }catch(recoveryError){
+        rollbackFailed=true;
+        console.warn?.('Focus: Pending open ledger restore failed',recoveryError?.name||'StorageError');
+      }
+    }
+    console.warn?.('Focus: unconfirmed history not saved',error?.name||'StorageError');
+    msg(rollbackFailed
+      ?'Error al guardar el intento: el registro Pending necesita recuperación. Conserva la tanda y exporta respaldo.'
+      :'Error de almacenamiento: no pude guardar el intento fallido. Mantengo la tanda original para reintentar sin borrar revisiones.','w');
+    return false;
+  }
+  return true;
 }
 function confirmSafeFocusReviewed(){
-  const b=activeExtraReviewBatch||activeFocusBatch;if(!b||!b.rows||!b.rows.length){forceClearStuckFocusBatch();msg('No hay tanda activa real; limpié el estado atorado.','w');return}
-  const decision=document.getElementById('safeFocusDecision')?.value||'reviewed';
-  const sectionLabel=b.kind==='pending'?'Pending Requests':(b.kind==='followers'?'Followers':(b.kind==='mutual'?'Mutuos':'Following'));
-  if(!confirm(`CONFIRMACIÓN MASIVA\n\nSección: ${sectionLabel}\nPerfiles: ${b.rows.length}\nDecisión: ${pendingDecisionLabel(decision)}\n\nEsto guardará la decisión y sacará esta tanda de pendientes vivos.\n\n¿Confirmas que SÍ pudiste revisar las pestañas?`))return;
-  const now=Date.now();
-  closeExtraFocusModal();
-  closeFocusDialogAfterDecision?.();
-  if(b.kind==='pending'){
-    b.rows.forEach(r=>{pendingReviewedMeta[r.username]={reviewedAt:now,decision,label:b.label,riskScore:r.riskScore,riskLevel:r.riskLevel,riskReasons:r.riskReasons||[]};pendingOpenedSet.add(r.username)});
-    savePendingReviewedMeta();savePendingOpened();saveProfileHistory();logAction('verify',`Pending marcado: ${b.rows.length} · ${decision}`,{count:b.rows.length,source:'pending',decision});renderPendingRequests();
-  }else if(b.kind==='followers'){
-    b.rows.forEach(r=>{const prev=currentMode;currentMode='followers';const meta=makeReviewMeta(r,decision,'followers_focus');meta.mode='followers';currentMode=prev;reviewedMeta[r.username]=meta;doneSet.add(r.username);if(['keep','suspicious_keep'].includes(decision))protectedSet.add(r.username);recordProfileHistory(r.username,'review',{kind:'followers',decision,label:b.label})});
-    saveReviewedMeta();saveSet(LS_DONE,doneSet);saveSet(LS_PROT,protectedSet);saveProfileHistory();logAction('verify',`Followers marcados: ${b.rows.length} · ${decision}`,{count:b.rows.length,source:'followers',decision});buildRows();applyFilters();renderFollowersAllWorkspace?.();
-  }else if(b.kind==='mutual'){
-    b.rows.forEach(r=>{const meta=makeReviewMeta(r,decision,'followers_mutual_focus');meta.mode='followers';reviewedMeta[r.username]=meta;doneSet.add(r.username);if(['keep','suspicious_keep'].includes(decision))protectedSet.add(r.username);recordProfileHistory(r.username,'review',{kind:'mutual',decision,label:b.label})});
-    saveReviewedMeta();saveSet(LS_DONE,doneSet);saveSet(LS_PROT,protectedSet);saveProfileHistory();logAction('verify',`Seguidores que sigo marcados: ${b.rows.length} · ${decision}`,{count:b.rows.length,source:'followers_mutual',decision});buildRows();applyFilters();renderFollowersMutualTab();
-  }else if(b.kind==='main'){
-    b.rows.forEach(r=>{const prev=currentMode;currentMode='following';const meta=makeReviewMeta(r,decision,'session_100_main');meta.mode='following';currentMode=prev;reviewedMeta[r.username]=meta;doneSet.add(r.username);recordProfileHistory(r.username,'review',{kind:'main',decision,label:b.label})});
-    saveReviewedMeta();saveSet(LS_DONE,doneSet);saveProfileHistory();logAction('verify',`Seguidos no me siguen marcados: ${b.rows.length} · ${decision}`,{count:b.rows.length,source:'session_100_main',decision});buildRows();applyFilters();
+  const b=activeExtraReviewBatch||activeFocusBatch;
+  if(!b||!b.rows||!b.rows.length){
+    forceClearStuckFocusBatch();msg('No hay tanda activa real.','w');return false;
   }
-  const doneKind=b.kind, doneLabel=b.label;
-  clearActiveFocusBatch();
-  try{localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH)}catch{}
-  closeSafeFocusPopup();
-  renderPendingRequests?.();renderFollowersMutualTab?.();renderModuleDashboard?.();cleanupResolvedActiveBatch('after-decision');
+  const decision=document.getElementById('safeFocusDecision')?.value||'reviewed';
+  const sectionLabel=b.kind==='pending'?'Pending Requests':
+    (b.kind==='followers'?'Followers':(b.kind==='mutual'?'Mutuos':'Following'));
+  if(!confirm('CONFIRMACIÓN MASIVA\n\nSección: '+sectionLabel+
+      '\nPerfiles: '+b.rows.length+'\nDecisión: '+pendingDecisionLabel(decision)+
+      '\n\nConfirma únicamente los perfiles que realmente revisaste.'))return false;
+  if(!igcCommitFocusDecision(b,decision))return false;
+  igcRecordCommittedFocusHistory(b,decision);
+  try{clearActiveFocusBatch()}catch(error){
+    msg('Revisiones guardadas, pero no pude cerrar la tanda persistida. Conserva un respaldo y recarga antes de otra tanda.','w');
+    return false;
+  }
+  closeExtraFocusModal();closeSafeFocusPopup();closeFocusDialogAfterDecision?.();
+  if(b.kind==='pending')renderPendingRequests();
+  else{buildRows();applyFilters();
+    if(b.kind==='followers')renderFollowersAllWorkspace?.();
+    if(b.kind==='mutual')renderFollowersMutualTab?.();
+  }
+  renderPendingRequests?.();renderFollowersMutualTab?.();renderModuleDashboard?.();
+  cleanupResolvedActiveBatch('after-decision');
   renderActiveBatchDock();
-  forceLiveRefresh(`Marcados ${b.rows.length} perfiles como ${decision}`);
-  closeFocusDialogAfterDecision();
-  msg(`Tanda marcada: ${b.rows.length} perfiles · ${pendingDecisionLabel(decision)}.`,'s');
-  maybeContinueGuidedSession(doneKind,doneLabel,'completada');
+  forceLiveRefresh('Marcados '+b.rows.length+' perfiles como '+decision);
+  logAction('verify','Tanda confirmada: '+b.rows.length+' · '+decision,
+    {count:b.rows.length,source:b.kind,decision});
+  msg('Tanda guardada: '+b.rows.length+' perfiles · '+pendingDecisionLabel(decision)+'.','s');
+  maybeContinueGuidedSession(b.kind,b.label,'completada');
+  return true;
 }
 function snoozeSafeFocusBatch(days){
   const b=activeExtraReviewBatch||activeFocusBatch;if(!b||!b.rows||!b.rows.length){forceClearStuckFocusBatch();msg('No hay tanda activa real; limpié el estado atorado.','w');return}
@@ -10688,14 +11235,62 @@ function closeFocusDialogAfterDecision(){
   });
 }
 
-function openConfirmedFocusRows(rows,label,kind,requestedCount=null){
+// A rejected browser write must be recoverable from the SAME, account-bound
+// preview without ever marking a target reviewed or requesting Chrome tabs.
+// This transient preview is intentionally not claimed as persisted on disk.
+let igcFailedFocusBatch=null;
+function igcEnsurePendingOpenedBeforeTabs(batch){
+  if(batch?.kind!=='pending')return true;
+  const beforeOpened=new Set(pendingOpenedSet);
+  try{
+    (batch.rows||[]).forEach(row=>pendingOpenedSet.add(row.username));
+    savePendingOpened();
+    return true;
+  }catch(error){
+    // Both initial Focus and manual reopen must refuse to request Chrome
+    // tabs if Pending's secondary ledger cannot be made durable.
+    pendingOpenedSet.clear();
+    for(const username of beforeOpened)pendingOpenedSet.add(username);
+    console.error('Pending Focus: opened ledger not durable',error?.name||'StorageError');
+    msg('Pending Focus pausado: registro de aperturas no guardado. Ninguna pestaña solicitada.','w');
+    return false;
+  }
+}
+function igcSetFocusRecoveryUI(failed){
+  for(const id of ['safeFocusReopenBtn','safeFocusNotReviewedBtn','safeFocusSnooze7Btn','safeFocusSnooze30Btn','safeFocusDecision']){
+    const element=document.getElementById(id);
+    if(element)element.disabled=!!failed;
+  }
+  const confirm=document.getElementById('safeFocusConfirmBtn');
+  if(confirm)confirm.disabled=!!failed;
+  const retry=document.getElementById('safeFocusRetryStorageBtn');
+  if(retry){retry.style.display=failed?'block':'none';retry.disabled=!failed;}
+}
+function igcRetryFailedFocus(){
+  const failed=igcFailedFocusBatch;
+  if(!failed||!failed.rows?.length){msg('No hay una tanda fallida para reintentar.','w');return false;}
+  const account=window.IGC_INSTAGRAM_PROFILES?.active||'legacy';
+  if(account!==failed.account||currentMode!==failed.mode){
+    msg('Cambió la cuenta o sección: inicia un Focus nuevo para no mezclar perfiles.','w');
+    return false;
+  }
+  if(activeFocusBatch?.rows?.length){
+    msg('Ya existe una tanda recuperable. Resuélvela antes de intentar otra.','w');
+    return false;
+  }
+  // Only the owner's explicit Retry click can attempt again. Never refill
+  // with other candidates: exactly the originally selected usernames.
+  return openConfirmedFocusRows(failed.rows,failed.label,failed.kind,failed.rows.length,{exact:true});
+}
+function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
   const target=Number(requestedCount||0)||0;
   let fallback=[];
   if(kind==='pending' && typeof pendingAnyFocusCandidates==='function')fallback=pendingAnyFocusCandidates();
   else if(kind==='followers' && typeof followersFocusCandidates==='function')fallback=followersFocusCandidates();
   else if(kind==='mutual' && typeof followersMutualAnyFocusCandidates==='function')fallback=followersMutualAnyFocusCandidates();
   else if(kind==='main')fallback=allMainFocusOpenableRows();
-  rows=focusBatchFill(rows||[],fallback,target||((rows||[]).length),'pending'===kind?'pending':kind);
+  if(opts?.exact)rows=(rows||[]).filter(Boolean);
+  else rows=focusBatchFill(rows||[],fallback,target||((rows||[]).length),'pending'===kind?'pending':kind);
 
   if(!rows.length){
     msg('No hay perfiles vivos para abrir en este foco; limpié lo que ya estaba resuelto.','w');
@@ -10704,21 +11299,61 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null){
     return false;
   }
 
-  setActiveFocusBatch(kind,rows,label);
-
-  // Los focos SIEMPRE abren perfiles. No son selección.
-  rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
-
-  // La confirmación SIEMPRE queda activa.
-  showSafeFocusPopup(kind,rows,label);
+  // Persist the exact active cohort before requesting any Chrome tabs.
+  // The owner must be able to recover Review even if a popup was blocked.
+  if(setActiveFocusBatch(kind,rows,label,'',true)===false){
+    igcFailedFocusBatch={
+      kind,label,rows:rows.map(safeBatchRow),
+      account:window.IGC_INSTAGRAM_PROFILES?.active||'legacy',mode:currentMode
+    };
+    igcSetFocusRecoveryUI(true);
+    const popup=document.getElementById('safeFocusPopup');
+    if(popup){popup.style.display='flex';popup.classList.add('show');}
+    const title=document.getElementById('safeFocusTitle');
+    if(title)title.textContent='Focus pausado · almacenamiento';
+    const details=document.getElementById('safeFocusText');
+    if(details)details.textContent='No se guardó la tanda; NO se abrieron perfiles ni se marcaron revisiones. Exporta respaldo, libera espacio sin borrar los datos de InstaCleaner y pulsa Reintentar guardar y abrir.'+
+      (window.igcLastFocusStorageError?' Diagnóstico: '+window.igcLastFocusStorageError:'');
+    const preview=document.getElementById('safeConfirmPreview');
+    if(preview)preview.textContent='Tanda sin guardar: no marques perfiles como revisados. El reintento guarda antes de abrir.';
+    const list=document.getElementById('safeFocusList');
+    if(list)list.innerHTML=rows.map(row=>'<div class="safe-focus-row"><b>@'+esc(row.username)+'</b><span>Sin abrir · guardado fallido</span></div>').join('');
+    msg('Focus pausado por almacenamiento; ninguna pestaña solicitada ni revisión alterada. Usa Reintentar guardar y abrir.','e');
+    return false;
+  }
+  igcFailedFocusBatch=null;
+  igcSetFocusRecoveryUI(false);
+  // Pending additionally tracks profiles selected for opening. Commit that
+  // second ledger BEFORE requesting tabs. Restore RAM if quota refuses it.
+  if(!igcEnsurePendingOpenedBeforeTabs({kind,rows})){
+    try{showSafeFocusPopup(kind,rows,label)}catch{}
+    const title=document.getElementById('safeFocusTitle');
+    if(title)title.textContent='Pending Focus pausado · guardado incompleto';
+    const details=document.getElementById('safeFocusText');
+    if(details)details.textContent='La tanda activa está guardada, pero el registro Pending no. No se solicitaron pestañas ni se marcaron revisiones. Recupérala desde Reviewed o cancélala antes de otra tanda.';
+    return false;
+  }
+  try{showSafeFocusPopup(kind,rows,label)}
+  catch(error){
+    msg('La tanda está guardada, pero no pude mostrar Reviewed. Recupérala antes de abrir perfiles.','w');
+    return false;
+  }
+  let rejected=0;
+  rows.forEach(r=>{try{window.open(r.href,'_blank','noopener,noreferrer')}
+    catch(error){rejected++;console.error('Focus popup denied',error)}});
+  if(rejected)msg('Chrome rechazó '+rejected+' solicitudes de perfiles. Usa Reviewed para abrirlas manualmente; no confirmes perfiles que no revisaste.','w');
+  // This is requested/opened-attempt history, NEVER a review confirmation.
+  try{recordRowsHistory(rows,'open',{kind,label})}
+  catch(error){msg('La tanda sigue recuperable, pero no pudo guardar el historial de aperturas. Exporta respaldo.','w')}
 
   const expected=target||rows.length;
-  logAction('focus',`${label}: ${rows.length} perfiles abiertos`,{count:rows.length,source:label,requested:expected});
-  forceLiveRefresh(`${label}: ${rows.length}/${expected} perfiles abiertos · confirmación activa`);
+  logAction('focus',`${label}: ${rows.length} pestañas solicitadas (Chrome puede bloquearlas)`,
+            {count:rows.length,source:label,requested:expected});
+  forceLiveRefresh(`${label}: ${rows.length}/${expected} pestañas solicitadas · usa Reviewed para comprobar cada perfil`);
   if(rows.length<expected){
-    msg(`${label}: solo había ${rows.length} perfiles abribles de ${expected}.`, 'w');
+    msg(`${label}: ${rows.length}/${expected} candidatos; comprueba las pestañas y usa los enlaces directos de Reviewed.`, 'w');
   }else{
-    msg(`${label}: ${rows.length} perfiles abiertos.`, 's');
+    msg(`${label}: solicitadas ${rows.length} pestañas. Chrome puede bloquearlas; usa los enlaces de Reviewed.`, 'i');
   }
   return true;
 }
@@ -10846,7 +11481,9 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null){
   }
   function cache(force=false){
     const now=Date.now();
-    if(!force && V113.cache && (now-V113.cacheAt)<V113.cacheMs)return V113.cache;
+    // Always recompute dashboard counters from current review state. A timed cache
+    // can redraw stale Reviewed counts after a confirmed batch or account switch.
+    if(!force && V113.inRender && V113.cache)return V113.cache;
 
     const following=safe(()=>withTempMode('following',()=>buildRowsForMode('following')),[]);
     const pending=safe(()=>typeof pendingRows==='function'?pendingRows():[],[]);
@@ -10859,7 +11496,10 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null){
       return true;
     }));
 
-    V113.cache={following:uniq(following),pending:uniq(pending),mutual:uniq(mutual),noMeSigue,noMeSiguePend:noMeSigue.filter(r=>!isDoneValidForMode(r,'following'))};
+    // Normal Focus MUST report precisely the same eligible pool as its opener.
+    // Recheck deliberately includes previously reviewed profiles.
+    const mainEligible=uniq(following.filter(r=>safe(()=>isMainFocusOpenable(r),false)));
+    V113.cache={following:uniq(following),pending:uniq(pending),mutual:uniq(mutual),noMeSigue,mainEligible,noMeSiguePend:noMeSigue.filter(r=>!isDoneValidForMode(r,'following'))};
     V113.cacheAt=now;
     return V113.cache;
   }
@@ -10872,7 +11512,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null){
   }
   function rowsFor(kind){
     const c=cache(false);
-    if(kind==='main')return c.noMeSiguePend;
+    if(kind==='main')return c.mainEligible;
     if(kind==='recheck'||kind==='double')return c.noMeSigue;
     if(kind==='pendingRecommended')return safe(()=>pendingSmartCandidates(),c.pending.filter(r=>!r.reviewed&&!r.snoozed));
     if(kind==='pendingFocus30')return safe(()=>pendingCandidateRows(),c.pending.filter(r=>!r.reviewed&&!r.snoozed));
@@ -10929,16 +11569,21 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null){
     return '';
   }
   function renderFocusCounts(force=false){
-    cache(force);
-    document.querySelectorAll('button.workflow-card[data-focus-card]').forEach(btn=>{
-      let host=btn.querySelector('.v113-focus-host');
-      if(!host){
-        host=document.createElement('div');
-        host.className='v113-focus-host';
-        btn.appendChild(host);
-      }
-      host.innerHTML=stateFor(btn.dataset.focusCard);
-    });
+    // Single coherent snapshot for every card in this synchronous render,
+    // never a two-second cache that survives a completed review or account switch.
+    V113.inRender=true;
+    try{
+      cache(true);
+      document.querySelectorAll('button.workflow-card[data-focus-card]').forEach(btn=>{
+        let host=btn.querySelector('.v113-focus-host');
+        if(!host){
+          host=document.createElement('div');
+          host.className='v113-focus-host';
+          btn.appendChild(host);
+        }
+        host.innerHTML=stateFor(btn.dataset.focusCard);
+      });
+    }finally{V113.inRender=false}
   }
   function renderCritical(){
     const badge=q('v113CriticalBadge'), grid=q('v113CriticalGrid'), plan=q('v113CriticalPlan');

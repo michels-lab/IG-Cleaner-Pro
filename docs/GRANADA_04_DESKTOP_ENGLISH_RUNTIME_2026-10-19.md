@@ -1,3 +1,7 @@
+# Granada #143 reconciliation — 2026-12-08
+
+Original October patch preserved below. Reconciled on current main d462140715e2ab02ab0f9ce4a61be327e46adf7c without reverting native two-window workspace selection or Double Check labels/logic. Kept English Desktop runtime messages, legacy Spanish persisted identifiers and locale selectors. Current stable v120.83; no publication, no real-account action. Adapted old native single-instance test expectation to the newer per-window message. Actual CI pending after push.
+
 ## 2026-10-19 — Resume GRANADA #4 after Android Developer QA fix
 
 - GRANADA #8 [PR #151](https://github.com/michels-lab/IG-Cleaner-Pro/pull/151) fixed the *instrumentation* race in its isolated Android Developer real-WebView acceptance test, merged to `main` as `bed5e5eb2e54a690e261bd558a09075b24f64413` after **5/5 exact-head checks SUCCESS**, including installed Developer APK/actual WebView notes and native Download.

@@ -15,7 +15,8 @@ function el(id){if(!nodes.has(id))nodes.set(id,{
   replaceChildren(){this.children=[]},
   addEventListener(){},setAttribute(){},
  } );return nodes.get(id)}
-const store=new Map(),post=[];
+const store=new Map(),post=[],batchReplans=[],newBatchRequests=[];
+let pendingSaved=null;
 const profile=(name)=>({username:name,href:"https://www.instagram.com/"+name+"/"});
 const pending=[...Array(155)].map((_,i)=>profile("pending."+String(i).padStart(3,"0")));
 const already=pending.slice(0,60).map(x=>x.username);
@@ -40,11 +41,53 @@ const ctx={
   fetch:async(url,opts)=>{
     const op=url.split("/").at(-1);
     assert.equal(opts.headers["X-IGC-Bridge-Token"],"abcdefghijklmnopqrstuvwxy");
+    if(op==="review-batch"){
+      return {ok:true,json:async()=>({
+        owner:"owner1",account:"profile1",task:"cancel",batch:pendingSaved
+      })};
+    }
+    if(op==="new-batch"){
+      const payload=JSON.parse(opts.body);newBatchRequests.push(payload);
+      assert(pendingSaved,"Previous batch must still exist before new-batch confirmation");
+      const old=pendingSaved;
+      assert.equal(payload.confirmation,
+        "new-batch:"+old.id+":"+payload.desired_batch_size);
+      const safe=old.targets.filter((u,i)=>i>=5);
+      pendingSaved=null; // only after explicit owner consent; old file preserved by real server
+      return {ok:true,json:async()=>({
+        owner:payload.owner,account:payload.account,task:payload.task,
+        batch_id:old.id,saved_size:old.targets.length,
+        requested_new_size:payload.desired_batch_size,
+        reusable_usernames:safe,previous_action_records:5,
+        marked_reviewed:false,approved_usernames:[],
+        next_batch_requires_confirmation:true,
+        status:"saved_cohort_set_aside_for_new_batch"
+      })};
+    }
+    if(op==="replan-batch"){
+      const payload=JSON.parse(opts.body);batchReplans.push(payload);
+      assert(pendingSaved,"Only a pending cohort can be replanned");
+      const old=pendingSaved;
+      const remain=old.targets.filter((u,i)=>i!==0);
+      pendingSaved={...old,original_targets:[...old.targets],
+        targets:remain.slice(0,payload.desired_batch_size),
+        carryover_targets:remain.slice(payload.desired_batch_size),
+        selected_batch_size:payload.desired_batch_size};
+      return {ok:true,json:async()=>({
+        owner:payload.owner,account:payload.account,task:payload.task,
+        batch_id:old.id,previous_size:old.targets.length,
+        requested_new_size:payload.desired_batch_size,
+        active_size:pendingSaved.targets.length,
+        reusable_after_active:pendingSaved.carryover_targets.length,
+        marked_reviewed:false,status:"replanned_active_cohort_not_archived"
+      })};
+    }
     if(op==="history"){
       const data=JSON.parse(opts.body);
       return {ok:true,json:async()=>({
         owner:data.owner,account:data.account,task:data.task,
-        attempted_usernames:state.attempted_usernames
+        attempted_usernames:state.attempted_usernames,
+        visited_usernames:state.visited_usernames||state.attempted_usernames
       })};
     }
     if(op==="start"){const payload=JSON.parse(opts.body);post.push(payload);
@@ -66,6 +109,16 @@ vm.createContext(ctx);vm.runInContext(source,ctx,{timeout:1200});
   assert.equal(post.length,1);
   assert.deepEqual([...post[0].targets],pending.slice(60,90).map(x=>x.username),
     "Third batch must NOT restart from first 30 / second 30");
+
+  // Real user regression: a previously opened but NO-CLICK target must not
+  // appear again in the next newly authorized cohort.
+  state={...state,attempted_usernames:pending.slice(0,90).map(x=>x.username),
+    visited_usernames:pending.slice(0,91).map(x=>x.username)};
+  await ctx.igcAutoStart();
+  assert.deepEqual([...post.at(-1).targets],pending.slice(91,121).map(x=>x.username),
+    "Fresh cohort must exclude past inspected no-click profiles");
+  delete state.visited_usernames;
+
   ctx.igcAutoPageMove(1);
   assert.match(el("igcAutoPageStatus").textContent,/Page 2 \/ 2/);
   assert(el("igcAutoRows").children.length>0,"Import beyond first page must remain accessible");
@@ -80,5 +133,94 @@ vm.createContext(ctx);vm.runInContext(source,ctx,{timeout:1200});
   await ctx.igcAutoPoll();
   await ctx.igcAutoStart();
   assert.deepEqual([...post.at(-1).targets],["fresh.from.new.export"]);
-  console.log("PASS: third batch advances; newly imported pending eligible; all profiles paginated; review button is read-only");
+  // The EXACT owner regression: a saved 40-target cohort must NOT hijack
+  // Run after choosing 10. The old cohort remains untouched until the owner
+  // explicitly archives it (never Reviewed), then a NEW 10-target selection.
+  const oldNames=[...Array(40)].map((_,i)=>"saved."+String(i).padStart(3,"0"));
+  pendingSaved={
+    id:"saved-40-batch",targets:oldNames,
+    action_results:Object.fromEntries(oldNames.map((u,i)=>[u,{status:i===0?"review":"pending",safe_no_click:false}])),
+    recheck_results:{},protected_in_cohort:[]
+  };
+  el("igcAutoBatch").value="10";
+  await ctx.igcAutoPoll();
+  assert.match(el("igcAutoBatchApprovalDetails").textContent,/SAVED BATCH: 40 profiles/);
+  assert.match(el("igcAutoBatchApprovalDetails").textContent,/NEW SELECTED SIZE: 10/);
+  assert.equal(el("igcAutoReplanSize").style.display,"inline-flex");
+  const before=post.length;
+  await ctx.igcAutoStart();
+  assert.equal(post.length,before,"Run must NOT start original saved 40 after selecting size 10");
+  assert.equal(batchReplans.length,0,"Run must NOT silently archive old cohort");
+  assert.match(el("igcAutoStatus").textContent,/SAVED COHORT: 40 profiles/);
+  await ctx.igcAutoReplanSavedBatch();
+  assert.equal(batchReplans.length,1);
+  assert.equal(batchReplans[0].batch_id,"saved-40-batch");
+  assert.equal(batchReplans[0].desired_batch_size,10);
+  assert.equal(batchReplans[0].confirmation,"replan-size:saved-40-batch:10");
+  assert.equal(pendingSaved.id,"saved-40-batch","Same cohort remains active");
+  assert.equal(pendingSaved.original_targets.length,40,"Original users never archived or deleted");
+  assert.equal(pendingSaved.targets.length,10);
+  assert.equal(pendingSaved.carryover_targets.length,29);
+  assert.equal(pendingSaved.selected_batch_size,10);
+  state={...state,attempted_usernames:["saved.000"]};
+  await ctx.igcAutoStart();
+  assert.equal(post.length,before+1);
+  assert.equal(post.at(-1).targets.length,10,
+    "After explicit archival, Run MUST honor the newly selected size 10");
+  assert.deepEqual([...post.at(-1).targets],pendingSaved.targets,
+    "Run reuses the exact ten previously untouched users without skipping everyone else");
+
+  // Exact owner screenshot: 10 saved, five past attempts, preference now 40.
+  // Run must NOT launch a stale 10-wave or quietly mark five as Reviewed.
+  const ten=pending.slice(95,105).map(x=>x.username);
+  const tried=ten.slice(0,5);
+  pendingSaved={
+    id:"saved-10-batch",targets:ten,selected_batch_size:10,
+    action_results:Object.fromEntries(ten.map((u,i)=>[u,{
+      status:i<5?"review":"pending",safe_no_click:false
+    }])),
+    recheck_results:{},protected_in_cohort:[]
+  };
+  state={...state,status:"complete",running:false,attempted_usernames:tried,rows:[],remaining:0};
+  el("igcAutoBatch").value="40";
+  await ctx.igcAutoPoll();
+  assert.equal(el("igcAutoCohortChoice").hidden,false);
+  assert.match(el("igcAutoCohortChoiceTitle").textContent,/Saved 10 · requested 40/);
+  assert.match(el("igcAutoPlanNew").textContent,/new 40/);
+  assert.equal(el("igcAutoReplanSize").style.display,"none",
+    "Replan must not pretend ten old accounts form forty new targets");
+  const before40=post.length;
+  await ctx.igcAutoStart();
+  assert.equal(post.length,before40,"Mismatch cannot start Chrome");
+  assert.match(el("igcAutoStatus").textContent,/SAVED COHORT: 10 profiles/);
+  await ctx.igcAutoNewBatchFromSaved();
+  assert.equal(newBatchRequests.length,1,"A single explicit new-batch handoff");
+  assert.equal(newBatchRequests[0].batch_id,"saved-10-batch");
+  assert.equal(newBatchRequests[0].desired_batch_size,40);
+  assert.equal(post.length,before40,"Planning a new forty does NOT click Instagram");
+  assert.equal(pendingSaved,null,"Old cohort no longer blocks a newly approved one");
+  await ctx.igcAutoStart();
+  assert.equal(post.length,before40+1);
+  assert.equal(post.at(-1).targets.length,40,
+    "Fresh run must honor forty, not an old ten");
+  assert(!post.at(-1).targets.some(u=>tried.includes(u)),
+    "Old five uncertain outcomes cannot be replayed automatically");
+  assert.equal(post.at(-1).batch_size,40);
+  // The owner may choose instead to CONTINUE the old exact ten. This must
+  // preserve cohort ID, force the size to ten, and still require Run approval.
+  pendingSaved={
+    id:"another-saved-10",targets:ten,selected_batch_size:10,
+    action_results:Object.fromEntries(ten.map((u,i)=>[u,{
+      status:i===0?"review":"pending",safe_no_click:false
+    }])),recheck_results:{},protected_in_cohort:[]
+  };
+  el("igcAutoBatch").value="40";
+  state={...state,attempted_usernames:[ten[0]],status:"complete",running:false};
+  await ctx.igcAutoPoll();
+  await ctx.igcAutoContinueSavedCohort();
+  assert.equal(el("igcAutoBatch").value,"10");
+  assert.equal(post.at(-1).batch_id,"another-saved-10");
+  assert.equal(post.at(-1).targets.length,10);
+  assert.equal(post.at(-1).batch_size,10);
+  console.log("PASS: third batch advances; reimport; saved 40 cannot override selected 10; 40 remain saved, 10 active, 29 reusable");
 })().catch(e=>{console.error(e);process.exitCode=1});

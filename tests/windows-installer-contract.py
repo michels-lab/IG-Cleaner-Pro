@@ -3,6 +3,7 @@
 from pathlib import Path
 import json
 import re
+from release_artifact_policy import artifact_release_tag
 
 ROOT = Path(__file__).resolve().parents[1]
 script = ROOT / "packaging/windows-installer/InstaCleanerPro.iss"
@@ -10,6 +11,8 @@ installer = script.read_text(encoding="utf-8")
 license_text = (ROOT / "LICENSE.txt").read_text(encoding="utf-8")
 guide = (ROOT / "packaging/windows-installer/TaskbarPinning.txt").read_text(encoding="utf-8")
 manifest = json.loads((ROOT / "release/distribution-manifest.json").read_text(encoding="utf-8"))
+request = json.loads((ROOT / ".michelslab/release-request.json").read_text(encoding="utf-8"))
+artifact_tag = artifact_release_tag(manifest, request)
 win = manifest["channels"]["windowsRobot"]
 assert script.is_file() and (ROOT / "tools/test_windows_installer.ps1").is_file()
 assert (ROOT / "tools/test_windows_installer_wizard.ps1").is_file()
@@ -33,7 +36,7 @@ assert re.search(r"^Source:\s+\"{#PayloadDir}\\InstaCleanerPro.exe\"", installer
 assert 'anclar' in guide.lower() and 'pin' in guide.lower()
 assert 'taskbar' in guide.lower()
 assert win["artifactTemplate"] == "IG-Cleaner-Pro-Windows-Setup-v{version}.exe"
-assert win["artifact"] == f"IG-Cleaner-Pro-Windows-Setup-{manifest['releasePolicy']['nextRelease']}.exe"
+assert win["artifact"] == f"IG-Cleaner-Pro-Windows-Setup-{artifact_tag}.exe"
 assert win["portableLegacyZipTemplate"] == "IG-Cleaner-Pro-Automatic-Robot-Windows-v{version}.zip"
 assert win["installation"] == "inno-setup-per-user"
 assert win["authenticode"].startswith("not-configured")
@@ -66,13 +69,25 @@ for path in [
         assert token in w, f"{path}: missing {token}"
 release = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
 assert "gh release view" in release and "gh release create" in release
-assert "gh release upload" in release
+# Never allow a rerun with stale authorization to overwrite FINAL installers.
+# This formerly required gh release upload, which enabled asset clobbering.
+publish = release.split("      - name: Publish normal GitHub release", 1)[1].split(
+    "      - name: Verify published release", 1)[0]
+assert "Refusing to edit or overwrite published assets." in publish
+assert 'gh release create "$TAG" dist/*' in publish
+assert "gh release upload" not in publish
+assert "gh release edit" not in publish
 assert ".assets[].name" in release and "IG-Cleaner-Pro-Windows-Setup-v" in release
 assert 'release-request-gate:' in release and "request.get(\"authorized\") is True" in release
 assert "windows-robot" in release
 launcher = (ROOT / "tools/ig_cleaner_desktop.py").read_text(encoding="utf-8")
 assert "--smoke-startup" in launcher
-assert 'home / BUNDLED_HTML' in launcher
+# Each native app window has its own file:// origin; the primary remains
+# the exact preexisting path and the second never writes to that file.
+assert 'ui_document_path(home, workspace, BUNDLED_HTML)' in launcher
+picker = (ROOT / "tools/windows_workspace_picker.py").read_text(encoding="utf-8")
+assert 'Path(home) / filename if workspace == "primary"' in picker
+assert 'Path(home) / "second-window" / filename' in picker
 assert 'legacy = Path.home() / ".ig-cleaner-pro"' in launcher
 smoke = (ROOT / "tools/test_windows_installer.ps1").read_text(encoding="utf-8")
 for token in ("--healthcheck", "--smoke-startup", "unins000.exe",
@@ -82,4 +97,38 @@ for token in ("--healthcheck", "--smoke-startup", "unins000.exe",
         assert "$legacy" in smoke
     else:
         assert token in smoke, f"Windows install test missing: {token}"
+
+# The installed Windows acceptance MUST exercise both account slots, not
+# merely prove that the secondary option exists in Python unit tests.
+for token in (
+    "'--smoke-startup','--workspace','secondary'",
+    "'second-window\\IG-Cleaner-Pro.html'",
+    "'workspace-browser-secondary'",
+    "'installer-test-primary-do-not-delete.txt'",
+    "'installer-test-secondary-do-not-delete.txt'",
+    "In-place setup replaced or lost either persisted account",
+    "Uninstall must not erase either account or its Chrome data",
+):
+    assert token in smoke, f"Installed two-account persistence test omitted: {token}"
+assert "if ($firstUiDigest -ne $secondUiDigest)" in smoke
+assert "Get-FileHash -LiteralPath $secondUi" in smoke
+
+# Enforce real bounded subprocesses rather than misleading RunBounded -Wait.
+guard = (ROOT / "tools/installer_process_guard.ps1").read_text(encoding="utf-8")
+guard_tests = (ROOT / "tests/test_installer_process_guard.ps1").read_text(encoding="utf-8")
+assert "WaitForExit(" in guard and "Kill($true)" in guard
+assert "TimeoutSeconds" in guard and "ExitCode -ne 0" in guard
+assert "Start-Sleep -Seconds 25" in guard_tests and "timed out" in guard_tests
+for tester in ("tools/test_windows_installer.ps1", "tools/test_windows_developer_installer.ps1"):
+    body = (ROOT / tester).read_text(encoding="utf-8")
+    assert "installer_process_guard.ps1" in body
+    assert "Invoke-IgcBoundedProcess" in body
+    assert "Start-Process -FilePath $path -ArgumentList $arguments -Wait -PassThru" not in body
+for workflow in (".github/workflows/release.yml", ".github/workflows/profile-counts-windows-preview.yml"):
+    body = (ROOT / workflow).read_text(encoding="utf-8")
+    assert "tests/test_installer_process_guard.ps1" in body
+    assert 'Invoke-IgcBoundedProcess -Path $candidate' in body
+    assert "Retain Windows installer diagnostics even on failed QA" in body
+    assert '-TimeoutSeconds 100 }' not in body, "Stray PowerShell brace in frozen EXE step"
+
 print("Windows installer source, branding, license, persistence and release routing: PASS")

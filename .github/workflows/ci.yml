@@ -57,6 +57,8 @@ jobs:
         run: node tests/desktop-contract.test.cjs
       - name: Verify multi-Instagram isolated account storage and scoped REST behavior
         run: node tests/multi-instagram-contract.test.cjs
+      - name: Keep main navigation above secondary-account controls
+        run: node tests/dual-workspace-sidebar-contract.test.cjs
       - name: Verify JWT expiry, proactive refresh and cross-owner session safety
         run: node tests/auth-session-refresh.test.cjs
       - name: Test Switch Account with remembered logins and preserved owner history
@@ -72,19 +74,71 @@ jobs:
       - name: Validate coherent premium visual source contract
         run: python tests/premium-visual-contract.py
       - name: Test canonical UI evidence adapter (no mock acceptance)
-        run: python tests/test_master_visual_manifest.py
+        run: |
+          python tests/test_master_visual_manifest.py
+          python3 -m unittest discover -s tests -p 'test_desktop_visual_artifact_resolution.py' -v
       - name: Validate privacy and data-handling contract
         run: python tests/privacy-contract.py
       - name: Validate Android UX and Focus regression contract
         run: python tests/android-contract.py
       - name: Verify native Android English UI and saved-state boundaries
         run: python3 tests/android-native-english-contract.py
+      - name: Verify Android per-profile monotonic review overlay
+        run: python3 -m unittest discover -s tests -p 'test_android_monotonic_reviews.py' -v
+      - name: Reject stale A-B-A Android workspace sync callbacks
+        run: python3 -m unittest discover -s tests -p 'test_android_workspace_sync_races.py' -v
+      - name: Reject native Focus operations after owner/profile A-B-A and enforce completed session handoff
+        run: python3 -m unittest discover -s tests -p 'test_android_focus_account_transition.py' -v
       - name: Verify translated Desktop UI and privacy safeguards
         run: python3 tests/english-ui-contract.py
       - name: Verify GRANADA translated runtime views and historical storage compatibility
         run: python3 -m unittest discover -s tests -p 'test_granada_english_runtime.py' -v
       - name: Verify Windows Profile Counts re-audit cycle, history and cross-owner isolation
         run: python3 -m unittest discover -s tests -p 'test_profile_counts_audit.py' -v
+      - name: Fail CI if Windows could silently pass broken action robot tests
+        run: python3 -m unittest discover -s tests -p 'test_windows_ci_exitcode_gate.py' -v
+      - name: Verify dual Chrome profiles cannot confuse owner/account or share cookies
+        run: python3 -m unittest discover -s tests -p 'test_dual_chrome_sessions.py' -v
+      - name: Confirm normal Windows action Chrome switches with the selected Instagram workspace
+        run: python3 -m unittest discover -s tests -p 'test_action_chrome_profiles.py' -v
+      - name: Verify historic warning events are redacted and scoped to the correct account
+        run: python3 -m unittest discover -s tests -p 'test_automation_warning_events.py' -v
+      - name: Verify Automations event counts and Hoy versus 24 hours
+        run: node tests/automation-warning-events.test.cjs
+      - name: Verify TWO concurrently supervised Chrome robot lanes never cross owners or enable actions
+        run: python3 -m unittest discover -s tests -p 'test_dual_robot_lanes.py' -v
+      - name: Reject stale Chrome owner-verification callbacks after a blocked lane
+        run: python3 -m unittest discover -s tests -p 'test_dual_lane_terminal_status.py' -v
+      - name: Verify dual account action eligibility reads canonical journals without Instagram clicks
+        run: python3 -m unittest discover -s tests -p 'test_dual_action_preflight.py' -v
+      - name: Verify approval cannot race another Windows Public or Developer action process
+        run: python3 -m unittest discover -s tests -p 'test_action_batch_approval_lease.py' -v
+      - name: Verify owner-selected resize and archived cohorts cannot race external action WAL
+        run: python3 -m unittest discover -s tests -p 'test_action_cohort_mutation_lease.py' -v
+      - name: Verify direct Windows Cancel Batch cross-process WAL lease and cold-start HTTP recovery
+        run: python3 -m unittest discover -s tests -p 'test_action_cancel_batch_admission.py' -v
+      - name: Verify exact-account Cancel Batch across restart and concurrent Chrome workers
+        run: python3 -m unittest discover -s tests -p 'test_dual_account_cancel_batch.py' -v
+      - name: Verify redacted archived two-account history and authenticated read-only route
+        run: python3 -m unittest discover -s tests -p 'test_dual_action_archived_history.py' -v
+      - name: Verify independent Chrome action workspace controllers and serial WAL interlock
+        run: python3 -m unittest discover -s tests -p 'test_dual_action_workspaces.py' -v
+      - name: Verify two independent Windows account windows, a single-account UI and no duplicate controls
+        run: python3 -m unittest discover -s tests -p 'test_windows_single_window_layout.py' -v
+      - name: Verify crash-safe two-scope coordinator keeps legacy global lock reserved
+        run: python3 -m unittest discover -s tests -p 'test_dual_action_coordinator.py' -v
+      - name: Two real ActionRobot start paths share one global legacy lock (offline, no clicks)
+        run: python3 -m unittest discover -s tests -p 'test_dual_action_worker_lease_adapter.py' -v
+      - name: Validate two account manager starts, pause isolation and production serial guard (offline)
+        run: python3 -m unittest discover -s tests -p 'test_dual_manager_offline_integration.py' -v
+      - name: Read-only per-account new batch preflight rejects history, protections and wrong owner
+        run: python3 -m unittest discover -s tests -p 'test_dual_new_batch_preflight.py' -v
+      - name: Verify explicit parallel owner authorization, two actual action threads and legacy-global lock
+        run: python3 -m unittest discover -s tests -p 'test_explicit_parallel_action_workspaces.py' -v
+      - name: Continue cancel cohort after one isolated persisted Review warning (fake Chrome)
+        run: python3 -m unittest discover -s tests -p 'test_cancel_warning_continues_batch.py' -v
+      - name: Verify owner-scoped action leases and rejected-start account integrity
+        run: python3 -m unittest discover -s tests -p 'test_action_scoped_admission.py' -v
       - name: Verify native Windows Setup update feed, SHA-256, cancellation, backups and loopback owner consent
         run: python3 -m unittest discover -s tests -p 'test_windows_updater.py' -v
       - name: Verify Pending second/third batches and imports in offline browser controller
@@ -93,8 +147,54 @@ jobs:
           node tests/automations-cold-start.test.cjs
           node tests/developer-annotations-contract.test.cjs
           python3 -m unittest discover -s tests -p 'test_developer_audit.py' -v
+          python3 -m unittest discover -s tests -p 'test_developer_live_probe.py' -v
+          python3 -m unittest discover -s tests -p 'test_ig_structured_probe.py' -v
+          python3 -m unittest discover -s tests -p 'test_instagram_unfollow_reference.py' -v
+          python3 -m unittest discover -s tests -p 'test_live_relationship_snapshot.py' -v
+          python3 -m unittest discover -s tests -p 'test_chrome_lane_collector_live_isolation.py' -v
+          python3 -m unittest discover -s tests -p 'test_live_relationship_bridge.py' -v
+          python3 -m unittest discover -s tests -p 'test_action_reference_worker_contract.py' -v
+          node tests/owner-unfollow-transport.test.cjs
           node tests/pending-focus-reimport.test.cjs
+          node tests/pending-unlock-no-repeat.test.cjs
+          node tests/pending-double-check.test.cjs
+          node tests/pending-double-check-backup.test.cjs
           node tests/focus-batch-priority.test.cjs
+          node tests/manual-batches-no-repeat.test.cjs
+          node tests/focus-default-reviewed.test.cjs
+          node tests/focus-confirmation-storage-popup-regression.test.cjs
+          node tests/focus-reopen-recovery.test.cjs
+          node tests/focus-failed-attempt-requeue.test.cjs
+          node tests/focus-unconfirmed-keeps-prior-reviews.test.cjs
+          node tests/focus-storage-all-modes.test.cjs
+          node tests/focus-compact-persistence.test.cjs
+          node tests/focus-quota-alternative.test.cjs
+          node tests/focus-dictionary-quota-recovery.test.cjs
+          node tests/focus-corrupt-cohort-guard.test.cjs
+          node tests/focus-history-compaction.test.cjs
+          node tests/focus-history-v3-parity.test.cjs
+          node tests/focus-standalone-cohort-recovery.test.cjs
+          node tests/focus-storage-diagnostic.test.cjs
+          node tests/focus-counters-no-rebound.test.cjs
+          node tests/focus-bulk-durable-confirmation.test.cjs
+          node tests/manual-reviewed-atomic-storage.test.cjs
+          node tests/focus-aba-persistence-918.test.cjs
+          node tests/cloud-review-monotonic.test.cjs
+          node tests/cloud-review-scope-cache.test.cjs
+          node tests/cloud-review-storage-rollback.test.cjs
+          node tests/cloud-review-pull-account-aba.test.cjs
+          node tests/cloud-stale-list-cycle-aba.test.cjs
+          node tests/cloud-write-preauth-aba.test.cjs
+          node tests/cloud-owner-global-lifecycle-aba.test.cjs
+          node tests/cloud-review-pagination-9896.test.cjs
+          node tests/cloud-audit-pagination.test.cjs
+          node tests/review-current-vs-historical.test.cjs
+          node tests/cloud-list-snapshot-freshness.test.cjs
+          node tests/native-webview-device-sync.test.cjs
+          node tests/pending-zip-completeness.test.cjs
+          node tests/pending-zip-shards-runtime.test.cjs
+          node tests/zip-crc-integrity.test.cjs
+          node tests/zip-partial-relationships-preserve.test.cjs
           python3 -m unittest discover -s tests -p 'test_action_batch_history.py' -v
           python3 -m unittest discover -s tests -p 'test_historical_recheck.py' -v
       - name: Verify Windows-only updater dialog and required click-to-install
@@ -105,40 +205,50 @@ jobs:
         run: python3 tests/windows-automations-owner-contract.py
       - name: Validate Android production-signing contract
         run: python tests/android-signing-contract.py
-      - name: Validate generic release publisher
-        run: python tests/release-publisher-contract.py
+      - name: Verify owner P0 completion release hold cannot be bypassed by CI
+        run: python3 -m unittest discover -s tests -p 'test_release_readiness_gate.py' -v
+      - name: Validate generic release publisher and fail-closed Android co-install fixture
+        run: |
+          python tests/release-publisher-contract.py
+          python3 -m unittest discover -s tests -p 'test_android_signed_coinstall_runtime.py' -v
       - name: Validate current published update guidance against distribution manifest
         run: python3 -m unittest discover -s tests -p 'test_update_docs_contract.py' -v
+      - name: Validate release-agent instructions use current source of truth
+        run: python3 -m unittest discover -s tests -p 'test_release_agent_contract.py' -v
       - name: Validate Supabase RLS isolation contract
         run: python tests/rls-contract.py
       - name: Validate distribution manifest
         run: |
           python - <<'PY'
           import json
+          import sys
           from pathlib import Path
+          sys.path.insert(0, str(Path('tests').resolve()))
+          from release_artifact_policy import artifact_release_tag
           m=json.loads(Path('release/distribution-manifest.json').read_text())
           r=json.loads(Path('.michelslab/release-request.json').read_text())
+          artifact_tag=artifact_release_tag(m,r)
           assert m['schema']=='ig-cleaner-distribution-v1'
           assert m['releasePolicy']['automaticPublishFromMain'] is False
           assert m['releasePolicy']['explicitManualPublishRequired'] is True
           assert m['releasePolicy']['checksumsRequired'] is True
-          assert m['releasePolicy']['nextRelease']==f"v{m['channels']['android']['artifact'].removeprefix('IG-Cleaner-Pro-Android-v').removesuffix('.apk')}"
+          assert artifact_tag==f"v{m['channels']['android']['artifact'].removeprefix('IG-Cleaner-Pro-Android-v').removesuffix('.apk')}"
           assert m['releasePolicy']['nextRelease'] != m['releasePolicy']['currentStableRelease']
           assert isinstance(m['releasePolicy']['lastPublishedRun'],int) and m['releasePolicy']['lastPublishedRun']>0
           assert m['releasePolicy']['genericPublisher']=='.github/workflows/release.yml'
           assert m['releasePolicy']['githubPrerelease'] is False
           assert m['releasePolicy']['stableGithubReleaseIncludesLatestValidatedAndroidApk'] is True
-          assert m['channels']['desktop']['artifact']==f"IG-Cleaner-Pro-Desktop-{m['releasePolicy']['nextRelease']}.zip"
+          assert m['channels']['desktop']['artifact']==f"IG-Cleaner-Pro-Desktop-{artifact_tag}.zip"
           assert m['channels']['desktop']['entrypoint']=='IG-Cleaner-Pro.html'
           assert m['channels']['desktop']['includes']==[
               'assets/michel_duarte_avatar.jpg',
               'assets/michels-lab/official-lockup.png',
               'assets/ig-cleaner-pro/official-app-icon.png',
           ]
-          assert m['channels']['android']['artifact']==f"IG-Cleaner-Pro-Android-{m['releasePolicy']['nextRelease']}.apk"
+          assert m['channels']['android']['artifact']==f"IG-Cleaner-Pro-Android-{artifact_tag}.apk"
           assert m['channels']['desktop']['artifactTemplate']=='IG-Cleaner-Pro-Desktop-v{version}.zip'
           assert m['channels']['desktop']['primaryArtifactTemplate']=='IG-Cleaner-Pro-Desktop-v{version}.html'
-          assert m['channels']['desktop']['primaryArtifact']==f"IG-Cleaner-Pro-Desktop-{m['releasePolicy']['nextRelease']}.html"
+          assert m['channels']['desktop']['primaryArtifact']==f"IG-Cleaner-Pro-Desktop-{artifact_tag}.html"
           assert m['channels']['desktop']['primaryFormat']=='html'
           assert m['channels']['desktop']['standaloneOffline'] is True
           assert m['channels']['desktop']['zipSecondary'] is True

@@ -1,0 +1,3608 @@
+{
+  "schema_version": 1,
+  "audit_kind": "deterministic_full_tracked_tree",
+  "tracked_files_total": 507,
+  "classified_files_total": 503,
+  "docs_content_inspected": 152,
+  "large_docs_skipped": 2,
+  "excluded_reports": 4,
+  "roles": {
+    "agent": 9,
+    "asset": 20,
+    "bitacora": 1,
+    "build_script": 6,
+    "config": 71,
+    "database_migration": 7,
+    "database_schema": 1,
+    "document": 148,
+    "index": 5,
+    "installer_metadata": 1,
+    "source": 56,
+    "test": 157,
+    "text_metadata": 2,
+    "web_ui": 7,
+    "workflow": 12
+  },
+  "finding_counts": {
+    "BROKEN_RELATIVE_LINK": 5
+  },
+  "finding_total": 5,
+  "inventory_fingerprint": "c9f16d9bf4c0b962df4678e72208bbf65a3fa44bde67df8bda66f625ab32382a",
+  "evidence_fingerprint": "f615da13c74e30b26e2e42bdc63f6ed29d44115958de37195b332b5499f57e9f",
+  "files": [
+    {
+      "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "d270216ee576d05c597186139762d7054f3a44b6"
+    },
+    {
+      "path": ".github/agents/app-maintainer.agent.md",
+      "role": "agent",
+      "purpose": "assistant role/instructions",
+      "certainty": "rule",
+      "blob": "f3f18d6e875a1332ab6aaa0dcc6877ba71ce57e6"
+    },
+    {
+      "path": ".github/agents/qa-regression.agent.md",
+      "role": "agent",
+      "purpose": "assistant role/instructions",
+      "certainty": "rule",
+      "blob": "e854d971eeb88eb8cd9daf984ac7c39b15643850"
+    },
+    {
+      "path": ".github/agents/release-manager.agent.md",
+      "role": "agent",
+      "purpose": "assistant role/instructions",
+      "certainty": "rule",
+      "blob": "0499efb61b3b996bb46363fb6bfbf9cfcd9535fa"
+    },
+    {
+      "path": ".github/copilot-instructions.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "3fd676bb84732cf00ef60187ee9544eec72ed61c"
+    },
+    {
+      "path": ".github/workflows/android-about-visual.yml",
+      "role": "workflow",
+      "purpose": "GitHub Actions automation",
+      "certainty": "rule",
+      "blob": "f01592a8d35ee6e999e01b4a6bc0f51449a4691a"
+    },
+    {
+      "path": ".github/workflows/android-companion.yml",
+      "role": "workflow",
+      "purpose": "GitHub Actions automation",
+      "certainty": "rule",
+      "blob": "466ca2c4cf4dc0fb7283a8a7f2608184764876d0"
+    },
+    {
+      "path": ".github/workflows/android-developer-edition.yml",
+      "role": "workflow",
+      "purpose": "GitHub Actions automation",
+      "certainty": "rule",
+      "blob": "2ad76caf3495665439eea1e8b6698a269447705e"
+    },
+    {
+      "path": ".github/workflows/backfill-v12036-desktop-html.yml",
+      "role": "workflow",
+      "purpose": "GitHub Actions automation",
+      "certainty": "rule",
+      "blob": "f0d312990e8ed8ce4d58b77196e9ab1c7fd3c44a"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "role": "workflow",
+      "purpose": "GitHub Actions automation",
+      "certainty": "rule",
+      "blob": "7161ba0311cc0dc0cc06099096cab1ea74498b5d"
+    },
+    {
+      "path": ".github/workflows/desktop-rendered-ui.yml",
+      "role": "workflow",
+      "purpose": "GitHub Actions automation",
+      "certainty": "rule",
+      "blob": "6dbd6fc3ef1baf4a663e6e373323c3b52fec0664"
+    },
+    {
+      "path": ".github/workflows/file-governance-audit.yml",
+      "role": "workflow",
+      "purpose": "GitHub Actions automation",
+      "certainty": "rule",
+      "blob": "d088b19ba0d87c932f5e9bbf970a9300038f9ea0"
+    },
+    {
+      "path": ".github/workflows/profile-counts-ci.yml",
+      "role": "workflow",
+      "purpose": "GitHub Actions automation",
+      "certainty": "rule",
+      "blob": "5f781bd92846d27d798867c05b2581a9a47716d0"
+    },
+    {
+      "path": ".github/workflows/profile-counts-windows-preview.yml",
+      "role": "workflow",
+      "purpose": "GitHub Actions automation",
+      "certainty": "rule",
+      "blob": "b1425731be05e5279e907d4fb429732f19339fd4"
+    },
+    {
+      "path": ".github/workflows/release-docs-contract.yml",
+      "role": "workflow",
+      "purpose": "GitHub Actions automation",
+      "certainty": "rule",
+      "blob": "23d5d03b2a10b97536e316eb080b01f2d2cdb2e9"
+    },
+    {
+      "path": ".github/workflows/release-v12034.yml",
+      "role": "workflow",
+      "purpose": "GitHub Actions automation",
+      "certainty": "rule",
+      "blob": "b95c970d3f356ef625d1a3294767bbfebb10ddd4"
+    },
+    {
+      "path": ".github/workflows/release.yml",
+      "role": "workflow",
+      "purpose": "GitHub Actions automation",
+      "certainty": "rule",
+      "blob": "09a218d9e3385881d9f422e7c86e4e3788e542e5"
+    },
+    {
+      "path": ".gitignore",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "e973700df3aed161440316e0b5f59de3062caa67"
+    },
+    {
+      "path": ".michelslab/GRANADA.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "a030ae0ca6b8b277f52a83e6b61e8f34a7931821"
+    },
+    {
+      "path": ".michelslab/agents/contrarian.md",
+      "role": "agent",
+      "purpose": "assistant role/instructions",
+      "certainty": "rule",
+      "blob": "1a8a474bf103117b7a2ae06c9ed6c82f1a9cbec3"
+    },
+    {
+      "path": ".michelslab/agents/council.md",
+      "role": "agent",
+      "purpose": "assistant role/instructions",
+      "certainty": "rule",
+      "blob": "c2820177b0542c9012d21deadb49276fdf46b88e"
+    },
+    {
+      "path": ".michelslab/agents/file-steward.md",
+      "role": "agent",
+      "purpose": "assistant role/instructions",
+      "certainty": "rule",
+      "blob": "597812095c7641028d626a3c09a178c37e3a9317"
+    },
+    {
+      "path": ".michelslab/agents/intelligence-architect.md",
+      "role": "agent",
+      "purpose": "assistant role/instructions",
+      "certainty": "rule",
+      "blob": "9287832b753b6b5ccee1f40cc6628e409d167467"
+    },
+    {
+      "path": ".michelslab/agents/user-advocate.md",
+      "role": "agent",
+      "purpose": "assistant role/instructions",
+      "certainty": "rule",
+      "blob": "108d0d64649c79cd4eab83d7bc66cdb40689cc46"
+    },
+    {
+      "path": ".michelslab/file-audit-policy.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "9e531b43c7a171c8ae733ded2f2106e2e8775766"
+    },
+    {
+      "path": ".michelslab/project-progress.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "092077132188bc3117f3e59a0e14775689a4a8c0"
+    },
+    {
+      "path": ".michelslab/project.yml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "6e96848dedc91f4250f420fb73d7f5ae784f7707"
+    },
+    {
+      "path": ".michelslab/release-request.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "661065e98c655da585eb399e0c8ab9c0ce0d2c6b"
+    },
+    {
+      "path": "AGENTS.md",
+      "role": "agent",
+      "purpose": "assistant role/instructions",
+      "certainty": "rule",
+      "blob": "02075b551136a00dfa5721a9886080c8c3510ad2"
+    },
+    {
+      "path": "LICENSE.txt",
+      "role": "text_metadata",
+      "purpose": "plain-text source/release/installer metadata; specific purpose inferred",
+      "certainty": "inferred",
+      "blob": "8ca42838bc23d0ff5ff35b828cc0059350235fe9"
+    },
+    {
+      "path": "MICHELS_LAB_PROJECT.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "903cfe23c310887f58cbb1f6d3389dbc775aa8a5"
+    },
+    {
+      "path": "PROJECT_LOG.md",
+      "role": "bitacora",
+      "purpose": "technical/audit change history",
+      "certainty": "rule",
+      "blob": "b5e0876b709857f2715b88861695c5afbaa77798"
+    },
+    {
+      "path": "README.md",
+      "role": "index",
+      "purpose": "navigation/onboarding",
+      "certainty": "rule",
+      "blob": "ee759f8f378bc63ba58eb9aaa5ca5a08342952c3"
+    },
+    {
+      "path": "README_SYNC.md",
+      "role": "index",
+      "purpose": "navigation/onboarding",
+      "certainty": "rule",
+      "blob": "9f1f749196b4c8f69d4859632e76c08d9c32b4b8"
+    },
+    {
+      "path": "android/app/build.gradle.kts",
+      "role": "build_script",
+      "purpose": "platform build/project/installer script",
+      "certainty": "inferred",
+      "blob": "aef461e62484142732e6ae598c4b42385dea1f48"
+    },
+    {
+      "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "cf15e8872706a61db5999f4b41c3dcdc279c492e"
+    },
+    {
+      "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/DeveloperEditionTest.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a7350206ec15de1f5a2a26f7d8b481a607b394f1"
+    },
+    {
+      "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/FocusInsightsTest.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "15cf3963f4860e53de981128b2793b638d5d8a0c"
+    },
+    {
+      "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/InstagramAccountScopeTest.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "1df172db167d296aa620aea3f6eab075f219f22c"
+    },
+    {
+      "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/RememberedAccountSwitchTest.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "133686ad899807f4a39186acee888c88a25ebe82"
+    },
+    {
+      "path": "android/app/src/developer/res/values/strings.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "698a113bff7d1e3c1e358e01860d91f29c4f76d8"
+    },
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "b77aa076abbdf5c652898ff7c70f53262aca7b80"
+    },
+    {
+      "path": "android/app/src/main/assets/ig_cleaner_workspace.html",
+      "role": "web_ui",
+      "purpose": "local HTML documentation or web interface",
+      "certainty": "inferred",
+      "blob": "13fd69dff76d462eecf1cdb93ff9ae117d141f1a"
+    },
+    {
+      "path": "android/app/src/main/java/com/michelslab/igcleaner/AccountSessionVault.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "d457ff04b53f364650dfb96954365435aa45fc81"
+    },
+    {
+      "path": "android/app/src/main/java/com/michelslab/igcleaner/FocusInsights.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "71096632fcbd9b42197c6151b06df70c15dc16f7"
+    },
+    {
+      "path": "android/app/src/main/java/com/michelslab/igcleaner/MainActivity.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "c7e16d87c3b21320b0819aaeb05c7c85c626a4a6"
+    },
+    {
+      "path": "android/app/src/main/java/com/michelslab/igcleaner/ProfileAdapter.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "391eb3f400cd7c997f26b1756e5782f40f07d34b"
+    },
+    {
+      "path": "android/app/src/main/java/com/michelslab/igcleaner/SyncApi.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "376b47fc2f1108d0928a4a2aa10c72e0e7458b97"
+    },
+    {
+      "path": "android/app/src/main/java/com/michelslab/igcleaner/WorkspaceProfileAdapter.java",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "60647686666384ddf566d60f51cd22533bea46e1"
+    },
+    {
+      "path": "android/app/src/main/res/color/nav_item_color.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "f58f71866250210b197721fab3b09d3e2ca7f632"
+    },
+    {
+      "path": "android/app/src/main/res/drawable-nodpi/ig_about_portrait.jpg",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "18fe1a68722850c3d8f918dc0799f46ffeb6dbaf"
+    },
+    {
+      "path": "android/app/src/main/res/drawable-nodpi/ig_about_studio.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "7fd48093968b31ddacd3098f5b15d962de580652"
+    },
+    {
+      "path": "android/app/src/main/res/drawable-nodpi/ig_official_app_icon.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "6fdb47fc26ed125ec45439612ea83221965fc5d1"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/bg_about_canvas.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "f8ae19002c54188c6ab61d40fc56443a2bd4f86c"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/bg_about_social.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "617949987772e1c6d9a9f7ca0debb08fa9ff4a29"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/bg_app.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "99a5d0de6949a8f7e015c58a5d8e0eac2f85b15a"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/bg_avatar_circle.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "6103820fe76dcc1e3b91952405893a2f6a8b9cb4"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/bg_badge.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "ef07cb18094cf0982ddc8ee8272d2b245a40bd5d"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/bg_brand_mark.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "fa6513d7e2d0346711ecc415ec5b5ee7453459e2"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/bg_header.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "3a5b9720268fd14c864fc4b137540888cfaa768e"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/bg_nav_indicator.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "dda023295c87542c33083799844d3ac05e5aa51d"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/bg_premium_hero.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "cba0e3a352891e810cdc0ecb39bf3cd2095c33a9"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/bg_premium_panel.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "de9b6601e5f04f0581489c9133fdf551cbd576c8"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ic_account.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "331c61c63905e72dbe24c23044e57a71c1422895"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ic_audit.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "e1a15e98aa190a9fa8b85c50071688356ef2793b"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ic_focus.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "826d4e469dac0b522e3143d8fa4a2d4f7c38fef8"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ic_home.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "35c4b5a7ffb7ea4f2ad56e9f5a5361e918b9ee11"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ic_info.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "e975e9429f2853d7de98b76310a33dddfced70d7"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ic_launcher_foreground.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "954c832fe4922977ebbe37daa5c51da06670331c"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ic_review.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "91aa084cbd25e2c135a3e9fa3365fb94f588eb56"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ic_sync.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "d309cb69da793de7166b912fae5e4efdea1c0086"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ic_workspace.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "fa2048d13ceea1c4969f84137d20ed1e8f684c9d"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ig_about_email.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "fc30e8e94cbcde4b05b60b2b7b10c1805189294c"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ig_about_facebook.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "896cab9a10773b16321c7549f90bc78a24735790"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ig_about_github.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "bb6428d9acd94ae4b2c34fec25c7f74a864baf3c"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ig_about_instagram.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "fd24a69b7520bc261ae489fb712e580629a07a24"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ig_about_linkedin.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "8902b67c950aba4a3f724a308bdfe078681175f5"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ig_brand_splash.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "9386e88c641b28ad2157b02cc1271eb15af7eb06"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/ig_official_mark.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "7c98a14cfaf33b4298e299611a3fe38d086e1fe2"
+    },
+    {
+      "path": "android/app/src/main/res/drawable/nav_item_background.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "14517350187e7f1c17c664d2a6b6c8f54918ac62"
+    },
+    {
+      "path": "android/app/src/main/res/layout/activity_main.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "c52afa3bfa410625eca75071ac97489850cb981c"
+    },
+    {
+      "path": "android/app/src/main/res/layout/dialog_about.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "5ae515b26ec4dff3775b7bd8b08d9843abb365fa"
+    },
+    {
+      "path": "android/app/src/main/res/layout/item_profile.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "a14e4d72ad55de674406b40de5d796d2ae2f6d1b"
+    },
+    {
+      "path": "android/app/src/main/res/layout/item_workspace_profile.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "0961908eec994161af89dddab9d1f34ca9ec5326"
+    },
+    {
+      "path": "android/app/src/main/res/layout/screen_account.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "30100e52a3dd4b5e7a0724b601de2d784c8e2127"
+    },
+    {
+      "path": "android/app/src/main/res/layout/screen_audit.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "c89917ac617bc7ec56f5ca6baa492f49126812fb"
+    },
+    {
+      "path": "android/app/src/main/res/layout/screen_focus.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "605966ce4e7a6dad01b5a67f005568c5c019492d"
+    },
+    {
+      "path": "android/app/src/main/res/layout/screen_mobile_workspace.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "a0b264acc22c06fa27e0c629d80bfda2a69e3ecd"
+    },
+    {
+      "path": "android/app/src/main/res/layout/screen_workspace.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "005328e3eda6286a47e6bf5c0ba0186cb01c7d3f"
+    },
+    {
+      "path": "android/app/src/main/res/menu/bottom_nav.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "bccaa4d45bb65e27c78d4df43479a2798efc609d"
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "87aa48245129c0be9f461b4504c12b58500fe3df"
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "87aa48245129c0be9f461b4504c12b58500fe3df"
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "ad7a128e2596937e98a76335924c023ebe31258c"
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "780a7342d1757810d1956742a39fa8cb5f325862"
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "1f4bee4e7fa5abad26eb15d675e52791452137fc"
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "1240c1dabb59411f5b7528e2fa0bd5052e6e3057"
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "62c5ff4057b7a0108007e57735d10a598e4cf17d"
+    },
+    {
+      "path": "android/app/src/main/res/values/colors.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "48a4511b9fa0e9be5aab7d3f275e492c720038d9"
+    },
+    {
+      "path": "android/app/src/main/res/values/ic_launcher_background.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "00471974e919705b980dcaf018cc5fdf03317402"
+    },
+    {
+      "path": "android/app/src/main/res/values/strings.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "d55522df0c8d8bd4d38c39886254e8bfdfeb1852"
+    },
+    {
+      "path": "android/app/src/main/res/values/themes.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "aea18af95a5800a1f51cc91e1f508e26bc5bac52"
+    },
+    {
+      "path": "android/app/src/main/res/xml/backup_rules.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "0404322d1adea4cc3910e944b23638b3a3e095ed"
+    },
+    {
+      "path": "android/app/src/main/res/xml/data_extraction_rules.xml",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "ae5bae0771d0f88b840033620728d2a901eb729e"
+    },
+    {
+      "path": "android/build.gradle.kts",
+      "role": "build_script",
+      "purpose": "platform build/project/installer script",
+      "certainty": "inferred",
+      "blob": "22aaab52217f4166360aa7986437d64f3c58bd22"
+    },
+    {
+      "path": "android/gradle.properties",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "d56b7d7573c629ad68f042c8251465797b0e4c78"
+    },
+    {
+      "path": "android/settings.gradle.kts",
+      "role": "build_script",
+      "purpose": "platform build/project/installer script",
+      "certainty": "inferred",
+      "blob": "fe159520f484e01f68ef7bb731225c1b23d8c3bf"
+    },
+    {
+      "path": "branding/ig-cleaner-pro/approved-option-1-original.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "d01a96b5497e80aa274148c52489807ef3e7e13e"
+    },
+    {
+      "path": "branding/ig-cleaner-pro/official-app-icon-1024.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "2ccc11a209cb2168a92649a03f7f159d6eb5bba9"
+    },
+    {
+      "path": "branding/ig-cleaner-pro/official-app-icon.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "d01a96b5497e80aa274148c52489807ef3e7e13e"
+    },
+    {
+      "path": "branding/ig-cleaner-pro/official-app-icon.svg",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "614bef0b103de344afb0ced115e8858f608a1aa9"
+    },
+    {
+      "path": "branding/ig-cleaner-pro/official-lockup.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "d01a96b5497e80aa274148c52489807ef3e7e13e"
+    },
+    {
+      "path": "branding/ig-cleaner-pro/official-lockup.svg",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "42e93129fc05c21c7147f64bd13925485687a6c0"
+    },
+    {
+      "path": "branding/ig-cleaner-pro/official-mark.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "d01a96b5497e80aa274148c52489807ef3e7e13e"
+    },
+    {
+      "path": "branding/ig-cleaner-pro/official-mark.svg",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "dd4075217a7dbb51100dcd863fb6663ec55fbb91"
+    },
+    {
+      "path": "desktop/assets/ig-cleaner-pro/official-app-icon.ico",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "3ee0cbe2938c0857eb2f1215de99eb9be9e4efa3"
+    },
+    {
+      "path": "desktop/assets/ig-cleaner-pro/official-app-icon.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "6fdb47fc26ed125ec45439612ea83221965fc5d1"
+    },
+    {
+      "path": "desktop/assets/michel_duarte_avatar.jpg",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "18fe1a68722850c3d8f918dc0799f46ffeb6dbaf"
+    },
+    {
+      "path": "desktop/assets/michels-lab/official-lockup.png",
+      "role": "asset",
+      "purpose": "visual/audio/font asset",
+      "certainty": "rule",
+      "blob": "7fd48093968b31ddacd3098f5b15d962de580652"
+    },
+    {
+      "path": "desktop/ig_cleaner_pro_v120_27_synced_companion.html",
+      "role": "web_ui",
+      "purpose": "local HTML documentation or web interface",
+      "certainty": "inferred",
+      "blob": "6dcea31b3f19ec5427a881e0e1d1398d68c525c0"
+    },
+    {
+      "path": "docs/ANDROID_SIGNING.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "cdc6ccf29388a09fc345e8b87f70ae47884f9075"
+    },
+    {
+      "path": "docs/AUTH_EMAIL_SETUP.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "60900e3a842771d248d5e93520e947bfc387de71"
+    },
+    {
+      "path": "docs/AUTOMATIONS.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "f2b34d2e7d2647aad9c4c55d0099896df61a050d"
+    },
+    {
+      "path": "docs/CURRENT_HANDOFF.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "57a2e674482f0f538e12a9aa6c6ce7307f148d9a"
+    },
+    {
+      "path": "docs/DEVELOPER_EDITION.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "8d377b813c05badebf7850be376493ab386b94d9"
+    },
+    {
+      "path": "docs/GRANADA_02_WINDOWS_RESTORE_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "23e70739e2fede43db76aad295a8ac844b5f6aab"
+    },
+    {
+      "path": "docs/GRANADA_03_STABLE_RELEASE_GUIDANCE_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "3ea71ddc477d108cd2005b4fef321051170e50b6"
+    },
+    {
+      "path": "docs/GRANADA_05_RELEASE_AGENT_GOVERNANCE_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "8efb8558673d4e7450cb596d9626c49d9daeb524"
+    },
+    {
+      "path": "docs/GRANADA_06_PROFILE_COUNTS_LEDGER_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "814b9ec1361ba4344aef0f4b1f06067f6202aa84"
+    },
+    {
+      "path": "docs/GRANADA_07_PROFILE_COUNTS_EVIDENCE_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "d756aed2ed5cd1cf379469a6423f1066c78a488f"
+    },
+    {
+      "path": "docs/GRANADA_08_ANDROID_DEV_WEBVIEW_QA_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "070daa7691511f757f3aae0941df72fbcd9197f6"
+    },
+    {
+      "path": "docs/GRANADA_09_PROFILE_COUNTS_FALSE_SUCCESS_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "fba0b3362dff5c4d7ce3ac62acf70a7daef8ebe3"
+    },
+    {
+      "path": "docs/GRANADA_10_PROFILE_COUNTS_HISTORICAL_VIEW_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "92b4ac8f78e360f68380dfa33df05705e8b903d1"
+    },
+    {
+      "path": "docs/GRANADA_11_PROFILE_COUNTS_RELEASE_GUIDE_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "0f0b034753d611be03093ff2431082297fa854d8"
+    },
+    {
+      "path": "docs/GRANADA_12_ANDROID_PRIVATE_VISUAL_EVIDENCE_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "3381feee87f70d5c092675c43a97a753d315dccc"
+    },
+    {
+      "path": "docs/GRANADA_13_PROFILE_COUNTS_CSV_FAILCLOSED_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "f877cd589f664a1f29e61c765d6248868705df60"
+    },
+    {
+      "path": "docs/GRANADA_14_DEVELOPER_PRIVACY_AUDIT_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "b6a191d9c3947f09290cd1e030bb5f2f306e2801"
+    },
+    {
+      "path": "docs/GRANADA_15_WINDOWS_ROBOT_PROTECTION_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "65eb4def5665f4e4875c6aeae0b4cc105eaa158a"
+    },
+    {
+      "path": "docs/GRANADA_16_DEVELOPER_COHORT_FORENSICS_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "2b6683358fbe691c8c83d849719930ccbf0cc648"
+    },
+    {
+      "path": "docs/GRANADA_17_WINDOWS_AUTOMATION_CENTER_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "51ee94305fdbbd72675e8968e5213f7198999291"
+    },
+    {
+      "path": "docs/GRANADA_18_ANDROID_DEVELOPER_ACCOUNT_NAVIGATION_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "f8ce8908e7a94fb6a3a1d7964f60c9969194e3a5"
+    },
+    {
+      "path": "docs/GRANADA_19_FINAL_STABLE_DEVELOPER_DEVICE_GATE_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "f85848cf4c8998e7657bc321018029cf84a17f5e"
+    },
+    {
+      "path": "docs/GRANADA_20_MALFORMED_JOURNAL_NO_REPLAY_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "6aaa14f70b4ede7d10b2d6140c60354b5f4254e5"
+    },
+    {
+      "path": "docs/GRANADA_21_FINAL_STABLE_V12055_STAGING_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "55bf74ea8ac0b199fb71d53638ab0fa79342cb81"
+    },
+    {
+      "path": "docs/GRANADA_22_RELEASE_DESKTOP_ARTIFACT_LAYOUT_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "543c02a9b9902b081759f96cc0271cb2c796167d"
+    },
+    {
+      "path": "docs/GRANADA_23_FILE_STEWARD_INSTA_SCOPE_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "7f8f9818879c4904aa95449518c6b580a9a9eb29"
+    },
+    {
+      "path": "docs/GRANADA_23_NATIVE_DEVELOPER_WEBVIEW_BOOTSTRAP_GATE_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "66e7fb9e4cc8d1747eab8371eb60849f9e8bdcae"
+    },
+    {
+      "path": "docs/GRANADA_24_POSSIBLE_CLICK_NEVER_CONTINUE_FAMILIAR_ISSUE_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "07083e14a2d5236088a780b8e687e587a053dbcc"
+    },
+    {
+      "path": "docs/GRANADA_25_PRODUCTION_ANDROID_BASH_DEVICE_GATE_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "485c5f852e0e06f216b77d62b6570cb14f7e134c"
+    },
+    {
+      "path": "docs/GRANADA_26_SIGNED_ANDROID_FOREGROUND_LAUNCH_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "4f3e3d3f31bf462c7d111a8d7f6b867797f91e7c"
+    },
+    {
+      "path": "docs/GRANADA_28_DEVELOPER_AUDIT_RECORD_PRESENCE_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "a66a9762afe400caa5a986856367bf0321394459"
+    },
+    {
+      "path": "docs/GRANADA_29_BROWSER_LOCAL_STRUCTURED_TRANSPORT_2026-10-22.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "20f571350aa83a33d9af702b47eaa5b81ec94cc7"
+    },
+    {
+      "path": "docs/GRANADA_30_REPLAN_JOURNAL_TRUST_2026-10-22.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "0a82617653927eb12fa8482ec80bef817bf2668d"
+    },
+    {
+      "path": "docs/GRANADA_31_PUBLIC_ROBOT_ONLY_2026-10-22.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "cc177bb9ac85f214fa00e7524057975562e7bc15"
+    },
+    {
+      "path": "docs/GRANADA_32_PUBLIC_ROBOT_MULTITAB_LOGIN_2026-10-22.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "ace392198635f3f4313c486d00be033aee2229fb"
+    },
+    {
+      "path": "docs/GRANADA_33_PUBLIC_PERSISTENT_RESULT_VERIFICATION_2026-10-22.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "7c0aa3c7fd25cb211d0c653eeab6cd3b28bd012f"
+    },
+    {
+      "path": "docs/GRANADA_35_V12056_STABLE_RECEIPT_2026-10-22.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "6cf3afde2721c4e19d0b01787c5ce78333d7c354"
+    },
+    {
+      "path": "docs/GRANADA_36_NORMAL_ROBOT_WORKER_JOURNAL_QUARANTINE_2026-10-23.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "7a3527e6c569a23da0f3d8ba5eacf8b4d840b6d1"
+    },
+    {
+      "path": "docs/GRANADA_38_V12057_STABLE_RECEIPT_2026-10-23.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "9dedb532e0d0d5c3b4fd2ed3e67a2821e1d360f2"
+    },
+    {
+      "path": "docs/GRANADA_39_EXACT_ACTION_TARGET_IDENTITY_2026-10-23.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "e9cc984c609959bd22b93d9fed157dec70ed969c"
+    },
+    {
+      "path": "docs/GRANADA_40_V12058_STABLE_RECEIPT_2026-10-23.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "10ca2cb6d94646c23c536f9e9850538987bea6fc"
+    },
+    {
+      "path": "docs/GRANADA_41_WINDOWS_JOURNAL_DRIFT_GATE_2026-10-23.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "c9983ec66c196a4bb70119b9d637f9948f7239b5"
+    },
+    {
+      "path": "docs/GRANADA_42_WINDOWS_START_ADMISSION_2026-10-23.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "ad77f805cbcf6cd9f2edca397f06cc04d28042b0"
+    },
+    {
+      "path": "docs/GRANADA_43_USER_REFERENCE_UNFOLLOW_2026-10-23.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "77b9f2269ceb404df07b437be5a16c0b8a9a6c6d"
+    },
+    {
+      "path": "docs/GRANADA_44_V12059_PREPARATION_2026-10-23.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "4b5f0598e8d7429f1268ccc2fa782c1d7bed1b62"
+    },
+    {
+      "path": "docs/GRANADA_45_V12059_STABLE_RECEIPT_2026-10-23.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "d3bad017cacc05856446369eab059b24f3347619"
+    },
+    {
+      "path": "docs/GRANADA_46_V12060_STABLE_RECEIPT_2026-10-23.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "93f2df4451397b3460136c801e339841ca8ffd2b"
+    },
+    {
+      "path": "docs/GRANADA_ACCOUNT_CHOOSER_SAFE_ADMISSION_2026-10-27.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "412ac5306db6ca77a0fbd07f43bb98ffc7ed006d"
+    },
+    {
+      "path": "docs/GRANADA_ACTIONROBOT_DUAL_LEASE_ADAPTER_2026-10-30.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "527cc407e67275640e685a6c3b0243269ad32e30"
+    },
+    {
+      "path": "docs/GRANADA_ACTION_SCOPE_LEASE_AND_REJECTED_START_2026-10-27.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "1cda41d19dd3dbb7d5194300a39608bcc74f6b04"
+    },
+    {
+      "path": "docs/GRANADA_ANDROID_VISUAL_DUPLICATE_FIX_2026-10-26.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "c7d364c6fab20f2e4a9ff1d702d4bb0bc5ea2238"
+    },
+    {
+      "path": "docs/GRANADA_APPROVAL_LEASE_2026-11-09.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "a9a316a6d7800e5c03b3ab8bbbc911a458e34dc0"
+    },
+    {
+      "path": "docs/GRANADA_APP_PLUGIN_AUDIT_2026-10-21.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "34a3b2faf9bc2bea9a5aacd3a5a1d2dc720c4ef6"
+    },
+    {
+      "path": "docs/GRANADA_AUTOMATIONS_ACTIVITY_2026-10-30.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "a306e33b52e44abd113af7a2428aca5e3906d505"
+    },
+    {
+      "path": "docs/GRANADA_BULK_SCAN_CONFIG_ORIGINAL_CODE_AUDIT_2026-10-27.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "e42cfd4f8f219afdda02ac8604a6e7c2e374a911"
+    },
+    {
+      "path": "docs/GRANADA_CANCEL_REQUEST_UNFOLLOW_DIALOG_2026-10-30.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "5995f8cbe183eade6ea36fc08a4fa8f7243be822"
+    },
+    {
+      "path": "docs/GRANADA_CANCEL_WARNING_CONTINUE_2026-10-30.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "297ae68bbc81d194057129d2127a38464582367c"
+    },
+    {
+      "path": "docs/GRANADA_DEVELOPER_CHAT_REAL_ACTION_TEST_2026-10-20.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "77805ab433edd02100853781ca6f2c80b84889b2"
+    },
+    {
+      "path": "docs/GRANADA_DUAL_ACTION_BATCH_COMPLETION_REVIEW_2026-10-30.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "579565833eed201d1c186b652516a82e7afdb119"
+    },
+    {
+      "path": "docs/GRANADA_DUAL_ACTION_CHROME_WORKSPACES_2026-10-30.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "b99b9184e915919c2dec40ea41f9a0a116b2ecd1"
+    },
+    {
+      "path": "docs/GRANADA_DUAL_ACTION_OFFLINE_PREFLIGHT_2026-10-27.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "761bb23b894f96f8f4ce67203eea11878a0a9114"
+    },
+    {
+      "path": "docs/GRANADA_DUAL_CHROME_LEASE_STOP_RACE_2026-10-27.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "ab9650a84a64cd7b39bc2d207debcb88186de951"
+    },
+    {
+      "path": "docs/GRANADA_DUAL_MANAGER_OFFLINE_ACCEPTANCE_2026-10-30.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "9fd41f7b09d9feb8abd8796585b642d6a840f62e"
+    },
+    {
+      "path": "docs/GRANADA_DUAL_SCOPE_GLOBAL_WAL_CONTRACT_2026-10-30.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "a9be18bf46168667a4a4130bbb57ddf9ad7481ce"
+    },
+    {
+      "path": "docs/GRANADA_EXPLICIT_PARALLEL_REAL_ACTIONS_2026-10-30.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "dc6930b3bf07c178c2b8c533abb365eafd238a26"
+    },
+    {
+      "path": "docs/GRANADA_FOCUS_PHANTOM_BATCH_2026-11-17.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "6e9576cfd3ecd03910192541e0c06bc66f0875d1"
+    },
+    {
+      "path": "docs/GRANADA_FULL_LIVE_INSTAGRAM_RELATIONSHIPS_2026-10-27.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "86f7485e04eee471938056f92cf34758f36eafca"
+    },
+    {
+      "path": "docs/GRANADA_LIVE_BULK_ID_PAGING_2026-10-27.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "1ed80ce61482fbae32580a011eacaa5708af48ac"
+    },
+    {
+      "path": "docs/GRANADA_MANUAL_REVIEW_CHROME_LANE_LOCK_2026-11-09.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "0ac0f8a298103a0910088aa4e7a5e218a509d351"
+    },
+    {
+      "path": "docs/GRANADA_NO_REPEAT_NEW_BATCH_2026-10-26.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "df62a65c884b65347c9855dd743b69d827d6e155"
+    },
+    {
+      "path": "docs/GRANADA_ORIGINAL_REFERENCE_DEEP_AUDIT_AND_VISIBLE_SETTINGS_2026-10-27.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "ecb4336d4384e137050e31c6a4ebd187f920de13"
+    },
+    {
+      "path": "docs/GRANADA_P0_CANCEL_POSITIVE_EVIDENCE_2026-10-20.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "5680dcb72c2adf90c488de75e44cf33efbdc0f42"
+    },
+    {
+      "path": "docs/GRANADA_P0_TEN_TAB_WAVES_2026-10-20.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "baa68a17e9d07f71cd75eb49c91e3a8452fa0982"
+    },
+    {
+      "path": "docs/GRANADA_RESTART_SAVED_COHORT_STATUS_2026-11-09.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "0500279e106b6da179debcd3ad12554898190530"
+    },
+    {
+      "path": "docs/GRANADA_REVIEW_RECOVERY_AND_COLORS_2026-10-26.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "6c6c74e307988d9aa151c1f48376713469e205bd"
+    },
+    {
+      "path": "docs/GRANADA_REVIEW_WARNINGS_FIRST_2026-10-30.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "ae13a44b56d31855af5deba41a4dc3223dce4097"
+    },
+    {
+      "path": "docs/GRANADA_SAVED_WAL_CONFIRMED_COUNTS_2026-11-09.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "f9c31c1e3b0dd144b8f4984cbabe8710bc0ddcd5"
+    },
+    {
+      "path": "docs/GRANADA_SYNC_HISTORY_PAGE_CAP_2026-11-15.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "dde68df4ccd5bf8aecb294579c49d55649843c4d"
+    },
+    {
+      "path": "docs/GRANADA_UNAVAILABLE_PROFILE_2026-10-26.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "423973c54072f43409500670309158c6a099df98"
+    },
+    {
+      "path": "docs/GRANADA_V12062_FINAL_RECEIPT_2026-10-24.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "a35745352a67d1e2375c7e0bf9f02f2a73f0f848"
+    },
+    {
+      "path": "docs/GRANADA_V12063_FINAL_RECEIPT_2026-10-26.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "8291f0682c6ba73a795d44497cda60ca5b5954ef"
+    },
+    {
+      "path": "docs/GRANADA_V12064_FINAL_RECEIPT_2026-10-26.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "743a18a0cc7e722a86495a9f63c16f638e4883d9"
+    },
+    {
+      "path": "docs/GRANADA_V12065_FINAL_RECEIPT_2026-10-26.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "b7dda01aa346096e8aa674c6eb060b2e9b4f031c"
+    },
+    {
+      "path": "docs/GRANADA_V12066_FINAL_RECEIPT_2026-10-26.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "fb8b969846f66345393f3e393e472f594f4787e5"
+    },
+    {
+      "path": "docs/GRANADA_V12069_FINAL_RECEIPT_2026-10-27.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "6ae46dfcce89a39ee0194fd90d21c5db39f06c2e"
+    },
+    {
+      "path": "docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "c1963208cd2102cc583e4282544536e7ac323c46"
+    },
+    {
+      "path": "docs/GRANADA_V12071_FINAL_RECEIPT_2026-10-28.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "0b2d263fb92a154e5330f9f35f2784d587bcf388"
+    },
+    {
+      "path": "docs/GRANADA_V12077_FINAL_RECEIPT_2026-11-15.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "415330092e3cd48885f9ea58f0126a551e0103f7"
+    },
+    {
+      "path": "docs/GRANADA_V12078_FINAL_RECEIPT_2026-11-17.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "9e6d8e2dc3d057eef62266315a2457a22a794c49"
+    },
+    {
+      "path": "docs/GRANADA_V12079_FINAL_RECEIPT_2026-11-17.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "7a0fabbe5d7044fcb1bd39e605cc1171ac7dd3e4"
+    },
+    {
+      "path": "docs/GRANADA_V12080_FINAL_RECEIPT_2026-11-17.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "3ee7ca0aeebc83777bd6c31ff028f1a02db45ff7"
+    },
+    {
+      "path": "docs/GRANADA_V12081_FINAL_RECEIPT_2026-11-23.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "396821a647b213d4ae429aaffa7cd5bb548660e2"
+    },
+    {
+      "path": "docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "19f0ce3b4be8748a3db330c7a76dd5647d94ed74"
+    },
+    {
+      "path": "docs/GRANADA_VISIBLE_DUAL_ACTION_WINDOWS_2026-10-30.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "3bf0b93a97318f10eab9197f7a2fe755b26729d1"
+    },
+    {
+      "path": "docs/GRANADA_WINDOWS_INSTALLER_PROCESS_WATCHDOG_2026-10-27.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "4965513373e15c8e6d02426cd50887ecfe6f7146"
+    },
+    {
+      "path": "docs/GRANADA_WINDOWS_PER_ACCOUNT_NEW_BATCH_2026-10-30.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "2c4e2323e8995e24d29cb769065c6bb844260caf"
+    },
+    {
+      "path": "docs/GRANADA_WINDOWS_REFERENCE_TRANSPORT_ROUTING_2026-10-27.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "4be982308f5840b90dacf0c0b0ec0d79acc5a41f"
+    },
+    {
+      "path": "docs/GRANADA_WINDOWS_UNFOLLOW_PENDING_CONTINUE_2026-10-27.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "e435e9e6f72097211b5946577302b432562409a5"
+    },
+    {
+      "path": "docs/INFRASTRUCTURE_AUDIT.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "efc3818bac961c80e7851847d058c6650254046e"
+    },
+    {
+      "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "abbc296961dc690211cb76134f10ef39ea280033"
+    },
+    {
+      "path": "docs/LIVE_FOLLOWERS_WINDOWS_QUICKSTART.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "167c8c9172125cf48539b9001495a73bb15b361d"
+    },
+    {
+      "path": "docs/MULTI_INSTAGRAM_WORKSPACES.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "c2888b4333f10591fafbc1e0254222efce51b931"
+    },
+    {
+      "path": "docs/PENDING_BLOCK_ROBOT_RECOVERY_DEVELOPER_TWIN_2026-10-19.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "13c3365f7f25413747db879cdbd8c9fb455001f7"
+    },
+    {
+      "path": "docs/PRIVACY.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "5f52e5ec8544b8eda487195e076859fbf8872152"
+    },
+    {
+      "path": "docs/PROFILE_COUNTS_ROBOT.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "a3cf31c477c643f44a59488fe3f78d88b74f862e"
+    },
+    {
+      "path": "docs/PROJECT_PROGRESS.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "bf95043eaafb53e7ed6d7a1c844051f897ed0606"
+    },
+    {
+      "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "9a043689698e4e0d8fa89f563cecbb6ecce4c617"
+    },
+    {
+      "path": "docs/audits/2026-11-17-automation-history-casefold-reconciliation.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "5e1c6caeeaca68892d2906a416724d845ed0f44f"
+    },
+    {
+      "path": "docs/audits/2026-11-17-native-android-focus-account-transition-barrier.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "adaae6767255a0a07bfea9f3dc358b2122f48843"
+    },
+    {
+      "path": "docs/audits/2026-11-17-pending-android-html-52-vs-zero.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "5811574429c903c7bc5360e3f949710e815396a2"
+    },
+    {
+      "path": "docs/audits/2026-11-18-automations-origin-integrity.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "47ec28f85294072acc34782706ac1dd76a62a2b2"
+    },
+    {
+      "path": "docs/audits/2026-11-18-cloud-multipage-aba.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "ff3708538c20bbd3581caccae6f18072af516313"
+    },
+    {
+      "path": "docs/audits/2026-11-18-cloud-review-freshness.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "d89c31cf48c866eb2969670fe16fff9659fd313e"
+    },
+    {
+      "path": "docs/audits/2026-11-18-focus-history-transaction.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "1ebcff8ae2589394a3ce7635212280e1d067f936"
+    },
+    {
+      "path": "docs/audits/2026-11-18-focus-prune-transaction.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "cfcc21a469814b143b03fd192b40cd4b97594a47"
+    },
+    {
+      "path": "docs/audits/2026-11-18-focus-quota-fallback.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "31971d9f6240b6555ff5be26c6e8c75099af37cc"
+    },
+    {
+      "path": "docs/audits/2026-11-18-focus-write-diagnostics.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "b50b9e33842800ef543bceb7fc1c7ebffa8ede8c"
+    },
+    {
+      "path": "docs/audits/2026-11-18-inflight-instagram-rest-guard.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "1811add1aff530c34e1e230a06bce932a0eb900f"
+    },
+    {
+      "path": "docs/audits/2026-11-18-manual-reviewed-atomic.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "5a8b349c448859cc2e310aa7470791dba8822d66"
+    },
+    {
+      "path": "docs/audits/2026-11-18-pending-focus-two-ledger-durability.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "50dbf7a3c418b444b71f3098b8f525a72da4168c"
+    },
+    {
+      "path": "docs/audits/2026-11-18-two-windows-installer-ux.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "69a7b00fb36d930570b38ca19073ea70d325a7e6"
+    },
+    {
+      "path": "docs/audits/2026-11-19-focus-bulk-durable-confirmation.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "b5f94e34a452521dcd2eaab975c07e44bb26820a"
+    },
+    {
+      "path": "docs/audits/2026-11-19-focus-reopen-single-path.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "b431412e7d5c557aef3e3a0f0b1db4e97079bd80"
+    },
+    {
+      "path": "docs/audits/2026-11-19-idle-cancel-batch-wal-lease.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "61842c5ef34db598546b0de0e918aca18a2908ed"
+    },
+    {
+      "path": "docs/audits/2026-11-19-native-two-window-robot-session-isolation.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "fd69f08776a7f24f4809c10b3f7a02e7ff2c8d68"
+    },
+    {
+      "path": "docs/audits/2026-11-19-verified-owner-visible-sibling-guard.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "7d103cd3652b801f584377e504443cc65f2eb742"
+    },
+    {
+      "path": "docs/audits/2026-11-20-focus-789-existing-decisions.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "f48901c88111945e078446ed220fbd3fc4eba773"
+    },
+    {
+      "path": "docs/audits/2026-11-20-focus-lossless-history-v3.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "01672117f9a39353c832f5db88f118498a318169"
+    },
+    {
+      "path": "docs/audits/2026-11-20-focus-standalone-quota-retry.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "9b637f14cb9d9a0e270e3a7a1599c32e72ac6ba5"
+    },
+    {
+      "path": "docs/audits/2026-11-20-windows-startup-recovery.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "e22c4c2b11b904b94cc4d3cd7723fe6163ee3296"
+    },
+    {
+      "path": "docs/audits/2026-11-22-manual-target-tab-no-replay.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "9e8be9c799c21deceade3b9f925dd92b816fceac"
+    },
+    {
+      "path": "docs/audits/2026-11-23-action-success-wal-atomic-result.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "ec3808d12819a94763ca855f9aecbc2ef26dcd81"
+    },
+    {
+      "path": "docs/audits/2026-11-23-cloud-review-pull-aba-scope.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "bb9d32a6067725f3e9526809564846808360d074"
+    },
+    {
+      "path": "docs/audits/2026-11-23-cloud-write-preauth-account-fence.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "478639fa92be92659442bb67593295c582828aa7"
+    },
+    {
+      "path": "docs/audits/2026-11-23-focus-corrupt-cohort-no-overwrite.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "a7c80993fc0a161131b5d1f7edabfc91616c5e16"
+    },
+    {
+      "path": "docs/audits/2026-11-23-focus-dictionary-quota-v4.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "1c5f3752c40fc9bcc9dc03bbb67cc993395135bd"
+    },
+    {
+      "path": "docs/audits/2026-11-23-windows-history-aba-epoch.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "3d52a1b0d4f6e0a1b24be4a1d9093e959b2744b1"
+    },
+    {
+      "path": "docs/audits/2026-11-24-automations-bridge-timeout.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "7d88d1f8b8076512b7db0877e40d8350963e7e32"
+    },
+    {
+      "path": "docs/audits/2026-11-24-global-operations-account-aba-fence.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "aa463473ab02a6b62bfe98c7658141ca3ffdc51a"
+    },
+    {
+      "path": "docs/audits/2026-11-24-native-slot-availability.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "14c5d52c9183e54ac2a5d6b59614e31e7bf19754"
+    },
+    {
+      "path": "docs/audits/2026-11-24-visible-owner-controls-viewport.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "d8b540caea9e0419f09bb9d5a453cea547aadee8"
+    },
+    {
+      "path": "docs/audits/2026-12-08-chrome-lane-collector-live-isolation.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "f85e73255390e4b5e34be70a3ed26b3f3a27ad52"
+    },
+    {
+      "path": "docs/audits/2026-12-08-windows-robot-recheck-isolation.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "b1fa1096a5bf642c3a76b0db0c610ed421adba56"
+    },
+    {
+      "path": "docs/product-reviews/2026-12-08-windows-robot-guardrails.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "dc80432b0fb52ca48c0e482b7306d205cc896251"
+    },
+    {
+      "path": "docs/product-reviews/README.md",
+      "role": "index",
+      "purpose": "navigation/onboarding",
+      "certainty": "rule",
+      "blob": "7aeaacd8cdbd0ff712d2bea3284ea9d66de9caf2"
+    },
+    {
+      "path": "index.html",
+      "role": "web_ui",
+      "purpose": "local HTML documentation or web interface",
+      "certainty": "inferred",
+      "blob": "82c6d8d48d9b2699c41fbbabc8deae40dbab32bc"
+    },
+    {
+      "path": "packaging/chrome-extension/README.md",
+      "role": "index",
+      "purpose": "navigation/onboarding",
+      "certainty": "rule",
+      "blob": "577c81f36c92dab2f2ed18393feb328b168b58a5"
+    },
+    {
+      "path": "packaging/chrome-extension/collector.js",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "63d85702cf3884a30e9e907d832be1b98f1911c3"
+    },
+    {
+      "path": "packaging/chrome-extension/manifest.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "4a55927d94be7ecdda783ff4481b0acd495a87cc"
+    },
+    {
+      "path": "packaging/chrome-extension/popup.html",
+      "role": "web_ui",
+      "purpose": "local HTML documentation or web interface",
+      "certainty": "inferred",
+      "blob": "c8a0b2176c5070689b553fd72f7566fd05cdc9f9"
+    },
+    {
+      "path": "packaging/chrome-extension/popup.js",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "f2c7c9454c5d2dc7c4b74b45163283a2ca419246"
+    },
+    {
+      "path": "packaging/profile-counts/README.txt",
+      "role": "text_metadata",
+      "purpose": "plain-text source/release/installer metadata; specific purpose inferred",
+      "certainty": "inferred",
+      "blob": "9cf28ce021c97940171fc88d0afc0e8b7f5b64ee"
+    },
+    {
+      "path": "packaging/profile-counts/Start-Insta-Cleaner-Robot.cmd",
+      "role": "build_script",
+      "purpose": "platform build/project/installer script",
+      "certainty": "inferred",
+      "blob": "45329d9eb7c2adca732e744ea0067ab03bfdef9c"
+    },
+    {
+      "path": "packaging/windows-installer/InstaCleanerPro.iss",
+      "role": "build_script",
+      "purpose": "platform build/project/installer script",
+      "certainty": "inferred",
+      "blob": "8f5c517165174085dcef35c52e2a8c3ba830c31a"
+    },
+    {
+      "path": "packaging/windows-installer/InstaCleanerProDeveloper.iss",
+      "role": "build_script",
+      "purpose": "platform build/project/installer script",
+      "certainty": "inferred",
+      "blob": "cd77b1f6f27a1cd1c6c69c8987c636531f2597c4"
+    },
+    {
+      "path": "packaging/windows-installer/TaskbarPinning.txt",
+      "role": "installer_metadata",
+      "purpose": "Windows taskbar installer configuration",
+      "certainty": "inferred",
+      "blob": "c1eb67659ccb5125ba28eb5ff8671e47bdb7cb91"
+    },
+    {
+      "path": "release/RELEASE_NOTES.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "f660f2945f3b45fba606c985fe134f773b2ed4e2"
+    },
+    {
+      "path": "release/android-signing.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "1adff38ae3533fe639dee64f90137f724fc3ddb3"
+    },
+    {
+      "path": "release/distribution-manifest.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "3eb18e9481cddf65b510815826688414b8e989fb"
+    },
+    {
+      "path": "release/release-readiness.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "696dff88c08c0110b91cf08e393ad8522d3ff8df"
+    },
+    {
+      "path": "supabase/email-templates/confirmation.html",
+      "role": "web_ui",
+      "purpose": "local HTML documentation or web interface",
+      "certainty": "inferred",
+      "blob": "66b4943857a35aa9435fcd08c91d8c10e1e0c28d"
+    },
+    {
+      "path": "supabase/email-templates/magic_link.html",
+      "role": "web_ui",
+      "purpose": "local HTML documentation or web interface",
+      "certainty": "inferred",
+      "blob": "e6468b31f0935339748a1f89495cb670d187f8e3"
+    },
+    {
+      "path": "supabase/migrations/20261006_initialize_sync_schema.sql",
+      "role": "database_migration",
+      "purpose": "ordered database schema migration; never discard automatically",
+      "certainty": "rule",
+      "blob": "46717e9a0a522837e8ec5dcbfef3d8a113dd31ab"
+    },
+    {
+      "path": "supabase/migrations/20261007_optimize_rls_policies.sql",
+      "role": "database_migration",
+      "purpose": "ordered database schema migration; never discard automatically",
+      "certainty": "rule",
+      "blob": "870105af67ad4bddb6fd83b0d9e611fd86240ab8"
+    },
+    {
+      "path": "supabase/migrations/20261009_multi_instagram_workspaces.sql",
+      "role": "database_migration",
+      "purpose": "ordered database schema migration; never discard automatically",
+      "certainty": "rule",
+      "blob": "9a2c7b29c8762dae4ba10ed1ded51ee5b9bad519"
+    },
+    {
+      "path": "supabase/migrations/20261010_delete_instagram_profiles.sql",
+      "role": "database_migration",
+      "purpose": "ordered database schema migration; never discard automatically",
+      "certainty": "rule",
+      "blob": "2b46e9799cd08c0d18d7c09991cc3053a2b718c8"
+    },
+    {
+      "path": "supabase/migrations/20261011_profile_identity_and_summaries.sql",
+      "role": "database_migration",
+      "purpose": "ordered database schema migration; never discard automatically",
+      "certainty": "rule",
+      "blob": "4d2c4bb67558602eed45cb4da5706b2eadf03fff"
+    },
+    {
+      "path": "supabase/migrations/20261113004116_preserve_newest_review_timestamp_on_sync.sql",
+      "role": "database_migration",
+      "purpose": "ordered database schema migration; never discard automatically",
+      "certainty": "rule",
+      "blob": "ede3408b8104bdfb3e718deddd5008b96bddd81e"
+    },
+    {
+      "path": "supabase/migrations/20261113005602_prevent_stale_list_snapshot_sync_rebound.sql",
+      "role": "database_migration",
+      "purpose": "ordered database schema migration; never discard automatically",
+      "certainty": "rule",
+      "blob": "c8d8a04103b31a4045c198acc3dd3e54d477328d"
+    },
+    {
+      "path": "supabase/schema.sql",
+      "role": "database_schema",
+      "purpose": "database schema/query source; verify against live DB separately",
+      "certainty": "inferred",
+      "blob": "ab59546739d62ec177311cf3ddb31e3e7b11cc83"
+    },
+    {
+      "path": "supabase/tests/rls_isolation.sql",
+      "role": "test",
+      "purpose": "SQL/RLS regression test; not evidence of execution",
+      "certainty": "inferred",
+      "blob": "21c35fa069a8f834d0b947ca7faf77bb04d6bd79"
+    },
+    {
+      "path": "tests/android-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a6094e5c82c07f54f215512a4cf4591e2fd25f6d"
+    },
+    {
+      "path": "tests/android-native-english-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "84b4972b00f13f8cb4bc836e2097a63f363d971f"
+    },
+    {
+      "path": "tests/android-signing-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "2e2605d40a52de7790f60a16fd01253f34d44579"
+    },
+    {
+      "path": "tests/auth-account-switch-browser.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "ba8c85513ccc9a06f401db7ad856f0313d286b6e"
+    },
+    {
+      "path": "tests/auth-account-switch.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "b5afcb1cb41ca5c13c99f1ffca5e37f23ae223f5"
+    },
+    {
+      "path": "tests/auth-email-templates-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "1988edc3c014dd21c8eba53a7a5cee5503b3435e"
+    },
+    {
+      "path": "tests/auth-session-refresh.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "020ea8f63b8ac4617eeb738c0dff1e00bc0e0b46"
+    },
+    {
+      "path": "tests/automation-activity-aba-browser.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "016a49ff87e4d4369916f05aed9835f3a74cd301"
+    },
+    {
+      "path": "tests/automation-center-browser.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "ce801f66b49e9f79a53e3d50299ef1d235ac0863"
+    },
+    {
+      "path": "tests/automation-warning-events.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "f553c1011e16bf6d3803aeff882cf848c7fe1794"
+    },
+    {
+      "path": "tests/automations-cold-start.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "e0c1ccc7974a61104e93347f7c5ac2eb2ec5ecb3"
+    },
+    {
+      "path": "tests/automations-execution.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "dbf2f8947475cee7d61e515bd5c31a5c48d21e7f"
+    },
+    {
+      "path": "tests/automations-issues.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "6b38cc72314891eeaf1c6aedff472b3fe276ed21"
+    },
+    {
+      "path": "tests/automations-next-batch.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a3addf4f252b1036a692a89eb114a2492d883c2f"
+    },
+    {
+      "path": "tests/automations-planner.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "167f6389552e09a5732c1b58c04c6bd6600a750e"
+    },
+    {
+      "path": "tests/branding-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "0f694eeccde9390b31ecb57a22e1d929e0589f95"
+    },
+    {
+      "path": "tests/chrome-companion.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "0a94718681fefcdff8c6e94d7864770fb3ce72e2"
+    },
+    {
+      "path": "tests/cloud-audit-pagination.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "c65ce8fbcfb66cea408a09097b863f266e1058d3"
+    },
+    {
+      "path": "tests/cloud-list-snapshot-freshness.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "6a3ac8d0c0f5093ba114fbaf87e1a0b7c83c6ea2"
+    },
+    {
+      "path": "tests/cloud-owner-global-lifecycle-aba.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "dc55406194efad1dc49e3c78c06647889547b972"
+    },
+    {
+      "path": "tests/cloud-review-monotonic.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "e93953f1ec8406f4732d445e8b8ae7572e699bf6"
+    },
+    {
+      "path": "tests/cloud-review-pagination-9896.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "ee3ee46146c2a56efd995cc25849534699e7a108"
+    },
+    {
+      "path": "tests/cloud-review-pull-account-aba.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "1c3a26f4417382ea0afd298bb0a4bd2a0b6c3d59"
+    },
+    {
+      "path": "tests/cloud-review-scope-cache.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "59880a26c650cf85d545c836fd34b0e2e8576e3a"
+    },
+    {
+      "path": "tests/cloud-review-storage-rollback.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "0b76bd7a8aca80cef81cc524ff8374e189a248c0"
+    },
+    {
+      "path": "tests/cloud-stale-list-cycle-aba.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "374aaf9ab86a1cc9be406e32d4149e6f56153761"
+    },
+    {
+      "path": "tests/cloud-write-preauth-aba.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "9368a69c2fee0e2850c5cba3ae5ae219fb084200"
+    },
+    {
+      "path": "tests/desktop-contract.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "2d1901bc72ac041033fcc592929619b94bcffdfb"
+    },
+    {
+      "path": "tests/desktop-standalone-smoke.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "955158e8268f1bf0e1be09364044dd7e4d46ae1e"
+    },
+    {
+      "path": "tests/desktop-visual-smoke.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "fa158aa6421d468ec2d2043167945a0331582a69"
+    },
+    {
+      "path": "tests/developer-annotations-contract.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "19b36597d0ed9189295cc4979a50ac12fc518aa5"
+    },
+    {
+      "path": "tests/developer-release-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "706519efc4c91411d9fca7613ba6df3e4e16aa1c"
+    },
+    {
+      "path": "tests/dual-workspace-sidebar-browser.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a2e99428af32a35f4be7e7b78f513bd21b4e0ad5"
+    },
+    {
+      "path": "tests/dual-workspace-sidebar-contract.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "edeeb21a9eec730f60564727fd031ed04aa2f9e0"
+    },
+    {
+      "path": "tests/english-ui-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "34ea1dc057ab211a6e5af13dbb31b3c077acf8dc"
+    },
+    {
+      "path": "tests/fixture-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "c6c1e14c272cf2996eebf7e3a89b8c72a3bbccb0"
+    },
+    {
+      "path": "tests/fixtures/README.md",
+      "role": "index",
+      "purpose": "navigation/onboarding",
+      "certainty": "rule",
+      "blob": "a7080815bc838b6f4cc0b5976946aa8c88da7679"
+    },
+    {
+      "path": "tests/fixtures/instagram-export-sample/connections/followers_and_following/blocked_profiles.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "fd41e3f851a771b6c49d800a4f3350735af02232"
+    },
+    {
+      "path": "tests/fixtures/instagram-export-sample/connections/followers_and_following/close_friends.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "d608aa5b4bef6f4d76615fbaeaa3df63f7d21a77"
+    },
+    {
+      "path": "tests/fixtures/instagram-export-sample/connections/followers_and_following/favorited_profiles.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "65c736b6bc903d3a8a3178ef71df4e900c7c27a1"
+    },
+    {
+      "path": "tests/fixtures/instagram-export-sample/connections/followers_and_following/followers_1.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "cec25c7fdaf6aae8a373537dc8106f280951681c"
+    },
+    {
+      "path": "tests/fixtures/instagram-export-sample/connections/followers_and_following/followers_2.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "6c401550a07411bcf3fa12a619f5bf76e38a0e15"
+    },
+    {
+      "path": "tests/fixtures/instagram-export-sample/connections/followers_and_following/followers_3.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "3304cd4fa59f2e16500dc24468f4a91c9b0776cb"
+    },
+    {
+      "path": "tests/fixtures/instagram-export-sample/connections/followers_and_following/following.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "a645578fda14c94477793588f222b6654918a4f0"
+    },
+    {
+      "path": "tests/fixtures/instagram-export-sample/connections/followers_and_following/following_hashtags.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "0d89301e722af9ee656bbdc7ce2073d511f40807"
+    },
+    {
+      "path": "tests/fixtures/instagram-export-sample/connections/followers_and_following/pending_follow_requests.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "b4a62394a27d542071782e2b3d62c968b5984b05"
+    },
+    {
+      "path": "tests/fixtures/instagram-export-sample/connections/followers_and_following/recent_follow_requests.html",
+      "role": "web_ui",
+      "purpose": "local HTML documentation or web interface",
+      "certainty": "inferred",
+      "blob": "0d731a74300ff7b69294b7330182ef2626f074e1"
+    },
+    {
+      "path": "tests/fixtures/instagram-export-sample/connections/followers_and_following/recently_unfollowed_profiles.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "bcd219c6c50bb27e6da77e1c5c6e30f522aa309f"
+    },
+    {
+      "path": "tests/fixtures/instagram-export-sample/connections/followers_and_following/removed_suggestions.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "3ec81a4a65ad53bbbbdf57c424082710a4c59a72"
+    },
+    {
+      "path": "tests/fixtures/instagram-export-sample/connections/synced_contacts/synced_contacts.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "1d531e61eb8b2328bf55e3a9eb238b9e60bd966b"
+    },
+    {
+      "path": "tests/focus-aba-persistence-918.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "7b6fd6810b4e2e9e76286ae52bb37d6c60f8b50f"
+    },
+    {
+      "path": "tests/focus-batch-priority.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "18022bbe3f72fb752dcbd80f5cce6e95fa9e7523"
+    },
+    {
+      "path": "tests/focus-bulk-durable-confirmation.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "9e144712add97df706326a7feee21f5e12d04901"
+    },
+    {
+      "path": "tests/focus-compact-persistence.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "469eacd3928edca25e6c9200bce048129576fd00"
+    },
+    {
+      "path": "tests/focus-confirmation-storage-popup-regression.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "50316ce62be14c0189d8c45ec4be0efa8b44f5ca"
+    },
+    {
+      "path": "tests/focus-corrupt-cohort-guard.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "7f77667de702d34ed43f9cc3de253d2de00b993f"
+    },
+    {
+      "path": "tests/focus-counters-no-rebound.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "b6d396bf3bdb655c931e6f4b250144e5aa27b704"
+    },
+    {
+      "path": "tests/focus-default-reviewed.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "5ee6777ad0bca6e5ee9c5166406a9075f7adcce8"
+    },
+    {
+      "path": "tests/focus-dictionary-quota-recovery.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a90556e29ac823b101a5c90b96b869c7d813be57"
+    },
+    {
+      "path": "tests/focus-failed-attempt-requeue.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "163999a6a0e49bd1d342459b314312de95a17530"
+    },
+    {
+      "path": "tests/focus-history-compaction.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "2141101e41aa1fb9a195815f6e73e89c7400478f"
+    },
+    {
+      "path": "tests/focus-history-v3-parity.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a2569056a28cec6ccfe43c086403cda42ad5f6ff"
+    },
+    {
+      "path": "tests/focus-quota-alternative.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "eb9b2c9b04764801b710a2e512a1826af50e5f09"
+    },
+    {
+      "path": "tests/focus-reopen-recovery.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "45f31ebf64f11259a712ea286b9d4f0116337991"
+    },
+    {
+      "path": "tests/focus-standalone-cohort-recovery.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "e5b9f1955c1bd5aea5a4a621adced9c89c1466cf"
+    },
+    {
+      "path": "tests/focus-storage-all-modes.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a7ef551d3bcac63912bc5994a03cf744b42e9cd4"
+    },
+    {
+      "path": "tests/focus-storage-diagnostic.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "c86844f358deb838710d52bc0c02f9667daa3c6b"
+    },
+    {
+      "path": "tests/focus-unconfirmed-keeps-prior-reviews.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "e804ba8aeb2adaf427eaad0ee77a2f05155fc63c"
+    },
+    {
+      "path": "tests/live-relationships-browser.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "f752ca07a3f794d15626832a8bd2e12b6562a914"
+    },
+    {
+      "path": "tests/manual-batches-no-repeat.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "5f4128f95a4bd81918e5bf8d0babd5cbb4593284"
+    },
+    {
+      "path": "tests/manual-reviewed-atomic-storage.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "621b53d54777d345c8c2df65383b5460a5ba116b"
+    },
+    {
+      "path": "tests/multi-instagram-contract.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "4b98a873069aedff920d25805983f1f420022f9c"
+    },
+    {
+      "path": "tests/mutual-focus-ratio.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "ed669b92f886dd0de8c15acdcfc169cec9fff881"
+    },
+    {
+      "path": "tests/native-webview-device-sync.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "bc948e1a860c245ad21b47705383ac66d5e6cf37"
+    },
+    {
+      "path": "tests/owner-unfollow-transport.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "dcf36be8b17be8841faf2d6795113f6c4f029398"
+    },
+    {
+      "path": "tests/pending-double-check-backup.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "92121d190416b8a32903bd9cf7fcb121080f5dac"
+    },
+    {
+      "path": "tests/pending-double-check.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "b19d1578f7813331025a3b6accf32ab0eb1980cd"
+    },
+    {
+      "path": "tests/pending-focus-reimport.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "e37e7f8a2694d14c77a001f9966a0d48cf22136f"
+    },
+    {
+      "path": "tests/pending-unlock-no-repeat.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "27e7ce869cfd7dceec2b92c2c7ef62f1b33082b7"
+    },
+    {
+      "path": "tests/pending-zip-completeness.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "91ead4ec7cf48add071b7e1717aeb08888fdc513"
+    },
+    {
+      "path": "tests/pending-zip-shards-runtime.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "25cdce5a110faf48ef70c68bd89f1d0e13e6984f"
+    },
+    {
+      "path": "tests/premium-visual-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "b3dcceb6ba88f56befc03c046af20b43c94eb4ee"
+    },
+    {
+      "path": "tests/privacy-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "0f2e7488a267e5d918867ca6117eb1a9d5f815ab"
+    },
+    {
+      "path": "tests/profile-counts-browser-e2e.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "6c4aa3824ff888ec9af2258682c14e96cb8e6473"
+    },
+    {
+      "path": "tests/profile-counts-indexeddb-browser.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "9fe020610da904e48ac201539c8406ef0bd8c4c7"
+    },
+    {
+      "path": "tests/profile-counts-ui.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "34db4c17619ac362659eb840384793f1ac5a73f2"
+    },
+    {
+      "path": "tests/release-publisher-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "d2848e7ffc386acb837dc896dccd14b318ec330b"
+    },
+    {
+      "path": "tests/release_artifact_policy.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "c87cc0d29a7f8fc322aabddd40f7b406b7a1d3c7"
+    },
+    {
+      "path": "tests/review-current-vs-historical.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "035b6791abf26b8cbafc1d120a291122cdeb277d"
+    },
+    {
+      "path": "tests/rls-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "435b6338c0d78ec7dd9daaacefcef77482fdd1c0"
+    },
+    {
+      "path": "tests/standalone-desktop-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "8f8e11163ba49a1f72b6fde66475ad97d8e86ced"
+    },
+    {
+      "path": "tests/test_action_batch_approval_lease.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "d40c83c05bd8949235c0297ef63523315c0fb246"
+    },
+    {
+      "path": "tests/test_action_batch_history.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "9a1eec526d53df4dc876978417ce156b788ae6f8"
+    },
+    {
+      "path": "tests/test_action_cancel_batch_admission.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "cf30e56d615ece1a507c792778e611507a78cbe9"
+    },
+    {
+      "path": "tests/test_action_chrome_profiles.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "1a645396589511f30707b41042f2fb79a148aaf3"
+    },
+    {
+      "path": "tests/test_action_click_wal.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "4b818e877de4632cd2509f4b70533e07b3c13bd1"
+    },
+    {
+      "path": "tests/test_action_cohort_mutation_lease.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "fbb0d394ce07990c1d9433176b8aae11e8705ad0"
+    },
+    {
+      "path": "tests/test_action_owner_probe_bound.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "0151c27faf6166c37de7a38df079c296bc4524fc"
+    },
+    {
+      "path": "tests/test_action_owner_proof_reuse.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "381de5735248def61d3bc017f18d26e293ceff57"
+    },
+    {
+      "path": "tests/test_action_reference_worker_contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a3e5f77a149569d03133c34182a77899ee75910b"
+    },
+    {
+      "path": "tests/test_action_scoped_admission.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "fa3d95545408a3e6e6696de057c1c3598e5bcc52"
+    },
+    {
+      "path": "tests/test_action_tab_flow.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "c08113d51a86150a1bb376284d7c48f53af81c99"
+    },
+    {
+      "path": "tests/test_action_tab_waves.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "78ca667ab835c4b52ef5b07c36640119d1dc6f7d"
+    },
+    {
+      "path": "tests/test_action_visit_pacing.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "13dd30c99d3727191ae3563a280bda48c194fe50"
+    },
+    {
+      "path": "tests/test_action_worker_journal_gate.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "dde1d02f63439cfc0d0dbbb64629c04d49f6e3e2"
+    },
+    {
+      "path": "tests/test_android_focus_account_transition.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "34134645ece9375e8ade81a5e425b0515e257bef"
+    },
+    {
+      "path": "tests/test_android_monotonic_reviews.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "bddeed6e0358695f1808ef4ba86825fa43d9ca89"
+    },
+    {
+      "path": "tests/test_android_release_visual_evidence.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "4a73840e27e083a393cbf0322d0501fa4eeada46"
+    },
+    {
+      "path": "tests/test_android_signed_coinstall_runtime.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "342e0ff84a7567e37bf1cfb2642f09f4a4e68e9c"
+    },
+    {
+      "path": "tests/test_android_visual_transfer.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "3fda4920737f28770d72e6bfcc15cb03101edeef"
+    },
+    {
+      "path": "tests/test_android_workspace_sync_races.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "1cfb146cca4b04f4a0ee1e6319f9c79370aa316e"
+    },
+    {
+      "path": "tests/test_automation_warning_events.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "f3f6447c2dce9a70bbf6ea89ed747f2ae410d68b"
+    },
+    {
+      "path": "tests/test_cancel_request_unfollow_dialog_safety.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "64af709c31b9b6e62eddc05ad85a03394cd8ecd0"
+    },
+    {
+      "path": "tests/test_cancel_warning_continues_batch.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "f249d4dd49c69d1cac37e3784d723aa0a64244ce"
+    },
+    {
+      "path": "tests/test_chrome_lane_collector_live_isolation.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "d3778099957b40b06c6a4cbb618af8d1e5be9352"
+    },
+    {
+      "path": "tests/test_desktop_visual_artifact_resolution.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "1530d4ded70276f21bb7723572a00688cc792b0b"
+    },
+    {
+      "path": "tests/test_developer_audit.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "8f5f961bfe1c4c3282d7d35f410306e0f2d5e794"
+    },
+    {
+      "path": "tests/test_developer_live_probe.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "56b0927b4a33f58c340734a833c1c84e83066655"
+    },
+    {
+      "path": "tests/test_dual_account_cancel_batch.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "2366a65cc495d78c7d4253d98021f5ccd1220388"
+    },
+    {
+      "path": "tests/test_dual_action_archived_history.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "e49acf623b141807e2995e1fed5a5985679f1345"
+    },
+    {
+      "path": "tests/test_dual_action_coordinator.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "b9639adedd64508d7e8a70dc0f76d8687a2d4cfc"
+    },
+    {
+      "path": "tests/test_dual_action_preflight.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "378f3d6d6ed26ad43c6302869bd82be29539aa43"
+    },
+    {
+      "path": "tests/test_dual_action_worker_lease_adapter.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a124e63baa185158d8f3b0ac640174963160004c"
+    },
+    {
+      "path": "tests/test_dual_action_workspaces.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "b7529e57f0b451ce356ee892706c3221d589c45e"
+    },
+    {
+      "path": "tests/test_dual_chrome_sessions.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "d564b7e215cff163e27a6d7a4f85e7544e783029"
+    },
+    {
+      "path": "tests/test_dual_lane_terminal_status.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "23b666cc82300dafb1dce5b848d25e3c1bab198f"
+    },
+    {
+      "path": "tests/test_dual_manager_offline_integration.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "e0db485520b18332d91333c388f41c01b00c4783"
+    },
+    {
+      "path": "tests/test_dual_new_batch_preflight.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "21a5df38da1b59f25dc79fbc6af9f64f126a9db5"
+    },
+    {
+      "path": "tests/test_dual_robot_lanes.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "b0c6c2c589ca28420379fdfdabb6304d075541a4"
+    },
+    {
+      "path": "tests/test_explicit_parallel_action_workspaces.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "ffe1edc11b99870385cc4468aa0a98e51d30052d"
+    },
+    {
+      "path": "tests/test_file_steward_publish_race.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "0c7bdefb182d1284f4034528ab1dfd2e16782457"
+    },
+    {
+      "path": "tests/test_granada_csv_recovery.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "9a137bb36e02994348d7247ecdd057b796711bfe"
+    },
+    {
+      "path": "tests/test_granada_false_success_resume.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "e60f70df985d7c45635275152e1d7655be10ac0c"
+    },
+    {
+      "path": "tests/test_granada_pacing_integrity.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "ed46c29ed6bb3047659020425b4e01c735c7eacc"
+    },
+    {
+      "path": "tests/test_historical_recheck.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "7548ef3be7692e45b7f88b09726d5d59f07997b3"
+    },
+    {
+      "path": "tests/test_ig_structured_probe.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a600a5ea6dad2d992d6dc8941da7882864c7e2b9"
+    },
+    {
+      "path": "tests/test_instagram_unfollow_chromium_e2e.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "da6f1fe5dd38bd79bb557b8c7ec35fd0c318feca"
+    },
+    {
+      "path": "tests/test_instagram_unfollow_reference.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "53c064f6ef6f5ed2c4ae1bf91d56690715622ff9"
+    },
+    {
+      "path": "tests/test_installer_process_guard.ps1",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "52bee2f5c88413deef898958100cad358c329e30"
+    },
+    {
+      "path": "tests/test_live_relationship_bridge.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "541b5db689626dd2971a52f83d14dc80dd1cadd7"
+    },
+    {
+      "path": "tests/test_live_relationship_snapshot.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "b3e5d514f0e2a117419d1679a96083753bdadc58"
+    },
+    {
+      "path": "tests/test_live_scan_settings.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "d1a639fdc71193e59429f6b47f4348c1f15b0d49"
+    },
+    {
+      "path": "tests/test_master_visual_manifest.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "3da87e697c101de1689f3ffa5b96e3aed61422aa"
+    },
+    {
+      "path": "tests/test_native_desktop.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "ae59708ee9906dcb6dc8554e65948b16f3e26c13"
+    },
+    {
+      "path": "tests/test_profile_actions_chromium.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a32e977e9e6ed9a093d7821fd5dc5ba7a4401608"
+    },
+    {
+      "path": "tests/test_profile_counts_actions.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "e5417e0ed36ff3e340b325fcb691738b9d767e36"
+    },
+    {
+      "path": "tests/test_profile_counts_audit.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a4e67cb13f68ec73e2e3a531750b8eab4ea1d8d8"
+    },
+    {
+      "path": "tests/test_profile_counts_bridge.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "7bf378cc9de4634911d824882327d18ef151b1b2"
+    },
+    {
+      "path": "tests/test_profile_counts_home_identity.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "f0efa6a3cfbd4e652ae51d8108665769795ed06a"
+    },
+    {
+      "path": "tests/test_profile_counts_pacing.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "ce24340004d4867c6966cb1e0f6397aa1e32500a"
+    },
+    {
+      "path": "tests/test_profile_counts_recaptcha.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "5fbd61e1db9901c743533f209310b8a1bca7ba6d"
+    },
+    {
+      "path": "tests/test_profile_counts_robot.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "0e7da5b35d797fa1f915321dccb2c9457275973e"
+    },
+    {
+      "path": "tests/test_profile_lists_live.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "8e9430de249b5aceb9e611ed891ddb98112b892a"
+    },
+    {
+      "path": "tests/test_release_agent_contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "5376062230b2c4049b9b60b902b98dceaa6e859f"
+    },
+    {
+      "path": "tests/test_release_readiness_gate.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "09d68af733b9a2c03a1e1b9ba7d9761c83eb80b1"
+    },
+    {
+      "path": "tests/test_robot_interlock.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a1274ec67f235f03c342cc1839f8efa801b80cc7"
+    },
+    {
+      "path": "tests/test_select_android_release_visual_artifact.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "9b802907aa129a87d9f90ae2d9e65f4f15a51812"
+    },
+    {
+      "path": "tests/test_update_docs_contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "334d26af06b6435c91766e6a5e9ee6eb11e645a3"
+    },
+    {
+      "path": "tests/test_windows_ci_exitcode_gate.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "20c7af849de83b69e489c497b94be41d6ba3b219"
+    },
+    {
+      "path": "tests/test_windows_single_window_layout.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a7660997170e0f1189fb43cddc51a8175165f8e6"
+    },
+    {
+      "path": "tests/test_windows_updater.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "31cdf70827b442c3cd9b0107d03af748b6aeae90"
+    },
+    {
+      "path": "tests/windows-automations-owner-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "63a90c62a1eefb0e63cb47ecc4a834cd259e201d"
+    },
+    {
+      "path": "tests/windows-installer-contract.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "75fc95b7b2b5069510f42af88e9686731b7bda72"
+    },
+    {
+      "path": "tests/windows-updater-ui.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "8a1ffa92968bfa725a564095f046c59f6d5030c3"
+    },
+    {
+      "path": "tests/zip-crc-integrity.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "61f7449653a4faae7dc5adc0776989f3e1971b10"
+    },
+    {
+      "path": "tests/zip-partial-relationships-preserve.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "3ac26fa27c855074d014bb437ae2d91337930c69"
+    },
+    {
+      "path": "tools/action_chrome_profiles.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "bd9eccf80d82c89b1047386bfb02a9d07d379176"
+    },
+    {
+      "path": "tools/android_about_visual_evidence.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "14bdfc847fcf43873266b3d4ae2e488acd903a74"
+    },
+    {
+      "path": "tools/automation_activity_ui.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "30e27cfae4334a7f4e4a2b0db7a72f45897a2101"
+    },
+    {
+      "path": "tools/build_standalone_desktop_html.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "d2e95487cb974d38ad78b6f9f4d7f952cb2e9e0f"
+    },
+    {
+      "path": "tools/build_windows_developer_installer.ps1",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "333d5646d6134ee01378eb428d8c0125cce25387"
+    },
+    {
+      "path": "tools/build_windows_installer.ps1",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "f7dfcfd3f1467f7977bea7d14b1eeb8a9044f7c4"
+    },
+    {
+      "path": "tools/chrome_lane_interlock.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "9685318a968717dfdec244eef82de035cd4b4d57"
+    },
+    {
+      "path": "tools/collect_android_about_screenshots.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "7274f677a7ba3f942a7eea0316de8cc2d2742a97"
+    },
+    {
+      "path": "tools/configure_auth_email_templates.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "9ea6b7ca8a66f61deec4782652abed7bba663c9f"
+    },
+    {
+      "path": "tools/create_master_visual_manifest.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "d1392a220e6882e02dd67fd5879aa5369d7d0c25"
+    },
+    {
+      "path": "tools/developer_audit.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "3d08f9d4f48e5c2147e2c6125ede8b277e9944a4"
+    },
+    {
+      "path": "tools/developer_live_probe.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "7a7cc7cc6e84668d42049569cba079e1eeb8eede"
+    },
+    {
+      "path": "tools/dual_action_coordinator.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "b55cfd54cc31352b0df56f50390fe1530ccea57b"
+    },
+    {
+      "path": "tools/dual_action_preflight.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "0207bf1990a267329cbdccbceb3631cf53f8db22"
+    },
+    {
+      "path": "tools/dual_action_workspaces.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "0b5254250bc6b559de4d19d7e9fd90b5c2584186"
+    },
+    {
+      "path": "tools/dual_chrome_sessions.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "b58a5d703bf94dd7646e69fd5afd7bf48e07ad3e"
+    },
+    {
+      "path": "tools/dual_robot_lanes.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "c769a27982ab52c3b01abfa7eaa616043a0427dc"
+    },
+    {
+      "path": "tools/ig_cleaner_desktop.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "d8f260ed3d6d44d5dc0c894952527af8ddd6fa35"
+    },
+    {
+      "path": "tools/ig_structured_probe.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "70acb22ccd6c7b989cb82c0f71336f7dbb02d12d"
+    },
+    {
+      "path": "tools/instagram_unfollow_reference.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "1416902645cbeed09e89c4039eaed2727db6e594"
+    },
+    {
+      "path": "tools/installer_process_guard.ps1",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "4cc9da95f994f78d09ba5c28672a47e226a9f3af"
+    },
+    {
+      "path": "tools/live_relationship_snapshot.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "6d4bcda38294b109dcae2fde6c78eb199f9ad571"
+    },
+    {
+      "path": "tools/live_scan_settings.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "5ced7135749807e7070d17286d6818608e95cbb7"
+    },
+    {
+      "path": "tools/profile_actions.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "3a4a7d179d7bdce9cd2c8b1a047bab9f44eba208"
+    },
+    {
+      "path": "tools/profile_counts_audit.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "eb23ffe8f96b298d331d42cb47fc872e2be93339"
+    },
+    {
+      "path": "tools/profile_counts_bridge.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "f2b31ab010df67599828d2a2bb0c2506beb0f75b"
+    },
+    {
+      "path": "tools/profile_counts_instagram.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "bef7889e9662e970f9e7558788fb9a83215b7127"
+    },
+    {
+      "path": "tools/profile_counts_pacing.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "6a963e344d634e946f3a1547690a6ca3f114bebd"
+    },
+    {
+      "path": "tools/profile_counts_robot.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "4398bafb40c8ed29f2906ae39e2e55d47f940a4d"
+    },
+    {
+      "path": "tools/profile_lists_live.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "9025ac0c7aa78f28361cded3161a6450452113a4"
+    },
+    {
+      "path": "tools/release_readiness_gate.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "29e391df613e69a09352e4adefd35c01773b783f"
+    },
+    {
+      "path": "tools/repository_file_auditor.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "1369a4e6d1de4595876b07620b3161cb9ae654db"
+    },
+    {
+      "path": "tools/resolve_desktop_visual_artifact_dir.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "7ee269c918f5650e39d6de616623a1c8f3d786bc"
+    },
+    {
+      "path": "tools/robot_interlock.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "f40649ff17d546d8cc49ca542a9c7c6f8803dcda"
+    },
+    {
+      "path": "tools/run_android_about_ui.sh",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "3a709ec47b4efa0926d7d92d3492bbf926b12501"
+    },
+    {
+      "path": "tools/run_android_developer_ui.sh",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "0d6e33cf134ec31f1003d74949aec60763c81e6f"
+    },
+    {
+      "path": "tools/select_android_release_visual_artifact.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "c3c60c68fb4f38321bb90cf35cc0c1fb4ce25b69"
+    },
+    {
+      "path": "tools/test_repository_file_auditor.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "dd29fc514e35c47311babe66447c549d2e84ea64"
+    },
+    {
+      "path": "tools/test_windows_developer_installer.ps1",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "e71bba0c773e2613fe0f23de983d31527f72033b"
+    },
+    {
+      "path": "tools/test_windows_installer.ps1",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "badd4c205bf55b3cb7aea24ea46409524cfe6e41"
+    },
+    {
+      "path": "tools/test_windows_installer_wizard.ps1",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "ae3d333abecd91eb7ce1c5e01b3875c86c838577"
+    },
+    {
+      "path": "tools/verify_android_visual_release_evidence.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "6ee5ed1baa5dd919a970f2d56edc4a08afc5a68f"
+    },
+    {
+      "path": "tools/verify_desktop_visual_release_evidence.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "7625c08c9c05c8935629c21ddb7fcdb0ebcc2f27"
+    },
+    {
+      "path": "tools/verify_production_android_coinstall.sh",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "5ab5165e8a4aa7f79a746ac7c4e038ffd2b98704"
+    },
+    {
+      "path": "tools/visual_release_gate.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "724f2c9b5eb8b069e266eb1619375c97628d9202"
+    },
+    {
+      "path": "tools/windows_updater.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "fa614cd74eb61fd59044b26b65baf4c342bf1291"
+    },
+    {
+      "path": "tools/windows_workspace_picker.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "b3a81b3172b928bc2051d78f650791fa0ce8349d"
+    }
+  ],
+  "findings": [
+    {
+      "id": "43f9e3af91f2b36f",
+      "code": "BROKEN_RELATIVE_LINK",
+      "severity": "confirmed",
+      "path": "docs/PROJECT_PROGRESS.md",
+      "observation": "Missing: docs/docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md",
+      "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "b7b89c0ec3f42069",
+      "code": "BROKEN_RELATIVE_LINK",
+      "severity": "confirmed",
+      "path": "docs/PROJECT_PROGRESS.md",
+      "observation": "Missing: docs/docs/audits/2026-11-24-visible-owner-controls-viewport.md",
+      "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "1eed8bdccf588c59",
+      "code": "BROKEN_RELATIVE_LINK",
+      "severity": "confirmed",
+      "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
+      "observation": "Missing: docs/docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md",
+      "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "d34dbdedaafa4d6f",
+      "code": "BROKEN_RELATIVE_LINK",
+      "severity": "confirmed",
+      "path": "release/RELEASE_NOTES.md",
+      "observation": "Missing: release/docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md",
+      "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "5c362704fd56e07f",
+      "code": "BROKEN_RELATIVE_LINK",
+      "severity": "confirmed",
+      "path": "release/RELEASE_NOTES.md",
+      "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
+      "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    }
+  ],
+  "untracked_audited": false,
+  "ignored_audited": false,
+  "binary_contents_audited": false,
+  "scientific_validation": "NOT_CHECKED",
+  "app_installed_acceptance": "NOT_CHECKED",
+  "deletion_approved": false
+}

@@ -1,6 +1,5 @@
 """GRANADA: English runtime messages without breaking legacy app data / IG locale selectors."""
 from pathlib import Path
-import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +39,8 @@ class GranadaRuntimeLanguageTests(unittest.TestCase):
             "<strong>Previously reviewed</strong>",
             "<strong>No critical priority</strong>",
             "Pending requests review", "Mutual followers review", "Non-followback review",
+            "Pending Double Check · second review",
+            "Review the profiles and return here to confirm.",
         ):
             self.assertIn(phrase, self.ui)
         for obsolete in ("<b>Calidad de la tanda:</b>", "<b>Por qué abrió:</b>",
@@ -65,8 +66,11 @@ class GranadaRuntimeLanguageTests(unittest.TestCase):
         for phrase in (
             "The bundled interface is incomplete.",
             "The installed executable is missing the Insta Cleaner interface.",
-            "Insta Cleaner Pro is already running. Use the existing window.",
+            "This account window is already open. Choose the other available window at startup.",
             "The Chrome controller was not packaged with this app.",
+            "The local bridge has not been initialized.",
+            "The Insta Cleaner instance could not be reserved.",
+            "The executable is missing the Desktop interface.",
         ):
             self.assertIn(phrase, self.launcher)
         for obsolete in (

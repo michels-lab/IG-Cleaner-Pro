@@ -11,19 +11,114 @@ from collections import Counter
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
 
-ACTION_STATES = {"ok", "already_not_following", "review", "error", "blocked"}
-SAFE_ISSUES = {"missing_profile_info", "profile_load_timeout"}
+ACTION_STATES = {"ok", "already_not_following", "already_not_requested", "review", "error", "blocked"}
+CLICK_PHASES = {"relationship_control", "unfollow_menu",
+                "private_unfollow_confirmation", "cancel_request_confirmation"}
 ISSUE_CODES = {
     "missing_profile_info", "profile_load_timeout", "requires_manual_review",
     "unexpected_followback", "pending_cancel_unverified",
-    "pending_already_following", "pending_not_requested", "mutual_before_action"
+    "pending_already_following", "pending_not_requested", "mutual_before_action",
+    "interrupted_action_uncertain"
 }
 MAX_BYTES = 5_000_000
+SAFE_REVISION = re.compile(r"(?:unknown|v?[0-9]+\.[0-9]+|[0-9a-fA-F]{7,40})\Z")
+SAFE_LIMITATIONS = (
+    "Offline journal analysis cannot confirm a real Instagram relationship change.",
+    "A possibly completed click must never be retried from this audit.",
+    "Source/UI checks do not substitute for installed Windows and live-owner testing.",
+)
+
+
+def _safe_revision(value):
+    return value if isinstance(value, str) and SAFE_REVISION.fullmatch(value) else "unknown"
+
+
+def _safe_number(value):
+    return value if type(value) is int and 0 <= value <= 1_000_000_000 else 0
+
+
+def _safe_counts(values, allowed):
+    if not isinstance(values, dict):
+        return {}
+    keys = sorted(key for key in values if isinstance(key, str) and key in allowed)
+    return {key: values[key] for key in keys
+            if type(values[key]) is int and 0 <= values[key] <= 1_000_000_000}
+
+
+def _safe_generated_at(value):
+    if not isinstance(value, str) or len(value) > 50:
+        return "unknown"
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return "unknown"
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return "unknown"
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
+FINDING_CATALOG = {
+    "JOURNAL_TOO_LARGE": ("warning", "Oversized action journal; inspect disk storage locally."),
+    "JOURNAL_UNREADABLE": ("error", "Action journal could not be parsed; preserve before repair."),
+    "INVALID_ACTION_RECORD": ("error", "Non-object journal entry; preserve provenance."),
+    "RETRYABLE_ZERO_CLICK": ("warning", "Proven pre-click failures may be rechecked automatically in the authorized cohort."),
+    "UNCERTAIN_OR_MANUAL": ("warning", "Unverified outcome: read-only evidence required; never repeat a possible click."),
+    "INTERRUPTED_ACTION_INTENT": ("error", "Durable intent was written before an Instagram relationship click but the outcome was not saved. Inspect exact target read-only; NEVER replay automatically."),
+    "NONFOLLOW_EVIDENCE_INCONSISTENT": ("error", "Terminal already-not-following lacks expected evidence marker."),
+    "BATCH_AWAITING_OWNER_APPROVAL": ("info", "Unapproved batch retained; automatic results are not Reviewed."),
+    "MULTIPLE_UNAPPROVED_COHORTS": ("warning", "Several unapproved cohorts; reconcile scope without deleting history."),
+    "BATCH_REVIEW_UNREADABLE": ("error", "Batch review document could not be parsed."),
+    "HISTORICAL_READONLY_NOT_FOLLOWING": ("info", "Historical recheck observed absence of outgoing follow; no Unfollow clicked and not marked Reviewed."),
+    "HISTORICAL_READONLY_UNRESOLVED": ("warning", "Historical profile still lacks reliable read-only verification; original action result remains untouched."),
+    "HISTORICAL_READONLY_REPORT_UNREADABLE": ("warning", "Historical read-only ledger could not be read; original journal preserved."),
+    "AUDIT_ROOT_IS_SYMLINK": ("error", "Developer audit root is a link; select its real, private workspace directory."),
+    "EXTERNAL_JOURNAL_LINK_SKIPPED": ("warning", "Linked action-journal file was skipped to keep the Developer audit inside its local workspace."),
+    "BATCH_JOURNAL_UNKNOWN": ("warning", "A pending cohort has no readable matching action journal; do not call its targets untouched or safe to retry."),
+    "BATCH_INVALID_TARGET": ("warning", "Saved cohort contains malformed or repeated target identities; keep original evidence intact."),
+    "BATCH_UNTOUCHED_PROFILES": ("info", "An unfinished approved cohort contains profiles without a recorded attempt. Continue only its owner-authorized exact cohort or explicitly replan."),
+    "BATCH_ZERO_RECORDED_TERMINALS": ("warning", "An unfinished cohort has attempted profiles but zero saved terminal action outcomes. Inspect real Issues and Chrome identity, not blind Run retries."),
+    "BATCH_UNCERTAIN_ACTIONS": ("error", "Saved cohort includes unverified or potentially clicked outcomes; inspect read-only and never automatically retry them."),
+}
 
 
 def _safe_status(value):
     return value if isinstance(value, str) and value in ACTION_STATES else "other"
+
+
+def _proven_preclick(record):
+    """Mirror the action worker's strict historical no-click predicate.
+
+    In particular a saved write-ahead click intent always wins over legacy
+    error text. A read-only auditor never grants action replay permission.
+    """
+    if not isinstance(record, dict) or ("click_intent" in record) or (
+            record.get("issue") == "interrupted_action_uncertain"):
+        return False
+    message = record.get("message")
+    if not isinstance(message, str):
+        return False
+    if record.get("status") == "blocked":
+        return (message.startswith(
+            "The active Instagram account cannot be verified. No action was performed.")
+            or message == "Instagram session verification failed before the first click. No action performed."
+            or message == "Instagram session could not be verified before skipping a non-followed profile.")
+    if record.get("status") != "review":
+        return False
+    missing_control = (
+        "The profile does not show the state required for this action. "
+        "No unique Following/Requested control was found in the verified target profile; "
+        "nothing clicked.")
+    if record.get("issue") == "profile_load_timeout":
+        return (message.startswith(missing_control + " Waiting timed out:")
+                and "No action clicked." in message)
+    if record.get("issue") == "missing_profile_info":
+        return (message in (
+            "The profile does not show the state required for this action.",
+            missing_control)
+            or message.startswith(missing_control + " Profile layout:"))
+    return False
 
 
 def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
@@ -36,27 +131,44 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
         "schema": "michels-lab-developer-audit-v1",
         "product": "IG Cleaner Pro",
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "source_revision": source_revision,
+        "source_revision": _safe_revision(source_revision),
         "mode": "developer-read-only",
         "privacy": "aggregates-only-no-usernames-no-cookies-no-tokens",
         "journals": 0, "profiles": 0, "unapproved_batches": 0,
         "historical_readonly_observations": 0,
         "action_status_counts": {}, "issue_code_counts": {},
-        "findings": [], "limitations": [
-            "Offline journal analysis cannot confirm a real Instagram relationship change.",
-            "A possibly completed click must never be retried from this audit.",
-            "Source/UI checks do not substitute for installed Windows and live-owner testing."
-        ],
+        "interrupted_action_intents": 0, "click_phase_counts": {},
+        "pending_batch_targets": 0, "pending_batch_untouched": 0,
+        "pending_batch_safe_preclick": 0, "pending_batch_uncertain": 0,
+        "pending_batch_recorded_terminals": 0,
+        "pending_batch_unknown_journal": 0,
+        "pending_batch_readonly_observations": 0,
+        "findings": [], "limitations": list(SAFE_LIMITATIONS),
     }
     root = Path(data_root)
+    # An attacker-controlled link to an outside folder must never turn the
+    # local, aggregate-only Developer audit into a reader of unrelated files.
+    if root.is_symlink():
+        result["findings"].append({
+            "code": "AUDIT_ROOT_IS_SYMLINK", "severity": "error", "count": 1,
+            "action": FINDING_CATALOG["AUDIT_ROOT_IS_SYMLINK"][1]
+        })
+        return result
     if not root.exists():
         result["findings"].append({"code": "JOURNAL_DIRECTORY_MISSING", "severity": "info",
                                    "count": 1, "action": "Run the installed app before inspecting saved history."})
         return result
-    status_counts, issue_counts, finding_counts = Counter(), Counter(), Counter()
+    status_counts, issue_counts, finding_counts, phase_counts = (
+        Counter(), Counter(), Counter(), Counter())
+    # The basename is an opaque owner/account/task hash, used only in memory
+    # to pair exact-scope files. Never include it in the returned report.
+    journals_by_name = {}
     for path in sorted(root.glob("instagram-actions-*.json")):
         # Skip derived/auxiliary history; count it via the dedicated loop below.
         if path.name.endswith(("-batch-reviews.json", "-historical-rechecks.json")):
+            continue
+        if path.is_symlink():
+            finding_counts["EXTERNAL_JOURNAL_LINK_SKIPPED"] += 1
             continue
         if not path.is_file():
             continue
@@ -71,6 +183,7 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
         except (OSError, ValueError, UnicodeError):
             finding_counts["JOURNAL_UNREADABLE"] += 1
             continue
+        journals_by_name[path.name] = data
         for record in data.values():
             result["profiles"] += 1
             if not isinstance(record, dict):
@@ -78,21 +191,26 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
                 continue
             status = _safe_status(record.get("status"))
             status_counts[status] += 1
+            intent = record.get("click_intent")
+            if isinstance(intent, dict) and intent.get("outcome_recorded") is not True:
+                finding_counts["INTERRUPTED_ACTION_INTENT"] += 1
+                result["interrupted_action_intents"] += 1
+                phase = intent.get("phase")
+                phase_counts[phase if isinstance(phase, str) and
+                             phase in CLICK_PHASES else "other"] += 1
             issue = record.get("issue")
             if issue:
                 issue_counts[issue if isinstance(issue, str) and issue in ISSUE_CODES else "other"] += 1
             if status in {"review", "error", "blocked"}:
-                msg = str(record.get("message") or "")
-                safe_preclick = (
-                    msg.startswith("The active Instagram account cannot be verified. No action was performed.")
-                    or msg == "Instagram session verification failed before the first click. No action performed."
-                    or msg == "Instagram session could not be verified before skipping a non-followed profile."
-                    or (isinstance(issue, str) and issue in SAFE_ISSUES and "No action clicked." in msg)
-                )
-                finding_counts["RETRYABLE_ZERO_CLICK" if safe_preclick else "UNCERTAIN_OR_MANUAL"] += 1
+                finding_counts[
+                    "RETRYABLE_ZERO_CLICK" if _proven_preclick(record)
+                    else "UNCERTAIN_OR_MANUAL"] += 1
             if status == "already_not_following" and not str(record.get("message", "")).startswith("Already not following:"):
                 finding_counts["NONFOLLOW_EVIDENCE_INCONSISTENT"] += 1
     for path in root.glob("instagram-actions-*-batch-reviews.json"):
+        if path.is_symlink():
+            finding_counts["EXTERNAL_JOURNAL_LINK_SKIPPED"] += 1
+            continue
         if not path.is_file():
             continue
         try:
@@ -101,16 +219,81 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
             batches = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(batches, list):
                 raise ValueError("unexpected-batch-shape")
+            journal_name = path.name.removesuffix("-batch-reviews.json") + ".json"
+            scoped_journal = journals_by_name.get(journal_name)
             for entry in batches:
-                if isinstance(entry, dict) and not entry.get("approved_at"):
-                    result["unapproved_batches"] += 1
-                    cohort = entry.get("targets", [])
-                    results = entry.get("recheck_results", {})
-                    if isinstance(cohort, list) and isinstance(results, dict):
-                        finding_counts["BATCH_AWAITING_OWNER_APPROVAL"] += 1
+                if not isinstance(entry, dict) or entry.get("approved_at") or entry.get("deferred_at"):
+                    continue
+                # Deferred/archived cohorts are NOT awaiting owner approval.
+                result["unapproved_batches"] += 1
+                finding_counts["BATCH_AWAITING_OWNER_APPROVAL"] += 1
+                cohort = entry.get("targets")
+                if not isinstance(cohort, list):
+                    finding_counts["BATCH_INVALID_TARGET"] += 1
+                    continue
+                seen = set()
+                attempted = recorded_terminal = 0
+                untouched = uncertain = safe_preclick = 0
+                for username in cohort:
+                    # Do not copy any target identity outside this loop.
+                    if (not isinstance(username, str)
+                            or not re.fullmatch(r"[A-Za-z0-9._]{1,30}", username)
+                            or username in seen):
+                        finding_counts["BATCH_INVALID_TARGET"] += 1
+                        continue
+                    seen.add(username)
+                    result["pending_batch_targets"] += 1
+                    if scoped_journal is None:
+                        result["pending_batch_unknown_journal"] += 1
+                        continue
+                    if username not in scoped_journal:
+                        # Only a genuinely ABSENT key is unvisited. A present
+                        # malformed entry could hide a previously armed click.
+                        untouched += 1
+                        continue
+                    record = scoped_journal[username]
+                    if (isinstance(record, dict)
+                            and record.get("status") in ("ok", "already_not_following",
+                                                         "already_not_requested")
+                            and record.get("issue") != "interrupted_action_uncertain"
+                            and ("click_intent" not in record or
+                                 (isinstance(record["click_intent"], dict)
+                                  and isinstance(record["click_intent"].get("phase"), str) and record["click_intent"].get("phase") in CLICK_PHASES
+                                  and record["click_intent"].get("outcome_recorded") is True))):
+                        recorded_terminal += 1
+                    elif _proven_preclick(record):
+                        safe_preclick += 1
+                        attempted += 1
+                    else:
+                        # Includes non-object records, empty/incomplete objects,
+                        # null/unknown click intents, and unresolved attempts.
+                        # None can be promoted to untouched or retryable.
+                        uncertain += 1
+                        attempted += 1
+                result["pending_batch_untouched"] += untouched
+                result["pending_batch_safe_preclick"] += safe_preclick
+                result["pending_batch_uncertain"] += uncertain
+                result["pending_batch_recorded_terminals"] += recorded_terminal
+                if isinstance(entry.get("recheck_results"), dict):
+                    result["pending_batch_readonly_observations"] += sum(
+                        isinstance(row, dict) and bool(row.get("status"))
+                        for row in entry["recheck_results"].values())
+                if scoped_journal is None and seen:
+                    finding_counts["BATCH_JOURNAL_UNKNOWN"] += 1
+                if untouched:
+                    finding_counts["BATCH_UNTOUCHED_PROFILES"] += 1
+                if attempted and not recorded_terminal:
+                    finding_counts["BATCH_ZERO_RECORDED_TERMINALS"] += 1
+                if uncertain:
+                    finding_counts["BATCH_UNCERTAIN_ACTIONS"] += 1
         except (OSError, ValueError, UnicodeError):
             finding_counts["BATCH_REVIEW_UNREADABLE"] += 1
     for path in root.glob("instagram-actions-*-historical-rechecks.json"):
+        if path.is_symlink():
+            finding_counts["EXTERNAL_JOURNAL_LINK_SKIPPED"] += 1
+            continue
+        if not path.is_file():
+            continue
         try:
             if path.stat().st_size > MAX_BYTES:
                 finding_counts["HISTORICAL_READONLY_REPORT_UNREADABLE"] += 1
@@ -132,22 +315,9 @@ def run_audit(data_root: Path, *, source_revision: str = "unknown") -> dict:
         finding_counts["MULTIPLE_UNAPPROVED_COHORTS"] += 1
     result["action_status_counts"] = dict(sorted(status_counts.items()))
     result["issue_code_counts"] = dict(sorted(issue_counts.items()))
-    descriptions = {
-        "JOURNAL_TOO_LARGE": ("warning", "Oversized action journal; inspect disk storage locally."),
-        "JOURNAL_UNREADABLE": ("error", "Action journal could not be parsed; preserve before repair."),
-        "INVALID_ACTION_RECORD": ("error", "Non-object journal entry; preserve provenance."),
-        "RETRYABLE_ZERO_CLICK": ("warning", "Proven pre-click failures may be rechecked automatically in the authorized cohort."),
-        "UNCERTAIN_OR_MANUAL": ("warning", "Unverified outcome: read-only evidence required; never repeat a possible click."),
-        "NONFOLLOW_EVIDENCE_INCONSISTENT": ("error", "Terminal already-not-following lacks expected evidence marker."),
-        "BATCH_AWAITING_OWNER_APPROVAL": ("info", "Unapproved batch retained; automatic results are not Reviewed."),
-        "MULTIPLE_UNAPPROVED_COHORTS": ("warning", "Several unapproved cohorts; reconcile scope without deleting history."),
-        "BATCH_REVIEW_UNREADABLE": ("error", "Batch review document could not be parsed."),
-        "HISTORICAL_READONLY_NOT_FOLLOWING": ("info", "Historical recheck observed absence of outgoing follow; no Unfollow clicked and not marked Reviewed."),
-        "HISTORICAL_READONLY_UNRESOLVED": ("warning", "Historical profile still lacks reliable read-only verification; original action result remains untouched."),
-        "HISTORICAL_READONLY_REPORT_UNREADABLE": ("warning", "Historical read-only ledger could not be read; original journal preserved.")
-    }
+    result["click_phase_counts"] = dict(sorted(phase_counts.items()))
     for code, count in sorted(finding_counts.items()):
-        severity, action = descriptions[code]
+        severity, action = FINDING_CATALOG[code]
         result["findings"].append({"code": code, "severity": severity,
                                    "count": count, "action": action})
     return result
@@ -164,16 +334,52 @@ def ai_prompt(report: dict, client_checks: dict | None = None) -> str:
     for key in allowed_checks:
         value = checks.get(key)
         if key == "app_revision":
-            if isinstance(value, str) and len(value) < 32 and all(c.isalnum() or c in ".-_" for c in value):
+            if isinstance(value, str) and _safe_revision(value) != "unknown":
                 safe_checks[key] = value
         elif isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 1_000_000:
             safe_checks[key] = value
-    sanitized = {key: report[key] for key in (
-        "schema", "product", "generated_at", "source_revision", "mode", "privacy",
-        "journals", "profiles", "unapproved_batches",
-        "historical_readonly_observations",
-        "action_status_counts", "issue_code_counts", "findings", "limitations"
-    ) if key in report}
+    # The function is also callable outside the session-token loopback server.
+    # Never trust free-text or arbitrary fields in a supplied report for an
+    # exported AI repair prompt. Only canonical diagnostic codes/descriptions
+    # and bounded numeric aggregates may cross the export boundary.
+    report = report if isinstance(report, dict) else {}
+    findings = []
+    raw_findings = report.get("findings")
+    for entry in (raw_findings if isinstance(raw_findings, list) else [])[:64]:
+        if not isinstance(entry, dict):
+            continue
+        code = entry.get("code")
+        if not isinstance(code, str) or code not in FINDING_CATALOG:
+            continue
+        severity, action = FINDING_CATALOG[code]
+        findings.append({"code": code, "severity": severity,
+                         "count": _safe_number(entry.get("count")),
+                         "action": action})
+    sanitized = {
+        "schema": "michels-lab-developer-audit-v1",
+        "product": "IG Cleaner Pro",
+        "generated_at": _safe_generated_at(report.get("generated_at")),
+        "source_revision": _safe_revision(report.get("source_revision")),
+        "mode": "developer-read-only",
+        "privacy": "aggregates-only-no-usernames-no-cookies-no-tokens",
+        "journals": _safe_number(report.get("journals")),
+        "profiles": _safe_number(report.get("profiles")),
+        "unapproved_batches": _safe_number(report.get("unapproved_batches")),
+        "historical_readonly_observations": _safe_number(report.get("historical_readonly_observations")),
+        "action_status_counts": _safe_counts(report.get("action_status_counts"), ACTION_STATES | {"other"}),
+        "issue_code_counts": _safe_counts(report.get("issue_code_counts"), ISSUE_CODES | {"other"}),
+        "interrupted_action_intents": _safe_number(report.get("interrupted_action_intents")),
+        "click_phase_counts": _safe_counts(report.get("click_phase_counts"), CLICK_PHASES | {"other"}),
+        "pending_batch_targets": _safe_number(report.get("pending_batch_targets")),
+        "pending_batch_untouched": _safe_number(report.get("pending_batch_untouched")),
+        "pending_batch_safe_preclick": _safe_number(report.get("pending_batch_safe_preclick")),
+        "pending_batch_uncertain": _safe_number(report.get("pending_batch_uncertain")),
+        "pending_batch_recorded_terminals": _safe_number(report.get("pending_batch_recorded_terminals")),
+        "pending_batch_unknown_journal": _safe_number(report.get("pending_batch_unknown_journal")),
+        "pending_batch_readonly_observations": _safe_number(report.get("pending_batch_readonly_observations")),
+        "findings": findings,
+        "limitations": list(SAFE_LIMITATIONS),
+    }
     return (
         "You are auditing IG Cleaner Pro Developer Edition. Work from the following "
         "redacted, local-only diagnostics. Identify root causes, prioritize P0/P1/P2, "

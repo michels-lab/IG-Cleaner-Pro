@@ -1,0 +1,424 @@
+{
+  "schema": "michels-lab-project-progress-v1",
+  "project": "IG Cleaner Pro",
+  "repository": "michels-lab/IG-Cleaner-Pro",
+  "role": "application",
+  "as_of": "2026-12-08",
+  "scope": "P0 12 milestones; v120.83 published; five physical acceptance gates pending",
+  "estimate_method": "equal_weight_verified_milestones",
+  "progress_percent": 58,
+  "verified_milestones": 7,
+  "total_milestones": 12,
+  "phase": "PR #420 integrated after 7/7 jobs; #413 refreshed against main, CI pending; #418 receipt pending; physical startup #416 unverified",
+  "last_source_merge": "fd187883f5c384f8f9bf5a99cb692cf3ba586494",
+  "latest_verified_stable": "v120.83",
+  "release_hold": true,
+  "owner_physical_acceptance": false,
+  "milestones": [
+    {
+      "key": "import_scope",
+      "description": "Import ZIP y aislamiento lógico de perfiles en fuente/CI",
+      "status": "verified",
+      "evidence": [
+        "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.80"
+      ]
+    },
+    {
+      "key": "independent_window_ui",
+      "description": "Elección de ventana primaria/secundaria y UI independiente, CI offline",
+      "status": "verified",
+      "evidence": [
+        "https://github.com/michels-lab/IG-Cleaner-Pro/issues/377"
+      ]
+    },
+    {
+      "key": "robot_session_isolation",
+      "description": "Perfiles reales de navegador del robot separados por ventana",
+      "status": "verified",
+      "evidence": [
+        "https://github.com/michels-lab/IG-Cleaner-Pro/pull/391"
+      ]
+    },
+    {
+      "key": "wal_interlock",
+      "description": "Registro de intención previa al clic y exclusión entre procesos",
+      "status": "verified",
+      "evidence": [
+        "https://github.com/michels-lab/IG-Cleaner-Pro/issues/172"
+      ]
+    },
+    {
+      "key": "cancel_restart",
+      "description": "Cancel Batch guardado recuperable tras reinicio con bloqueo de WAL",
+      "status": "verified",
+      "evidence": [
+        "https://github.com/michels-lab/IG-Cleaner-Pro/pull/392"
+      ]
+    },
+    {
+      "key": "focus_atomic_review",
+      "description": "Confirmación masiva Reviewed/Pending atómica y Double Check sin borrar decisiones anteriores",
+      "status": "verified",
+      "evidence": [
+        "https://github.com/michels-lab/IG-Cleaner-Pro/pull/393",
+        "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/44601259144"
+      ]
+    },
+    {
+      "key": "storage_real_quota",
+      "description": "Focus 30 bajo cuota real con historial grande, exportación y recuperación sin pérdida",
+      "status": "pending",
+      "evidence": [
+        "https://github.com/michels-lab/IG-Cleaner-Pro/issues/371"
+      ]
+    },
+    {
+      "key": "two_windows_physical",
+      "description": "Dos ventanas Windows simultáneas con sesión IG A/B real y UX Automations aceptada",
+      "status": "pending",
+      "evidence": [
+        "https://github.com/michels-lab/IG-Cleaner-Pro/issues/377"
+      ]
+    },
+    {
+      "key": "focus_physical_no_rebound",
+      "description": "30 revisiones reales, Recheck/Double, refresh/reinicio A→B→A sin rebote",
+      "status": "pending",
+      "evidence": [
+        "https://github.com/michels-lab/IG-Cleaner-Pro/issues/360"
+      ]
+    },
+    {
+      "key": "unfollow_live",
+      "description": "Unfollow real confirmado por objetivo y journal sin falsos OK/repeticiones",
+      "status": "pending",
+      "evidence": [
+        "https://github.com/michels-lab/IG-Cleaner-Pro/issues/164"
+      ]
+    },
+    {
+      "key": "cancel_pending_live",
+      "description": "Cancel Pending real, estado ya no solicitado y no reabrir perfiles resueltos",
+      "status": "pending",
+      "evidence": [
+        "https://github.com/michels-lab/IG-Cleaner-Pro/issues/172"
+      ]
+    },
+    {
+      "key": "stable_publish",
+      "description": "Official stable release distribution validated through v120.83",
+      "status": "verified",
+      "evidence": [
+        "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.81",
+        "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45319438358",
+        "https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/docs/GRANADA_V12081_FINAL_RECEIPT_2026-11-23.md",
+        "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.82",
+        "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45358286199",
+        "https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md",
+        "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83",
+        "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602"
+      ]
+    }
+  ],
+  "next_step": "Converge #413 and #418 with exact-head CI, then evaluate stable release gates; physical P0 acceptance remains pending.",
+  "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
+  "last_granada": {
+    "date": "2026-11-24",
+    "scope": "GRANADA production source #409 global DELETE/export A-B-A, registry no automatic local data purge, per-workspace backup and Double Check delayed timer; no live account actions or new release",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "source_prs_merged": [
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/400",
+        "merged_commit": "360c5745bccd658a7616f6141c6c30bf3b252aa7",
+        "exact_head_sha": "06fbeb9889f3e7adbc3a3985eb5bddba52153dc8",
+        "checks": "7/7 SUCCESS",
+        "effect": "External Chrome target tab close becomes durable Review and blocks replay"
+      },
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/401",
+        "merged_commit": "0343bea327585c98038e861e338cdd749b6aed91",
+        "exact_head_sha": "022657db04808908402ca41b0b628ea83eb7ac53",
+        "checks": "7/7 SUCCESS (Windows integrated succeeded on single-job retry)",
+        "effect": "Unfollow and Cancel require exact current click-intent WAL, live target tab and durable terminal commit before OK"
+      },
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/402",
+        "merged_commit": "5db379e9edc5913e6b34bc2a831027abd292aff1",
+        "exact_head_sha": "dcf80fc24a5927dfab3ad0e794db77de48b30369",
+        "checks": "10/10 SUCCESS",
+        "effect": "Focus quota recovery v4 lossless dictionary in Desktop + standalone and correct null/absent URL preservation"
+      },
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/403",
+        "merged_commit": "c39942be25b6528eb386c8dd3ca0f4e44735b654",
+        "exact_head_sha": "79555c88db0afd22622e3b54a984d2fa3ca422e8",
+        "checks": "10/10 SUCCESS",
+        "effect": "Focus unreadable persisted cohort never overwritten silently; explicit owner-confirmed durable deletion before RAM cleanup"
+      },
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/404",
+        "merged_commit": "c0fa2b61f56127d92fd60f57181b59ed8e301d88",
+        "exact_head_sha": "739b93c4f69abe116584d5091341453fa48713d0",
+        "checks": "10/10 SUCCESS",
+        "effect": "Reject late asynchronous A-B-A cloud review, list and Double Check responses before any local mutation"
+      },
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/405",
+        "merged_commit": "c6d3ec4144a5d682589af98f39f4ddc0badbbfc2",
+        "exact_head_sha": "32a78d9be624d79e0407726b285b30862841d456",
+        "checks": "7/7 SUCCESS",
+        "effect": "Native installed Windows History owner/account epoch fence; browser A-B-A regression and 7 required checks"
+      },
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/406",
+        "merged_commit": "57d596f1d9507e3de23ab31cf6cd6eead195b0a8",
+        "exact_head_sha": "be7c41a2c5ab02a087806cbd9c3f15dc52e85af2",
+        "checks": "9/9 SUCCESS",
+        "effect": "Scoped REST before token refresh, multistage sync and chunk writes"
+      }
+    ],
+    "current_pr": {
+      "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/407",
+      "head_sha": "9b0c434da95b820f74652cd1371ac557b98ae1da",
+      "checks": "10/10 exact-head SUCCESS",
+      "effect": "v120.81 final metadata/version and one-use owner approval; stable publisher and device proof gated",
+      "state": "merged",
+      "merged_commit": "fc1cd03a476dc4c5797e90e89e18d22733c34175"
+    },
+    "physical_owner_browser": "pending",
+    "blocker_issues": [
+      "#360",
+      "#371",
+      "#377",
+      "#164",
+      "#172",
+      "#298"
+    ],
+    "release": {
+      "tag": "v120.81",
+      "state": "published_prior_to_new_source",
+      "next": "v120.82_unapproved",
+      "source_merge_unreleased": "61e18ef212815c0939cfcc720e78692c0d9acb2b",
+      "physical_owner_acceptance": "pending"
+    },
+    "note": "Do not add new milestone for source/code; 7/12=58% remains. Real owner issues #371, #377, #360, #164, #172 still OPEN.",
+    "new_source_pr": {
+      "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/409",
+      "state": "merged",
+      "head_sha": "12f519bb40bc8c8efe2a6e4d91418d9a4bd5e1c8",
+      "merge_sha": "61e18ef212815c0939cfcc720e78692c0d9acb2b",
+      "exact_checks": "9/9 SUCCESS",
+      "scope": "Whole-owner DELETE/export, per-profile backup/delete, monotonic remote registry refresh, orphaned local history preserved and scheduled Double Check A-B-A"
+    },
+    "regression": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/tests/cloud-owner-global-lifecycle-aba.test.cjs",
+    "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/docs/audits/2026-11-24-global-operations-account-aba-fence.md",
+    "new_source_pr_410": {
+      "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/410",
+      "state": "merged",
+      "merge_sha": "7e3dd5420362c9e235b9966da5e5bffc8955da5f",
+      "head_sha": "5e6e84f035974b02b920f39fa344b995b4295065",
+      "exact_checks": "8/8 SUCCESS"
+    }
+  },
+  "last_continuation": {
+    "date": "2026-11-20",
+    "source_pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/395",
+    "source_branch": "qa/focus-bulk-789-existing-decisions-20261120",
+    "source_head_sha": "5ec91b5d1c5fc366b9e87824cbae83e077fa22e5",
+    "test_code_sha": "4a2c15869c1db412786d208676a4fbc20e0a187a",
+    "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/docs/audits/2026-11-20-focus-789-existing-decisions.md",
+    "status": "merged_5_of_5_exact_head_ci_success_physical_pending",
+    "progress_before": 50,
+    "progress_after": 50,
+    "verified_milestones": 6,
+    "total_milestones": 12,
+    "scope": "Regression ejecuta funciones reales con 789 decisiones anteriores, 30 nuevas, error en escritura segunda clave, recarga y A→B→A",
+    "pending": "PR integrado; siguen #360/#371/#377 y robots Unfollow/Cancel reales sin aceptación, v120.81 bloqueada",
+    "owner_live_qa": "pending",
+    "latest_public_release": "v120.80",
+    "merged_commit": "badf10cd98b4bfc43c8879d162e83f994667de66",
+    "ci_runs": [
+      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/44824715855",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/44824715821",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/44824715854"
+    ]
+  },
+  "granada_history": [
+    {
+      "date": "2026-11-20",
+      "scope": "GRANADA P0 #371/#360 standalone Focus & Pending durable opening, continuation after #396/#397/#398",
+      "progress_before": 50,
+      "progress_after": 50,
+      "verified_milestones": 6,
+      "total_milestones": 12,
+      "source_prs_merged": [
+        {
+          "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/396",
+          "merged_commit": "9eee09e99a1e9e164b10606c0c7966dda236a2d1",
+          "exact_head_sha": "7a28d4fd2285e0d7fb1bbef43851d2cf5aa69168",
+          "checks": "7/7 SUCCESS",
+          "effect": "dual independent Windows slot safe start/teardown + timeout job 35→65 min"
+        },
+        {
+          "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/397",
+          "merged_commit": "ade9e3e8e68e8b004f17cb4a84881e2c57392c28",
+          "exact_head_sha": "ad52281c16c3943e73950a365f998ddbcb1b39cf",
+          "checks": "10/10 SUCCESS",
+          "effect": "lossless v3 history migration in Desktop+standalone, quota cohort fallback and no phantom browser opens"
+        },
+        {
+          "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/398",
+          "merged_commit": "79475dd7a1b05e35f7a7de77f2223a7ffc95788f",
+          "exact_head_sha": "6a8a0e4afa1b6ef31d26d9fb584e0966128fa866",
+          "checks": "6/6 SUCCESS",
+          "effect": "File Steward regenerates report after concurrent main update; synthetic two-writer git race test"
+        },
+        {
+          "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/399",
+          "merged_commit": "02bbb1b5f49c9fb07aa2965819b4c9db9bfd30fb",
+          "exact_head_sha": "10bd6f6de30d8d242ca8237d01bf0fa7edc137d8",
+          "checks": "5/5 SUCCESS",
+          "effect": "Standalone Focus storage-failure Retry button, exact initial 30 rows, disabled false confirmation, redacted diagnostics, Pending second opened ledger and both manual Reopen paths reject failed storage"
+        }
+      ],
+      "exact_head_checks_url": [
+        "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/44840304865",
+        "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/44840593528",
+        "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/44842856335"
+      ],
+      "main_after_merge": "02bbb1b5f49c9fb07aa2965819b4c9db9bfd30fb",
+      "post_merge_main_ci": "in_progress_at_record_time",
+      "physical_owner_browser": "pending",
+      "blocker_issues": [
+        "#371",
+        "#377",
+        "#360",
+        "#164",
+        "#172"
+      ],
+      "release": "v120.80 public; v120.81 on hold",
+      "note": "50% is 6/12 fixed acceptance milestones. PR #399 source merged and 5/5 checks passing; live Chrome popups/account actions remain unverified."
+    }
+  ],
+  "latest_granada": {
+    "date": "2026-12-08",
+    "task_id": "ig-cleaner-windows-recheck-20261208",
+    "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/419",
+    "branch": "granada-instacleaner-codex",
+    "base_main_sha": "f9b8ddfff505101feda7fe3e7e9a895a31075c6e",
+    "source_sha": "b39ac88deebc972f18dc9ab659be33d0e26628be",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "scope": "Windows Recheck journal and Chrome admission, stale cohort rejection, and same-tick visit ledger recovery",
+    "exact_head_ci": "8/8 success",
+    "tested_pr_sha": "13ff214ccfd874ef25822a40e4e88e23ba3d7c9b",
+    "windows_installed_run": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48092484780/job/147569569366",
+    "merge": "merged",
+    "merge_sha": "c0b5e00439de0c99bf5a2116f16d1ca67f203e86",
+    "merge_tree_matches_tested_pr": true,
+    "merge_sha_ci": "6/6 workflows successful",
+    "merge_sha_windows_installed_run": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48101303444",
+    "local_windows_tests": "168 actions, 86 dual, 8 historical Recheck, 6 interlock all passed; Profile Counts 101 passed, 10 skipped",
+    "latest_public_release": "v120.83",
+    "release_source_sha": "23a4759b0aae444e876f54017050f59a252720e3",
+    "release_publisher_run": 45568444602,
+    "release_assets": 9,
+    "owner_physical_acceptance": "pending",
+    "pending_issues": [
+      371,
+      377,
+      360,
+      164,
+      172
+    ],
+    "parked_prs": [
+      413,
+      418,
+      143
+    ],
+    "audit": "docs/audits/2026-12-08-windows-robot-recheck-isolation.md"
+  },
+  "candidate_chrome_lane_granada": {
+    "date": "2026-12-08",
+    "branch": "granada/chrome-lease-collector-live-20261208",
+    "base_main_sha": "077a0034a27ef50eaf58ec78f0989e7cdb5b54f9",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "scope": "ChromeLaneLease cross-process isolation for Collector, LiveRelationships, and DeveloperLiveProbe",
+    "local_windows_tests": "test_chrome_lane_collector_live_isolation 4/4, test_profile_counts_bridge 19/19, test_live_relationship_snapshot 9/9, test_developer_live_probe 5/5, test_robot_interlock 6/6, test_historical_recheck 8/8",
+    "ci_status": "merged",
+    "latest_public_release": "v120.83",
+    "audit": "docs/audits/2026-12-08-chrome-lane-collector-live-isolation.md",
+    "pr": 420,
+    "tested_pr_sha": "d7b6638d05de8e58f38a7b48ebdd0ad5903d98a8",
+    "merge_sha": "fd187883f5c384f8f9bf5a99cb692cf3ba586494",
+    "exact_head_ci": "7/7 jobs SUCCESS across five workflows",
+    "merge_tree_matches_tested_pr": true,
+    "history_pr": 413,
+    "history_candidate": "52f73192b3404ed0ac61a456fc1178abdd92b963",
+    "history_ci": "pending",
+    "receipt_pr": 418,
+    "owner_physical_acceptance": false
+  },
+  "candidate_granada": {
+    "date": "2026-11-24",
+    "prs": [
+      413,
+      414
+    ],
+    "status": "open pending exact-head CI",
+    "release": "v120.82 published; v120.83 unauthorized"
+  },
+  "last_granada_20261124_release": {
+    "tag": "v120.82",
+    "source": "84b84e7a5dec057a869b72fe149dfde3f037cf00",
+    "run": 45358286199,
+    "assets": 9,
+    "success": "4/4",
+    "published_at": "2026-11-24T08:51:20Z",
+    "progress_before": 58,
+    "progress_after": 58
+  },
+  "last_granada_20261125": {
+    "before": 58,
+    "after": 58,
+    "issue": 416,
+    "pr": 414,
+    "checks": "6/6 SUCCESS",
+    "merge": "940e657ca465580f5bcf02da01b24fefcb147dfa",
+    "release": "published",
+    "owner_startup": "unverified",
+    "tag": "v120.83",
+    "source": "23a4759b0aae444e876f54017050f59a252720e3",
+    "run": 45568444602,
+    "assets": 9,
+    "success": "4/4",
+    "published_at": "2026-11-25T07:38:40Z"
+  },
+  "granada_convergence_20261208": {
+    "date": "2026-12-08",
+    "pr": 420,
+    "branch": "granada/chrome-lease-collector-live-20261208",
+    "tested_pr_sha": "d7b6638d05de8e58f38a7b48ebdd0ad5903d98a8",
+    "merge_sha": "fd187883f5c384f8f9bf5a99cb692cf3ba586494",
+    "exact_head_ci": "7/7 jobs SUCCESS across five workflows",
+    "merge_tree_matches_tested_pr": true,
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "history_pr": 413,
+    "history_candidate": "52f73192b3404ed0ac61a456fc1178abdd92b963",
+    "history_ci": "pending",
+    "receipt_pr": 418,
+    "latest_public_release": "v120.83",
+    "owner_physical_acceptance": false
+  }
+}

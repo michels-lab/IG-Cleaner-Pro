@@ -10,6 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from profile_counts_bridge import Collector
 from profile_actions import ActionRobot, _atomic_json
 from developer_audit import run_audit, ai_prompt
+from chrome_lane_interlock import ChromeLaneBusy, ChromeLaneLease
+from robot_interlock import ActionLease, ActionSessionBusy
 
 
 class HistoricalActionAuditTests(unittest.TestCase):
@@ -64,6 +66,86 @@ class HistoricalActionAuditTests(unittest.TestCase):
             self.assertTrue(any(f["code"] == "HISTORICAL_READONLY_UNRESOLVED"
                                 for f in audit["findings"]))
 
+    def start_fixture(self, robot, *, batch=False):
+        scope = ("owner_test", "account_1", "unfollow")
+        journal = robot._base_for(*scope)
+        _atomic_json(journal, {"sample.user": {"status": "review"}})
+        if batch:
+            _atomic_json(robot._review_batches_file_for(*scope), [
+                {"id": "saved", "targets": ["sample.user"]},
+            ])
+            robot.recheck_batch(self.data(batch_id="saved", confirmation="recheck:saved"))
+        else:
+            robot.recheck_history(self.data())
+        robot.worker.join(timeout=5)
+        self.assertFalse(robot.worker.is_alive())
+        self.assertEqual(json.loads(journal.read_text()), {"sample.user": {"status": "review"}})
+
+    def test_both_recheck_entry_points_refuse_busy_journal_or_chrome(self):
+        for batch in (False, True):
+            for busy in ("journal", "chrome"):
+                with self.subTest(batch=batch, busy=busy), TemporaryDirectory() as tmp:
+                    robot = self.scoped(Path(tmp))
+                    session = robot._browser_session_for("owner_test", "account_1")
+                    lease = (ActionLease(robot.data_dir) if busy == "journal"
+                             else ChromeLaneLease(session)).acquire()
+                    try:
+                        with patch.object(robot, "_run") as browser:
+                            self.start_fixture(robot, batch=batch)
+                            browser.assert_not_called()
+                        self.assertEqual(robot.snapshot()["status"], "blocked")
+                    finally:
+                        lease.release()
+                    self.assertFalse(robot._historical_recheck_file_for(
+                        "owner_test", "account_1", "unfollow").exists())
+                    ActionLease(robot.data_dir).acquire().release()
+
+    def test_recheck_holds_both_leases_while_saving_and_releases_for_retry(self):
+        with TemporaryDirectory() as tmp:
+            robot = self.scoped(Path(tmp))
+            session = robot._browser_session_for("owner_test", "account_1")
+
+            def offline_browser():
+                def was_busy(lease, error):
+                    try:
+                        lease.acquire()
+                    except error:
+                        return True
+                    lease.release()
+                    return False
+
+                guards.append((was_busy(ActionLease(robot.data_dir), ActionSessionBusy),
+                               was_busy(ChromeLaneLease(session), ChromeLaneBusy)))
+                robot._save_recheck_result("sample.user", "ok", "Read-only observation.")
+
+            guards = []
+            with patch.object(robot, "_run", side_effect=offline_browser):
+                self.start_fixture(robot)
+            self.assertEqual(guards, [(True, True)])
+            self.assertEqual(robot.historical_recheck_status(self.data())["counts"]
+                             ["observed_not_following"], 1)
+            ActionLease(robot.data_dir).acquire().release()
+            ChromeLaneLease(session).acquire().release()
+
+    def test_batch_recheck_refuses_cohort_changed_before_worker_admission(self):
+        with TemporaryDirectory() as tmp:
+            robot = self.scoped(Path(tmp))
+            batches = robot._review_batches_file_for("owner_test", "account_1", "unfollow")
+            replacement = [{"id": "saved", "targets": ["other.user"], "deferred_at": "earlier"}]
+            lease_factory = robot._lease_factory
+
+            def archive_before_admission(*scope):
+                _atomic_json(batches, replacement)
+                return lease_factory(*scope)
+
+            with patch.object(robot, "_lease_factory", side_effect=archive_before_admission), \
+                 patch.object(robot, "_run") as browser:
+                self.start_fixture(robot, batch=True)
+                browser.assert_not_called()
+            self.assertEqual(robot.snapshot()["status"], "blocked")
+            self.assertEqual(json.loads(batches.read_text()), replacement)
+            ActionLease(robot.data_dir).acquire().release()
+
     def test_historical_scan_rotates_unseen_profiles_after_first_page(self):
         with TemporaryDirectory() as tmp:
             robot = self.scoped(Path(tmp))
@@ -109,6 +191,27 @@ class HistoricalActionAuditTests(unittest.TestCase):
             verified.assert_called_once()
             page.get_by_role.assert_not_called()
             page.locator.return_value.click.assert_not_called()
+
+    def test_historical_page_unavailable_is_not_a_manual_error_or_repeated_scan(self):
+        with TemporaryDirectory() as tmp:
+            robot = self.scoped(Path(tmp))
+            _atomic_json(robot._base_for("owner_test", "account_1", "unfollow"), {
+                "gone.profile": {"status": "review", "message": "Old unknown layout"}
+            })
+            with patch("profile_actions.threading.Thread") as worker:
+                worker.return_value.is_alive.return_value = False
+                robot.recheck_history(self.data())
+                self.assertEqual(robot.targets, ["gone.profile"])
+                robot._save_recheck_result("gone.profile", "profile_unavailable",
+                                           "Exact Instagram unavailable template; no click")
+                state = robot.historical_recheck_status(self.data())
+                self.assertEqual(state["counts"]["observed_unavailable"], 1)
+                self.assertEqual(state["counts"]["still_unresolved"], 0)
+                self.assertEqual(state["counts"]["observed_not_following"], 0)
+                self.assertEqual(robot._journal()["gone.profile"]["status"], "review",
+                                 "Original historical action evidence must not be overwritten")
+                with self.assertRaisesRegex(ValueError, "already have a read-only"):
+                    robot.recheck_history(self.data())
 
     def test_confirmed_owner_task_required_and_protections_honored(self):
         with TemporaryDirectory() as tmp:
