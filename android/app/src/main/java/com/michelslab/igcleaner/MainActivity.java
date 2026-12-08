@@ -3,6 +3,7 @@ package com.michelslab.igcleaner;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.ContentValues;
+import android.database.Cursor;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.provider.MediaStore;
@@ -58,6 +59,8 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -914,12 +917,21 @@ public final class MainActivity extends AppCompatActivity {
                 : row.optString("label", "Profile without @username");
     }
 
+    // Translate only historical generated labels when presenting them; registry and
+    // preference values remain unchanged, including owner-supplied labels.
+    static String displayInstagramLabel(String label) {
+        if ("Datos anteriores".equals(label)) return "Legacy data";
+        if ("Datos anteriores (sin asignar)".equals(label)) return "Legacy data (unassigned)";
+        if ("Sin asignar".equals(label)) return "Unassigned";
+        return label;
+    }
+
     private static String instagramProfileMetrics(JSONObject row) {
         if (row == null) return "No synced statistics available";
         String detail = "Following " + String.format(Locale.ROOT, "%,d", row.optLong("following_count", 0))
                 + " · Followers " + String.format(Locale.ROOT, "%,d", row.optLong("followers_count", 0))
                 + " · Pending " + String.format(Locale.ROOT, "%,d", row.optLong("pending_count", 0))
-                + " · Revisiones " + String.format(Locale.ROOT, "%,d", row.optLong("review_count", 0));
+                + " · Reviews " + String.format(Locale.ROOT, "%,d", row.optLong("review_count", 0));
         String stamp = row.optString("last_sync_at", "");
         if (!stamp.isBlank() && !"null".equals(stamp))
             detail += "\nLatest snapshot: " + stamp.substring(0, Math.min(10, stamp.length()));
@@ -957,7 +969,7 @@ public final class MainActivity extends AppCompatActivity {
             for (int i = 0; i < all.length(); i++) {
                 JSONObject row = all.optJSONObject(i);
                 String key = row.optString("account_key", "legacy");
-                labels[i] = instagramProfileName(row)
+                labels[i] = displayInstagramLabel(instagramProfileName(row))
                         + (key.equals(api.getInstagramProfile()) ? "  ✓" : "")
                         + "\n" + instagramProfileMetrics(profileForKey(summaries, key));
             }
@@ -971,8 +983,8 @@ public final class MainActivity extends AppCompatActivity {
                         changeInstagramProfile(key, instagramProfileName(selected));
                     })
                     .setPositiveButton("Add Instagram profile", (dialog, which) -> addInstagramProfile())
-                    .setNeutralButton("Asignar datos anteriores", (dialog, which) -> labelLegacyInstagramProfile())
-                    .setNegativeButton("Cancelar", null)
+                    .setNeutralButton("Assign legacy data", (dialog, which) -> labelLegacyInstagramProfile())
+                    .setNegativeButton("Cancel", null)
                     .show());
         }, true);
     }
@@ -986,7 +998,7 @@ public final class MainActivity extends AppCompatActivity {
                 .setTitle("Add Instagram profile")
                 .setMessage("Choose whether this Instagram account belongs to your legacy data or needs a completely new workspace.")
                 .setView(field)
-                .setNegativeButton("Cancelar", null)
+                .setNegativeButton("Cancel", null)
                 .setPositiveButton("Continue", (dialog, which) -> {
                     String username = rawTextOf(field).trim().replaceFirst("^@", "").toLowerCase(Locale.ROOT);
                     if (!username.matches("[a-z0-9._]{1,30}")) {
@@ -1006,14 +1018,14 @@ public final class MainActivity extends AppCompatActivity {
                         boolean legacyUnassigned = legacy == null || instagramUsername(legacy).isBlank();
                         mainHandler.post(() -> {
                             if (matched != null && "legacy".equals(matched.optString("account_key"))) {
-                                new MaterialAlertDialogBuilder(this).setTitle("Instagram ya registrado")
-                                        .setMessage("@" + username + " ya tiene asignados los datos anteriores.")
-                                        .setPositiveButton("Abrir datos anteriores",
+                                new MaterialAlertDialogBuilder(this).setTitle("Instagram already registered")
+                                        .setMessage("@" + username + " is already assigned to legacy data.")
+                                        .setPositiveButton("Open legacy data",
                                                 (d, w) -> changeInstagramProfile("legacy", "@" + username))
-                                        .setNegativeButton("Cancelar", null).show();
+                                        .setNegativeButton("Cancel", null).show();
                             } else if (legacyUnassigned) {
                                 String[] choices = matched == null ? new String[]{
-                                    "Usar Datos anteriores (conservar las listas y revisiones)",
+                                    "Use legacy data (keep lists and reviews)",
                                     "Create a NEW empty profile"
                                 } : new String[]{
                                     "Assign @" + username + " to legacy data (without deleting the existing profile)",
@@ -1027,14 +1039,14 @@ public final class MainActivity extends AppCompatActivity {
                                                 changeInstagramProfile(matched.optString("account_key"),
                                                         "@" + username);
                                             else createNamedInstagramProfile(username);
-                                        }).setNegativeButton("Cancelar", null).show();
+                                        }).setNegativeButton("Cancel", null).show();
                             } else if (matched != null) {
-                                new MaterialAlertDialogBuilder(this).setTitle("Ya existe @" + username)
+                                new MaterialAlertDialogBuilder(this).setTitle("Already exists: @" + username)
                                         .setMessage("This Instagram already has a profile. No duplicate was created.")
-                                        .setPositiveButton("Abrir",
+                                        .setPositiveButton("Open",
                                                 (d, w) -> changeInstagramProfile(
                                                         matched.optString("account_key"), "@" + username))
-                                        .setNegativeButton("Cancelar", null).show();
+                                        .setNegativeButton("Cancel", null).show();
                             } else createNamedInstagramProfile(username);
                         });
                     }, true);
@@ -1063,14 +1075,14 @@ public final class MainActivity extends AppCompatActivity {
 
     private void editInstagramUsername(String key) {
         TextInputEditText field = new TextInputEditText(this);
-        field.setHint("@usuario_actual");
+        field.setHint("@current_username");
         field.setSingleLine(true);
         field.setPadding(dp(18), dp(12), dp(18), dp(12));
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Editar Instagram")
+                .setTitle("Edit Instagram")
                 .setMessage("Only change the @username; lists, reviews and batches stay in the same profile.")
                 .setView(field)
-                .setNegativeButton("Cancelar", null)
+                .setNegativeButton("Cancel", null)
                 .setPositiveButton("Save", (dialog, which) -> {
                     String username = rawTextOf(field).trim().replaceFirst("^@", "").toLowerCase(Locale.ROOT);
                     if (!username.matches("[a-z0-9._]{1,30}")) {
@@ -1100,10 +1112,10 @@ public final class MainActivity extends AppCompatActivity {
             if (collision != null) {
                 String otherKey = collision.optString("account_key");
                 mainHandler.post(() -> new MaterialAlertDialogBuilder(this)
-                        .setTitle("Recuperar @" + username + " en Datos anteriores")
+                        .setTitle("Recover @" + username + " in legacy data")
                         .setMessage("The @username belongs to another profile. You can assign it to legacy data without deleting or mixing lists. The previous profile stays accessible as 'Unassigned' with its independent history.\n\nReassign only the username?")
-                        .setNegativeButton("Cancelar", null)
-                        .setPositiveButton("Reasignar @usuario", (dialog, which) ->
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Reassign @username", (dialog, which) ->
                                 persistInstagramUsername(key, username, expected, otherKey))
                         .show());
             } else persistInstagramUsername(key, username, expected, null);
@@ -1114,7 +1126,7 @@ public final class MainActivity extends AppCompatActivity {
         runAsync(() -> {
             api.setInstagramUsername(key, username, expected, transferFrom);
             mainHandler.post(() -> {
-                setGlobalStatus("INSTAGRAM • @" + username + " · sin mover historial");
+                setGlobalStatus("INSTAGRAM • @" + username + " · history unchanged");
                 if (!key.equals(api.getInstagramProfile()) && "legacy".equals(key)) {
                     // Switching source workspaces must clear all native in-memory lists,
                     // not only update the cached label from a different Instagram.
@@ -1147,7 +1159,7 @@ public final class MainActivity extends AppCompatActivity {
             Snackbar.make(content, "Sign in to export the backup.", Snackbar.LENGTH_LONG).show();
             return;
         }
-        setGlobalStatus("EXPORTING • backup of " + label);
+        setGlobalStatus("EXPORTING • backup of " + displayInstagramLabel(label));
         runAsync(() -> {
             JSONArray accountRows = api.getUnscoped(
                     "instagram_accounts?select=*&account_key=eq." + key);
@@ -1199,7 +1211,7 @@ public final class MainActivity extends AppCompatActivity {
             String username = instagramUsername(row);
             String label = instagramProfileName(row);
             mainHandler.post(() -> new MaterialAlertDialogBuilder(this)
-                    .setTitle("Back up before deleting " + label)
+                    .setTitle("Back up before deleting " + displayInstagramLabel(label))
                     .setItems(new String[]{
                         "Save synced backup and continue",
                         "Continue without backup (synced history will be lost)"
@@ -1208,7 +1220,7 @@ public final class MainActivity extends AppCompatActivity {
                                 () -> showFinalInstagramDeleteConfirmation(key, username, label));
                         else showFinalInstagramDeleteConfirmation(key, username, label);
                     })
-                    .setNegativeButton("Cancelar", null).show());
+                    .setNegativeButton("Cancel", null).show());
         }, true);
     }
 
@@ -1221,10 +1233,10 @@ public final class MainActivity extends AppCompatActivity {
         typed.setSingleLine(true);
         typed.setPadding(dp(18), dp(12), dp(18), dp(12));
         new MaterialAlertDialogBuilder(this)
-                .setTitle("Permanently delete " + label)
+                .setTitle("Permanently delete " + displayInstagramLabel(label))
                 .setMessage("Deletes synced lists, reviews, Focus batches and history ONLY for this profile. Legacy data and other accounts remain unchanged.\\n\\nType exactly " + required + " to confirm.")
                 .setView(typed)
-                .setNegativeButton("Cancelar", null)
+                .setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete profile", (dialog, which) -> {
                     if (!required.equals(rawTextOf(typed).trim())) {
                         Snackbar.make(content, "Confirmation did not match. Nothing was deleted.", Snackbar.LENGTH_LONG).show();
@@ -1232,14 +1244,14 @@ public final class MainActivity extends AppCompatActivity {
                     }
                     runAsync(() -> {
                         if (!key.equals(api.getInstagramProfile()))
-                            throw new IllegalStateException("Cambiaste de Instagram. Vuelve a confirmar.");
+                            throw new IllegalStateException("Instagram profile changed. Confirm again.");
                         api.deleteInstagramProfile(key, username);
                         clearWorkspaceCacheForProfile(key);
                         // A confirmed profile deletion changes active scope.
                         // Commit it on UI before any subsequent IO job can run.
                         postAccountTransitionAndWait(() -> {
                             applyInstagramProfileChange("legacy", "Datos anteriores");
-                            Snackbar.make(content, label + " deleted. Legacy data is intact.",
+                            Snackbar.make(content, displayInstagramLabel(label) + " deleted. Legacy data is intact.",
                                     Snackbar.LENGTH_LONG).show();
                         });
                     }, true);
@@ -1276,7 +1288,7 @@ public final class MainActivity extends AppCompatActivity {
     private void applyInstagramProfileChange(String key, String label) {
         if (key.equals(api.getInstagramProfile())) {
             api.setInstagramProfile(key, label);
-            setGlobalStatus("INSTAGRAM • " + label);
+            setGlobalStatus("INSTAGRAM • " + displayInstagramLabel(label));
             if ("account_native".equals(currentScreen)) showNativeAccountScreen();
             return;
         }
@@ -1296,7 +1308,7 @@ public final class MainActivity extends AppCompatActivity {
         pendingSnapshotCapturedAt = 0L;
         syncedWorkspaceState = new JSONObject();
         syncedReviewStateAvailable = false;
-        setGlobalStatus("INSTAGRAM • " + label + " · cargando datos independientes");
+        setGlobalStatus("INSTAGRAM • " + displayInstagramLabel(label) + " · loading independent data");
         if (bottomNav.getSelectedItemId() != R.id.navHome)
             bottomNav.setSelectedItemId(R.id.navHome);
         else showMobileWorkspaceScreen("home");
@@ -1344,7 +1356,7 @@ public final class MainActivity extends AppCompatActivity {
         accountEmail.setText(api.getEmail());
         label.setText(deviceLabel() + " · session remembered on this device");
         String selectedProfile = api.getInstagramProfile();
-        activeInstagramProfileLabel.setText(api.getInstagramProfileLabel() + "\nLoading statistics…");
+        activeInstagramProfileLabel.setText(displayInstagramLabel(api.getInstagramProfileLabel()) + "\nLoading statistics…");
         if (connected) {
             runAsync(() -> {
                 JSONArray summaries = api.getInstagramProfileSummaries();
@@ -1355,7 +1367,7 @@ public final class MainActivity extends AppCompatActivity {
                     String name = activeSummary == null ? api.getInstagramProfileLabel()
                             : instagramProfileName(activeSummary);
                     api.setInstagramProfile(selectedProfile, name);
-                    activeInstagramProfileLabel.setText(name + "\n" + instagramProfileMetrics(activeSummary));
+                    activeInstagramProfileLabel.setText(displayInstagramLabel(name) + "\n" + instagramProfileMetrics(activeSummary));
                     setBrandContext("PROFILE");
                 });
             }, true);
@@ -1605,7 +1617,7 @@ public final class MainActivity extends AppCompatActivity {
                     return true;
                 } catch (Exception error) {
                     filePathCallback = null;
-                    Snackbar.make(content, "No pude abrir el selector de archivos.", Snackbar.LENGTH_LONG).show();
+                    Snackbar.make(content, "Could not open the file picker.", Snackbar.LENGTH_LONG).show();
                     return false;
                 }
             }
@@ -1713,7 +1725,7 @@ public final class MainActivity extends AppCompatActivity {
             Intent intent = new Intent(Intent.ACTION_VIEW, uri);
             startActivity(intent);
         } catch (Exception error) {
-            Snackbar.make(content, "No se pudo abrir el enlace.", Snackbar.LENGTH_LONG).show();
+            Snackbar.make(content, "Could not open the link.", Snackbar.LENGTH_LONG).show();
         }
     }
 
@@ -1728,22 +1740,57 @@ public final class MainActivity extends AppCompatActivity {
             values.put(MediaStore.Downloads.MIME_TYPE,
                     mimeType == null || mimeType.isBlank() ? "application/octet-stream" : mimeType);
             values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/IG Cleaner");
+            // Never expose a half-written backup as a completed download.
+            values.put(MediaStore.Downloads.IS_PENDING, 1);
             Uri outUri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-            if (outUri == null) throw new IllegalStateException("No se pudo crear la descarga.");
-            try (OutputStream stream = getContentResolver().openOutputStream(outUri)) {
-                if (stream == null) throw new IllegalStateException("No se pudo abrir la descarga.");
-                stream.write(bytes);
-            }
-            return "Descargas/IG Cleaner/" + safeName;
+            if (outUri == null) throw new IOException("Could not create the download.");
+            final String[] actualName = {safeName};
+            ExportTransaction.write(bytes, new ExportTransaction.Destination() {
+                @Override public OutputStream open() throws IOException {
+                    return getContentResolver().openOutputStream(outUri);
+                }
+                @Override public void publish() throws IOException {
+                    // The provider may choose a different name when a file already exists.
+                    try (Cursor cursor = getContentResolver().query(outUri,
+                            new String[]{MediaStore.Downloads.DISPLAY_NAME}, null, null, null)) {
+                        if (cursor == null || !cursor.moveToFirst() || cursor.isNull(0))
+                            throw new IOException("Could not verify the saved download name.");
+                        actualName[0] = cursor.getString(0);
+                    }
+                    ContentValues completed = new ContentValues();
+                    completed.put(MediaStore.Downloads.IS_PENDING, 0);
+                    if (getContentResolver().update(outUri, completed, null, null) != 1)
+                        throw new IOException("Could not publish the completed download.");
+                }
+                @Override public void abort() throws IOException {
+                    if (getContentResolver().delete(outUri, null, null) != 1)
+                        throw new IOException("Could not remove the incomplete download.");
+                }
+            });
+            return Environment.DIRECTORY_DOWNLOADS + "/IG Cleaner/" + actualName[0];
         }
 
-        File dir = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "IG Cleaner");
-        if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("No se pudo crear la carpeta.");
+        File root = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (root == null) throw new IOException("Downloads storage is unavailable.");
+        File dir = new File(root, "IG Cleaner");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Could not create the download folder.");
         File out = new File(dir, safeName);
-        try (FileOutputStream stream = new FileOutputStream(out)) {
-            stream.write(bytes);
-        }
-        return out.getAbsolutePath();
+        // Avoid replacing a previous successful export with an identically named file.
+        if (out.exists()) out = new File(dir, UUID.randomUUID() + "_" + safeName);
+        final File target = out;
+        final File staged = File.createTempFile(".igc-export-", ".part", dir);
+        ExportTransaction.write(bytes, new ExportTransaction.Destination() {
+            @Override public OutputStream open() throws IOException {
+                return new FileOutputStream(staged);
+            }
+            @Override public void publish() throws IOException {
+                Files.move(staged.toPath(), target.toPath());
+            }
+            @Override public void abort() throws IOException {
+                Files.deleteIfExists(staged.toPath());
+            }
+        });
+        return target.getAbsolutePath();
     }
 
     private void saveWorkspaceExport(String fileName, String mimeType, String dataUrl) {
@@ -1759,7 +1806,7 @@ public final class MainActivity extends AppCompatActivity {
                     bytes);
 
             mainHandler.post(() -> Snackbar.make(content,
-                    "Exportado: " + savedLabel, Snackbar.LENGTH_LONG).show());
+                    "Exported: " + savedLabel, Snackbar.LENGTH_LONG).show());
         }, true);
     }
 
@@ -2417,10 +2464,10 @@ public final class MainActivity extends AppCompatActivity {
                 mainHandler.post(() -> {
                     if (finished) {
                         new MaterialAlertDialogBuilder(this)
-                                .setTitle("Ciclo Double Check completado")
+                                .setTitle("Double Check cycle complete")
                                 .setMessage("Every currently eligible profile has already completed this cycle. Reset and start over with batches of 30?")
-                                .setNegativeButton("Conservar ciclo", null)
-                                .setPositiveButton("Reiniciar ciclo", (dialog, which) ->
+                                .setNegativeButton("Keep cycle", null)
+                                .setPositiveButton("Restart cycle", (dialog, which) ->
                                         createDoubleCheckBatch(true))
                                 .show();
                     } else {
@@ -2714,7 +2761,7 @@ public final class MainActivity extends AppCompatActivity {
     private void loadBatch(JSONObject batch) {
         currentBatch = batch;
         clearFocusState();
-        setGlobalStatus("Cargando " + batch.optString("label", "Focus") + "…");
+        setGlobalStatus("Loading " + batch.optString("label", "Focus") + "…");
 
         runFocusScopedAsync(() -> {
             String currentStatus = batch.optString("status", "prepared");
@@ -2795,9 +2842,9 @@ public final class MainActivity extends AppCompatActivity {
                     followingIndex, followerIndex, pendingIndex, syncedWorkspaceState);
             String badge;
             if (remotelyReviewed.contains(username)) {
-                badge = "REVISADO " + cap(reviewedDevice.get(username));
+                badge = "REVIEWED " + cap(reviewedDevice.get(username));
             } else if (checked) {
-                badge = "ABIERTO";
+                badge = "OPENED";
             } else {
                 badge = "PENDIENTE";
             }
@@ -2866,11 +2913,11 @@ public final class MainActivity extends AppCompatActivity {
         boolean doubleCheck = currentBatch != null &&
                 currentBatch.optString("source_signature", "").startsWith("double_check:");
         if (doubleCheck) {
-            String[] decisions = {"Revisado / verificado", "Conservar", "Sospechoso, pero conservar"};
+            String[] decisions = {"Reviewed / verified", "Keep", "Suspicious, but keep"};
             String[] codes = {"reviewed", "keep", "suspicious_keep"};
             final int[] choice = {0};
             new MaterialAlertDialogBuilder(this)
-                    .setTitle("Confirmar Double Check")
+                    .setTitle("Confirm Double Check")
                     .setMessage("Opening is not the same as reviewing. Choose a decision for the " +
                             currentItems.length() + " profiles in this batch.")
                     .setSingleChoiceItems(decisions, 0, (dialog, which) -> choice[0] = which)
@@ -2884,7 +2931,7 @@ public final class MainActivity extends AppCompatActivity {
                 .setTitle("Finish review")
                 .setMessage("Do you confirm you reviewed the " + currentItems.length() +
                         " profiles? Opening and reviewing are different events; this confirmation marks the batch as reviewed.")
-                .setNegativeButton("Cancelar", null)
+                .setNegativeButton("Cancel", null)
                 .setPositiveButton("Yes, reviewed", (dialog, which) -> finalizeBatch("reviewed"))
                 .show();
     }
@@ -3020,7 +3067,7 @@ public final class MainActivity extends AppCompatActivity {
                 TextView subtitle = auditView.findViewById(R.id.auditSubtitle);
                 subtitle.setText(rows.isEmpty()
                         ? "No profiles match this filter yet."
-                        : rows.size() + " profiles · toca uno para abrirlo y auditarlo.");
+                        : rows.size() + " profiles · tap one to open and audit it.");
                 setGlobalStatus("ACTIVITY READY • " + rows.size() + " profiles");
             });
         }, true);
@@ -3207,13 +3254,13 @@ public final class MainActivity extends AppCompatActivity {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, uri));
             } catch (Exception error) {
-                Snackbar.make(content, "No se pudo abrir @" + username, Snackbar.LENGTH_LONG).show();
+                Snackbar.make(content, "Could not open @" + username, Snackbar.LENGTH_LONG).show();
             }
         }
     }
 
     private String contextText(JSONObject context) {
-        if (context == null) return "Toca para abrir en Instagram";
+        if (context == null) return "Tap to open in Instagram";
         String[] keys = {"context", "reason", "evidence", "change", "history"};
         List<String> parts = new ArrayList<>();
         for (String key : keys) {
@@ -3221,7 +3268,7 @@ public final class MainActivity extends AppCompatActivity {
             if (!value.isBlank() && !parts.contains(value)) parts.add(value);
             if (parts.size() >= 2) break;
         }
-        return parts.isEmpty() ? "Toca para abrir en Instagram" : String.join(" · ", parts);
+        return parts.isEmpty() ? "Tap to open in Instagram" : String.join(" · ", parts);
     }
 
     private JSONArray usernames(JSONArray items) {
@@ -3262,9 +3309,9 @@ public final class MainActivity extends AppCompatActivity {
     private void setBrandContext(String value) {
         if (brandContext != null) {
             String section = (value == null || value.isBlank()) ? "MICHEL'S LAB" : value;
-            brandContext.setText(section + " · " + api.getInstagramProfileLabel() + "  ▾");
+            brandContext.setText(section + " · " + displayInstagramLabel(api.getInstagramProfileLabel()) + "  ▾");
             brandContext.setContentDescription("Switch Instagram profile: "
-                    + api.getInstagramProfileLabel());
+                    + displayInstagramLabel(api.getInstagramProfileLabel()));
         }
     }
 
@@ -3295,7 +3342,7 @@ public final class MainActivity extends AppCompatActivity {
             if (!api.hasSession() || generation != workspaceSyncGeneration
                     || !owner.equalsIgnoreCase(api.getEmail())
                     || !instagram.equals(api.getInstagramProfile()))
-                throw new IllegalStateException("Cuenta cambiada. Focus anterior cancelado sin modificar otra cuenta.");
+                throw new IllegalStateException("Account changed. Previous Focus cancelled without modifying another account.");
             task.run();
         }, reportError);
     }

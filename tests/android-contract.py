@@ -175,3 +175,19 @@ print("Android UX/Focus/privacy/About regression contract passed.")
 # Real Home screens must now be checked in the packaged Android runtime.
 assert 'realHomeRendersNavigationAndWorkspace' in testcode
 assert 'screenshot("home","initial")' in testcode and 'R.id.bottomNav' in testcode
+
+# Native exports are staged and are not reported as successful until publish.
+for token in ("MediaStore.Downloads.IS_PENDING, 1", "MediaStore.Downloads.IS_PENDING, 0",
+              "ExportTransaction.write(bytes", "Files.move(staged.toPath(), target.toPath())",
+              "Files.deleteIfExists(staged.toPath())", "getContentResolver().delete(outUri, null, null)"):
+    assert token in main, f"Native export staging missing: {token}"
+assert main.count("ExportTransaction.write(bytes") == 2
+# Historical values are not rewritten; translate generated captions at display time.
+for token in ('displayInstagramLabel(instagramProfileName(row))',
+              'displayInstagramLabel(api.getInstagramProfileLabel())',
+              '.put("label", "Datos anteriores")',
+              'String[] codes = {"reviewed", "keep", "suspicious_keep"}'):
+    assert token in main, f"Native display/persisted state boundary missing: {token}"
+for token in ('"Cancelar"', '"Asignar datos anteriores"', '"Confirmar Double Check"',
+              '"Ciclo Double Check completado"', '"Toca para abrir en Instagram"'):
+    assert token not in main, f"Untranslated Android UI: {token}"
