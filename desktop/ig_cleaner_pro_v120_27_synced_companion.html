@@ -3767,10 +3767,10 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 @media(max-width:650px){#page-automations .igc-automation-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <div id="igcAutomationCommandCenter" class="igc-automation-nav" role="tablist" aria-label="Secciones de automatizaciones">
-<button type="button" id="igcAutomationTabAnalysis" role="tab" aria-controls="igcAnalysisRobotSection" aria-selected="false" onclick="igcAutomationNavigate('analysis')">Analizar<span>Lecturas sin cambios</span></button>
-<button type="button" id="igcAutomationTabActions" role="tab" aria-controls="igcActionRobotSection" aria-selected="true" onclick="igcAutomationNavigate('actions')">Acciones<span>Dejar de seguir · Cancelar</span></button>
-<button type="button" id="igcAutomationTabReview" role="tab" aria-controls="igcAutomationReviewSection" aria-selected="false" onclick="igcAutomationNavigate('review')">Revisar<span>Pendientes y errores</span></button>
-<button type="button" id="igcAutomationTabHistory" role="tab" aria-controls="igcAutomationActivitySection" aria-selected="false" onclick="igcAutomationNavigate('history')">Historial<span>Resultados y actividad</span></button>
+<button type="button" id="igcAutomationTabAnalysis" role="tab" aria-controls="igcAnalysisRobotSection" aria-selected="false" onclick="igcAutomationNavigate('analysis')">Analyze<span>Read-only checks</span></button>
+<button type="button" id="igcAutomationTabActions" role="tab" aria-controls="igcActionRobotSection" aria-selected="true" onclick="igcAutomationNavigate('actions')">Actions<span>Unfollow · Cancel Pending</span></button>
+<button type="button" id="igcAutomationTabReview" role="tab" aria-controls="igcAutomationReviewSection" aria-selected="false" onclick="igcAutomationNavigate('review')">Review<span>Pending items and errors</span></button>
+<button type="button" id="igcAutomationTabHistory" role="tab" aria-controls="igcAutomationActivitySection" aria-selected="false" onclick="igcAutomationNavigate('history')">History<span>Results and activity</span></button>
 </div>
 <p class="note igc-robot-safety" id="igcAutomationConcurrencyNotice"><strong>Browser session safety:</strong> Profile Counts and relationship-changing robots cannot navigate Instagram simultaneously in the current Windows runtime. Finish or pause one before starting the other. Local-only analysis and saved results remain available. Do not retry an uncertain click.</p>
 <section class="igc-robot-section" id="igcActionRobotSection" aria-labelledby="igcActionLaneTitle">
@@ -6977,7 +6977,7 @@ function updateSessionPanel(){
   if(floatInsight){
     floatInsight.innerHTML=`
       <b>Sesión actual:</b> ${sessionStats.opened} abiertos · ${sessionStats.reviewed} verificados/resueltos · ${sessionStats.openBatches} tandas · ${sessionStats.reopened||0} reabiertos.
-      <br><span style="color:var(--green)">${sessionStats.reviewedGood||0}</span> verificados resueltos; <span style="color:var(--red)">${sessionStats.reviewedBad||0}</span> unresolved.
+      <br><span style="color:var(--green)">${sessionStats.reviewedGood||0}</span> resolved reviews; <span style="color:var(--red)">${sessionStats.reviewedBad||0}</span> unresolved.
       <br><b>Selección visible:</b> ${p.selectedTotal} seleccionados · ${p.selectedPending} pendientes. Si acabas de verificar una tanda, es normal que esto baje a 0 porque se quita de la selección.
       ${hiddenMsg}
       <div class="live-last-action"><b>Última acción:</b> ${esc(lastLiveAction)}</div>
@@ -8639,7 +8639,7 @@ Ejemplos:
 ${d.examples.map(x=>'  - '+x).join('\n')||'  - ninguno'}`
   ).join('\n\n───────────────\n\n'):'Todavía no has procesado archivos en esta sesión.';
   const hist=Object.values(profileHistory||{}).sort((a,b)=>(b.lastReviewed||b.lastOpened||0)-(a.lastReviewed||a.lastOpened||0)).slice(0,12);
-  const histText=hist.length?'\n\n──────── HISTORIAL AUTOMÁTICO RECIENTE ────────\n\n'+hist.map(h=>`@${h.username}
+  const histText=hist.length?'\n\n──────── RECENT AUTOMATIC HISTORY ────────\n\n'+hist.map(h=>`@${h.username}
   abierto: ${h.opened||0} · reabierto: ${h.reopened||0} · revisado: ${h.reviewed||0} · sin confirmar: ${h.unconfirmed||0} · pausado: ${h.snoozed||0}
   last section: ${h.lastSection||'—'} · last decision: ${pendingDecisionLabel(h.lastDecision||'')}
   último abierto: ${formatMaybeDate(h.lastOpened)} · última revisión: ${formatMaybeDate(h.lastReviewed)}`).join('\n\n'):'\n\n──────── HISTORIAL AUTOMÁTICO ────────\n\nSin historial automático todavía.';
@@ -8899,13 +8899,13 @@ function analyzeProfileMetrics(followingRows,followerRows){
 function buildRecommendations(m){
   const rec=[];
   if(m.followingCount>=10000){
-    rec.push(`<strong>Your following list is highly saturated.</strong> Bajar de 10,000 mejora la percepción de selectividad y hace más manejable la limpieza.`);
+    rec.push(`<strong>Your following list is highly saturated.</strong> Reducing the list below 10,000 may make it easier to manage.`);
   }else if(m.followingCount>=7500){
     rec.push(`<strong>Estás cerca de zona saturada.</strong> Prioriza bajar primero cuentas que no te siguen y prioridad crítica/alta.`);
   }else if(m.followingCount>=5000){
-    rec.push(`<strong>Your following list is somewhat crowded.</strong> Todavía se ve manejable, pero conviene limpiar por bloques.`);
+    rec.push(`<strong>Your following list is somewhat crowded.</strong> It is still manageable; review it in batches.`);
   }else{
-    rec.push(`<strong>Your following list is more manageable.</strong> Puedes enfocarte más en calidad que en reducir por reducir.`);
+    rec.push(`<strong>Your following list is more manageable.</strong> You can focus on quality rather than reducing the count for its own sake.`);
   }
 
   if(m.notFollowingBack>0){
@@ -8915,9 +8915,9 @@ function buildRecommendations(m){
   if(m.ratio>=1){
     rec.push(`<strong>Tu ratio followers/following es favorable.</strong> Te siguen igual o más de lo que tú sigues; eso ayuda a que el perfil se perciba más fuerte.`);
   }else if(m.ratio<0.6){
-    rec.push(`<strong>Your follower-to-following ratio is weak.</strong> Sigues bastante más de lo que te siguen; limpiar following puede mejorar mucho la lectura del perfil.`);
+    rec.push(`<strong>Your follower-to-following ratio is weak.</strong> You follow considerably more accounts than follow you.`);
   }else{
-    rec.push(`<strong>Your ratio is acceptable but can improve.</strong> Bajar cuentas sin reciprocidad te puede mover rápido a una proporción más fuerte.`);
+    rec.push(`<strong>Your ratio is acceptable but can improve.</strong> Reviewing non-reciprocal accounts can help you understand the ratio.`);
   }
 
   if(m.riskFollowers.alto>0){
@@ -8933,9 +8933,9 @@ function buildRecommendations(m){
   }
 
   if(m.reviewedPct<25 && m.followingCount>0){
-    rec.push(`<strong>Your review progress is still limited.</strong> Usa “+ Pendientes 50” y “Abrir seleccionados no revisados” para avanzar por bloques sin repetir cuentas.`);
+    rec.push(`<strong>Your review progress is still limited.</strong> Use the pending and unreviewed selection controls to review batches without repeating accounts.`);
   }else if(m.reviewedPct>=50){
-    rec.push(`<strong>You have made good review progress.</strong> Sigue usando el botón de pendientes para no abrir cuentas ya revisadas.`);
+    rec.push(`<strong>You have made good review progress.</strong> Keep using the pending filter to avoid reopening reviewed accounts.`);
   }
 
   if(m.protectedFollowing>0){
@@ -9765,7 +9765,7 @@ function renderPendingSessionPanel(){
     <div class="tab-session-card"><b>${active}</b><span>activos</span></div>
     <div class="tab-session-card"><b>${paused}</b><span>pausados</span></div>`;
   const last=lastActionForSource(['pending']);
-  const detected=pendingDetectedAcceptedRows().length; note.innerHTML=`<b>Latest Pending action:</b> ${esc(formatLastActionText(last))}<br><b>Aceptados detectados:</b> ${detected} aparecen ya en tu following actual.`;
+  const detected=pendingDetectedAcceptedRows().length; note.innerHTML=`<b>Latest Pending action:</b> ${esc(formatLastActionText(last))}<br><b>Detected accepted requests:</b> ${detected} already appear in your current Following list.`;
 }
 function renderMutualSessionPanel(){
   const panel=document.getElementById('mutualSessionPanel');
@@ -10483,7 +10483,7 @@ function renderPendingRealtimePanel(){
   const activeCount=activeFocusBatch?.kind==='pending'?(typeof activeBatchPendingRows==='function'?activeBatchPendingRows(activeFocusBatch).length:(activeFocusBatch.rows?.length||0)):0;
   el.innerHTML=`
     ${igcStandardActivityTop('pending','Pending')}
-    <div class="igc-secondary-live"><div class="igc-secondary-live-title">Estado actual</div>${igcSidebarStats([
+    <div class="igc-secondary-live"><div class="igc-secondary-live-title">Current status</div>${igcSidebarStats([
       {value:pendingLive,label:'active pending'},{value:reviewed,label:'resolved'},{value:activeCount,label:'in active batch'},{value:paused,label:'paused'},{value:available,label:'available to open'},{value:accepted,label:'detected accepted'},{value:riskHigh,label:'high risk'},{value:old90,label:'90+ days'}
     ])}<div class="session-insight"><b>Pending:</b> ${pendingLive} requests still need review · ${available} can be opened now.</div></div>
     ${igcSidebarActiveBatch('pending')}
@@ -10506,8 +10506,8 @@ function renderMutualRealtimePanel(){
   const probClosed=rows.filter(r=>isProbablyClosed(r)).length;
   const activeCount=activeFocusBatch?.kind==='mutual'?(typeof activeBatchPendingRows==='function'?activeBatchPendingRows(activeFocusBatch).length:(activeFocusBatch.rows?.length||0)):0;
   el.innerHTML=`${igcStandardActivityTop('mutual','Mutuals')}
-    <div class="igc-secondary-live"><div class="igc-secondary-live-title">Estado actual</div>${igcSidebarStats([
-      {value:pendingLive,label:'active pending'},{value:reviewed,label:'revisados'},{value:activeCount,label:'in active batch'},{value:protectedCount,label:'protegidos'},{value:paused,label:'paused'},{value:available,label:'available to open'},{value:probClosed,label:'prob. cerradas'},{value:riskHigh,label:'high risk'},{value:rows.length,label:'mutuos'}
+    <div class="igc-secondary-live"><div class="igc-secondary-live-title">Current status</div>${igcSidebarStats([
+      {value:pendingLive,label:'active pending'},{value:reviewed,label:'reviewed'},{value:activeCount,label:'in active batch'},{value:protectedCount,label:'protected'},{value:paused,label:'paused'},{value:available,label:'available to open'},{value:probClosed,label:'possibly closed'},{value:riskHigh,label:'high risk'},{value:rows.length,label:'mutuos'}
     ])}<div class="session-insight"><b>Mutuals:</b> ${rows.length} profiles · ${pendingLive} pending · ${available} available to open now.</div></div>
     ${igcSidebarActiveBatch('mutual')}
     <div class="side-control-center"><div class="side-control-title">⚡ Focus mode</div><div class="side-action-grid focus-grid igc-focus-pair-grid"><div class="igc-focus-pair"><button class="btn focus-btn small-focus" onclick="followersMutualFocusN(20)">💡 Focus 20</button><button class="btn igc-preview-focus-btn" onclick="igcPreviewNextFocus('mutual',20)">👁 View next</button></div><div class="igc-focus-pair"><button class="btn focus-btn small-focus" onclick="followersMutualFocusN(30)">💡 Focus 30</button><button class="btn igc-preview-focus-btn" onclick="igcPreviewNextFocus('mutual',30)">👁 View next</button></div><div class="igc-focus-pair"><button class="btn focus-btn small-focus" onclick="followersMutualFocusN(40)">💡 Focus 40</button><button class="btn igc-preview-focus-btn" onclick="igcPreviewNextFocus('mutual',40)">👁 View next</button></div></div><div class="igc-prepared-focus-status" data-igc-prepared-kind="mutual"></div><div class="side-control-title">🎯 Prepare batch</div><div class="side-action-grid two"><button class="btn orange" onclick="followersMutualSmartBatch(30)">🧠 Recomendada 30</button><button class="btn red" onclick="followersMutualRiskN(30)">⚠ Risk 30</button></div><div class="side-control-title">👁 Quick views</div><div class="side-action-grid two"><button class="btn" onclick="quickMutualView('active')">Activos</button><button class="btn green" onclick="quickMutualView('reviewed')">Reviewed</button><button class="btn purple" onclick="quickMutualView('protected')">Protected</button><button class="btn red" onclick="quickMutualView('risk_high')">High risk</button><button class="btn" onclick="viewAvailableFocus('mutual')">Abribles</button><button class="btn orange" onclick="viewBlockedFocus('mutual')">No abribles</button></div><div class="side-control-title">✅ Acciones</div><div class="side-action-grid two"><button class="btn" onclick="recoverSectionActiveBatch('mutual')">Recover batch</button><button class="btn red" onclick="cancelSectionActiveBatch('mutual')">Cancelar activa</button><button class="btn" onclick="renderFollowersMutualTab()">Refresh</button><button class="btn" onclick="exportMutualDecisionsCSV()">Export decisions</button></div></div>`;
@@ -10524,8 +10524,8 @@ function renderFollowersRealtimePanel(){
   const probClosed=rows.filter(r=>isProbablyClosed(r)).length;
   const activeCount=activeFocusBatch?.kind==='followers'?(typeof activeBatchPendingRows==='function'?activeBatchPendingRows(activeFocusBatch).length:(activeFocusBatch.rows?.length||0)):0;
   el.innerHTML=`${igcStandardActivityTop('followers','Followers que no sigo')}
-    <div class="igc-secondary-live"><div class="igc-secondary-live-title">Estado actual</div>${igcSidebarStats([
-      {value:pendingLive,label:'active pending'},{value:reviewed,label:'revisados'},{value:activeCount,label:'in active batch'},{value:protectedCount,label:'protegidos'},{value:paused,label:'paused'},{value:available,label:'available to open'},{value:probClosed,label:'prob. cerradas'},{value:riskHigh,label:'high risk'},{value:rows.length,label:'followers'}
+    <div class="igc-secondary-live"><div class="igc-secondary-live-title">Current status</div>${igcSidebarStats([
+      {value:pendingLive,label:'active pending'},{value:reviewed,label:'reviewed'},{value:activeCount,label:'in active batch'},{value:protectedCount,label:'protected'},{value:paused,label:'paused'},{value:available,label:'available to open'},{value:probClosed,label:'possibly closed'},{value:riskHigh,label:'high risk'},{value:rows.length,label:'followers'}
     ])}<div class="session-insight"><b>Followers I don't follow:</b> ${rows.length} profiles · ${pendingLive} pending · ${available} available to open now.</div></div>
     ${igcSidebarActiveBatch('followers')}
     <div class="side-control-center"><div class="side-control-title">⚡ Focus mode</div><div class="side-action-grid focus-grid igc-focus-pair-grid"><div class="igc-focus-pair"><button class="btn focus-btn small-focus" onclick="followersFocusN(20)">💡 Focus 20</button><button class="btn igc-preview-focus-btn" onclick="igcPreviewNextFocus('followers',20)">👁 View next</button></div><div class="igc-focus-pair"><button class="btn focus-btn small-focus" onclick="followersFocusN(30)">💡 Focus 30</button><button class="btn igc-preview-focus-btn" onclick="igcPreviewNextFocus('followers',30)">👁 View next</button></div><div class="igc-focus-pair"><button class="btn focus-btn small-focus" onclick="followersFocusN(40)">💡 Focus 40</button><button class="btn igc-preview-focus-btn" onclick="igcPreviewNextFocus('followers',40)">👁 View next</button></div></div><div class="igc-prepared-focus-status" data-igc-prepared-kind="followers"></div><div class="side-control-title">🎯 Prepare batch</div><div class="side-action-grid two"><button class="btn orange" onclick="followersSmartBatch(30)">🧠 Recomendada 30</button><button class="btn red" onclick="followersFocusRiskN(30)">⚠ Risk 30</button></div><div class="side-control-title">👁 Quick views</div><div class="side-action-grid two"><button class="btn" onclick="document.getElementById('followersAllFilter').value='all';renderFollowersAllWorkspace()">All</button><button class="btn red" onclick="document.getElementById('followersAllFilter').value='risk_high';renderFollowersAllWorkspace()">High risk</button><button class="btn green" onclick="document.getElementById('followersAllFilter').value='reviewed';renderFollowersAllWorkspace()">Reviewed</button><button class="btn purple" onclick="document.getElementById('followersAllFilter').value='protected';renderFollowersAllWorkspace()">Protected</button><button class="btn" onclick="viewFollowersAvailableFocus()">Abribles</button><button class="btn orange" onclick="viewFollowersBlockedFocus()">No abribles</button></div><div class="side-control-title">✅ Acciones</div><div class="side-action-grid two"><button class="btn" onclick="recoverSectionActiveBatch('followers')">Recover batch</button><button class="btn red" onclick="cancelSectionActiveBatch('followers')">Cancelar activa</button><button class="btn" onclick="renderFollowersAllWorkspace()">Refresh</button><button class="btn" onclick="exportModuleActionLogCSV('followers')">Exportar historial</button></div></div>`;
@@ -12859,9 +12859,9 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     const reviewed=critical.filter(r=>isDoneValidForMode(r,'following'));
     badge.textContent=`${critical.length} críticas · ${high.length} alta+`;
     grid.innerHTML=critical.length?`
-      <div class="v113-critical-card hot"><b>${critical.length}</b><strong>Critical priority</strong><span>Cuentas que no te siguen y cumplen reglas críticas.</span></div>
+      <div class="v113-critical-card hot"><b>${critical.length}</b><strong>Critical priority</strong><span>Accounts that do not follow back and match critical rules.</span></div>
       <div class="v113-critical-card warn"><b>${risky.length}</b><strong>Medium/high risk</strong><span>Críticas con señales de riesgo.</span></div>
-      <div class="v113-critical-card info"><b>${reviewed.length}</b><strong>Previously reviewed</strong><span>Siguen apareciendo aunque ya tuvieron revisión.</span></div>
+      <div class="v113-critical-card info"><b>${reviewed.length}</b><strong>Previously reviewed</strong><span>Still present even though they were reviewed.</span></div>
     `:`<div class="v113-critical-card info"><b>0</b><strong>No critical priority</strong><span>No hay cuentas críticas bajo las reglas actuales.</span></div>`;
     plan.innerHTML=critical.length?`<b>Plan recomendado:</b><ol><li>Empieza por prioridad crítica real.</li><li>Después usa Recheck o Double Check.</li><li>Luego sigue con prioridad alta+.</li></ol>`:`<b>Plan recomendado:</b><ol><li>No hay prioridad crítica real en este momento.</li><li>Sigue con prioridad alta+ o Double Check general.</li></ol>`;
   }
@@ -12949,13 +12949,13 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     badge.textContent=`${critical.length} críticas · ${high.length} alta+`;
 
     if(!critical.length){
-      grid.innerHTML=`<div class="v113-critical-card info"><b>0</b><strong>No critical priority</strong><span>No hay cuentas críticas bajo las mismas reglas del dashboard.</span></div>`;
+      grid.innerHTML=`<div class="v113-critical-card info"><b>0</b><strong>No critical priority</strong><span>No critical accounts match the dashboard rules.</span></div>`;
       plan.innerHTML=`<b>Plan recomendado:</b><ol><li>No hay prioridad crítica real en este modo.</li><li>Sigue con prioridad alta+ o cambia de filtro.</li></ol>`;
       return;
     }
 
     grid.innerHTML=`
-      <div class="v113-critical-card hot"><b>${critical.length}</b><strong>Dashboard critical priority</strong><span>Este número ahora usa el mismo criterio que el KPI superior.</span></div>
+      <div class="v113-critical-card hot"><b>${critical.length}</b><strong>Dashboard critical priority</strong><span>This count uses the same criteria as the dashboard KPI.</span></div>
       <div class="v113-critical-card warn"><b>${c.risk.length}</b><strong>Medium/high risk</strong><span>Críticas que además tienen señales de riesgo.</span></div>
       <div class="v113-critical-card info"><b>${c.reviewed.length}</b><strong>Previously reviewed</strong><span>Críticas que ya tenían una decisión o revisión previa.</span></div>
       <div class="v113-critical-card info"><b>${c.changed.length}</b><strong>Relationship changed</strong><span>Casos donde el historial/snapshot sugiere cambio de estado.</span></div>
@@ -13493,7 +13493,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     let histText='';
     try{
       const hist=Object.values(profileHistory||{}).sort((a,b)=>(b.lastReviewed||b.lastOpened||0)-(a.lastReviewed||a.lastOpened||0)).slice(0,12);
-      histText=hist.length?'\n\n──────── HISTORIAL AUTOMÁTICO RECIENTE ────────\n\n'+hist.map(h=>`@${h.username}\n  abierto: ${h.opened||0} · reabierto: ${h.reopened||0} · revisado: ${h.reviewed||0} · sin confirmar: ${h.unconfirmed||0} · pausado: ${h.snoozed||0}\n  last section: ${h.lastSection||'—'} · last decision: ${pendingDecisionLabel(h.lastDecision||'')}\n  último abierto: ${formatMaybeDate(h.lastOpened)} · última revisión: ${formatMaybeDate(h.lastReviewed)}`).join('\n\n'):'\n\n──────── HISTORIAL AUTOMÁTICO ────────\n\nSin historial automático todavía.';
+      histText=hist.length?'\n\n──────── RECENT AUTOMATIC HISTORY ────────\n\n'+hist.map(h=>`@${h.username}\n  abierto: ${h.opened||0} · reabierto: ${h.reopened||0} · revisado: ${h.reviewed||0} · sin confirmar: ${h.unconfirmed||0} · pausado: ${h.snoozed||0}\n  last section: ${h.lastSection||'—'} · last decision: ${pendingDecisionLabel(h.lastDecision||'')}\n  último abierto: ${formatMaybeDate(h.lastOpened)} · última revisión: ${formatMaybeDate(h.lastReviewed)}`).join('\n\n'):'\n\n──────── HISTORIAL AUTOMÁTICO ────────\n\nSin historial automático todavía.';
     }catch{}
     box.textContent=fileText+histText;
   };

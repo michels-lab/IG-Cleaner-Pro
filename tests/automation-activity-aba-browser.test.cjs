@@ -137,20 +137,20 @@ async function stalledBridgeScenario(){
    };
   },{A,OWNER});
   await page.addScriptTag({content:script});
-  await page.waitForFunction(()=>document.querySelector('#igcActBatchTitle')?.textContent.includes('en ejecución'));
+  await page.waitForFunction(()=>document.querySelector('#igcActBatchTitle')?.textContent.includes('running'));
   assert.equal(await page.locator('#igcActCount_today').innerText(),'—','Live state renders before stalled journal');
   await page.waitForFunction(()=>document.querySelector('#igcActCount_today')?.textContent==='≥1');
-  assert.match(await page.locator('#igcActStatus').innerText(),/PARCIAL/);
+  assert.match(await page.locator('#igcActStatus').innerText(),/PARTIAL/);
   assert.equal(await page.locator('#igcActRefresh').isEnabled(),true);
   assert.equal(await page.evaluate(()=>window.__aborted),1);
   await page.evaluate(()=>{window.__mode='all-timeout';window.igcAutomationActivityRefresh()});
-  await page.waitForFunction(()=>document.querySelector('#igcActStatus')?.textContent.includes('Sin historial verificable'));
-  await page.waitForFunction(()=>document.querySelector('#igcActBatchTitle')?.textContent.includes('no verificable'));
+  await page.waitForFunction(()=>document.querySelector('#igcActStatus')?.textContent.includes('No verifiable history'));
+  await page.waitForFunction(()=>document.querySelector('#igcActBatchTitle')?.textContent.includes('Robot status unknown'));
   assert.equal(await page.locator('#igcActCount_today').innerText(),'—','No stale or fabricated zero counts after outage');
   assert.equal(await page.locator('#igcActRefresh').isEnabled(),true);
   await page.evaluate(()=>{window.__mode='recovered';window.igcAutomationActivityRefresh()});
   await page.waitForFunction(()=>document.querySelector('#igcActCount_today')?.textContent==='1');
-  assert.match(await page.locator('#igcActStatus').innerText(),/Actualizado/);
+  assert.match(await page.locator('#igcActStatus').innerText(),/Updated/);
   await page.close();
   console.log('Windows Automations: stalled JSON, independent live batch, partial/unknown history and recovery PASS');
  }finally{await browser.close()}
@@ -201,9 +201,11 @@ async function pinnedIdentityScenario(){
    const filter=document.querySelector('#igcActOrigin');
    filter.value='robot';filter.dispatchEvent(new Event('change'));
    return {count:document.querySelector('#igcActCount_today').textContent,
+     partial:document.querySelector('#igcAutomationActivityPanel').hasAttribute('data-history-partial'),
      history:document.querySelector('#igcActHistory').textContent};
   },B);
   assert.equal(immediate.count,'—','Filtering cannot display a previous account count');
+  assert.equal(immediate.partial,false,'Previous scope history completeness must not survive account switch');
   assert(!immediate.history.includes('fresh.first'),'Filtering must clear previous account rows synchronously');
   await page.waitForFunction(()=>window.__reads.length===6);
   await page.evaluate(()=>{window.__resolve(4,[{username:'fresh.second',status:'ok',origin:'robot',at:new Date().toISOString()}]);window.__resolve(5,[])});
