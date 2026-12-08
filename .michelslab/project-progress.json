@@ -378,7 +378,7 @@
       "e2484ec89f32fa2f1302b978fe1a9890d70dd99c",
       "f12138a99594ada8d6459a3567c13704e12aab59"
     ],
-    "status": "two independent candidates; direct exact-source V8 passed; full CI pending",
+    "status": "History and manual independent exact-head candidates; #424 Desktop contract, Android build, Desktop rendered PASS; full installed CI pending",
     "release": "v120.83 stable, v120.84 held"
   },
   "last_granada_20261124_release": {
@@ -720,7 +720,21 @@
           "conclusion": null
         }
       ],
-      "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/f12138a99594ada8d6459a3567c13704e12aab59/docs/audits/2026-12-08-manual-activity-integrity.md"
+      "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/f12138a99594ada8d6459a3567c13704e12aab59/docs/audits/2026-12-08-manual-activity-integrity.md",
+      "desktop_contract": {
+        "job": 147829805746,
+        "status": "SUCCESS",
+        "tests": "Exact source Node regressions PASS in index.html, Android embedded workspace, Desktop; no-repeat retained; English runtime contract PASS",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48165674030/job/147829805746"
+      },
+      "android_build": {
+        "job": 147829806242,
+        "status": "SUCCESS"
+      },
+      "desktop_rendered": {
+        "run": 48165674008,
+        "status": "SUCCESS"
+      }
     },
     "open_pr_before": 1,
     "open_pr_after": 2,

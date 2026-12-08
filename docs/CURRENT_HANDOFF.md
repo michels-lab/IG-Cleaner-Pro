@@ -7,6 +7,8 @@
 
 PR abiertos 1 → 2: uno fusionado, dos nuevos independientes, no drafts ni cierres históricos. Sin cambios de datos, operaciones de cuenta, reglas de mutación o publicación. v120.83 estable; v120.84 reservada retenida. Cinco hitos físicos y #416 permanecen abiertos; no atribuir acciones manuales a robot ni sumar sin prueba.
 
+**Validación posterior #424:** [Desktop local-app contract](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48165674030/job/147829805746) SUCCESS, regresiones Node reales de los tres HTML y no-repeat PASS, contrato inglés PASS. Android build job 147829806242 SUCCESS y Desktop rendered run 48165674008 SUCCESS. #423 y #424 aún requieren sus restantes jobs/Windows instalado; no se declara merge ni publicación.
+
 ---
 
 ## Granada GRANDE 8-dic-2026 — integración #421 y actualizador transaccional Windows
