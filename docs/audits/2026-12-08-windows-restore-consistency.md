@@ -1,0 +1,9 @@
+# Windows updater restore consistency — 2026-12-08
+
+Scope #110, independent of native Android #432 and Desktop audit #434. Base 626ba8306c8e327a606fb5800657fd0bb801d192.
+
+Source defects: the pre-update archive hashed the exact copied bytes but accepted an inventory assembled while files were being modified or added/removed; the robot traversal did not explicitly prune Windows junction/reparse directories before descent; ZIP manifest verification allowed Windows aliases (case collisions, alternate streams, reserved device names, trailing dots/spaces and file/directory conflicts) and duplicate JSON metadata keys; official release digest was ignored even when available, and absent stable flags were interpreted as false.
+
+Repair: inventory regular files with stat identity/size/mtime/ctime, compare before/after each copy and again after verified ZIP completion, abandon incomplete temp archive on ordinary changes; exclusive scratch archive; prune reparse directories before descent and reject reparse roots/destination; retain allowlisted UI origins and robot CSV/JSON/DONE only, do not scan browser storage. Validate archive names and metadata, reject contradicting GitHub asset digest and SHA256SUMS, require explicit stable flags. Older official feed without digest remains supported by unique exact filename checksum. No installer launch without existing owner confirmation and all existing gates.
+
+Four new regression methods cover malformed stable flags, inconsistent digest, ambiguous archive paths and duplicate metadata, concurrent rewrite/new/removal while backing up (no launch), and synthetic reparse pruning. Actual Python and installed Windows CI still pending. This detects ordinary concurrent writes, not a filesystem snapshot or hostile local-process tamper defense. No raw exports, cookies, user files or live account operations accessed; no restore/extraction or release. Existing backups are not modified.

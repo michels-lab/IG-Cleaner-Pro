@@ -62,6 +62,31 @@ class WindowsUpdaterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             wu.numeric_version("vX.Y")
 
+    def test_official_feed_digest_and_explicit_stable_flags(self):
+        with TemporaryDirectory() as tmp:
+            m=wu.WindowsUpdater("120.47",Path(tmp),Path(tmp)/"robots")
+            release=published()
+            release["assets"][0]["digest"]="sha256:"+"4"*64
+            def fetch(url,*args,**kwargs):
+                return json.dumps(release) if url==wu.RELEASE_API else "5"*64+"  "+release["assets"][0]["name"]+"\n"
+            with patch.object(wu,"_fetch_text",side_effect=fetch):
+                m._check()
+            self.assertEqual(m.snapshot()["status"],"unavailable")
+            self.assertIsNone(m.candidate)
+            release["assets"][0]["digest"]="sha256:"+"5"*64
+            with patch.object(wu,"_fetch_text",side_effect=fetch):
+                m._check()
+            self.assertEqual(m.snapshot()["status"],"update_available")
+            for malformed in (None, 0, "false"):
+                broken=published()
+                broken["draft"]=malformed
+                with self.assertRaises(ValueError):
+                    wu.release_setup(broken,"120.47")
+            broken=published()
+            broken["assets"][0]["digest"]="md5:bad"
+            with self.assertRaises(ValueError):
+                wu.release_setup(broken,"120.47")
+
     def test_sha256_sums_require_unique_exact_filename(self):
         file="IG-Cleaner-Pro-Windows-Setup-v120.48.exe"
         h="a"*64
@@ -316,6 +341,71 @@ class WindowsUpdaterTests(unittest.TestCase):
                 self.assertIn("robot/safe.json",z.namelist())
                 self.assertNotIn("robot/linked.json",z.namelist())
                 self.assertNotIn(b"COOKIE-LIKE PRIVATE CONTENT",b"".join(z.read(n) for n in z.namelist()))
+
+    def test_restore_rejects_windows_aliases_and_duplicate_manifest_keys(self):
+        with TemporaryDirectory() as tmp:
+            backup=Path(tmp)/"bad.zip"
+            digest=hashlib.sha256(b"x").hexdigest()
+            for names in (["robot/History.json","robot/history.JSON"],
+                          ["robot/history.json:stream"],
+                          ["robot/NUL.json"],["robot/name. /history.json"],
+                          ["robot/a.json","robot/a.json/nested.json"]):
+                with self.subTest(names=names):
+                    with zipfile.ZipFile(backup,"w") as z:
+                        z.writestr("BACKUP-INFO.json",'{"schema":2}')
+                        z.writestr("BACKUP-CHECKSUMS.json",json.dumps({"schema":1,"files":dict.fromkeys(names,digest)}))
+                        for name in names:
+                            z.writestr(name,b"x")
+                    with self.assertRaises(ValueError):
+                        wu.verify_restore_point(backup)
+            with zipfile.ZipFile(backup,"w") as z:
+                z.writestr("BACKUP-INFO.json",'{"schema":2,"schema":2}')
+                z.writestr("BACKUP-CHECKSUMS.json",'{"schema":1,"files":{}}')
+            with self.assertRaisesRegex(ValueError,"Duplicate"):
+                wu.verify_restore_point(backup)
+
+    def test_restore_rejects_concurrent_change_and_new_evidence_without_spawning(self):
+        for change in ("rewrite","new","removed"):
+            with self.subTest(change=change), TemporaryDirectory() as tmp:
+                root=Path(tmp); robots=root/"robots"; robots.mkdir()
+                evidence=robots/"saved.json"; evidence.write_text('{"saved":true}')
+                installer=root/"Setup.exe"; installer.write_bytes(b"verified")
+                m=wu.WindowsUpdater("120.53",root,robots)
+                m.downloaded=installer; m.expected_sha=hashlib.sha256(b"verified").hexdigest()
+                m.state["status"]="ready_to_install"
+                original=zipfile.ZipFile.write
+                def write(z,path,*args,**kwargs):
+                    result=original(z,path,*args,**kwargs)
+                    if Path(path)==evidence:
+                        if change=="rewrite": evidence.write_text('{"changed":true,"new":1}')
+                        elif change=="new": (robots/"new.done").write_text("fixture\n")
+                        else: evidence.unlink()
+                    return result
+                with (patch.object(wu,"running_on_windows",return_value=True),
+                      patch.object(zipfile.ZipFile,"write",write),
+                      patch.object(wu.subprocess,"Popen") as launch):
+                    with self.assertRaises((ValueError,OSError)):
+                        m.install()
+                    launch.assert_not_called()
+                self.assertEqual(m.snapshot()["status"],"ready_to_install")
+                self.assertEqual(list((root/"backups").iterdir()),[])
+                self.assertEqual(installer.read_bytes(),b"verified")
+
+    def test_restore_prunes_reparse_subdirectories_before_descent(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp); robots=root/"robots"; robots.mkdir()
+            (robots/"safe.json").write_text("safe")
+            private=robots/"linked-dir"; private.mkdir()
+            (private/"private.json").write_text("PRIVATE")
+            real=wu._is_linked
+            ino=private.stat().st_ino
+            def linked(info):
+                return real(info) or info.st_ino==ino
+            with patch.object(wu,"_is_linked",side_effect=linked):
+                backup=wu.create_restore_point(root/"backups",root,robots,"120.53")
+            with zipfile.ZipFile(backup) as z:
+                self.assertIn("robot/safe.json",z.namelist())
+                self.assertNotIn("robot/linked-dir/private.json",z.namelist())
 
     def test_installer_never_launches_if_finished_backup_integrity_check_fails(self):
         with TemporaryDirectory() as tmp:
