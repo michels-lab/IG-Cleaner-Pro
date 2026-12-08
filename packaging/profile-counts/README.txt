@@ -1,3 +1,7 @@
+# Startup diagnostics (unreleased candidate)
+
+If the Windows account chooser or Chrome launch fails, open **Start → Insta Cleaner Pro - Startup diagnostics**. The report checks the packaged version, bundled UI, Chrome executable, distinct configured window paths, disposable local controllers and token isolation; it reports slot availability separately. Copy the redacted dialog with Ctrl+C. Do not delete browser data. This does not launch Chrome, access Instagram, start an update, or read/change saved account journals. A PASS is not proof of physical Chrome/login/upgrade success. The installed executable also accepts `--diagnose-startup`. This shortcut is source-only until the applicable stable installer is published.
+
 ## v120.47 native Windows update experience (unreleased candidate)
 
 In the installed application, use **↻ Updates** in the fixed header, beside **About**. The app checks the official stable GitHub release feed on startup, but no installer is downloaded automatically. Click **Check for updates** or **Download verified Setup** when a newer official native Windows Setup exists; the SHA-256 must match the official release. Click **Run Setup…**, explicitly confirm, and complete the normal Windows setup wizard. You can postpone or cancel a download; no software is reported as updated until after the user finishes Setup and the new version launches.
