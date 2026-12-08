@@ -36,11 +36,11 @@ def _valid_reading(row: dict) -> bool:
             return False
     try:
         checked = dt.datetime.fromisoformat(str(row.get("checked_at") or "").replace("Z", "+00:00"))
+        if checked.tzinfo is None or checked.utcoffset() is None:
+            return False
+        return checked.astimezone(dt.timezone.utc) <= dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=60)
     except (TypeError, ValueError, OverflowError):
         return False
-    if checked.tzinfo is None or checked.utcoffset() is None:
-        return False
-    return checked.astimezone(dt.timezone.utc) <= dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=60)
 
 
 def audit_cycle_path(results_path: Path) -> Path:
@@ -54,8 +54,8 @@ def dated_history_path(results_path: Path) -> Path:
 def _stamp(row: dict) -> dt.datetime:
     try:
         date = dt.datetime.fromisoformat(str(row.get("checked_at", "")).replace("Z", "+00:00"))
-        return date if date.tzinfo else date.replace(tzinfo=dt.timezone.utc)
-    except (ValueError, TypeError, AttributeError):
+        return date.astimezone(dt.timezone.utc) if date.tzinfo else date.replace(tzinfo=dt.timezone.utc)
+    except (ValueError, TypeError, AttributeError, OverflowError):
         return dt.datetime.min.replace(tzinfo=dt.timezone.utc)
 
 
@@ -111,21 +111,39 @@ def new_cycle(path: Path, usernames: list[str], saved: dict) -> dict:
     return _runtime(manifest, [])
 
 
+def _unique_cycle_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate keys in saved re-audit cycle.")
+        result[key] = value
+    return result
+
+
 def resume_cycle(path: Path, usernames: list[str]) -> dict:
     if not path.is_file():
         raise ValueError("The saved re-audit cycle was not found. Start a new cycle explicitly.")
-    with path.open("r", encoding="utf-8") as file:
-        cycle = json.load(file)
+    try:
+        with path.open("r", encoding="utf-8") as file:
+            cycle = json.load(file, object_pairs_hook=_unique_cycle_object)
+    except (ValueError, RecursionError) as exc:
+        raise ValueError("The saved re-audit cycle is invalid; no history was overwritten.") from exc
+    if not isinstance(cycle, dict):
+        raise ValueError("The saved re-audit cycle is invalid; no history was overwritten.")
     allowed = set(usernames)
-    targets = cycle.get("targets", [])
+    targets = cycle.get("targets")
     if (cycle.get("schema") != "igc-profile-reaudit-v1" or cycle.get("mode") != "oldest_first"
-        or not isinstance(targets, list)
-        or len(targets) != len(set(targets)) or any(u not in allowed for u in targets)):
+        or not isinstance(targets, list) or not targets
+        or any(not isinstance(u, str) or not USERNAME.fullmatch(u) or u not in allowed for u in targets)
+        or len(targets) != len({u.casefold() for u in targets})):
         raise ValueError("The saved re-audit queue differs from this Instagram workspace; start a new cycle.")
     done_file = _done_path(path, cycle)
     if done_file.is_file():
         with done_file.open("r", encoding="utf-8") as saved:
-            done = saved.read().splitlines()
+            content = saved.read()
+        if content and not content.endswith("\n"):
+            raise ValueError("The saved re-audit progress log is incomplete. No counts were deleted.")
+        done = content.splitlines()
     else:
         done = []
     target_set = set(targets)

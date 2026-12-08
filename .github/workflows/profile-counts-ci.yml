@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'tools/profile_counts_robot.py'
+      - 'tools/profile_counts_audit.py'
+      - 'tests/test_profile_counts_audit.py'
       - 'tools/profile_counts_bridge.py'
       - 'tools/profile_actions.py'
       - 'tools/action_chrome_profiles.py'
@@ -47,6 +49,8 @@ on:
       - 'feat/profile-counts-queue-20261011'
     paths:
       - 'tools/profile_counts_robot.py'
+      - 'tools/profile_counts_audit.py'
+      - 'tests/test_profile_counts_audit.py'
       - 'tools/profile_counts_bridge.py'
       - 'tools/profile_actions.py'
       - 'tools/action_chrome_profiles.py'
