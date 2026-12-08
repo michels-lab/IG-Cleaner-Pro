@@ -5,7 +5,7 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 509; classified: 505; readable documents: 154; above read cap: 2; findings: 9.
+Tracked: 512; classified: 508; readable documents: 156; above read cap: 2; findings: 9.
 
 ## File roles
 
@@ -18,11 +18,11 @@ Tracked: 509; classified: 505; readable documents: 154; above read cap: 2; findi
 | config | 71 |
 | database_migration | 7 |
 | database_schema | 1 |
-| document | 150 |
+| document | 152 |
 | index | 5 |
 | installer_metadata | 1 |
 | source | 56 |
-| test | 157 |
+| test | 158 |
 | text_metadata | 2 |
 | web_ui | 7 |
 | workflow | 12 |
@@ -37,7 +37,7 @@ Tracked: 509; classified: 505; readable documents: 154; above read cap: 2; findi
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12083_FINAL_RECEIPT_2026-11-25.md. Next: Fix link or restore target (ID 96fe7f5aa7855aed)
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md. Next: Fix link or restore target (ID d34dbdedaafa4d6f)
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md. Next: Fix link or restore target (ID 5c362704fd56e07f)
-- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** PROJECT_LOG.md: 3 implementation/config paths changed since this log's last commit; examples: tests/auth-account-switch-browser.test.cjs, tests/automation-activity-aba-browser.test.cjs, tools/automation_activity_ui.py. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID af796cade23a2f24)
+- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** PROJECT_LOG.md: 7 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/auth-account-switch-browser.test.cjs, tests/multi-instagram-contract.test.cjs, tests/review-current-vs-historical.test.cjs, tests/test_granada_english_runtime.py. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID 744bae6d3f734295)
 
 Complete path → purpose/role/certainty list lives in FILE_GOVERNANCE.json. SUMMARY.json has counts only for master polling.
 A dated file, duplicate, or suspicious name is an **investigation candidate**, not unwanted material.
