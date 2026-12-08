@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#424 merged; #423 independently green 7/7, combined on current main for QA; #425 corrected diagnostic CI pending",
-  "last_source_merge": "8c2fe4e3ead6a5ad7e90b036bf003690f9325c72",
+  "phase": "#423 merged 7/7; #425 green standalone 6/6, reconciled for exact combined CI; #426 Android Focus candidate",
+  "last_source_merge": "c129eb6bd6172fd18507f800bb840c94f29e84eb",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Complete exact-head CI/installed Windows of #423/#425; verify current main source overlap before integrating. Preserve physical acceptance gates #371/#377/#360/#164/#172 plus #416 and release hold.",
+  "next_step": "Verify exact combined CI of #425 and #426, integrate only when green and no source collision. Preserve physical acceptance and release hold.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -812,5 +812,28 @@
     "next_reserved": "v120.84",
     "release_hold": true,
     "owner_acceptance": false
+  },
+  "granada_history_android_context_20261208": {
+    "progress_before": 58,
+    "progress_after": 58,
+    "merged": {
+      "pr": 423,
+      "sha": "c129eb6bd6172fd18507f800bb840c94f29e84eb",
+      "checks": "7/7 SUCCESS"
+    },
+    "candidate_windows": {
+      "pr": 425,
+      "previous": "959667628bea1de8efc769fb93a5ef4ab1bcdda2",
+      "previous_checks": "6/6 SUCCESS, installed 33/33",
+      "head": "036134421bd1c260ed1ab58ef6897045ac6e1e3a",
+      "checks": "combined CI pending"
+    },
+    "candidate_android": {
+      "pr": 426,
+      "head": "9a8559bc9b60cf4783bf86d260c5f63898617494",
+      "checks": "exact combined CI pending"
+    },
+    "physical": "pending",
+    "release": "v120.83 stable; v120.84 held"
   }
 }
