@@ -2,11 +2,12 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from tools.profile_counts_pacing import (
     load_history, load_batch_state, wait_required,
-    register_visit, finish_batch_visit, save_batch_state,
+    register_visit, finish_visit, finish_batch_visit, save_batch_state,
 )
 
 NOW = 1_700_000_000.0
@@ -78,6 +79,74 @@ class GranadaPacingIntegrityTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     load_batch_state(path)
                 self.assertEqual(path.read_bytes(), encoded)
+
+    def test_duplicate_rest_fields_cannot_hide_a_saved_pause(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "rest.json"
+            raw = '{"count":0,"rest_until":1700001000,"rest_until":0,"every":3,"minutes":5}'
+            path.write_text(raw, encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_batch_state(path)
+            with self.assertRaises(ValueError):
+                save_batch_state(path, {"count":0,"rest_until":0,"every":3,"minutes":5})
+            self.assertEqual(path.read_text(encoding="utf-8"), raw)
+
+    def test_stale_visit_map_does_not_erase_a_newer_visit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "visits.json"
+            old = register_visit(path, [], at=NOW-20)
+            updated = register_visit(path, old, at=NOW-10)
+            before = path.read_bytes()
+            with self.assertRaisesRegex(ValueError, "changed on disk"):
+                register_visit(path, old, at=NOW)
+            with self.assertRaisesRegex(ValueError, "changed on disk"):
+                finish_visit(path, old, at=NOW)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(load_history(path, now=NOW), updated)
+
+    def test_stale_rest_cannot_remove_newer_break(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "batch.json"
+            initial = load_batch_state(path)
+            one = finish_batch_visit(path, initial, 2, 5, now=NOW-10)
+            two = finish_batch_visit(path, one, 2, 5, now=NOW)
+            before = path.read_bytes()
+            with self.assertRaisesRegex(ValueError, "changed on disk"):
+                finish_batch_visit(path, one, 2, 5, now=NOW+1)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(load_batch_state(path), two)
+            self.assertEqual(two["rest_until"], NOW+300)
+
+    def test_staging_failure_keeps_current_and_foreign_temporary_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "visits.json"
+            other = path.with_suffix(path.suffix + ".tmp")
+            other.write_bytes(b"another writer")
+            initial = register_visit(path, [], at=NOW-10)
+            before = path.read_bytes()
+            with patch("tools.profile_counts_pacing.os.replace", side_effect=OSError("fixture")):
+                with self.assertRaises(OSError):
+                    register_visit(path, initial, at=NOW)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(other.read_bytes(), b"another writer")
+            self.assertEqual(set(path.parent.iterdir()), {path, other})
+
+    def test_rest_replacement_during_stage_cannot_be_overwritten(self):
+        import os
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "rest.json"
+            initial = load_batch_state(path)
+            first = finish_batch_visit(path, initial, 3, 5, now=NOW-10)
+            newer = {**first, "rest_until": NOW+500}
+            encoded = json.dumps(newer).encode()
+            real_sync = os.fsync
+            def replace_during_sync(fd):
+                real_sync(fd)
+                path.write_bytes(encoded)
+            with patch("tools.profile_counts_pacing.os.fsync", side_effect=replace_during_sync):
+                with self.assertRaisesRegex(ValueError, "changed during staging"):
+                    finish_batch_visit(path, first, 3, 5, now=NOW)
+            self.assertEqual(path.read_bytes(), encoded)
 
     def test_valid_batch_rest_persists_and_disabled_mode_is_accepted(self):
         with tempfile.TemporaryDirectory() as folder:

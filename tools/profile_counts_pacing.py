@@ -11,6 +11,7 @@ import datetime as dt
 import json
 import math
 import os
+import tempfile
 from pathlib import Path
 import time
 
@@ -52,6 +53,55 @@ def _from_iso(stamp):
         return None
 
 
+def _unique_state_object(pairs):
+    value = {}
+    for key, item in pairs:
+        if key in value:
+            raise ValueError("Duplicate key in saved pacing evidence.")
+        value[key] = item
+    return value
+
+
+def _read_pacing_json(path: Path):
+    # Only an actually absent file can be initialized. Do not interpret
+    # unreadable or dangling evidence as a new visit budget.
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        if path.is_symlink():
+            raise ValueError("Saved pacing evidence points to a missing file.")
+        return None, False
+    return json.loads(raw, object_pairs_hook=_unique_state_object), True
+
+
+def _pacing_token(path: Path):
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        if path.is_symlink():
+            raise ValueError("Saved pacing evidence points to a missing file.")
+        return None
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+
+def _save_pacing_json(path: Path, value, token):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix=path.name + ".", suffix=".tmp", delete=False) as out:
+            temp = Path(out.name)
+            json.dump(value, out, separators=(",", ":"), allow_nan=False)
+            out.flush()
+            os.fsync(out.fileno())
+        if _pacing_token(path) != token:
+            raise ValueError("Saved pacing evidence changed during staging; previous state preserved.")
+        os.replace(temp, path)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+
 def history_path(results_file: Path):
     return results_file.with_suffix(results_file.suffix + ".visits.json")
 
@@ -59,17 +109,14 @@ def history_path(results_file: Path):
 def load_history(file: Path, previous_results=None, now=None):
     """Upgrade existing result files conservatively when no visit log exists."""
     now = time.time() if now is None else now
-    existing_ledger = file.exists()
-    if existing_ledger:
-        try:
-            raw = json.loads(file.read_text(encoding="utf-8"))
-            if not isinstance(raw, list):
-                raise ValueError("Historial de visitas inválido.")
-        except (OSError, ValueError, TypeError) as exc:
-            # A damaged file is NOT interpreted as zero history: that would
-            # remove user-requested pacing after a crash.
-            raise ValueError("No se puede leer el historial de pausas. Conserva el archivo y revisa su estado.") from exc
-    else:
+    try:
+        raw, existing_ledger = _read_pacing_json(file)
+        if existing_ledger and not isinstance(raw, list):
+            raise ValueError("Historial de visitas inválido.")
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
+        # A damaged file is NOT interpreted as zero history.
+        raise ValueError("No se puede leer el historial de pausas. Conserva el archivo y revisa su estado.") from exc
+    if not existing_ledger:
         raw = [_from_iso(r.get("checked_at", "")) for r in (previous_results or {}).values()]
     values=[]
     for item in raw:
@@ -89,15 +136,22 @@ def load_history(file: Path, previous_results=None, now=None):
     return sorted(values)
 
 
-def save_history(file: Path, events):
-    """Record an attempted visit before navigation, without storing usernames."""
-    file.parent.mkdir(parents=True, exist_ok=True)
-    temp = file.with_suffix(file.suffix + ".tmp")
-    with temp.open("w", encoding="utf-8") as out:
-        json.dump(events, out, separators=(",", ":"))
-        out.flush()
-        os.fsync(out.fileno())
-    os.replace(temp, file)
+def save_history(file: Path, events, *, expected=None, now=None):
+    """Record an attempted visit without overwriting a newer saved ledger."""
+    now = time.time() if now is None else now
+    token = _pacing_token(file)
+    current = load_history(file, now=now)
+    # Legacy CSV seeding is allowed only when no visit ledger actually exists.
+    if token is not None and expected is not None:
+        retained = sorted(t for t in expected if t >= now - MAX_WINDOW_MINUTES * 60)
+        if current != retained:
+            raise ValueError("Saved visit history changed on disk; reload before continuing.")
+    if token != _pacing_token(file):
+        raise ValueError("Saved visit history changed during read; previous state preserved.")
+    if any(isinstance(t, bool) or not isinstance(t, (int, float))
+           or not math.isfinite(t) or t <= 0 or t > now + 60 for t in events):
+        raise ValueError("Invalid timestamps in proposed visit history.")
+    _save_pacing_json(file, events, token)
 
 
 def wait_required(events, count: int, minutes: int, delay: float, now=None):
@@ -131,7 +185,7 @@ def finish_visit(file: Path, events, at=None, *, started_at=None):
             raise ValueError("El registro de visita cambió; no se puede confirmar su pausa.")
         index = indexes[0]
     recent[index] = max(recent[index], at)
-    save_history(file, recent)
+    save_history(file, recent, expected=events, now=at)
     return recent
 
 
@@ -139,7 +193,7 @@ def register_visit(file: Path, events, at=None):
     at = time.time() if at is None else at
     recent = [stamp for stamp in events if stamp > at - MAX_WINDOW_MINUTES * 60]
     recent.append(at)
-    save_history(file, recent)
+    save_history(file, recent, expected=events, now=at)
     return recent
 
 def check_batch_rest(every, minutes):
@@ -163,10 +217,10 @@ def batch_path(results_file: Path):
 
 
 def load_batch_state(path: Path):
-    if not path.exists():
-        return {"count":0,"rest_until":0.0,"every":0,"minutes":0.0}
     try:
-        state = json.loads(path.read_text(encoding="utf-8"))
+        state, exists = _read_pacing_json(path)
+        if not exists:
+            return {"count":0,"rest_until":0.0,"every":0,"minutes":0.0}
         if (not isinstance(state, dict) or
                 type(state.get("count")) is not int or
                 not 0 <= state["count"] <= 10000 or
@@ -183,18 +237,18 @@ def load_batch_state(path: Path):
         if state["count"] > 0 and (not every or state["count"] >= every):
             raise ValueError("Invalid saved batch counter; previous pacing state was preserved.")
         return state
-    except (OSError, ValueError, TypeError, KeyError) as exc:
+    except (OSError, ValueError, TypeError, KeyError, RecursionError) as exc:
         raise ValueError("El registro local de pausas de tanda está dañado. No se reiniciará automáticamente.") from exc
 
 
-def save_batch_state(path: Path, state: dict):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(path.suffix + ".tmp")
-    with temp.open("w", encoding="utf-8") as out:
-        json.dump(state, out, separators=(",", ":"))
-        out.flush()
-        os.fsync(out.fileno())
-    os.replace(temp, path)
+def save_batch_state(path: Path, state: dict, *, expected=None):
+    token = _pacing_token(path)
+    current = load_batch_state(path)
+    if expected is not None and current != expected:
+        raise ValueError("Saved batch rest changed on disk; reload before continuing.")
+    if token != _pacing_token(path):
+        raise ValueError("Saved batch rest changed during read; previous state preserved.")
+    _save_pacing_json(path, state, token)
 
 
 def batch_wait(state: dict, every: int, minutes: float, now=None):
@@ -222,6 +276,6 @@ def finish_batch_visit(file: Path, state: dict, every: int, minutes: float, now=
         count = 0
         until = max(until, now + minutes * 60)
     updated={"count":count,"rest_until":until,"every":every,"minutes":minutes}
-    save_batch_state(file, updated)
+    save_batch_state(file, updated, expected=state)
     return updated
 
