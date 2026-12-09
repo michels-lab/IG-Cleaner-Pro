@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#458 integrated exact 6/6 workflows, 8/8 jobs and installed migration; #459 record comparison dae63e74 exact CI 1/6 at checkpoint",
+  "phase": "#458 integrated; #459 23fd2c7f corrected compact fixture, 161 V8 mock assertions PASS; exact CI 1/6 pending",
   "last_source_merge": "e99234246e04f9e01dd7bb344f2c08319e3c3e8f",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -3072,6 +3072,54 @@
         }
       ]
     },
-    "limitations": "No new release, physical acceptance or actual account actions. Focus export-only. Comparison read-only."
+    "limitations": "No new release, physical acceptance or actual account actions. Focus export-only. Comparison read-only.",
+    "followup": {
+      "candidate_head": "23fd2c7f35f535b13f68b8b58b9e52b5890d944a",
+      "previous_head": "dae63e74be95ca00fb51822dd07a8e6e7a607b19",
+      "previous_failure": "CI 48358098619 Desktop job 148496798495: compact fixture lacked one field slot; 53/54 updater tests",
+      "files": 8,
+      "additions": 339,
+      "deletions": 11,
+      "v8_mock_assertions_passed": 161,
+      "runs": [
+        {
+          "id": 48358673566,
+          "name": "Android About rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48358673556,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48358673509,
+          "name": "Profile Counts feature tests",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48358673542,
+          "name": "IG Cleaner release documentation contract",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48358673625,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48358673637,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "master_governance_first_failure": "48358504030: foreign master PR link in ShiftMe primary evidence"
+    }
   }
 }

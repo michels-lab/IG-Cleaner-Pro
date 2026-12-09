@@ -6,6 +6,10 @@
 
 Límites: #459 requiere CI exacta completa antes de integración. Comparación por identidad no es una reconciliación automática ni prueba de relación física. No ACID entre stores, 32 MiB, Focus archivado no runnable, #448 abierto y cinco gates físicos pendientes. v120.83 estable, v120.84 retenida. No acciones reales, borrado de datos, nuevo Android funcional ni publicación. Reentrada: verificar #459, resolver fallos y fusionar solo si gates aplicables pasan; no abrir almacenes redundantes.
 
+
+**Seguimiento exacto:** candidato anterior dae63e74be95ca00fb51822dd07a8e6e7a607b19 CI general 48358098619 falló: 53/54 updater tests, fixture compacto tenía 10 slots en vez de los 11 reales; validador rechazó máscara inválida correctamente. No se debilitó validador. Corrección dentro de #459 [23fd2c7f](https://github.com/michels-lab/IG-Cleaner-Pro/commit/23fd2c7f35f535b13f68b8b58b9e52b5890d944a), fixture construido con HISTORY_FIELDS, caso negativo de slot ausente conservado; recibos UI rechazan clasificación Focus incorrecta y ejemplos en auditoría. **161/161 aserciones V8/adaptadores simulados PASS**, no Node/Chromium. Nuevo candidato ocho archivos +339/−11, exact CI 1/6 al corte. Master #178 primer intento [48358504030](https://github.com/michels-lab/Michel-Software-Standards/actions/runs/48358504030) falló por enlace maestro en evidencia primaria de ShiftMe, no por InstaCleaner; reconciliar únicamente clasificación governance_evidence conforme PROJECT_PROGRESS_STANDARD, preservando evidencia, fase, porcentaje y claim ajenos. No release ni aceptación física.
+
+
 ---
 
 ## Granada Windows-first — 9-dic-2026: #457 integrado y #458 exportación de evidencia actual
