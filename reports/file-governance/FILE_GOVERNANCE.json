@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 559,
-  "classified_files_total": 555,
-  "docs_content_inspected": 192,
+  "tracked_files_total": 560,
+  "classified_files_total": 556,
+  "docs_content_inspected": 193,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 187,
+    "document": 188,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8
+    "BROKEN_RELATIVE_LINK": 8,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "d829547d6d9b320d83f05f9439a3c7a23c921337692f2f80b907482397ce74b4",
-  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
+  "finding_total": 9,
+  "inventory_fingerprint": "fd17359acd30d34ad83907a26525408fe5f3469e9da5eb832d3ce62f532e0d7a",
+  "evidence_fingerprint": "15d2d5e332b429d33eb950593d154431ca26310d89a9fda84ab416a46c5bc5f3",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -1970,6 +1971,13 @@
       "blob": "41e7fcb88ab03b77dc85eba457273011b98acb4f"
     },
     {
+      "path": "docs/audits/2026-12-08-live-snapshot-provenance.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "e5098cfeb032c3c231cbf0a911b56a57a2ac6dbc"
+    },
+    {
       "path": "docs/audits/2026-12-08-manual-activity-integrity.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -3402,14 +3410,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "541b5db689626dd2971a52f83d14dc80dd1cadd7"
+      "blob": "64d814001ffed33f96cd0f07eb8d4850334b7c50"
     },
     {
       "path": "tests/test_live_relationship_snapshot.py",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "b3e5d514f0e2a117419d1679a96083753bdadc58"
+      "blob": "7f08260b2430d7859055d16e4a5662a15dc0641b"
     },
     {
       "path": "tests/test_live_scan_settings.py",
@@ -3738,7 +3746,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6d4bcda38294b109dcae2fde6c78eb199f9ad571"
+      "blob": "522cd307af4d061558794905f3ff8a25140d5460"
     },
     {
       "path": "tools/live_scan_settings.py",
@@ -3987,6 +3995,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "37da85d2eb233134",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "3 implementation/config paths changed since this log's last commit; examples: tests/test_live_relationship_bridge.py, tests/test_live_relationship_snapshot.py, tools/live_relationship_snapshot.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
