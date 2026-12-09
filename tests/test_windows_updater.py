@@ -588,6 +588,48 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertIsNone(reopened.preview("u_other_7", self.ACCOUNT)["generation"])
             self.assertTrue(reopened.capture(self.OWNER, self.ACCOUNT, self.values(), receipt["digest"])["unchanged"])
 
+    def test_historical_inventory_and_export_are_verified_scoped_and_read_only(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            store=wu.WorkspaceRecovery(root)
+            ids=[]
+            for n in range(1,4):
+                ids.append(store.capture(self.OWNER,self.ACCOUNT,self.values(n),ids[-1] if ids else None)["digest"])
+            scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            files=store._generations(scope)
+            before={p.name:p.read_bytes() for p in files}
+            entries=store.list_generations(self.OWNER,self.ACCOUNT)["entries"]
+            self.assertEqual([e["digest"] for e in entries],ids[::-1])
+            self.assertTrue(all(e["status"]=="verified" and "values" not in e for e in entries))
+            self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,ids[0])["generation"]["values"],self.values(1))
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],ids[-1])
+            self.assertEqual(before,{p.name:p.read_bytes() for p in files})
+            for other,owner,account in ((store,self.OWNER,"ig_fixture_b"),
+                                        (store,"u_other_7",self.ACCOUNT),
+                                        (wu.WorkspaceRecovery(root,"secondary"),self.OWNER,self.ACCOUNT)):
+                self.assertEqual(other.list_generations(owner,account)["entries"],[])
+                with self.assertRaises(ValueError):
+                    other.export_generation(owner,account,ids[0])
+            for bad in ("../generation.json","a"*63,None):
+                with self.assertRaises(ValueError):
+                    store.export_generation(self.OWNER,self.ACCOUNT,bad)
+            # A historical export must not silently fall back when the
+            # selected file is corrupt, rotated away or in another scope.
+            files[0].write_text("{}")
+            entries=store.list_generations(self.OWNER,self.ACCOUNT)["entries"]
+            self.assertEqual(entries[0]["status"],"unreadable")
+            self.assertIsNone(entries[0]["digest"])
+            with self.assertRaises(ValueError):
+                store.export_generation(self.OWNER,self.ACCOUNT,ids[-1])
+            self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,ids[1])["generation"]["values"],self.values(2))
+            self.assertEqual(files[0].read_text(),"{}")
+            # The UI is read-only even with a pending restore.
+            store.begin_restore(self.OWNER,self.ACCOUNT,ids[1])
+            self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,ids[0])["generation"]["digest"],ids[0])
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],ids[1])
+            with self.assertRaises(ValueError):
+                store.begin_restore(self.OWNER,self.ACCOUNT,ids[0])
+
     def test_empty_partial_stale_and_credentials_cannot_replace_good_generation(self):
         with TemporaryDirectory() as tmp:
             store = wu.WorkspaceRecovery(Path(tmp))
@@ -685,6 +727,13 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 status, receipt = post("capture", {**scope, "values": self.values(), "expected": None, "workspace": "primary"})
                 self.assertEqual(status, 200)
                 self.assertEqual(post("preview", scope)[1]["generation"]["digest"], receipt["digest"])
+                inventory=post("generations",scope)
+                self.assertEqual(inventory[0],200)
+                self.assertEqual(inventory[1]["entries"][0]["digest"],receipt["digest"])
+                self.assertNotIn("values",inventory[1]["entries"][0])
+                self.assertEqual(post("export-generation",{**scope,"generation":receipt["digest"]})[1]["generation"]["values"],self.values())
+                self.assertEqual(post("export-generation",{**scope,"account":"ig_fixture_b","generation":receipt["digest"]})[0],400)
+                self.assertEqual(post("generations",scope,token="wrong")[0],403)
                 compact=post("capture-status",scope)
                 self.assertEqual(compact[0],200)
                 self.assertEqual(compact[1]["generation"]["digest"],receipt["digest"])

@@ -924,6 +924,44 @@ class WorkspaceRecovery:
             return {"generation": None, "corrupt_newer": corrupt, "restore_pending": None}
 
 
+    def list_generations(self, owner, account):
+        """Read-only inventory of the existing scoped generations.
+        Do not trust filenames as evidence; each entry is checked again.
+        Corruption remains visible even when the latest valid preview works.
+        """
+        scope = _recovery_scope(owner, account)
+        with self.lock:
+            paths = self._generations(scope)
+            if len(paths) > 32:
+                raise ValueError("Unexpected recovery inventory size; originals preserved.")
+            entries = []
+            for path in paths:
+                try:
+                    doc = _read_recovery(path, scope)
+                    entries.append({"created":doc["created"], "digest":doc["digest"],
+                                    "status":"verified", "ledgers":len(doc["values"])})
+                except (OSError, ValueError):
+                    entries.append({"created":path.name.split("-")[1],
+                                    "digest":None, "status":"unreadable", "ledgers":None})
+            return {"entries":entries}
+
+    def export_generation(self, owner, account, generation):
+        """Export one verified historical generation, never adopt or restore it."""
+        scope = _recovery_scope(owner, account)
+        if not isinstance(generation, str) or not re.fullmatch(r"[0-9a-f]{64}", generation):
+            raise ValueError("Invalid historical recovery identifier.")
+        with self.lock:
+            paths = self._generations(scope)
+            if len(paths) > 32:
+                raise ValueError("Unexpected recovery inventory size; originals preserved.")
+            matches = [p for p in paths if p.name.endswith("-" + generation + ".json")]
+            if len(matches) != 1:
+                raise ValueError("Historical recovery no longer available; refresh inventory.")
+            doc = _read_recovery(matches[0], scope)
+            if doc["digest"] != generation:
+                raise ValueError("Historical recovery changed.")
+            return {"generation":doc}
+
     def capture_status(self, owner, account):
         """Compact, verified CAS input for automatic capture, not a restore."""
         result = self.preview(owner, account)

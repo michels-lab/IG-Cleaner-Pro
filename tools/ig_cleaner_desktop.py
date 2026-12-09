@@ -43,9 +43,11 @@ WINDOWS_RECOVERY_PANEL = r"""
  const vault=document.querySelector('#page-backup .igc-page-flow');
  if(!vault)return;
  const panel=document.createElement('section');panel.id='igcWindowsRecoveryPanel';panel.className='panel';
- panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots, Profile Counts and archived Focus evidence. Up to 32 MiB of normalized data per generation. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p>';
+ panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots, Profile Counts and archived Focus evidence. Up to 32 MiB of normalized data per generation. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p><div class="btnrow"><button type="button" class="btn" data-history>List saved generations</button><select aria-label="Verified historical generation" data-generation disabled><option value="">Select verified generation</option></select><button type="button" class="btn" data-export-history disabled>Export selected generation</button></div><p class="note" role="status" aria-live="polite" data-history-status>Historical generations are export-only; the latest restore selection is unchanged.</p>';
  vault.append(panel);
  const status=panel.querySelector('[data-status]'),save=panel.querySelector('[data-save]'),preview=panel.querySelector('[data-preview]'),exp=panel.querySelector('[data-export]'),restore=panel.querySelector('[data-restore]'),input=panel.querySelector('[data-import]'),abandon=panel.querySelector('[data-abandon]');
+ const history=panel.querySelector('[data-history]'),generationSelect=panel.querySelector('[data-generation]'),exportHistory=panel.querySelector('[data-export-history]'),historyStatus=panel.querySelector('[data-history-status]');
+ let historyScope=null,historyEntries=new Map();
  let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,lastFullCapture=0,lastFailedAt=0;
  function scope(){
   const p=window.IGC_INSTAGRAM_PROFILES;
@@ -135,7 +137,59 @@ WINDOWS_RECOVERY_PANEL = r"""
   exp.disabled=!doc;restore.disabled=!doc;
   status.textContent=doc?'Verified recovery: '+doc.created+' UTC · '+Object.keys(doc.values).length+' ledgers. '+detail+' Focus evidence is export-only; no batch is activated.':detail;
  }
- function lock(value){busy=value;save.disabled=value;preview.disabled=value;input.disabled=value;restore.disabled=value||!selected;exp.disabled=value||!selected;abandon.disabled=value||!pending;}
+ function clearHistory(){
+  historyScope=null;historyEntries=new Map();
+  generationSelect.innerHTML='<option value="">Select verified generation</option>';
+  generationSelect.value='';
+  historyStatus.textContent='Historical generations are export-only; list again for this account.';
+ }
+ function historyControls(){
+  const valid=!!historyScope&&same(historyScope);
+  history.disabled=busy;
+  generationSelect.disabled=busy||!valid||!historyEntries.size;
+  exportHistory.disabled=busy||!valid||!historyEntries.has(generationSelect.value);
+ }
+ function lock(value){busy=value;save.disabled=value;preview.disabled=value;input.disabled=value;restore.disabled=value||!selected;exp.disabled=value||!selected;abandon.disabled=value||!pending;historyControls();}
+ generationSelect.onchange=()=>historyControls();
+ history.onclick=async()=>{
+  if(busy)return;
+  clearHistory();
+  const s=scope();
+  if(!s){historyStatus.textContent='Select a verified account first.';historyControls();return;}
+  lock(true);
+  try{
+   const result=await request('generations',s);
+   if(!same(s))return;
+   if(!Array.isArray(result.entries)||result.entries.length>32)throw Error('Invalid recovery inventory.');
+   const seen=new Map(),unreadable=[];
+   for(const entry of result.entries){
+    if(!entry||typeof entry.created!=='string'||!/^\d{20}$/.test(entry.created))throw Error('Invalid generation date.');
+    if(entry.status==='unreadable'){unreadable.push(entry.created);continue;}
+    if(entry.status!=='verified'||typeof entry.digest!=='string'||!/^[0-9a-f]{64}$/.test(entry.digest)||seen.has(entry.digest)||!Number.isSafeInteger(entry.ledgers)||entry.ledgers<1||entry.ledgers>64)throw Error('Invalid verified generation.');
+    seen.set(entry.digest,entry);
+   }
+   historyEntries=seen;historyScope=s;
+   // Only validated digits, lowercase hex and integer counts enter markup.
+   generationSelect.innerHTML='<option value="">Select verified generation</option>'+[...seen.values()].map(row=>'<option value="'+row.digest+'">'+row.created+' UTC · '+row.ledgers+' ledgers</option>').join('');
+   generationSelect.value='';
+   historyStatus.textContent=seen.size+' verified generation(s). '+unreadable.length+' unreadable generation(s) retained.'+(unreadable.length?' Dates: '+unreadable.join(', ')+'.':'')+' Select one to export without restoring.';
+  }catch(e){if(same(s))historyStatus.textContent='Inventory unavailable: '+String(e.message||e);}
+  finally{lock(false);}
+ };
+ exportHistory.onclick=async()=>{
+  const s=historyScope,id=generationSelect.value;
+  if(busy||!s||!same(s)||!historyEntries.has(id)){clearHistory();historyControls();return;}
+  lock(true);
+  try{
+   const result=await request('export-generation',s,{generation:id});
+   if(!same(s)){clearHistory();return;}
+   const doc=result.generation,entry=historyEntries.get(id);
+   if(!doc||doc.digest!==id||doc.created!==entry.created||doc.scope?.owner!==s.owner||doc.scope?.account!==s.account)throw Error('Historical generation changed; list again.');
+   downloadFile('igc-windows-recovery-'+doc.created+'.json',JSON.stringify(doc),'application/json');
+   historyStatus.textContent='Verified historical JSON exported. No browser data changed.';
+  }catch(e){if(same(s)){clearHistory();historyStatus.textContent='Historical export unavailable: '+String(e.message||e);}}
+  finally{lock(false);}
+ };
  async function run(mode){
   if(busy)return;
   const s=scope();reset();
@@ -308,6 +362,7 @@ WINDOWS_RECOVERY_PANEL = r"""
   finally{lock(false);}
  };
  function auto(){
+  if(historyScope&&!same(historyScope)){clearHistory();historyControls();}
   if(busy||selected||(lastFailedAt&&Date.now()-lastFailedAt<60000))return;
   try{
    const s=scope();if(!s)return;
