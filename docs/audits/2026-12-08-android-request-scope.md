@@ -1,0 +1,13 @@
+# Native Android authenticated request scope — 2026-12-08
+
+P0 #24/#360/#377: source inspection at 1ed6335f57e304f0c4598d6380971b15295bb2b4 found that scoped REST URLs/body were built with mutable activeInstagramProfile, then raw() independently read mutable accessToken; a 401/403 response could refresh the current owner and retry an old path. UI epoch fences do not guard this lower transport boundary. No real credentials or backend request used.
+
+Capture NativeAccountScope owner/profile/epoch before constructing scoped paths/body. Increment epoch on owner/session or profile transitions (including A-B-A); preserve ordinary same-owner token rotation. Select token and bounded refresh under scope guard, freeze bearer, reject stale admission/response/retry, prevent custom Authorization override. In-flight request may finish against its original captured scope, not the new owner; no promise of cancelling a server operation already dispatched. Upsert uses a detached JSON copy rather than altering caller rows. Existing RLS, auth route contracts and manual confirmations remain; no production schema or cloud writes.
+
+Add offline Android instrumentation via package-local injected HttpURLConnection: synthetic 401 followed by owner switch must never refresh/retry, late success after profile A-B-A is discarded, same-scope 401 refresh/retry keeps path and new token, scoped upsert does not mutate original input. Existing structural contract extended; exact Android build/emulator checks pending. This is per-request fencing, not an all-or-nothing multi-request cloud transaction or protection across distinct SyncApi instances. No physical account action or release.
+
+The public Android instrumentation gate now expects 17 tests (previous 15 + two new methods) at both sizes, still fails closed on any missing test. Compare URL text rather than Java URL.equals to avoid potential DNS lookup in offline instrumentation.
+
+Initial exact candidate 9021b6e968ccbcaabe30eaf4839e2611f231135f: Android build and RLS succeeded, Desktop local contract failed in job 147938554560 because its static expected count still required 15. Align the static expectation to 17 and assert both new native test method names. Keep runtime's exact 17 gate; no test bypass. Re-run on reconciled head.
+
+2026-12-08 follow-up: exact 2b6a137 Android public installed suite and general CI PASS; existing legacy read-only guard instrumentation failed in job 147940380678 (expected explicit policy rejection before network, got missing-session rejection). Preserve fail-closed policy precedence at native mutation entrypoints and raw transport using one shared guard, including unsigned sessions; no new edition or feature. Existing real instrumentation negative retained; re-run pending.
