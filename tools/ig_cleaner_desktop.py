@@ -33,21 +33,25 @@ from windows_workspace_picker import (chrome_workspace_path, instance_mutex_name
 
 # Windows-only Vault; the shared HTML and Android assets stay unchanged.
 WINDOWS_RECOVERY_PANEL = r"""
+
 <script>
 (function(){
  const match=/(?:^|[&#])igc-robot=(\d{2,5})\.([A-Za-z0-9_-]{20,})(?:&|$)/.exec(location.hash);
  if(!match||window.AndroidBridge||location.hash.includes('igc-developer=1'))return;
  const keys=["ig_v13_protected","ig_v13_done","ig_v39_action_log","ig_v47_pending_requests","ig_v47_pending_opened","igc_pending_double_check_seen_v1","ig_cleaner_v96_double_check_seen","ig_cleaner_v96_recheck_seen","ig_cleaner_v95_recheck_seen","ig_v15_review_meta","ig_v43_snooze_map","ig_v50_pending_review_meta","ig_v50_pending_snooze_map","ig_v69_profile_history"];
+ const focusKey='igc_recovery_focus_evidence_v1',auditKey='igc_recovery_audit_events_v1',activeFocusKey='ig_v68_active_focus_batch';
  const vault=document.querySelector('#page-backup .igc-page-flow');
  if(!vault)return;
  const panel=document.createElement('section');panel.className='panel';
- panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Verified review/protection ledgers outside Chrome storage. No login secrets, active robots, Focus batches or raw imports. Three generations per window/account. Not a complete workspace backup.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p>';
+ panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history and archived Focus evidence. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p>';
  vault.append(panel);
- const status=panel.querySelector('[data-status]'),save=panel.querySelector('[data-save]'),preview=panel.querySelector('[data-preview]'),exp=panel.querySelector('[data-export]'),restore=panel.querySelector('[data-restore]');
- let busy=false,selected=null,selectedScope=null,lastSaved=null;
+ const status=panel.querySelector('[data-status]'),save=panel.querySelector('[data-save]'),preview=panel.querySelector('[data-preview]'),exp=panel.querySelector('[data-export]'),restore=panel.querySelector('[data-restore]'),input=panel.querySelector('[data-import]');
+ let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null;
  function scope(){
   const p=window.IGC_INSTAGRAM_PROFILES;
   if(!p)return null;
+  // The registry owner is cached at page load; fence a changed login too.
+  if(typeof igcOwnerFingerprint==='function'&&igcOwnerFingerprint()!==p.owner)return null;
   if(p.active==='legacy'&&p.owner==='signed_out')return {owner:p.owner,account:p.active,generation:p.generation};
   if(p.active!=='legacy'&&p.verified&&p.accounts.some(a=>a.account_key===p.active)&&/^u_/.test(p.owner))return {owner:p.owner,account:p.active,generation:p.generation};
   return null;
@@ -55,28 +59,48 @@ WINDOWS_RECOVERY_PANEL = r"""
  function same(s){const n=scope();return !!n&&n.owner===s.owner&&n.account===s.account&&n.generation===s.generation;}
  function collect(){const values={};for(const key of keys){const raw=localStorage.getItem(key);if(raw!==null)values[key]=raw;}return values;}
  function empty(raw){if(raw===null)return true;const v=JSON.parse(raw);return Array.isArray(v)?v.length===0:!!v&&typeof v==='object'&&Object.keys(v).length===0;}
+ function auditRows(){
+  if(window.igcAuditHistoryReady?.()!==true||typeof window.igcAuditGetEvents!=='function')throw Error('Audit history is not ready; previous recovery retained.');
+  const rows=window.igcAuditGetEvents();
+  if(!Array.isArray(rows))throw Error('Invalid audit history.');
+  return rows;
+ }
+ function evidence(values,prior){
+  const result={...values};
+  if(typeof window.igcAuditGetEvents==='function')result[auditKey]=JSON.stringify(auditRows());
+  const raw=localStorage.getItem(activeFocusKey);
+  if(raw!==null){
+   if(typeof igcDecodeActiveFocusBatch!=='function'||typeof igcValidateFocusCohort!=='function')throw Error('Focus evidence decoder unavailable.');
+   igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(raw)));
+   result[focusKey]=raw;
+  }else if(prior?.values?.[focusKey])result[focusKey]=prior.values[focusKey];
+  return result;
+ }
  async function request(action,s,extra={}){
   const r=await fetch('http://127.0.0.1:'+match[1]+'/api/recovery/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-IGC-Bridge-Token':match[2]},body:JSON.stringify({owner:s.owner,account:s.account,...extra})});
   const body=await r.json();if(!r.ok)throw Error(body.error||'Recovery request failed');return body;
  }
- function reset(){selected=null;selectedScope=null;exp.disabled=true;restore.disabled=true;}
+ function reset(){selected=null;selectedScope=null;imported=null;exp.disabled=true;restore.disabled=true;}
+ function display(doc,s,detail){
+  selected=doc;selectedScope=s;
+  exp.disabled=!doc;restore.disabled=!doc;
+  status.textContent=doc?'Verified recovery: '+doc.created+' UTC · '+Object.keys(doc.values).length+' ledgers. '+detail+' Focus evidence is export-only; no batch is activated.':detail;
+ }
+ function lock(value){busy=value;save.disabled=value;preview.disabled=value;input.disabled=value;restore.disabled=value||!selected;exp.disabled=value||!selected;}
  async function run(mode){
   if(busy)return;
   const s=scope();reset();
-  if(!s){status.textContent='Select a verified named account, or signed-out legacy data. Signed-in legacy storage is not independently owner-scoped.';return;}
-  busy=true;save.disabled=true;preview.disabled=true;
+  if(!s){status.textContent='Select a verified named account or signed-out legacy data; reload after changing login.';return;}
+  lock(true);
   try{
    const result=await request('preview',s);
    if(!same(s))return;
    if(mode==='preview'){
-    selected=result.generation;selectedScope=s;
-    if(!selected){status.textContent=result.corrupt_newer?'No valid recovery; corrupt files preserved.':'No verified recovery for this window/account.';return;}
-    exp.disabled=false;restore.disabled=false;
-    status.textContent='Verified recovery: '+selected.created+' UTC · '+Object.keys(selected.values).length+' ledgers'+(result.corrupt_newer?' · newer corrupt generation preserved':'')+'. Restore only missing/empty ledgers; nonempty differences block.';
+    display(result.generation,s,result.corrupt_newer?'Newer corrupt generation preserved.':'Restore only missing/identical ledgers; conflicts block.');
     return;
    }
    if(result.corrupt_newer)throw Error('Corrupt recovery requires inspection; no automatic replacement.');
-   const values=collect();
+   const values=evidence(collect(),result.generation);
    if(!Object.keys(values).length||Object.values(values).every(empty)){
     status.textContent=result.generation?'Browser ledgers are empty; saved recovery retained. Open Preview recovery.':'No saved decisions yet.';return;
    }
@@ -85,59 +109,104 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(!same(s))return;
    lastSaved=JSON.stringify([s,values]);status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
   }catch(e){if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);}
-  finally{busy=false;save.disabled=false;preview.disabled=false;}
+  finally{lock(false);}
  }
  save.onclick=()=>run('save');preview.onclick=()=>run('preview');
+ input.onchange=async()=>{
+  if(busy)return;
+  const s=scope(),file=input.files?.[0];reset();
+  if(!s||!file)return;
+  lock(true);
+  try{
+   if(file.size>8*1024*1024)throw Error('Recovery file exceeds the supported size.');
+   const raw=await file.text();if(!same(s))return;
+   const result=await request('inspect-import',s,{raw});if(!same(s))return;
+   imported={raw,expected:result.local_digest};
+   display(result.generation,s,'Imported file verified, not applied. Confirm restore to adopt it.');
+  }catch(e){if(same(s))status.textContent='Import rejected: '+String(e.message||e);}
+  finally{input.value='';lock(false);}
+ };
  exp.onclick=()=>{
-  if(!selected||!selectedScope||!same(selectedScope)){reset();return;}
+  if(busy||!selected||!selectedScope||!same(selectedScope)){reset();return;}
   downloadFile('igc-windows-recovery-'+selected.created+'.json',JSON.stringify(selected,null,2),'application/json');
  };
  restore.onclick=async()=>{
-  const s=selectedScope,doc=selected;
+  const s=selectedScope,doc=selected,external=imported;
   if(busy||!s||!doc||!same(s)){reset();return;}
   if(window.igcAutoSwitchGuard?.()!==true){status.textContent='Confirm automations are stopped before restoring.';return;}
-  busy=true;save.disabled=true;preview.disabled=true;restore.disabled=true;
+  lock(true);
   try{
-   const current=await request('preview',s);
-   if(!same(s)||current.generation?.digest!==doc.digest)throw Error('Recovery changed; preview again. Nothing restored.');
+   const current=external?await request('inspect-import',s,{raw:external.raw}):await request('preview',s);
+   if(!same(s)||current.generation?.digest!==doc.digest||(external&&current.local_digest!==external.expected))throw Error('Recovery changed; preview again. Nothing restored.');
    if(window.igcAutoSwitchGuard?.()!==true)throw Error('Confirm automations are stopped before restoring.');
    const before=collect();
    for(const key of keys){
     if(Object.hasOwn(before,key)&&!empty(before[key])&&before[key]!==doc.values[key])throw Error('Different local data exists; export for manual reconciliation. Nothing changed.');
    }
-   if(!confirm('Restore this verified recovery into missing or empty local ledgers for the current window/account? The app will reload. No external actions will run.'))return;
+   const audit=doc.values[auditKey]===undefined?null:JSON.parse(doc.values[auditKey]);
+   if(audit){
+    const existing=new Map(auditRows().map(row=>[row.id,JSON.stringify(row)]));
+    // Existing audit merge additionally checks durable identity conflicts.
+    for(const row of audit)if(existing.has(row.id)&&existing.get(row.id)!==JSON.stringify(row))throw Error('Audit evidence conflicts; nothing restored.');
+    if(typeof window.igcAuditMergeRemoteEvents!=='function')throw Error('Audit restore unavailable.');
+   }
+   if(!confirm('Restore verified missing ledgers and merge audit evidence for this window/account? Focus evidence stays archived. No external actions will run.'))return;
    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; nothing restored.');
+   // Adopt imported evidence on disk before touching the browser, so an
+   // interrupted restore can be retried from the native generation.
+   if(external){
+    await request('adopt-import',s,{raw:external.raw,expected:external.expected});
+    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; native recovery retained. Preview again.');
+   }
    const written=[];
    try{
     for(const [key,raw] of Object.entries(doc.values)){
+     if(key===focusKey||key===auditKey)continue;
      if(!keys.includes(key))throw Error('Unsupported recovery ledger.');
      if(before[key]===raw)continue;
      written.push(key);localStorage.setItem(key,raw);
      if(localStorage.getItem(key)!==raw)throw Error('Recovery readback failed.');
     }
+    if(audit){
+     const result=await window.igcAuditMergeRemoteEvents(audit);
+     if(!same(s)||result?.ok!==true)throw Error('Audit recovery did not complete.');
+     const ids=new Set(auditRows().map(row=>row.id));
+     if(audit.some(row=>!ids.has(row.id)))throw Error('Audit recovery readback failed.');
+    }
    }catch(e){
-    let rollback=true;
-    for(const key of written.reverse()){
-     try{if(Object.hasOwn(before,key))localStorage.setItem(key,before[key]);else localStorage.removeItem(key);
+    // Never roll back into a changed account. A partial restore remains
+    // retryable against the native generation; never resume automation.
+    let rollback=same(s);
+    if(rollback)for(const key of written.reverse()){
+     try{
+      if(localStorage.getItem(key)!==doc.values[key]&&localStorage.getItem(key)!==(Object.hasOwn(before,key)?before[key]:null)){rollback=false;continue;}
+      if(Object.hasOwn(before,key))localStorage.setItem(key,before[key]);else localStorage.removeItem(key);
       if(localStorage.getItem(key)!==(Object.hasOwn(before,key)?before[key]:null))rollback=false;
      }catch(_){rollback=false;}
     }
-    if(!rollback)throw Error('Restore failed and rollback not fully verified. Do not review or run robots; use preserved recovery.');
+    if(!rollback)throw Error('Restore interrupted; native recovery retained. Do not run robots; preview again.');
     throw e;
    }
    reset();location.reload();
   }catch(e){status.textContent=String(e.message||e);}
-  finally{busy=false;save.disabled=false;preview.disabled=false;if(selected&&same(s))restore.disabled=false;}
+  finally{lock(false);}
  };
  function auto(){
   if(busy||selected)return;
-  try{const s=scope();if(!s||JSON.stringify([s,collect()])!==lastSaved)run('save');}catch(_){status.textContent='Recovery cannot read local storage.';}
+  try{
+   const s=scope();if(!s)return;
+   // Audit and Focus can change without modifying an ordinary ledger.
+   // Avoid posting unchanged generations; preserve archived Focus evidence.
+   const now=evidence(collect(),null);
+   if(JSON.stringify([s,now])!==lastSaved)run('save');
+  }catch(e){status.textContent='Recovery waiting: '+String(e.message||e);}
  }
  setTimeout(auto,1500);setInterval(auto,10000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')auto();});
 })();
 </script>
 """
+
 
 APP_NAME = "Insta Cleaner Pro"
 BUNDLED_HTML = "IG-Cleaner-Pro.html"

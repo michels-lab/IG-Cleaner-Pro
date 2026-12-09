@@ -693,3 +693,46 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 server.server_close()
                 worker.join(timeout=5)
 
+
+    def test_export_import_roundtrip_and_rejects_scope_tamper_and_duplicates(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = wu.WorkspaceRecovery(root / "source")
+            source.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+            doc = source.preview(self.OWNER, self.ACCOUNT)["generation"]
+            raw = json.dumps(doc)
+            target = wu.WorkspaceRecovery(root / "target")
+            inspected = target.inspect_import(self.OWNER, self.ACCOUNT, raw)
+            self.assertEqual(inspected["generation"], doc)
+            self.assertIsNone(target.preview(self.OWNER, self.ACCOUNT)["generation"])
+            with self.assertRaises(ValueError):
+                target.inspect_import(self.OWNER, "ig_fixture_b", raw)
+            for bad in [raw.replace('"schema": 1', '"schema": 1, "schema": 1'),
+                        raw.replace("fixture_1", "fixture_X"),
+                        raw.replace('"schema": 1', '"schema": true')]:
+                with self.subTest(bad=bad[:50]), self.assertRaises(ValueError):
+                    target.inspect_import(self.OWNER, self.ACCOUNT, bad)
+            result = target.adopt_import(self.OWNER, self.ACCOUNT, raw, None)
+            self.assertEqual(target.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], doc["values"])
+            with self.assertRaises(ValueError):
+                target.adopt_import(self.OWNER, self.ACCOUNT, raw, None)
+            self.assertEqual(target.inspect_import(self.OWNER, self.ACCOUNT, raw)["local_digest"], result["digest"])
+            target.capture(self.OWNER, self.ACCOUNT, self.values(2), result["digest"])
+            with self.assertRaises(ValueError):
+                target.inspect_import(self.OWNER, self.ACCOUNT, raw)
+
+    def test_focus_evidence_is_not_an_active_batch_and_audit_history_cannot_shrink(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            values = {**self.values(),
+                      wu.RECOVERY_FOCUS: '{"storageFormat":4,"rows":[["fixture_1"]]}',
+                      wu.RECOVERY_AUDIT: json.dumps([{"id":"event-a","action":"reviewed","ts":1}])}
+            receipt = store.capture(self.OWNER, self.ACCOUNT, values, None)
+            for invalid in [{**values,"ig_v68_active_focus_batch":"{}"},
+                            {**values,wu.RECOVERY_AUDIT:'[{"id":"event-b","action":"reviewed","ts":2}]'},
+                            {**values,wu.RECOVERY_AUDIT:'[{"id":"event-a","action":"reviewed","ts":1},{"id":"event-a","action":"opened","ts":2}]'},
+                            {**values,wu.RECOVERY_AUDIT:'[{"id":"event-a","action":"opened","ts":1}]'}]:
+                with self.assertRaises(ValueError):
+                    store.capture(self.OWNER, self.ACCOUNT, invalid, receipt["digest"])
+            self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], values)
+

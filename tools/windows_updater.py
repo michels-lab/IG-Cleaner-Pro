@@ -377,6 +377,10 @@ def _recovery_values(values):
             if not isinstance(parsed, RECOVERY_KEYS[key]):
                 raise ValueError("Invalid ledger type.")
             inspect(parsed)
+            if key == RECOVERY_AUDIT:
+                _audit_ids(parsed)
+            if key == RECOVERY_FOCUS and (not isinstance(parsed.get("rows"), list) or not parsed["rows"]):
+                raise ValueError("Invalid archived Focus evidence.")
         except (RecursionError, TypeError, ValueError) as exc:
             raise ValueError("Invalid or unsupported recovery ledger.") from exc
         result[key] = parsed
@@ -385,22 +389,62 @@ def _recovery_values(values):
     return result
 
 
+
+RECOVERY_FOCUS = "igc_recovery_focus_evidence_v1"
+RECOVERY_AUDIT = "igc_recovery_audit_events_v1"
+RECOVERY_KEYS[RECOVERY_FOCUS] = dict
+RECOVERY_KEYS[RECOVERY_AUDIT] = list
+
+
+def _validate_recovery_doc(doc, scope):
+    if not isinstance(doc, dict) or set(doc) != {"schema", "scope", "created", "values", "digest"} or type(doc["schema"]) is not int or doc["schema"] != 1:
+        raise ValueError("Unsupported recovery schema.")
+    if doc["scope"] != scope or _recovery_scope(**doc["scope"]) != scope:
+        raise ValueError("Recovery belongs to a different account.")
+    if not isinstance(doc["created"], str) or not re.fullmatch(r"[0-9]{20}", doc["created"]):
+        raise ValueError("Invalid recovery timestamp.")
+    parsed = _recovery_values(doc["values"])
+    if not any(parsed.values()):
+        raise ValueError("Empty recovery is not restorable.")
+    digest = hashlib.sha256(_recovery_bytes({k:v for k,v in doc.items() if k != "digest"})).hexdigest()
+    if doc["digest"] != digest:
+        raise ValueError("Recovery checksum mismatch.")
+    return doc
+
+
+def _import_recovery(raw, scope):
+    if not isinstance(raw, str) or len(raw.encode("utf-8")) > RECOVERY_LIMIT:
+        raise ValueError("Invalid or oversized recovery document.")
+    try:
+        doc = json.loads(raw, object_pairs_hook=_unique_json)
+        return _validate_recovery_doc(doc, scope)
+    except (TypeError, KeyError, AttributeError, RecursionError, ValueError) as exc:
+        raise ValueError("Recovery import failed schema, scope or checksum verification.") from exc
+
+
+def _audit_ids(rows):
+    ids = set()
+    for row in rows:
+        if (not isinstance(row, dict) or not isinstance(row.get("id"), str)
+                or not row["id"].strip() or row["id"] in ids
+                or not isinstance(row.get("action"), str) or not row["action"].strip()
+                or type(row.get("ts")) not in (int, float)
+                or not 0 < row["ts"] <= 8640000000000000):
+            raise ValueError("Invalid or duplicate audit recovery event.")
+        ids.add(row["id"])
+    return ids
+
+
+
 def _read_recovery(path, scope=None):
     fingerprint = _source_fingerprint(path)
     if path.stat().st_nlink != 1 or path.stat().st_size > RECOVERY_LIMIT * 2:
         raise ValueError("Invalid recovery file.")
     try:
         doc = json.loads(path.read_bytes(), object_pairs_hook=_unique_json)
-        if set(doc) != {"schema", "scope", "created", "values", "digest"} or doc["schema"] != 1:
-            raise ValueError("Unsupported recovery schema.")
         identity = _recovery_scope(**doc["scope"])
-        if scope is not None and identity != scope:
-            raise ValueError("Recovery scope mismatch.")
-        if not isinstance(doc["created"], str) or not re.fullmatch(r"[0-9]{20}", doc["created"]):
-            raise ValueError("Invalid recovery timestamp.")
-        _recovery_values(doc["values"])
-        digest = hashlib.sha256(_recovery_bytes({k:v for k,v in doc.items() if k != "digest"})).hexdigest()
-        if doc["digest"] != digest or path.name != f"generation-{doc['created']}-{digest}.json":
+        _validate_recovery_doc(doc, scope if scope is not None else identity)
+        if path.name != f"generation-{doc['created']}-{doc['digest']}.json":
             raise ValueError("Recovery checksum mismatch.")
         if _source_fingerprint(path) != fingerprint:
             raise ValueError("Recovery changed during verification.")
@@ -457,6 +501,26 @@ class WorkspaceRecovery:
                 return {"generation": doc, "corrupt_newer": corrupt}
             return {"generation": None, "corrupt_newer": corrupt}
 
+
+    def inspect_import(self, owner, account, raw):
+        """Read-only external round-trip. A checksum is integrity, not authentication."""
+        scope = _recovery_scope(owner, account)
+        doc = _import_recovery(raw, scope)
+        with self.lock:
+            local = self.preview(owner, account)
+            previous = local["generation"]
+            if local["corrupt_newer"] or (previous and previous["values"] != doc["values"]):
+                raise ValueError("Existing native recovery differs; keep both exports for reconciliation.")
+            return {"generation": doc, "local_digest": previous["digest"] if previous else None}
+
+    def adopt_import(self, owner, account, raw, expected):
+        with self.lock:
+            checked = self.inspect_import(owner, account, raw)
+            if checked["local_digest"] != expected:
+                raise ValueError("Recovery changed; preview the file again.")
+            return self.capture(owner, account, checked["generation"]["values"], expected)
+
+
     def capture(self, owner, account, values, expected):
         scope = _recovery_scope(owner, account)
         parsed = _recovery_values(values)
@@ -484,6 +548,11 @@ class WorkspaceRecovery:
                     new_keys = set(parsed[key]) if isinstance(parsed[key], dict) else {_recovery_bytes(v) for v in parsed[key]}
                     if not old_keys <= new_keys:
                         raise ValueError("Recovery would remove saved decision identities; export and reconcile first.")
+                if RECOVERY_AUDIT in old:
+                    prior_audit = {r["id"]: _recovery_bytes(r) for r in old[RECOVERY_AUDIT]}
+                    current_audit = {r["id"]: _recovery_bytes(r) for r in parsed[RECOVERY_AUDIT]}
+                    if any(current_audit.get(k) != v for k,v in prior_audit.items()):
+                        raise ValueError("Recovery would discard or change audit evidence.")
                 if previous["values"] == values:
                     return {"digest": previous["digest"], "created": previous["created"], "unchanged": True}
             directory = self._directory(scope, create=True)

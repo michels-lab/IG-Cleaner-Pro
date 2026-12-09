@@ -5,8 +5,8 @@ const script=source.split('WINDOWS_RECOVERY_PANEL = r"""')[1].split('"""')[0].sp
 const protectedKey='ig_v13_protected', reviewedKey='ig_v13_done';
 const scope={owner:'u_fixture_17',active:'ig_fixture_a',generation:0,verified:true,accounts:[{account_key:'ig_fixture_a'}]};
 function harness(initial={},generation=null){
- const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status'].map(x=>[x,{disabled:false,textContent:''}]));
- const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null};
+ const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import'].map(x=>[x,{disabled:false,textContent:''}]));
+ const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null};
  const p=structuredClone(scope);
  const context={window:{IGC_INSTAGRAM_PROFILES:p,igcAutoSwitchGuard:()=>true},
    location:{hash:'#igc-robot=12345.fixture_capability_token_12345',reload:()=>state.reload++},
@@ -17,7 +17,7 @@ function harness(initial={},generation=null){
    fetch:async(url,opt)=>{
      const body=JSON.parse(opt.body);state.requests.push({url,body});
      if(state.pending){const callback=state.pending;state.pending=null;await callback();}
-     return {ok:true,json:async()=>url.endsWith('/preview')?{generation,corrupt_newer:0}:{digest:'saved',created:'20261209123456000000'}};
+     return {ok:true,json:async()=>url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0}:{digest:'saved',created:'20261209123456000000'}};
    }
  };
  vm.runInNewContext(script,context);
@@ -51,6 +51,20 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  const stale=harness(doc.values);
  stale.state.pending=async()=>{stale.p.generation+=2;};
  await stale.nodes.save.onclick();assert.equal(stale.state.requests.length,1);
+ const imported=harness({});
+ imported.nodes.import.files=[{size:100,text:async()=>JSON.stringify(doc)}];
+ await imported.nodes.import.onchange();
+ assert.equal(imported.data.size,0);
+ assert.equal(imported.state.requests[0].url.endsWith('/inspect-import'),true);
+ await imported.nodes.restore.onclick();
+ assert.equal(imported.state.requests.some(x=>x.url.endsWith('/adopt-import')),true);
+ assert.equal(imported.state.reload,1);
+ assert.equal(imported.data.get(protectedKey),doc.values[protectedKey]);
+ const archived={...doc,values:{...doc.values,igc_recovery_focus_evidence_v1:'{"rows":[["fixture"]]}'}};
+ const focus=harness({},archived);
+ await focus.nodes.preview.onclick();await focus.nodes.restore.onclick();
+ assert.equal(focus.data.has('ig_v68_active_focus_batch'),false);
+ assert.equal(focus.data.has('igc_recovery_focus_evidence_v1'),false);
  const legacy=harness(doc.values);legacy.p.active='legacy';
  await legacy.nodes.save.onclick();assert.equal(legacy.state.requests.length,0);
  console.log('PASS: native recovery capture, verified export, explicit restore, conflict, quota rollback, stale A-B-A, legacy fence');
