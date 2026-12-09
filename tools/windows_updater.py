@@ -473,6 +473,17 @@ class WorkspaceRecovery:
                 old = _recovery_values(previous["values"])
                 if not set(old) <= set(parsed) or any(v and not parsed[k] for k,v in old.items()):
                     raise ValueError("Recovery would discard a populated ledger; inspect saved data first.")
+                # A non-empty partial reimport/cloud pull is not evidence
+                # that older decisions were intentionally removed. Freeze
+                # automatic rotation on loss of any durable decision identity.
+                for key in ("ig_v13_protected", "ig_v13_done", "ig_v15_review_meta",
+                            "ig_v50_pending_review_meta", "ig_v69_profile_history"):
+                    if key not in old:
+                        continue
+                    old_keys = set(old[key]) if isinstance(old[key], dict) else {_recovery_bytes(v) for v in old[key]}
+                    new_keys = set(parsed[key]) if isinstance(parsed[key], dict) else {_recovery_bytes(v) for v in parsed[key]}
+                    if not old_keys <= new_keys:
+                        raise ValueError("Recovery would remove saved decision identities; export and reconcile first.")
                 if previous["values"] == values:
                     return {"digest": previous["digest"], "created": previous["created"], "unchanged": True}
             directory = self._directory(scope, create=True)

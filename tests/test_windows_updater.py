@@ -567,8 +567,8 @@ class WorkspaceRecoveryTests(unittest.TestCase):
     REVIEW = "ig_v15_review_meta"
 
     def values(self, n=1):
-        return {self.PROTECTED: json.dumps(["fixture_" + str(n)]),
-                self.REVIEW: json.dumps({"fixture_" + str(n): {"reviewedAt": n}})}
+        return {self.PROTECTED: json.dumps(["fixture_" + str(i) for i in range(1,n+1)]),
+                self.REVIEW: json.dumps({"fixture_" + str(i): {"reviewedAt": i} for i in range(1,n+1)})}
 
     def test_recovery_survives_cache_removal_and_isolates_account_and_slot(self):
         with TemporaryDirectory() as tmp:
@@ -645,3 +645,51 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             paths[0].write_text("{}")
             with self.assertRaises(ValueError):
                 wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83")
+
+    def test_partial_nonempty_history_cannot_rotate_full_generation(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            full = self.values(5)
+            receipt = store.capture(self.OWNER, self.ACCOUNT, full, None)
+            for key in (self.PROTECTED, self.REVIEW):
+                reduced = dict(full)
+                reduced[key] = self.values(1)[key]
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, "would remove saved"):
+                    store.capture(self.OWNER, self.ACCOUNT, reduced, receipt["digest"])
+            self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], full)
+
+    def test_recovery_bridge_requires_token_and_uses_native_slot(self):
+        import http.client
+        import threading
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            updater = wu.WindowsUpdater("120.83", root / "app", root / "robots", workspace="secondary")
+            server = build_server(Collector(root / "robots", root / "chrome"), "fixture-capability", 0, updater=updater)
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            def post(action, body, token="fixture-capability", origin="null"):
+                connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                try:
+                    connection.request("POST", "/api/recovery/" + action, json.dumps(body),
+                                       {"X-IGC-Bridge-Token": token, "Origin": origin,
+                                        "Content-Type": "application/json"})
+                    response = connection.getresponse()
+                    return response.status, json.loads(response.read())
+                finally:
+                    connection.close()
+            scope = {"owner": self.OWNER, "account": self.ACCOUNT}
+            try:
+                self.assertEqual(post("capture", {**scope, "values": self.values(), "expected": None}, token="wrong")[0], 403)
+                self.assertEqual(post("capture", {**scope, "values": self.values(), "expected": None}, origin="https://example.invalid")[0], 403)
+                self.assertIsNone(updater.recovery.preview(self.OWNER, self.ACCOUNT)["generation"])
+                status, receipt = post("capture", {**scope, "values": self.values(), "expected": None, "workspace": "primary"})
+                self.assertEqual(status, 200)
+                self.assertEqual(post("preview", scope)[1]["generation"]["digest"], receipt["digest"])
+                self.assertIsNone(wu.WorkspaceRecovery(root / "app", "primary").preview(self.OWNER, self.ACCOUNT)["generation"])
+                self.assertIsNone(post("preview", {**scope, "account": "ig_fixture_b"})[1]["generation"])
+                self.assertEqual(post("capture", {**scope, "values": self.values(2), "expected": None})[0], 400)
+            finally:
+                server.shutdown()
+                server.server_close()
+                worker.join(timeout=5)
+

@@ -31,6 +31,7 @@ on:
       - 'tools/windows_updater.py'
       - 'tests/test_windows_updater.py'
       - 'tests/windows-updater-ui.test.cjs'
+      - 'tests/windows-local-recovery-ui.test.cjs'
       - 'tools/profile_actions.py'
       - 'tools/profile_lists_live.py'
       - 'tools/live_relationship_snapshot.py'
@@ -130,6 +131,7 @@ on:
       - 'tools/windows_updater.py'
       - 'tests/test_windows_updater.py'
       - 'tests/windows-updater-ui.test.cjs'
+      - 'tests/windows-local-recovery-ui.test.cjs'
       - 'tools/profile_actions.py'
       - 'tools/profile_lists_live.py'
       - 'tools/live_relationship_snapshot.py'
@@ -401,6 +403,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Native Windows updater security tests failed." }
           node tests/windows-updater-ui.test.cjs
           if ($LASTEXITCODE -ne 0) { throw "Windows Update dialog acceptance tests failed." }
+          node tests/windows-local-recovery-ui.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw "Windows Vault recovery UI contract failed." }
       - name: Validate integrated app launch and persistence contracts
         shell: pwsh
         run: |

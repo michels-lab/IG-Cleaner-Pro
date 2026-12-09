@@ -92,11 +92,15 @@ WINDOWS_RECOVERY_PANEL = r"""
   if(!selected||!selectedScope||!same(selectedScope)){reset();return;}
   downloadFile('igc-windows-recovery-'+selected.created+'.json',JSON.stringify(selected,null,2),'application/json');
  };
- restore.onclick=()=>{
+ restore.onclick=async()=>{
   const s=selectedScope,doc=selected;
   if(busy||!s||!doc||!same(s)){reset();return;}
   if(window.igcAutoSwitchGuard?.()!==true){status.textContent='Confirm automations are stopped before restoring.';return;}
+  busy=true;save.disabled=true;preview.disabled=true;restore.disabled=true;
   try{
+   const current=await request('preview',s);
+   if(!same(s)||current.generation?.digest!==doc.digest)throw Error('Recovery changed; preview again. Nothing restored.');
+   if(window.igcAutoSwitchGuard?.()!==true)throw Error('Confirm automations are stopped before restoring.');
    const before=collect();
    for(const key of keys){
     if(Object.hasOwn(before,key)&&!empty(before[key])&&before[key]!==doc.values[key])throw Error('Different local data exists; export for manual reconciliation. Nothing changed.');
@@ -123,6 +127,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    }
    reset();location.reload();
   }catch(e){status.textContent=String(e.message||e);}
+  finally{busy=false;save.disabled=false;preview.disabled=false;if(selected&&same(s))restore.disabled=false;}
  };
  function auto(){
   if(busy||selected)return;

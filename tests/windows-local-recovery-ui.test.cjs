@@ -1,0 +1,57 @@
+// Offline exact native Vault script: no Chrome account, server or network.
+const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm');
+const source=fs.readFileSync('tools/ig_cleaner_desktop.py','utf8');
+const script=source.split('WINDOWS_RECOVERY_PANEL = r"""')[1].split('"""')[0].split('<script>')[1].split('</script>')[0];
+const protectedKey='ig_v13_protected', reviewedKey='ig_v13_done';
+const scope={owner:'u_fixture_17',active:'ig_fixture_a',generation:0,verified:true,accounts:[{account_key:'ig_fixture_a'}]};
+function harness(initial={},generation=null){
+ const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status'].map(x=>[x,{disabled:false,textContent:''}]));
+ const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null};
+ const p=structuredClone(scope);
+ const context={window:{IGC_INSTAGRAM_PROFILES:p,igcAutoSwitchGuard:()=>true},
+   location:{hash:'#igc-robot=12345.fixture_capability_token_12345',reload:()=>state.reload++},
+   document:{querySelector:()=>({append(){}}),createElement:()=>({querySelector:key=>nodes[key.slice(6,-1)]}),addEventListener(){}},
+   localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>{if(k===state.failKey)throw Error('fixture quota');data.set(k,v)},removeItem:k=>data.delete(k)},
+   setTimeout(){},setInterval(){},confirm:()=>{state.confirm++;return true;},
+   downloadFile:(name,body)=>state.exported=JSON.parse(body),
+   fetch:async(url,opt)=>{
+     const body=JSON.parse(opt.body);state.requests.push({url,body});
+     if(state.pending){const callback=state.pending;state.pending=null;await callback();}
+     return {ok:true,json:async()=>url.endsWith('/preview')?{generation,corrupt_newer:0}:{digest:'saved',created:'20261209123456000000'}};
+   }
+ };
+ vm.runInNewContext(script,context);
+ return {nodes,state,data,p};
+}
+const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'20261209123456000000',digest:'fixture',values:{[protectedKey]:'["fixture_a"]',[reviewedKey]:'["fixture_b"]'}};
+(async()=>{
+ const h=harness(doc.values);
+ await h.nodes.save.onclick();
+ assert.equal(h.state.requests.length,2);
+ assert.equal(h.state.requests[1].body.expected,null);
+ assert.deepEqual(h.state.requests[1].body.values,doc.values);
+ const empty=harness({},doc);
+ await empty.nodes.preview.onclick();
+ empty.nodes.export.onclick();
+ assert.deepEqual(empty.state.exported,doc);
+ await empty.nodes.restore.onclick();
+ assert.equal(empty.state.reload,1);
+ assert.equal(empty.data.get(protectedKey),doc.values[protectedKey]);
+ const conflict=harness({[protectedKey]:'["newer"]'},doc);
+ await conflict.nodes.preview.onclick();await conflict.nodes.restore.onclick();
+ assert.equal(conflict.state.reload,0);assert.equal(conflict.state.confirm,0);
+ assert.equal(conflict.data.get(protectedKey),'["newer"]');
+ const quota=harness({},doc);
+ await quota.nodes.preview.onclick();quota.state.failKey=reviewedKey;await quota.nodes.restore.onclick();
+ assert.equal(quota.data.size,0);assert.equal(quota.state.reload,0);
+ const aba=harness({},doc);
+ await aba.nodes.preview.onclick();
+ aba.state.pending=async()=>{aba.p.generation+=2;};
+ await aba.nodes.restore.onclick();assert.equal(aba.data.size,0);assert.equal(aba.state.reload,0);
+ const stale=harness(doc.values);
+ stale.state.pending=async()=>{stale.p.generation+=2;};
+ await stale.nodes.save.onclick();assert.equal(stale.state.requests.length,1);
+ const legacy=harness(doc.values);legacy.p.active='legacy';
+ await legacy.nodes.save.onclick();assert.equal(legacy.state.requests.length,0);
+ console.log('PASS: native recovery capture, verified export, explicit restore, conflict, quota rollback, stale A-B-A, legacy fence');
+})().catch(e=>{console.error(e);process.exitCode=1});
