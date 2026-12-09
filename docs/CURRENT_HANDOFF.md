@@ -6,6 +6,10 @@
 
 Límites: #457 no integrado hasta gates exactos; no certificar tests Python/Chromium añadidos antes de su ejecución. Contenedor sin DNS github.com. #448 sigue abierto, Focus archivado no runnable, sin ACID entre stores, 32 MiB y cinco hitos físicos pendientes. v120.83 estable, v120.84 retenida. No acciones reales Instagram, borrado de datos del propietario, nuevas funciones Android o publicación. Reentrada: verificar #457 exacto, reparar fallos si existen e integrar únicamente con gates aplicables.
 
+
+**Seguimiento exacto:** 4/5 workflows SUCCESS. [Desktop contract 148471391674](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48351047308/job/148471391674) SUCCESS, 49/49 updater tests incluidos los tres nuevos tests de intent bloqueado, inventario acotado y lectura acotada; Node Vault PASS. [Windows job 148471383394](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48351047318/job/148471383394) paso Vault recuperación real Chromium SUCCESS; instalador completo in_progress/pending. [Android compatibilidad](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48351047334) SUCCESS. [Master PR #172](https://github.com/michels-lab/Michel-Software-Standards/pull/172) merge b7f10d435bb92d0bc27a4cac3499ab987a936d84, [governance 48351470753](https://github.com/michels-lab/Michel-Software-Standards/actions/runs/48351470753) SUCCESS, main cambió durante primer intento y se reconcilió sin tocar reportes ajenos. #457 todavía requiere completar CI exacta antes de integración, no publicar ni atribuir aceptación física.
+
+
 ---
 
 ## Granada Windows-first — 9-dic-2026: #456 convergencia de validación

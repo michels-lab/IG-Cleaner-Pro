@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#456 integrated exact 6/6 workflows and 8/8 jobs; #457 blocked restore reentry 615e9ac5 exact CI 1/5 at checkpoint",
+  "phase": "#456 integrated; #457 615e9ac5 4/5 exact workflows success, 49 updater tests and Chromium Vault step PASS; full gate pending",
   "last_source_merge": "7c3c5ac1c76ff89dd77a3a5e45093f41b509a537",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -2850,6 +2850,47 @@
         }
       ]
     },
-    "limitations": "No new release, physical acceptance or actual account actions. Focus export-only. Local GitHub DNS blocked."
+    "limitations": "No new release, physical acceptance or actual account actions. Focus export-only. Local GitHub DNS blocked.",
+    "followup": {
+      "runs": [
+        {
+          "id": 48351047629,
+          "name": "IG Cleaner release documentation contract",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48351047318,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48351047373,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48351047308,
+          "name": "IG Cleaner Pro CI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48351047334,
+          "name": "Android About rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "updater_tests_passed": 49,
+      "desktop_job": 148471391674,
+      "chromium_vault_step": "success",
+      "windows_job": 148471383394,
+      "master_pr": 172,
+      "master_merge": "b7f10d435bb92d0bc27a4cac3499ab987a936d84",
+      "master_governance_run": 48351470753
+    }
   }
 }
