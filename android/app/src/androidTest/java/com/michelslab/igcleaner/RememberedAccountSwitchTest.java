@@ -279,17 +279,64 @@ public class RememberedAccountSwitchTest {
         Context context = ApplicationProvider.getApplicationContext();
         AccountSessionVault vault = new AccountSessionVault(context);
         String target = "mismatch." + UUID.randomUUID() + "@example.test";
+        String other = "other." + UUID.randomUUID() + "@example.test";
+        android.content.SharedPreferences real = context.getSharedPreferences(
+                "igc_account_sessions_v1", Context.MODE_PRIVATE);
+        SyncApi api = new SyncApi(context);
+        api.prepareAnotherAccount();
         try {
-            JSONObject fake = new JSONObject()
-                    .put("access_token", "a")
-                    .put("refresh_token", "r")
-                    .put("expires_at", System.currentTimeMillis()/1000L + 3600)
-                    .put("user", new JSONObject().put("email", "different@example.test"));
-            vault.store(target, fake);
-            assertThrows(IllegalArgumentException.class,
-                    () -> new SyncApi(context).activateRememberedAccount(target));
+            JSONObject good = fixtureSession(target, "good");
+            JSONObject foreign = fixtureSession(other, "foreign");
+            api.saveSession(good, target, true);
+            String key = "session:" + target;
+            String before = real.getString(key, "");
+            assertFalse(before.isBlank());
+            assertThrows(IllegalArgumentException.class, () -> vault.store(target, foreign));
+            JSONObject badPair = new JSONObject(good.toString()).put("refresh_token", JSONObject.NULL);
+            assertThrows(IllegalArgumentException.class, () -> vault.store(target, badPair));
+            assertEquals(before, real.getString(key, ""));
+            assertEquals("refresh-good", vault.read(target).getString("refresh_token"));
+            vault.store(other, foreign);
+
+            // Real preferences + real Android keystore, but a deliberately
+            // failed disk-commit acknowledgement. Never use a real provider.
+            android.content.SharedPreferences failing =
+                    (android.content.SharedPreferences) java.lang.reflect.Proxy.newProxyInstance(
+                            getClass().getClassLoader(), new Class[]{android.content.SharedPreferences.class},
+                            (proxy, method, args) -> {
+                                if ("edit".equals(method.getName())) {
+                                    return java.lang.reflect.Proxy.newProxyInstance(
+                                            getClass().getClassLoader(),
+                                            new Class[]{android.content.SharedPreferences.Editor.class},
+                                            (editor, operation, values) -> {
+                                                if ("commit".equals(operation.getName())) return false;
+                                                if ("apply".equals(operation.getName())) return null;
+                                                return editor;
+                                            });
+                                }
+                                return method.invoke(real, args);
+                            });
+            SyncApi blocked = new SyncApi(context, url -> {
+                throw new AssertionError("Storage failure must not contact the provider");
+            }, new AccountSessionVault(failing));
+            assertEquals(target, blocked.getEmail());
+            assertThrows(IllegalStateException.class, blocked::prepareAnotherAccount);
+            assertThrows(java.io.IOException.class, () -> blocked.activateRememberedAccount(other));
+            assertThrows(java.io.IOException.class, () -> blocked.saveSession(foreign, other, true));
+            assertEquals(target, blocked.getEmail());
+            assertEquals("access-good", blocked.getAccessToken());
+            assertEquals("refresh-good", blocked.getRefreshToken());
+            assertEquals(before, real.getString(key, ""));
+            assertEquals(target, new SyncApi(context).getEmail());
+            // A healthy retry remains possible without losing either login.
+            api.activateRememberedAccount(other);
+            assertEquals(other, api.getEmail());
+            api.activateRememberedAccount(target);
+            assertEquals(target, api.getEmail());
         } finally {
+            api.prepareAnotherAccount();
             vault.remove(target);
+            vault.remove(other);
         }
     }
 }
