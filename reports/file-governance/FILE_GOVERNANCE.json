@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 565,
-  "classified_files_total": 561,
-  "docs_content_inspected": 198,
+  "tracked_files_total": 566,
+  "classified_files_total": 562,
+  "docs_content_inspected": 199,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 193,
+    "document": 194,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -27,7 +27,7 @@
     "BROKEN_RELATIVE_LINK": 8
   },
   "finding_total": 8,
-  "inventory_fingerprint": "679e3b62087b7a4c30eb192843a0946b5f3176760dd3c5987d6d8dce2e33817c",
+  "inventory_fingerprint": "efe8a6c9fb38463a37508fff28a10febe7f4414f7a583adba926fcfc3c134801",
   "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
   "files": [
     {
@@ -210,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "671228879821c440341f47655858e462f2062564"
+      "blob": "a0fcfa5befb348511488d2c3bc4401815dc28c61"
     },
     {
       "path": ".michelslab/project.yml",
@@ -252,14 +252,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "55714742d12554cb131d9c5515787b52b89dfdac"
+      "blob": "b0b6599894b5d6dc8b601569718ba321b94724e4"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "8c9d8559a3de8f0b328fba640ec6918702b85863"
+      "blob": "d2b1183fe469a2a0cd2d28195843aa1646373a76"
     },
     {
       "path": "README_SYNC.md",
@@ -910,7 +910,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "de1f655663d9c53741b3b977083828fb1e9b1d71"
+      "blob": "60a3f9b3c428e82b0ef6d07b692dc0bcd71214a6"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1589,7 +1589,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "057c063a8e9f96f58e56d617f401f16558c5009d"
+      "blob": "ef7911791212d2ebcf6786f64e3616a311c71301"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1638,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "7518342e59e56c8b2570478b8ca474f7390a1075"
+      "blob": "b663b529a655cb60b17adf15607794a6919ac191"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2073,6 +2073,13 @@
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
       "blob": "d28b444269a69db7915350be9d8a12725829a6a5"
+    },
+    {
+      "path": "docs/audits/2026-12-09-pacing-journal-preservation.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "bfea8dede79f6557379137eba84977c10d613a94"
     },
     {
       "path": "docs/audits/2026-12-09-profile-counts-index-drift.md",
@@ -3402,7 +3409,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "ed46c29ed6bb3047659020425b4e01c735c7eacc"
+      "blob": "dbecc4a6ebe0c95016ba131265aaa9c5672de618"
     },
     {
       "path": "tests/test_historical_recheck.py",
@@ -3822,7 +3829,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6a963e344d634e946f3a1547690a6ca3f114bebd"
+      "blob": "e84b61a4251e71924ca7375d455e5c4de24173bb"
     },
     {
       "path": "tools/profile_counts_robot.py",
