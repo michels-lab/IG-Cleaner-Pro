@@ -108,7 +108,7 @@ WINDOWS_RECOVERY_PANEL = r"""
     return;
    }
    if(result.corrupt_newer)throw Error('Corrupt recovery requires inspection; no automatic replacement.');
-   const before=collect(), live=evidence(before,null), values=evidence(before,result.generation);
+   const before=collect(), live=evidence(before,null), values=evidence(before,result.generation), snapshotFingerprint=window.igcWindowsSnapshotFingerprint?.()??null;
    if(typeof window.igcAuditGetEvents==='function'){
     if(typeof window.igcWindowsReadDurableAudit!=='function')throw Error('Native durable audit reader unavailable.');
     values[auditKey]=JSON.stringify(await window.igcWindowsReadDurableAudit());
@@ -124,7 +124,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(!same(s))return;
    const receipt=await request('capture',s,{values,expected:result.generation?.digest||null});
    if(!same(s))return;
-   lastSaved=JSON.stringify([s,live,window.igcWindowsSnapshotFingerprint?.()??null]);status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
+   lastSaved=JSON.stringify([s,live,snapshotFingerprint]);status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
   }catch(e){if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);}
   finally{lock(false);}
  }
@@ -247,7 +247,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(JSON.stringify([s,now,window.igcWindowsSnapshotFingerprint?.()??null])!==lastSaved)run('save');
   }catch(e){status.textContent='Recovery waiting: '+String(e.message||e);}
  }
- setTimeout(auto,1500);setInterval(auto,10000);
+ setTimeout(function igcRecoveryStartup(){run('save')},1500);setInterval(auto,10000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')auto();});
 })();
 </script>
@@ -305,7 +305,7 @@ function windowsSnapshotRows(rows){
 window.igcWindowsSnapshotFingerprint=()=>JSON.stringify(H.snapshots);
 window.igcWindowsReadDurableSnapshots=async function(){
  const scope=windowsSnapshotScope(),raw=localStorage.getItem(SNAP_FALLBACK);
- const fallback=windowsSnapshotRows(JSON.parse(raw||'[]')),db=await openDb();
+ const fallback=windowsSnapshotRows(JSON.parse(raw===null?'[]':raw)),db=await openDb();
  try{
   windowsSnapshotCheck(scope);
   const rows=await new Promise((resolve,reject)=>{
@@ -328,11 +328,12 @@ window.igcWindowsReadDurableSnapshots=async function(){
 };
 window.igcWindowsMergeSnapshots=async function(rows){
  rows=windowsSnapshotRows(rows);
- const scope=windowsSnapshotScope(),existing=await window.igcWindowsReadDurableSnapshots();
+ const scope=windowsSnapshotScope(),raw=localStorage.getItem(SNAP_FALLBACK),existing=await window.igcWindowsReadDurableSnapshots();
  windowsSnapshotCheck(scope);
+ if(localStorage.getItem(SNAP_FALLBACK)!==raw)throw Error('Snapshot fallback changed before restore.');
  const known=new Map(existing.map(x=>[x.id,x]));
  for(const row of rows)if(known.has(row.id)&&windowsSnapshotCanonical(known.get(row.id))!==windowsSnapshotCanonical(row))throw Error('Conflicting snapshot identity; nothing replaced.');
- const raw=localStorage.getItem(SNAP_FALLBACK),db=await openDb();
+ const db=await openDb();
  try{
   windowsSnapshotCheck(scope);
   await new Promise((resolve,reject)=>{

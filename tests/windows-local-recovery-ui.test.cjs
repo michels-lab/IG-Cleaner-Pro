@@ -6,13 +6,13 @@ const protectedKey='ig_v13_protected', reviewedKey='ig_v13_done';
 const scope={owner:'u_fixture_17',active:'ig_fixture_a',generation:0,verified:true,accounts:[{account_key:'ig_fixture_a'}]};
 function harness(initial={},generation=null){
  const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import','abandon'].map(x=>[x,{disabled:false,textContent:''}]));
- const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,failFinish:false};
+ const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,failFinish:false,timers:[]};
  const p=structuredClone(scope);
  const context={window:{IGC_INSTAGRAM_PROFILES:p,igcAutoSwitchGuard:()=>true},
    location:{hash:'#igc-robot=12345.fixture_capability_token_12345',reload:()=>state.reload++},
    document:{querySelector:()=>({append(){}}),createElement:()=>({querySelector:key=>nodes[key.slice(6,-1)]}),addEventListener(){}},
    localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>{if(k===state.failKey)throw Error('fixture quota');data.set(k,v)},removeItem:k=>data.delete(k)},
-   setTimeout(){},setInterval(){},clearTimeout(){},AbortController:class{constructor(){this.signal={}}abort(){}},confirm:()=>{state.confirm++;return true;},
+   setTimeout(fn,ms){if(ms===1500)state.timers.push(fn)},setInterval(){},clearTimeout(){},AbortController:class{constructor(){this.signal={}}abort(){}},confirm:()=>{state.confirm++;return true;},
    downloadFile:(name,body)=>state.exported=JSON.parse(body),
    fetch:async(url,opt)=>{
      const body=JSON.parse(opt.body);state.requests.push({url,body});
@@ -83,6 +83,11 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  assert.equal(lost.data.get(reviewedKey),doc.values[reviewedKey]);
  assert.equal(lost.state.reload,0);
  assert.match(lost.nodes.status.textContent,/completion is uncertain/);
+ const startup=harness({},doc);
+ startup.state.restorePending=doc.digest;
+ await startup.state.timers[0]();
+ await Promise.resolve();await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ assert.equal(startup.state.requests[0].url.endsWith('/preview'),true);
  const legacy=harness(doc.values);legacy.p.active='legacy';
  await legacy.nodes.save.onclick();assert.equal(legacy.state.requests.length,0);
  console.log('PASS: native recovery capture, verified export, explicit restore, conflict, quota rollback, stale A-B-A, legacy fence');
