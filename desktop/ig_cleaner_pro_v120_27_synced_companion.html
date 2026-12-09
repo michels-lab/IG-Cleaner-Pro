@@ -15059,6 +15059,7 @@ async function load(){
  try{
   const scope=captureAuditScope();
   await auditSerial(async()=>{
+   scope.check();A.ready=false;window.IGC_AUDIT_STORAGE_ERROR='';render();
    const rows=(await dbAll(scope)).map(normalizeEvent).sort((a,b)=>Number(b.ts)-Number(a.ts));
    scope.check();
    let active=null,raw=null,activeError='';
@@ -15066,7 +15067,6 @@ async function load(){
    catch(e){activeError=String(e?.message||e)}
    scope.check();A.events=rows;A.active=active;A.activeRaw=raw;A.activeError=activeError;A.scope=scope.scope;A.ready=true;
    if(activeError)auditStorageFailure(Error(activeError));
-   else window.IGC_AUDIT_STORAGE_ERROR='';
    render();
   });
   return true;
@@ -15241,7 +15241,7 @@ window.igcAuditCancelActive=async function(){
 };
 function filtered(){const dev=document.getElementById('igcAuditDevice')?.value||'all',act=document.getElementById('igcAuditAction')?.value||'all',mod=document.getElementById('igcAuditModule')?.value||'all',raw=String(document.getElementById('igcAuditSearch')?.value||'').trim().toLowerCase(),q=clean(raw);return A.events.filter(e=>(dev==='all'||e.deviceType===dev)&&(act==='all'||e.action===act)&&(mod==='all'||e.module===mod)&&(!raw||(q&&e.username.includes(q))||String(e.batchLabel||'').toLowerCase().includes(raw)))}
 window.igcAuditRender=render;
-function render(){if(!document.getElementById('page-audit'))return;
+function render(){try{window.igcSyncRenderAuditStats?.()}catch{}if(!document.getElementById('page-audit'))return;
  let available=false;try{available=A.ready&&A.scope===auditIdentity()}catch{}
  if(!available){
   const stats=document.getElementById('igcAuditStats'),sess=document.getElementById('igcAuditActive'),body=document.getElementById('igcAuditBody'),count=document.getElementById('igcAuditCount');
@@ -15441,6 +15441,7 @@ function saveSession(){
 function saveDataMeta(){try{localStorage.setItem(DATA_META,JSON.stringify(dataMeta||{}))}catch{}}
 function status(text,type=''){const el=document.getElementById('igcSyncStatus');if(el){el.className='igc-sync-status '+type;el.textContent=text}renderStats()}
 function renderStats(){const el=document.getElementById('igcSyncKpis');if(!el)return;const known=window.igcAuditHistoryReady?.()===true,ev=window.igcAuditGetEvents?.()||[],android=ev.filter(x=>x.deviceType==='android').length,desktop=ev.filter(x=>x.deviceType==='desktop').length;el.innerHTML=`<div class="igc-sync-kpi"><b>${known?ev.length:'—'}</b><span>eventos locales${known?'':' (unknown)'}</span></div><div class="igc-sync-kpi"><b>${known?desktop:'—'}</b><span>desktop</span></div><div class="igc-sync-kpi"><b>${known?android:'—'}</b><span>android</span></div><div class="igc-sync-kpi"><b>${S.stats.profilesDown||0}</b><span>perfiles en nube</span></div><div class="igc-sync-kpi"><b>${S.lastSync?new Date(S.lastSync).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'—'}</b><span>último sync</span></div>`}
+window.igcSyncRenderAuditStats=renderStats;
 function cfgFromUi(){S.cfg.email=String(document.getElementById('igcSyncEmail')?.value||S.cfg.email).trim();S.cfg.auto=true;saveCfg();return S.cfg}
 function headers(auth=true,extra={}){const h={'apikey':SUPABASE_KEY,'Content-Type':'application/json',...extra};if(auth&&S.session?.access_token)h.Authorization=`Bearer ${S.session.access_token}`;return h}
 function igcDeveloperReadOnly(){
