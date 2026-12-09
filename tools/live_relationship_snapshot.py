@@ -6,7 +6,10 @@ token, cookie, unfollow operation or credential leaves the browser context.
 """
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
+import json
+import re
 from pathlib import Path
 import sys
 import threading
@@ -19,6 +22,73 @@ from profile_lists_live import read_live_friendship_list, LiveListsRateLimited
 from live_scan_settings import effective_settings, validate_settings, PRESETS, LIMITS
 from robot_interlock import ActionLease
 from chrome_lane_interlock import ChromeLaneLease, ChromeLaneBusy
+
+
+_LIST_KEYS = ("followers", "following", "not_following_back", "fans")
+_HANDLE = re.compile(r"[a-z0-9._]{1,30}")
+
+
+def _scope_digest(owner, account):
+    # Preserve the existing codec for every valid historical workspace.
+    # NUL is its delimiter, not a legal component of either identity.
+    if (not isinstance(owner, str) or not isinstance(account, str) or
+            not owner or not account or len(owner) > 200 or len(account) > 120 or
+            "\0" in owner or "\0" in account):
+        raise ValueError("Select the exact app login and Instagram workspace.")
+    return hashlib.sha256((owner + "\0" + account).encode("utf-8")).hexdigest()[:32]
+
+
+def _validate_snapshot(saved, scope_digest):
+    """Read-only admission: never derive actionable negatives from damaged bytes."""
+    if (not isinstance(saved, dict) or saved.get("schema") != "igc-live-relationships-v1" or
+            saved.get("complete") is not True or saved.get("read_only") is not True or
+            not isinstance(saved.get("expected_handle"), str) or
+            not _HANDLE.fullmatch(saved["expected_handle"]) or
+            not isinstance(saved.get("lists"), dict)):
+        raise ValueError("Stored live relationship evidence is malformed; do not infer non-followback.")
+    try:
+        stamp = saved.get("captured_at")
+        if not isinstance(stamp, str):
+            raise ValueError("Missing date")
+        date = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        if date.tzinfo is None or date.utcoffset() is None:
+            raise ValueError("Missing timezone")
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise ValueError("Stored live relationship evidence has an invalid capture date.") from exc
+    if "workspace_digest" in saved and saved["workspace_digest"] != scope_digest:
+        raise ValueError("Stored relationship snapshot belongs to a different workspace; original bytes preserved.")
+    lists = saved["lists"]
+    for key in _LIST_KEYS:
+        rows = lists.get(key)
+        if (not isinstance(rows, list) or
+                any(not isinstance(u, str) or not _HANDLE.fullmatch(u) for u in rows) or
+                len(rows) != len(set(rows))):
+            raise ValueError("Stored relationship lists contain invalid or duplicate profiles.")
+    # The source compares stable Instagram IDs; usernames may differ across
+    # the two captures after a rename. Do NOT recompute differences by name.
+    if (not set(lists["not_following_back"]).issubset(lists["following"]) or
+            not set(lists["fans"]).issubset(lists["followers"])):
+        raise ValueError("Stored relationship differences contradict their source lists.")
+    return saved
+
+
+def _unique_snapshot_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate key in saved relationship snapshot.")
+        result[key] = value
+    return result
+
+
+def _read_snapshot(path, scope_digest):
+    # Do not silently accept last-wins duplicate JSON keys in restored data.
+    try:
+        with path.open("r", encoding="utf-8") as source:
+            saved = json.load(source, object_pairs_hook=_unique_snapshot_object)
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ValueError("Stored relationship snapshot cannot be read; original bytes preserved.") from exc
+    return _validate_snapshot(saved, scope_digest)
 
 
 class LiveRelationships:
@@ -34,13 +104,14 @@ class LiveRelationships:
         self.members_loaded = {"followers": 0, "following": 0}
         self._session_cooldown_until = 0.0
         self.active_settings = effective_settings(None)
+        self._completed_snapshot = None
 
     def _file_for(self, owner, account):
-        digest = hashlib.sha256((owner+"\0"+account).encode("utf-8")).hexdigest()[:32]
+        digest = _scope_digest(owner, account)
         return self.data_dir / ("instagram-live-relationships-"+digest+".json")
 
     def _settings_file(self, owner, account):
-        digest = hashlib.sha256((owner+chr(0)+account).encode("utf-8")).hexdigest()[:32]
+        digest = _scope_digest(owner, account)
         return self.data_dir / ("instagram-live-bulk-settings-"+digest+".json")
 
     def configuration(self, data):
@@ -66,7 +137,7 @@ class LiveRelationships:
             }
 
     def _cooldown_file(self, owner, account):
-        digest = hashlib.sha256((owner+"\0"+account).encode("utf-8")).hexdigest()[:32]
+        digest = _scope_digest(owner, account)
         return self.data_dir / ("instagram-live-scan-cooldown-"+digest+".json")
 
     def _global_cooldown_file(self):
@@ -105,10 +176,11 @@ class LiveRelationships:
         _atomic_json(self._global_cooldown_file(), record)
 
     def _scope(self, data):
-        owner = str(data.get("owner") or "").strip()
-        account = str(data.get("account") or "").strip()
-        if not owner or not account or len(owner)>200 or len(account)>120:
+        owner, account = data.get("owner"), data.get("account")
+        if not isinstance(owner, str) or not isinstance(account, str):
             raise ValueError("Select the exact app login and Instagram workspace.")
+        owner, account = owner.strip(), account.strip()
+        _scope_digest(owner, account)
         return owner, account
 
     def start(self, data):
@@ -135,15 +207,35 @@ class LiveRelationships:
                 if ((self.actions.worker and self.actions.worker.is_alive()) or
                         (self.collector.worker and self.collector.worker.is_alive())):
                     raise ValueError("Pause all other Instagram Chrome robots before verifying live lists.")
-                self.owner,self.account,self.handle=owner,account,handle
-                self.active_settings=selected_settings
-                self.pages_completed=0
-                self.members_loaded = {"followers": 0, "following": 0}
-                self.stop_event.clear()
-                self.status, self.message = "starting", "Opening existing robot Chrome for read-only verification."
-                self.worker = threading.Thread(target=self._run_with_lease,args=(lease,),daemon=True)
-                self.worker.start()
-                started=True
+                # Keep prior state intact if the local worker cannot be admitted.
+                previous = {name: getattr(self, name) for name in (
+                    "owner", "account", "handle", "active_settings", "pages_completed",
+                    "members_loaded", "status", "message", "worker", "_completed_snapshot")}
+                was_stopped = self.stop_event.is_set()
+                candidate = None
+                try:
+                    candidate = threading.Thread(target=self._run_with_lease,args=(lease,),daemon=True)
+                    self.owner,self.account,self.handle=owner,account,handle
+                    self.active_settings=selected_settings
+                    self.pages_completed=0
+                    self.members_loaded = {"followers": 0, "following": 0}
+                    self._completed_snapshot = None
+                    self.stop_event.clear()
+                    self.status, self.message = "starting", "Opening existing robot Chrome for read-only verification."
+                    self.worker = candidate
+                    candidate.start()
+                    started=True
+                except Exception as exc:
+                    if candidate is not None and candidate.is_alive():
+                        # Do not expose the old owner to a potentially launched worker.
+                        started=True
+                        self.stop_event.set()
+                        self.status,self.message="pausing","Worker start uncertain; stopping without publishing partial evidence."
+                    else:
+                        for name,value in previous.items():
+                            setattr(self,name,value)
+                        (self.stop_event.set if was_stopped else self.stop_event.clear)()
+                    raise ValueError("Could not start local read-only verification; saved snapshots preserved.") from exc
                 return self._status()
         finally:
             if not started:
@@ -187,28 +279,27 @@ class LiveRelationships:
                 "status":"idle","message":"No active scan for this account.",
                 "owner":owner,"account":account,"read_only":True,"relationship_action":False,
                 "running":False,"pages_completed":0}
-        saved=_read_json(self._file_for(owner,account),{})
-        if not saved:
-            return {**status,"complete":False,"captured_at":None,"verified_handle":None,
-                    "totals":{},"list":kind,"offset":offset,"usernames":[],"returned":0,
-                    "has_next":False,"last_verified":False}
-        if (saved.get("schema")!="igc-live-relationships-v1" or
-                saved.get("complete") is not True or
-                not isinstance(saved.get("lists"),dict)):
-            raise ValueError("Stored live relationship evidence is malformed; do not infer non-followback.")
-        lists=saved["lists"]
-        if any(not isinstance(lists.get(key),list) for key in ("followers","following","not_following_back","fans")):
-            raise ValueError("Stored relationship lists are malformed.")
-        usernames=lists[kind]
-        totals={k:len(lists[k]) for k in ("followers","following","not_following_back","fans")}
-        # A completed older snapshot is NOT presented as the current Instagram state.
-        return {**status,"complete":bool(status["status"]=="complete" and
-                    status.get("expected_handle")==saved.get("expected_handle")),
-                "last_verified":True,"captured_at":saved["captured_at"],
-                "verified_handle":saved["expected_handle"],"totals":totals,
-                "list":kind,"offset":offset,"usernames":usernames[offset:offset+limit],
-                "returned":len(usernames[offset:offset+limit]),
-                "has_next":offset+limit<len(usernames),"source":"saved_complete_snapshot"}
+            path=self._file_for(owner,account)
+            if not path.exists():
+                return {**status,"complete":False,"captured_at":None,"verified_handle":None,
+                        "totals":{},"list":kind,"offset":offset,"usernames":[],"returned":0,
+                        "has_next":False,"last_verified":False,"scope_provenance":"absent"}
+            scope_digest=_scope_digest(owner,account)
+            saved=_read_snapshot(path,scope_digest)
+            lists=saved["lists"]
+            usernames=lists[kind]
+            totals={k:len(lists[k]) for k in _LIST_KEYS}
+            # A replacement with the same handle is not evidence that this
+            # process completed that snapshot. Preserve it as historical.
+            return {**status,"complete":bool(status["status"]=="complete" and
+                        status.get("expected_handle")==saved.get("expected_handle") and
+                        saved.get("workspace_digest")==scope_digest and self._completed_snapshot==saved),
+                    "last_verified":True,"captured_at":saved["captured_at"],
+                    "scope_provenance":"bound" if "workspace_digest" in saved else "historical_path_only",
+                    "verified_handle":saved["expected_handle"],"totals":totals,
+                    "list":kind,"offset":offset,"usernames":usernames[offset:offset+limit],
+                    "returned":len(usernames[offset:offset+limit]),
+                    "has_next":offset+limit<len(usernames),"source":"saved_complete_snapshot"}
 
     def _run_with_lease(self,lease):
         try:
@@ -323,15 +414,21 @@ class LiveRelationships:
                     "fans":sorted(
                         followers[account_id] for account_id in followers.keys()-following.keys()),
                 }
-                _atomic_json(self._file_for(self.owner,self.account),{
+                scope_digest=_scope_digest(self.owner,self.account)
+                snapshot=_validate_snapshot({
                     "schema":"igc-live-relationships-v1","complete":True,
+                    "workspace_digest":scope_digest,
                     "matching_method":"stable_account_id_bulk_cursor",
                     "expected_handle":self.handle,"captured_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
-                    "lists":lists,"read_only":True})
-                # Even successful scans are deliberately not repeatable in a
-                # burst. The cooldown is local to this app-login/IG-workspace.
-                self._record_cooldown(self.active_settings["values"]["repeat_minutes"]*60, "complete")
+                    "lists":lists,"read_only":True},scope_digest)
                 with self.lock:
+                    if self.stop_event.is_set():
+                        return
+                    _atomic_json(self._file_for(self.owner,self.account),snapshot)
+                    # Preserve the existing protective cooldown before marking
+                    # the newly committed snapshot current.
+                    self._record_cooldown(self.active_settings["values"]["repeat_minutes"]*60, "complete")
+                    self._completed_snapshot=snapshot
                     self.status="complete"
                     self.message=("Verified BOTH complete Instagram bulk lists by account ID: "+
                         str(len(followers))+" followers, "+str(len(following))+

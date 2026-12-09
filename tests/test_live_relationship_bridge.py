@@ -55,7 +55,7 @@ class LiveBridgeTests(unittest.TestCase):
     def test_full_scoped_pagination_through_actual_local_api(self):
         robot=self.collector.live_relationships
         _atomic_json(robot._file_for("app","instagram"),{
-            "schema":"igc-live-relationships-v1","complete":True,
+            "schema":"igc-live-relationships-v1","complete":True,"read_only":True,
             "captured_at":"2026-10-27T09:00:00Z","expected_handle":"owner.name",
             "lists":{"followers":["a","b"],"following":["b","c","d"],
                      "not_following_back":["c","d"],"fans":["a"]}})
@@ -68,6 +68,40 @@ class LiveBridgeTests(unittest.TestCase):
         other=self.request("/api/actions/live-results",{**params,"account":"instagram2"})
         self.assertEqual(other["usernames"],[])
         self.assertFalse(other["last_verified"])
+
+    def test_local_api_rejects_foreign_or_damaged_snapshot_without_writing(self):
+        from live_relationship_snapshot import _scope_digest
+        robot=self.collector.live_relationships
+        path=robot._file_for("app","instagram")
+        params={"owner":"app","account":"instagram","list":"followers"}
+        snapshot={"schema":"igc-live-relationships-v1","complete":True,"read_only":True,
+                  "captured_at":"2026-10-27T09:00:00Z","expected_handle":"owner.name",
+                  "workspace_digest":_scope_digest("other","instagram"),
+                  "lists":{"followers":["a"],"following":["a"],
+                           "not_following_back":[],"fans":[]}}
+        _atomic_json(path,snapshot)
+        before=path.read_bytes()
+        with self.assertRaises(HTTPError) as foreign:
+            self.request("/api/actions/live-results",params)
+        self.assertEqual(foreign.exception.code,400)
+        self.assertEqual(path.read_bytes(),before)
+        snapshot["workspace_digest"]=_scope_digest("app","instagram")
+        snapshot["lists"]["followers"]=["a","a"]
+        _atomic_json(path,snapshot)
+        before=path.read_bytes()
+        with self.assertRaises(HTTPError) as damaged:
+            self.request("/api/actions/live-results",params)
+        self.assertEqual(damaged.exception.code,400)
+        self.assertEqual(path.read_bytes(),before)
+        with self.assertRaises(HTTPError) as ambiguous:
+            self.request("/api/actions/live-results",{**params,"owner":"a\0b","account":"c"})
+        self.assertEqual(ambiguous.exception.code,400)
+        snapshot["lists"]["followers"]=["a"]
+        _atomic_json(path,snapshot)
+        current=self.request("/api/actions/live-results",params)
+        self.assertEqual(current["scope_provenance"],"bound")
+        self.assertEqual(current["usernames"],["a"])
+        self.assertFalse(current["complete"]) # Historical file is not a current scan receipt.
 
     def test_explicit_consent_and_one_job_only(self):
         params={"owner":"app","account":"instagram","expected_handle":"owner.name"}
