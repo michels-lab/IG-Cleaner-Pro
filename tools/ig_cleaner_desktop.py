@@ -58,6 +58,51 @@ WINDOWS_RECOVERY_PANEL = r"""
  }
  function same(s){const n=scope();return !!n&&n.owner===s.owner&&n.account===s.account&&n.generation===s.generation;}
  function collect(){const values={};for(const key of keys){const raw=localStorage.getItem(key);if(raw!==null)values[key]=raw;}return values;}
+ function canonical(value){
+  if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';
+  if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}';
+  return JSON.stringify(value);
+ }
+ function matchingRows(expected,actual,identity,complete,label){
+  if(!Array.isArray(expected)||!Array.isArray(actual))throw Error(label+' durable ledger unavailable.');
+  const index=rows=>{
+   const map=new Map();
+   for(const row of rows){
+    const id=identity(row);
+    if(typeof id!=='string'||!id||map.has(id))throw Error(label+' duplicate or invalid identity.');
+    map.set(id,row);
+   }
+   return map;
+  };
+  const wanted=index(expected),found=index(actual),matched=[];
+  for(const [id,row] of wanted){
+   if(!found.has(id)){if(complete)throw Error(label+' durable readback missing.');continue;}
+   if(canonical(row)!==canonical(found.get(id)))throw Error(label+' conflicting durable evidence; original preserved.');
+   matched.push(found.get(id));
+  }
+  return matched;
+ }
+ const countIdentity=row=>JSON.stringify([row.username,row.checked_at,row.followers,row.following]);
+ async function durableEvidence(audit,snapshots,counts,complete,guard){
+  const proof={};
+  if(audit!==null){
+   if(typeof window.igcWindowsReadDurableAudit!=='function')throw Error('Durable audit reader unavailable.');
+   const actual=await window.igcWindowsReadDurableAudit();guard();
+   proof[auditKey]=matchingRows(audit,actual,row=>row.id,complete,'Audit');
+  }
+  if(snapshots!==null){
+   if(typeof window.igcWindowsReadDurableSnapshots!=='function')throw Error('Durable snapshot reader unavailable.');
+   const actual=await window.igcWindowsReadDurableSnapshots();guard();
+   proof[snapshotKey]=matchingRows(snapshots,actual,row=>row.id,complete,'Snapshot');
+  }
+  if(counts!==null){
+   if(typeof window.igcWindowsReadDurableCounts!=='function')throw Error('Durable Profile Counts reader unavailable.');
+   const actual=await window.igcWindowsReadDurableCounts();guard();
+   proof[countsKey]={latest:matchingRows(counts.latest,actual.latest,row=>row.username,complete,'Latest Profile Counts'),
+    history:matchingRows(counts.history,actual.history,countIdentity,complete,'Historical Profile Counts')};
+  }
+  return proof;
+ }
  function empty(raw){if(raw===null)return true;const v=JSON.parse(raw);return Array.isArray(v)?v.length===0:!!v&&typeof v==='object'&&Object.keys(v).length===0;}
  function auditRows(){
   if(window.igcAuditHistoryReady?.()!==true||typeof window.igcAuditGetEvents!=='function')throw Error('Audit history is not ready; previous recovery retained.');
@@ -182,16 +227,18 @@ WINDOWS_RECOVERY_PANEL = r"""
     if(Object.hasOwn(before,key)&&!empty(before[key])&&before[key]!==doc.values[key])throw Error('Different local data exists; export for manual reconciliation. Nothing changed.');
    }
    const audit=doc.values[auditKey]===undefined?null:JSON.parse(doc.values[auditKey]);
-   if(audit){
-    const existing=new Map(auditRows().map(row=>[row.id,JSON.stringify(row)]));
-    // Existing audit merge additionally checks durable identity conflicts.
-    for(const row of audit)if(existing.has(row.id)&&existing.get(row.id)!==JSON.stringify(row))throw Error('Audit evidence conflicts; nothing restored.');
-    if(typeof window.igcAuditMergeRemoteEvents!=='function')throw Error('Audit restore unavailable.');
-   }
+   if(audit!==null&&typeof window.igcAuditMergeRemoteEvents!=='function')throw Error('Audit restore unavailable.');
    const snapshots=doc.values[snapshotKey]===undefined?null:JSON.parse(doc.values[snapshotKey]);
    if(snapshots&&typeof window.igcWindowsMergeSnapshots!=='function')throw Error('Snapshot restore unavailable.');
    const counts=doc.values[countsKey]===undefined?null:JSON.parse(doc.values[countsKey]);
    if(counts&&typeof window.igcWindowsMergeCounts!=='function')throw Error('Profile Counts restore unavailable.');
+   // Preflight all actual durable stores before any browser write or intent.
+   // Each store still rechecks its own identity in its write transaction.
+   const requireRestoreScope=()=>{if(!same(s)||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace or automation changed; restore paused.');};
+   requireRestoreScope();
+   await durableEvidence(audit,snapshots,counts,false,requireRestoreScope);
+   requireRestoreScope();
+   if(JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Local data changed during preflight; preview again.');
    if(!confirm('Restore verified missing ledgers, audit, historical snapshots and Profile Counts for this window/account? Focus evidence stays archived. No external actions will run.'))return;
    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; nothing restored.');
    // Adopt imported evidence on disk before touching the browser, so an
@@ -203,8 +250,8 @@ WINDOWS_RECOVERY_PANEL = r"""
     if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; native recovery retained. Preview again.');
    }
    await request('begin-restore',s,{generation:durableDigest});
+   if(same(s))pending=durableDigest;
    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace changed; recovery intent retained. Preview again.');
-   pending=durableDigest;
    const written=[];
    let finishing=false;
    try{
@@ -215,23 +262,26 @@ WINDOWS_RECOVERY_PANEL = r"""
      written.push(key);localStorage.setItem(key,raw);
      if(localStorage.getItem(key)!==raw)throw Error('Recovery readback failed.');
     }
-    let ids=[];
-    if(audit){
+    if(audit!==null){
      const result=await window.igcAuditMergeRemoteEvents(audit);
-     if(!same(s)||result?.ok!==true)throw Error('Audit recovery did not complete.');
-     ids=auditRows().map(row=>row.id);
-     if(audit.some(row=>!ids.includes(row.id)))throw Error('Audit recovery readback failed.');
+     requireRestoreScope();
+     if(result?.ok!==true)throw Error('Audit recovery did not complete.');
     }
-    // Each awaited store is a scope boundary: never start a different
-    // store's restore in the new account after an A-B-A or new automation.
-    const requireRestoreScope=()=>{if(!same(s)||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace or automation changed; restore intent retained.');};
+    // Each awaited store is a scope boundary. Then re-read the actual
+    // target records, not the IDs echoed by a merge operation or RAM cache.
     requireRestoreScope();
-    const snapshotIds=snapshots?await window.igcWindowsMergeSnapshots(snapshots):[];
+    if(snapshots!==null)await window.igcWindowsMergeSnapshots(snapshots);
     requireRestoreScope();
-    const countsReceipt=counts?await window.igcWindowsMergeCounts(counts):null;
+    if(counts!==null)await window.igcWindowsMergeCounts(counts);
     requireRestoreScope();
+    const proof=await durableEvidence(audit,snapshots,counts,true,requireRestoreScope);
+    requireRestoreScope();
+    const values=collect();
+    for(const key of keys)if(Object.hasOwn(doc.values,key)&&values[key]!==doc.values[key])throw Error('Ordinary ledger changed before completion.');
+    const ids=(proof[auditKey]||[]).map(row=>row.id),snapshotIds=(proof[snapshotKey]||[]).map(row=>row.id);
+    const measured=proof[countsKey],countsReceipt=measured?{latest:measured.latest.map(row=>row.username),history:measured.history.map(row=>[row.username,row.checked_at,row.followers,row.following])}:null;
     finishing=true;
-    await request('finish-restore',s,{generation:durableDigest,values:collect(),audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt});
+    await request('finish-restore',s,{generation:durableDigest,values,audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt,durable_readback:proof});
     if(!same(s))return;
    }catch(e){
     // A lost final response may mean the native intent was already completed.
@@ -251,7 +301,10 @@ WINDOWS_RECOVERY_PANEL = r"""
     throw e;
    }
    reset();location.reload();
-  }catch(e){status.textContent=String(e.message||e);}
+  }catch(e){
+   if(!same(s)){reset();status.textContent='Workspace changed during restore; original account recovery retained. Preview this account again.';}
+   else status.textContent=String(e.message||e);
+  }
   finally{lock(false);}
  };
  function auto(){

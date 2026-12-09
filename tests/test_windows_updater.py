@@ -896,9 +896,55 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             store.begin_restore(self.OWNER, self.ACCOUNT, digest)
             with self.assertRaises(ValueError):
                 store.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [], [])
-            store.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [], ["rel_fixture"])
+            # Matching IDs alone used to clear the native intent.
+            with self.assertRaisesRegex(ValueError,"Durable recovery readback"):
+                store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],["rel_fixture"])
+            for incorrect in [{**snapshot,"savedAt":"2026-12-08T12:00:00Z"},{**snapshot,"following":[["fixture_b",1]]}]:
+                with self.assertRaisesRegex(ValueError,"readback differs"):
+                    store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],["rel_fixture"],
+                                         durable_readback={wu.RECOVERY_SNAPSHOTS:[incorrect]})
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
+            store.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [], ["rel_fixture"],
+                                 durable_readback={wu.RECOVERY_SNAPSHOTS:[snapshot]})
             self.assertIsNone(store.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
 
+
+    def test_snapshot_rotation_preserves_original_date_and_reimport_progress(self):
+        with TemporaryDirectory() as tmp:
+            store=wu.WorkspaceRecovery(Path(tmp))
+            key=wu.RECOVERY_SNAPSHOTS
+            snapshot={"id":"rel_fixture","savedAt":"2026-12-08T12:00:00Z",
+                      "lastImportedAt":"2026-12-09T12:00:00Z","importCount":3,
+                      "following":[["fixture_a",1]],"followers":[],"pending":[]}
+            def values(row): return {**self.values(),key:json.dumps([row])}
+            digest=store.capture(self.OWNER,self.ACCOUNT,values(snapshot),None)["digest"]
+            for stale in ({**snapshot,"savedAt":"2026-12-09T12:00:00Z"},
+                          {**snapshot,"lastImportedAt":"2026-12-08T12:00:00Z"},
+                          {**snapshot,"importCount":2}):
+                with self.assertRaises(ValueError):
+                    store.capture(self.OWNER,self.ACCOUNT,values(stale),digest)
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
+            later={**snapshot,"importCount":4,"lastImportedAt":"2026-12-09T13:00:00Z","source":"manual"}
+            updated=store.capture(self.OWNER,self.ACCOUNT,values(later),digest)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],updated["digest"])
+
+    def test_audit_receipt_rejects_same_id_different_content_and_ignores_order(self):
+        with TemporaryDirectory() as tmp:
+            store=wu.WorkspaceRecovery(Path(tmp))
+            key=wu.RECOVERY_AUDIT
+            rows=[{"id":"one","action":"reviewed","ts":1,"decision":"keep"},
+                  {"id":"two","action":"opened","ts":2}]
+            digest=store.capture(self.OWNER,self.ACCOUNT,{**self.values(),key:json.dumps(rows)},None)["digest"]
+            store.begin_restore(self.OWNER,self.ACCOUNT,digest)
+            for proof in (None,{key:[{**rows[0],"decision":"different"},rows[1]]},
+                          {key:[rows[0],rows[0]]},{key:[rows[0]]}):
+                with self.assertRaises(ValueError):
+                    store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),["one","two"],
+                                         durable_readback=proof)
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
+            store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),["one","two"],
+                                 durable_readback={key:list(reversed(rows))})
+            self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
 
     def test_history_codec_rotation_uses_actual_profiles_not_envelope_keys(self):
         with TemporaryDirectory() as tmp:
@@ -997,7 +1043,16 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],{"latest":["fixture_a"],"history":[]})
             receipt={"latest":["fixture_a"],"history":[[r["username"],r["checked_at"],r["followers"],r["following"]] for r in (row,later)]}
-            store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt)
+            with self.assertRaisesRegex(ValueError,"Durable recovery readback"):
+                store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt)
+            for incorrect in [{"latest":[{**later,"source":"changed"}],"history":[row,later]},
+                              {"latest":[later],"history":[{**row,"approximate":True},later]}]:
+                with self.assertRaisesRegex(ValueError,"readback differs"):
+                    store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt,
+                                         durable_readback={k:incorrect})
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
+            store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt,
+                                 durable_readback={k:{"latest":[later],"history":[row,later]}})
             self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
 
 

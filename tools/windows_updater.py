@@ -680,6 +680,67 @@ def _counts_records(value):
     return latest, history
 
 
+def _protect_snapshot_history(previous, current):
+    # Reimporting an identical relationship set legitimately updates
+    # lastImportedAt/importCount and provenance, but its original date
+    # must not move and accumulated import evidence cannot shrink.
+    old = _snapshot_records(previous)
+    new = _snapshot_records(current)
+    if any(new.get(k) != v for k,v in old.items()):
+        raise ValueError("Recovery would discard or change snapshot relationship evidence.")
+    latest = {row["id"]:row for row in current}
+    for row in previous:
+        incoming = latest[row["id"]]
+        if row["savedAt"] != incoming["savedAt"]:
+            raise ValueError("Recovery would change the original snapshot date.")
+        if type(row.get("importCount")) is int and row["importCount"] > 0:
+            count = incoming.get("importCount")
+            if type(count) is not int or count < row["importCount"]:
+                raise ValueError("Recovery would downgrade snapshot import count.")
+        if isinstance(row.get("lastImportedAt"), str):
+            try:
+                before = dt.datetime.fromisoformat(row["lastImportedAt"].replace("Z","+00:00"))
+                after = dt.datetime.fromisoformat(incoming["lastImportedAt"].replace("Z","+00:00"))
+                if after < before:
+                    raise ValueError("Snapshot import date regressed.")
+            except (KeyError, AttributeError, TypeError, ValueError) as exc:
+                raise ValueError("Recovery would downgrade snapshot import date.") from exc
+
+
+def _verify_durable_readback(expected, readback):
+    """Verify the browser-reported actual rows, not just their identities.
+
+    This is not independent access to IndexedDB. The native layer compares
+    complete scoped target rows, with no unrelated account records required.
+    """
+    keys = set(expected) & {RECOVERY_AUDIT, RECOVERY_SNAPSHOTS, RECOVERY_COUNTS}
+    if readback is None and not keys:
+        return
+    if not isinstance(readback, dict) or set(readback) != keys:
+        raise ValueError("Durable recovery readback missing or unexpected ledger.")
+    for key in keys:
+        prior = json.loads(expected[key], object_pairs_hook=_unique_json)
+        actual = readback[key]
+        if key == RECOVERY_COUNTS:
+            if not isinstance(actual, dict):
+                raise ValueError("Profile Counts durable readback incomplete.")
+            old_latest, old_history = _counts_records(prior)
+            new_latest, new_history = _counts_records(actual)
+            if (set(old_latest) != set(new_latest) or old_history != new_history
+                    or any(_recovery_bytes(row) != _recovery_bytes(new_latest[user][0])
+                           for user,(row,_) in old_latest.items())):
+                raise ValueError("Profile Counts durable readback differs.")
+        else:
+            if not isinstance(actual, list):
+                raise ValueError("Durable recovery readback is not an array.")
+            validator = _audit_ids if key == RECOVERY_AUDIT else _snapshot_records
+            validator(actual)
+            before = {r["id"]:_recovery_bytes(r) for r in prior}
+            after = {r["id"]:_recovery_bytes(r) for r in actual}
+            if before != after:
+                raise ValueError("Durable recovery readback differs: " + key)
+
+
 def _protect_counts(previous, current):
     old_latest, old_history = _counts_records(previous)
     new_latest, new_history = _counts_records(current)
@@ -800,7 +861,7 @@ class WorkspaceRecovery:
                 temp.unlink(missing_ok=True)
             return {"generation": generation, "pending": True}
 
-    def finish_restore(self, owner, account, generation, values, audit_ids, snapshot_ids=None, counts_receipt=None):
+    def finish_restore(self, owner, account, generation, values, audit_ids, snapshot_ids=None, counts_receipt=None, durable_readback=None):
         scope = _recovery_scope(owner, account)
         with self.lock:
             intent = self._intent(scope)
@@ -827,6 +888,7 @@ class WorkspaceRecovery:
                         or not set(latest) <= set(counts_receipt["latest"])
                         or not set(history) <= {tuple(v) for v in counts_receipt["history"]}):
                     raise ValueError("Profile Counts recovery readback incomplete.")
+            _verify_durable_readback(current["values"], durable_readback)
             # This is the UI's verified readback, not independent access to
             # Chrome storage. Keep every recovery generation unchanged.
             (self._directory(scope) / "restore-intent.json").unlink()
@@ -939,10 +1001,7 @@ class WorkspaceRecovery:
                     if any(current_audit.get(k) != v for k,v in prior_audit.items()):
                         raise ValueError("Recovery would discard or change audit evidence.")
                 if RECOVERY_SNAPSHOTS in old:
-                    prior_snapshots = _snapshot_records(old[RECOVERY_SNAPSHOTS])
-                    current_snapshots = _snapshot_records(parsed[RECOVERY_SNAPSHOTS])
-                    if any(current_snapshots.get(k) != v for k,v in prior_snapshots.items()):
-                        raise ValueError("Recovery would discard or change snapshot relationship evidence.")
+                    _protect_snapshot_history(old[RECOVERY_SNAPSHOTS], parsed[RECOVERY_SNAPSHOTS])
                 if RECOVERY_COUNTS in old:
                     _protect_counts(old[RECOVERY_COUNTS], parsed[RECOVERY_COUNTS])
                 if previous["values"] == values:
