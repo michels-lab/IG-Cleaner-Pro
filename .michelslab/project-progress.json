@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#459 integrated; #460 4aecc15f persistent lifecycle revision, stale begin/finish/abandon/import and renderer write/rollback fences; exact CI 4/6 SUCCESS, Desktop contract and new native replay fixtures PASS",
-  "last_source_merge": "8b6e628ea425659d56c41cdc4996104e95cd660e",
+  "phase": "#460 integrated 6/6 workflows 8/8 jobs; 61 updater tests and installed migration PASS. #461 5d3ebe55 four selective ordinary ledger modes; 63 updater tests and Node Vault PASS; 2/5 exact workflows SUCCESS at checkpoint",
+  "last_source_merge": "5557e12afff2f387be571295d6625b9896447514",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify #460 exact remaining Windows real Chromium/installed migration and Android compatibility, merge only green; then continue #448 selective ordinary ledger recovery. Five physical P0 gates pending.",
+  "next_step": "Verify #461 exact remaining Chromium/Windows installed, Desktop and Android gates; merge only if all pass; continue #448 and physical P0 acceptance. Five physical gates pending.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -3399,5 +3399,94 @@
     "owner_physical_acceptance": false,
     "open_issues": 20,
     "limitations": "Exact Windows installed and Android gates pending at checkpoint; no cross-store ACID or filesystem rollback/power-loss proof, no account actions, no release. Git clone DNS unavailable. Previous CI is not evidence for new head."
+  },
+  "granada_20261209_selective_ordinary": {
+    "date": "2026-12-09",
+    "progress_percent": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "scope": "Windows-first #448: merge #460 after exact full CI, extend the existing native Vault with selective protected, review, pending evidence and profile history restore",
+    "integrated": {
+      "pr": 460,
+      "head": "4aecc15f24e413781a940638ad660786a69101b7",
+      "merge": "5557e12afff2f387be571295d6625b9896447514",
+      "workflows": 6,
+      "jobs": 8,
+      "updater_tests": 61,
+      "windows_run": 48409966484,
+      "windows_job": 148682536319,
+      "installed_migration": "PASS 52.8 s from published v120.83, installed runtime, reinstall and uninstall",
+      "runs": [
+        48409966615,
+        48409966517,
+        48409966484,
+        48409966492,
+        48409966498,
+        48409966516
+      ],
+      "base_delta": "README, audit/progress and File Steward reports only"
+    },
+    "candidate": {
+      "pr": 461,
+      "head": "5d3ebe558d2c7bb652e1fc762c3e3d521ae605b2",
+      "branch": "granada/windows-vault-selective-decisions-20261209",
+      "commits_this_granada": [
+        "7a38d4d5c6e92cdd156872abccaebb0f40054499",
+        "5d3ebe558d2c7bb652e1fc762c3e3d521ae605b2"
+      ],
+      "files": 7,
+      "additions": 247,
+      "deletions": 22,
+      "runs": [
+        {
+          "id": 48417147170,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48417147166,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48417147162,
+          "name": "IG Cleaner release documentation contract",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48417147167,
+          "name": "IG Cleaner Pro CI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48417147182,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "checks": "2/5 SUCCESS at checkpoint",
+      "desktop_contract_job": 148708382523,
+      "updater_tests": 63,
+      "v8_mock_assertions": 264,
+      "node_vault": "PASS"
+    },
+    "features": [
+      "Protected-only fixed projection",
+      "Review decisions + protected/done/meta required companion group",
+      "Pending opened + review metadata companion group, no inferred confirmations",
+      "Profile history plain/compact v2/v3, reject empty saved evidence and malformed local data",
+      "Exact selected ordinary receipt and revision fence; unrelated ordinary/Focus guard across awaits, quota rollback/retry",
+      "No old Pending lists, Seen/snoozes, Focus or unrelated durable stores in selective modes"
+    ],
+    "latest_stable": "v120.83",
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "open_issues": 20,
+    "limitations": "Candidate full Windows real Chromium/installed gate and Android checks pending at receipt. No cross-store ACID, no external filesystem rollback or power loss proof, imported external files full-only; review bundle requires all three saved ledgers, no automatic merge of conflicts. No account action or publication. New master owner mandate supersedes persistent claims; no new reservation."
   }
 }

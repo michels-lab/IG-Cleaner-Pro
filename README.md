@@ -1,3 +1,9 @@
+## Estado vigente — 9-dic-2026
+
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #460 integrado con CI exacta 6/6 y migración instalada validada. #461 recuperación selectiva de decisiones en revisión; v120.84 retenida, 58% (7/12 P0). [Auditoría de recuperación](docs/audits/2026-12-09-windows-local-recovery-generations.md) · [Progreso](docs/PROJECT_PROGRESS.md). Ninguna nueva release ni aceptación física inferida.
+
+---
+
 ## Granada Windows-first — 9-dic-2026: #459 integrado y #460 recuperación independiente
 
 **58% → 58% (7/12 P0).** [#459](https://github.com/michels-lab/IG-Cleaner-Pro/pull/459) integrado en [8b6e628e](https://github.com/michels-lab/IG-Cleaner-Pro/commit/8b6e628ea425659d56c41cdc4996104e95cd660e), head exacto 23fd2c7f35f535b13f68b8b58b9e52b5890d944a, **6/6 workflows, 8/8 jobs SUCCESS**; delta de merge solo reportes. [Windows 148498847652](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48358673625/job/148498847652) **54/54 updater tests PASS**, Chromium real record comparison con procedencia de Counts divergente, sin writes ni replay, migración desde Setup publicado v120.83, runtime instalado, reinstalación y desinstalación PASS (40.6 s). Android compatibilidad SUCCESS. No aceptación física.
