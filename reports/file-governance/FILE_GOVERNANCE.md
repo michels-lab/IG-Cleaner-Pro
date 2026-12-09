@@ -5,7 +5,7 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 562; classified: 558; readable documents: 195; above read cap: 2; findings: 9.
+Tracked: 563; classified: 559; readable documents: 196; above read cap: 2; findings: 9.
 
 ## File roles
 
@@ -18,7 +18,7 @@ Tracked: 562; classified: 558; readable documents: 195; above read cap: 2; findi
 | config | 74 |
 | database_migration | 7 |
 | database_schema | 1 |
-| document | 190 |
+| document | 191 |
 | index | 6 |
 | installer_metadata | 1 |
 | source | 59 |
@@ -37,7 +37,7 @@ Tracked: 562; classified: 558; readable documents: 195; above read cap: 2; findi
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12083_FINAL_RECEIPT_2026-11-25.md. Next: Fix link or restore target (ID 96fe7f5aa7855aed)
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md. Next: Fix link or restore target (ID d34dbdedaafa4d6f)
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md. Next: Fix link or restore target (ID 5c362704fd56e07f)
-- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** PROJECT_LOG.md: 2 implementation/config paths changed since this log's last commit; examples: tests/test_action_click_wal.py, tools/profile_actions.py. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID e1acdb5906b2782e)
+- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** PROJECT_LOG.md: 8 implementation/config paths changed since this log's last commit; examples: android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java, tests/android-contract.py, tests/test_action_click_wal.py, tests/test_android_release_visual_evidence.py, tests/test_android_visual_transfer.py, tools/android_about_visual_evidence.py. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID 576ccabd1f3a76fe)
 
 Complete path → purpose/role/certainty list lives in FILE_GOVERNANCE.json. SUMMARY.json has counts only for master polling.
 A dated file, duplicate, or suspicious name is an **investigation candidate**, not unwanted material.
