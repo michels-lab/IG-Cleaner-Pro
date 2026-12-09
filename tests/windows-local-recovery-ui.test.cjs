@@ -5,8 +5,8 @@ const script=source.split('WINDOWS_RECOVERY_PANEL = r"""')[1].split('"""')[0].sp
 const protectedKey='ig_v13_protected', reviewedKey='ig_v13_done';
 const scope={owner:'u_fixture_17',active:'ig_fixture_a',generation:0,verified:true,accounts:[{account_key:'ig_fixture_a'}]};
 function harness(initial={},generation=null){
- const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import'].map(x=>[x,{disabled:false,textContent:''}]));
- const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null};
+ const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import','abandon'].map(x=>[x,{disabled:false,textContent:''}]));
+ const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null};
  const p=structuredClone(scope);
  const context={window:{IGC_INSTAGRAM_PROFILES:p,igcAutoSwitchGuard:()=>true},
    location:{hash:'#igc-robot=12345.fixture_capability_token_12345',reload:()=>state.reload++},
@@ -17,7 +17,7 @@ function harness(initial={},generation=null){
    fetch:async(url,opt)=>{
      const body=JSON.parse(opt.body);state.requests.push({url,body});
      if(state.pending){const callback=state.pending;state.pending=null;await callback();}
-     return {ok:true,json:async()=>url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0}:{digest:'saved',created:'20261209123456000000'}};
+     return {ok:true,json:async()=>url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/begin-restore')?(state.restorePending=body.generation,{generation:body.generation,pending:true}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,{pending:false}):{digest:'saved',created:'20261209123456000000'}};
    }
  };
  vm.runInNewContext(script,context);
@@ -44,6 +44,9 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  const quota=harness({},doc);
  await quota.nodes.preview.onclick();quota.state.failKey=reviewedKey;await quota.nodes.restore.onclick();
  assert.equal(quota.data.size,0);assert.equal(quota.state.reload,0);
+ assert.equal(quota.state.restorePending,doc.digest);
+ await quota.nodes.preview.onclick();quota.state.failKey=null;await quota.nodes.restore.onclick();
+ assert.equal(quota.state.reload,1);assert.equal(quota.state.restorePending,null);
  const aba=harness({},doc);
  await aba.nodes.preview.onclick();
  aba.state.pending=async()=>{aba.p.generation+=2;};
@@ -65,6 +68,14 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await focus.nodes.preview.onclick();await focus.nodes.restore.onclick();
  assert.equal(focus.data.has('ig_v68_active_focus_batch'),false);
  assert.equal(focus.data.has('igc_recovery_focus_evidence_v1'),false);
+ const interrupted=harness({},doc);
+ interrupted.state.restorePending=doc.digest;
+ await interrupted.nodes.save.onclick();
+ assert.equal(interrupted.state.requests.length,1);
+ assert.equal(interrupted.nodes.abandon.disabled,false);
+ await interrupted.nodes.abandon.onclick();
+ assert.equal(interrupted.state.restorePending,null);
+ assert.equal(interrupted.data.size,0);
  const legacy=harness(doc.values);legacy.p.active='legacy';
  await legacy.nodes.save.onclick();assert.equal(legacy.state.requests.length,0);
  console.log('PASS: native recovery capture, verified export, explicit restore, conflict, quota rollback, stale A-B-A, legacy fence');

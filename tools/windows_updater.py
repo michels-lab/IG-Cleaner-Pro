@@ -259,6 +259,8 @@ def _restore_inventory(local_app_home: Path, robot_results: Path):
                 if not _directory_available(scope_dir):
                     continue
                 for path in sorted(scope_dir.iterdir()):
+                    if path.name == "restore-intent.json":
+                        raise ValueError("Finish or abandon pending Windows recovery before updating.")
                     if not RECOVERY_FILE.fullmatch(path.name):
                         continue
                     doc = _read_recovery(path)
@@ -488,9 +490,90 @@ class WorkspaceRecovery:
             return []
         return sorted((p for p in directory.iterdir() if RECOVERY_FILE.fullmatch(p.name)), reverse=True)
 
+
+    def _intent(self, scope):
+        directory = self._directory(scope)
+        if directory is None:
+            return None
+        path = directory / "restore-intent.json"
+        try:
+            fingerprint = _source_fingerprint(path)
+        except FileNotFoundError:
+            return None
+        if path.stat().st_nlink != 1 or path.stat().st_size > 4096:
+            raise ValueError("Invalid restore intent; preserve it for inspection.")
+        doc = json.loads(path.read_bytes(), object_pairs_hook=_unique_json)
+        if (not isinstance(doc, dict) or set(doc) != {"schema", "scope", "generation"}
+                or type(doc["schema"]) is not int or doc["schema"] != 1
+                or doc["scope"] != scope or not isinstance(doc["generation"], str)
+                or not SHA.fullmatch(doc["generation"]) or _source_fingerprint(path) != fingerprint):
+            raise ValueError("Invalid restore intent; preserve it for inspection.")
+        return doc
+
+    def begin_restore(self, owner, account, generation):
+        scope = _recovery_scope(owner, account)
+        with self.lock:
+            current = self.preview(owner, account)["generation"]
+            if not current or current["digest"] != generation:
+                raise ValueError("Recovery changed; preview again.")
+            existing = self._intent(scope)
+            if existing:
+                if existing["generation"] != generation:
+                    raise ValueError("Another restore is pending.")
+                return {"generation": generation, "pending": True}
+            directory = self._directory(scope, create=True)
+            target = directory / "restore-intent.json"
+            doc = {"schema": 1, "scope": scope, "generation": generation}
+            fd, name = tempfile.mkstemp(prefix=".restore-intent-", suffix=".partial", dir=directory)
+            temp = Path(name)
+            try:
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(_recovery_bytes(doc))
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                if target.exists():
+                    raise ValueError("Another restore is pending.")
+                os.replace(temp, target)
+                if self._intent(scope) != doc:
+                    raise ValueError("Restore intent readback failed.")
+            finally:
+                temp.unlink(missing_ok=True)
+            return {"generation": generation, "pending": True}
+
+    def finish_restore(self, owner, account, generation, values, audit_ids):
+        scope = _recovery_scope(owner, account)
+        with self.lock:
+            intent = self._intent(scope)
+            current = self.preview(owner, account)["generation"]
+            if not intent or intent["generation"] != generation or not current or current["digest"] != generation:
+                raise ValueError("Restore intent changed; preview again.")
+            expected = {k:v for k,v in current["values"].items() if k not in (RECOVERY_FOCUS, RECOVERY_AUDIT)}
+            if not isinstance(values, dict) or any(values.get(k) != v for k,v in expected.items()):
+                raise ValueError("Browser recovery readback incomplete.")
+            if RECOVERY_AUDIT in current["values"]:
+                ids = _audit_ids(json.loads(current["values"][RECOVERY_AUDIT]))
+                if not isinstance(audit_ids, list) or any(not isinstance(x, str) for x in audit_ids) or not ids <= set(audit_ids):
+                    raise ValueError("Audit recovery readback incomplete.")
+            # This is the UI's verified readback, not independent access to
+            # Chrome storage. Keep every recovery generation unchanged.
+            (self._directory(scope) / "restore-intent.json").unlink()
+            return {"generation": generation, "pending": False}
+
+    def abandon_restore(self, owner, account, generation, confirmation):
+        scope = _recovery_scope(owner, account)
+        with self.lock:
+            intent = self._intent(scope)
+            if confirmation != "abandon_restore_intent" or not intent or intent["generation"] != generation:
+                raise ValueError("Explicit confirmation of the current restore intent required.")
+            (self._directory(scope) / "restore-intent.json").unlink()
+            return {"generation": generation, "pending": False}
+
+
     def preview(self, owner, account):
         scope = _recovery_scope(owner, account)
         with self.lock:
+            intent = self._intent(scope)
+            pending = intent["generation"] if intent else None
             corrupt = 0
             for path in self._generations(scope):
                 try:
@@ -498,8 +581,12 @@ class WorkspaceRecovery:
                 except (OSError, ValueError):
                     corrupt += 1
                     continue
-                return {"generation": doc, "corrupt_newer": corrupt}
-            return {"generation": None, "corrupt_newer": corrupt}
+                if pending and pending != doc["digest"]:
+                    raise ValueError("Pending restore generation is missing or changed; original preserved.")
+                return {"generation": doc, "corrupt_newer": corrupt, "restore_pending": pending}
+            if pending:
+                raise ValueError("Pending restore generation is missing; original preserved.")
+            return {"generation": None, "corrupt_newer": corrupt, "restore_pending": None}
 
 
     def inspect_import(self, owner, account, raw):
@@ -509,7 +596,7 @@ class WorkspaceRecovery:
         with self.lock:
             local = self.preview(owner, account)
             previous = local["generation"]
-            if local["corrupt_newer"] or (previous and previous["values"] != doc["values"]):
+            if local["restore_pending"] or local["corrupt_newer"] or (previous and previous["values"] != doc["values"]):
                 raise ValueError("Existing native recovery differs; keep both exports for reconciliation.")
             return {"generation": doc, "local_digest": previous["digest"] if previous else None}
 
@@ -529,6 +616,8 @@ class WorkspaceRecovery:
         with self.lock:
             current = self.preview(owner, account)
             previous = current["generation"]
+            if current["restore_pending"]:
+                raise ValueError("Finish or abandon the pending restore before capturing.")
             if current["corrupt_newer"]:
                 raise ValueError("Newer recovery is corrupt; inspect before saving.")
             if expected != (previous["digest"] if previous else None):

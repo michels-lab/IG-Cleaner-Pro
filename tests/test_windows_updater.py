@@ -736,3 +736,45 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                     store.capture(self.OWNER, self.ACCOUNT, invalid, receipt["digest"])
             self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], values)
 
+
+    def test_interrupted_restore_fences_capture_and_update_until_verified_readback(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp) / "app"
+            store = wu.WorkspaceRecovery(home)
+            receipt = store.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+            digest = receipt["digest"]
+            with patch.object(wu.os, "replace", side_effect=OSError("fixture disk failure")):
+                with self.assertRaises(OSError):
+                    store.begin_restore(self.OWNER, self.ACCOUNT, digest)
+            self.assertIsNone(store.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
+            store.begin_restore(self.OWNER, self.ACCOUNT, digest)
+            reopened = wu.WorkspaceRecovery(home)
+            self.assertEqual(reopened.preview(self.OWNER, self.ACCOUNT)["restore_pending"], digest)
+            self.assertEqual(reopened.begin_restore(self.OWNER, self.ACCOUNT, digest)["generation"], digest)
+            with self.assertRaises(ValueError):
+                reopened.capture(self.OWNER, self.ACCOUNT, self.values(2), digest)
+            with self.assertRaises(ValueError):
+                reopened.finish_restore(self.OWNER, self.ACCOUNT, digest, {}, [])
+            with self.assertRaises(ValueError):
+                wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83")
+            with self.assertRaises(ValueError):
+                reopened.abandon_restore(self.OWNER, self.ACCOUNT, digest, "no")
+            reopened.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [])
+            self.assertIsNone(reopened.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
+            self.assertEqual(reopened.preview(self.OWNER, self.ACCOUNT)["generation"]["digest"], digest)
+            wu.verify_restore_point(wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83"))
+
+    def test_restore_intent_is_scope_bound_and_explicit_abandon_preserves_data(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            values = {**self.values(), wu.RECOVERY_AUDIT: '[{"id":"a","action":"reviewed","ts":1}]'}
+            digest = store.capture(self.OWNER, self.ACCOUNT, values, None)["digest"]
+            store.begin_restore(self.OWNER, self.ACCOUNT, digest)
+            self.assertIsNone(store.preview(self.OWNER, "ig_fixture_b")["restore_pending"])
+            with self.assertRaises(ValueError):
+                store.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [])
+            with self.assertRaises(ValueError):
+                store.abandon_restore(self.OWNER, "ig_fixture_b", digest, "abandon_restore_intent")
+            store.abandon_restore(self.OWNER, self.ACCOUNT, digest, "abandon_restore_intent")
+            self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], values)
+
