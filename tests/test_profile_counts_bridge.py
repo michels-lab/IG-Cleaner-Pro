@@ -338,6 +338,51 @@ class ProfileCountsBridgeTests(unittest.TestCase):
         self.assertEqual(c.snapshot()["queue_source"],"imported")
         self.assertFalse(c.snapshot()["discovery_complete"])
 
+    def test_restore_during_offline_collection_does_not_publish_stale_index(self):
+        import types
+        from unittest.mock import patch
+        from profile_counts_robot import save_results, read_results
+        from profile_counts_audit import dated_history_path
+        class FakePage:
+            def goto(self, *args, **kwargs): pass
+            def is_closed(self): return False
+        class FakeBrowser:
+            pages = [FakePage()]
+            def close(self): pass
+        class FakeSync:
+            def __enter__(self):
+                self.chromium = types.SimpleNamespace(launch_persistent_context=lambda **kw: FakeBrowser())
+                return self
+            def __exit__(self, *exc): pass
+        fake_module = types.ModuleType("playwright.sync_api")
+        fake_module.sync_playwright = lambda: FakeSync()
+        fake_playwright = types.ModuleType("playwright")
+        fake_playwright.sync_api = fake_module
+        c = self.collector
+        c.owner, c.account, c.expected_handle = "owner-A", "ig-one", "fixture.owner"
+        c.autonomous, c.discover_following, c.queue_source = True, False, "imported"
+        c.usernames, c.total = ["friend.one"], 1
+        c.max_per_window, c.window_minutes, c.min_delay_seconds = 50, 60, 0
+        path = c.result_path()
+        recovered = {"restored.user": dict(username="restored.user", followers="90", following="3",
+                     checked_at="2026-01-01T00:00:00Z", source="fixture", status="ok", approximate="false")}
+        written = []
+        def restore_then_observe(*args):
+            save_results(path, recovered)
+            written.append(path.read_bytes())
+            return "ok", (13, 7, False)
+        with patch.dict(sys.modules, {"playwright": fake_playwright, "playwright.sync_api": fake_module}), \
+             patch("profile_counts_bridge.challenge_detected", return_value=False), \
+             patch("profile_counts_bridge.signed_in_handle", return_value="fixture.owner"), \
+             patch("profile_counts_bridge.collect_visible_counts", side_effect=restore_then_observe):
+            c._run()
+        self.assertEqual(len(written), 1)
+        self.assertEqual(path.read_bytes(), written[0])
+        self.assertEqual(read_results(path), recovered)
+        self.assertNotEqual(c.snapshot()["status"], "complete")
+        self.assertEqual(c.snapshot()["progress"], 0)
+        self.assertFalse(dated_history_path(path).exists())
+
     def test_autonomous_full_pipeline_without_csv_or_manual_resume(self):
         import types
         from unittest.mock import patch
