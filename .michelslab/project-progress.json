@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#455 integrated verified 7/7 workflows, 9/9 jobs; #456 historical generation export, action log continuity and BOM round-trip exact CI pending",
+  "phase": "#456 validation convergence b489c982, 2/6 exact workflows success at checkpoint; pending integration",
   "last_source_merge": "8ef14171f5b4f198915ab3e8ff040cb6b8d4e733",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Validate #456 exact a4b5b624 and actual historical download/restore, fix any failing gates, converge; #448 open, Windows first, v120.84 held.",
+  "next_step": "Complete exact #456 Windows/Chromium and remaining CI, merge only on green; finish #448 Windows recovery before Android; physical gates pending.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -2687,5 +2687,58 @@
     "release_hold": true,
     "owner_physical_acceptance": false,
     "limitations": "No #456 merge before exact CI. No native independent browser attestation or cross-store ACID; historical export-only, cannot directly adopt over newer generation. Previously contradictory latest/count provenance may be flagged unreadable; original retained. Changed malformed/legacy action log may block rotation; unchanged legacy logs remain readable. No user data deleted, no real accounts or new Android functions, no release. Local container GitHub DNS unavailable; CI via GitHub. Five physical P0 gates remain."
+  },
+  "granada_20261209_generation_validation": {
+    "date": "2026-12-09",
+    "pr": 456,
+    "head": "b489c982f33e5615abcd422fc28f3697ca516e46",
+    "previous_head": "a4b5b62463fdb52a22cb26f0af50359d60710f1b",
+    "state": "candidate",
+    "progress_percent": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "checks": [
+      {
+        "name": "Insta Cleaner integrated Windows app preview",
+        "run_id": 48339623650,
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "Desktop rendered UI",
+        "run_id": 48339623782,
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "IG Cleaner Pro CI",
+        "run_id": 48339623154,
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "name": "Profile Counts feature tests",
+        "run_id": 48339623126,
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "Android About rendered UI",
+        "run_id": 48339623042,
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "IG Cleaner release documentation contract",
+        "run_id": 48339623000,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "isolated_checks": {
+      "javascript_v8_mock_assertions_passed": 88,
+      "python_helper_cases_passed": 31
+    },
+    "limitations": "No installed or physical acceptance claimed; local git DNS blocked; release held; #448 open."
   }
 }
