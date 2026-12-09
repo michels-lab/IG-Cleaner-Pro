@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 557,
-  "classified_files_total": 553,
-  "docs_content_inspected": 190,
+  "tracked_files_total": 558,
+  "classified_files_total": 554,
+  "docs_content_inspected": 191,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 185,
+    "document": 186,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8
+    "BROKEN_RELATIVE_LINK": 8,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "f6dd307ef97dbead31487e5c4f245c3e68e8a5f174122f9790caa9948d668993",
-  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
+  "finding_total": 9,
+  "inventory_fingerprint": "aac1c8360741b0376deb96aea4d8c274b6808a2c6c56480d8ef92a93c5581801",
+  "evidence_fingerprint": "8145f8eea0d7afc4fb896f5ab59235f6cc58b29d8c5eacbdaaff3cba0b92d5d4",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -315,7 +316,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f646417d7f15b5563db53d0208b8fe2c5a165d20"
+      "blob": "e57038e184f3b6a0e80b1f13bb2c08698bc6b40e"
     },
     {
       "path": "android/app/src/developer/res/values/strings.xml",
@@ -385,7 +386,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "506149986e20737e66a9e1a8074eb89eb16a5c16"
+      "blob": "33e1765885da4c5c88fb7c584ddc43becd520fc2"
     },
     {
       "path": "android/app/src/main/java/com/michelslab/igcleaner/WorkspaceProfileAdapter.java",
@@ -1907,6 +1908,13 @@
       "blob": "61a62fbf7cbf90357cdf63ae45d0113f36134dc5"
     },
     {
+      "path": "docs/audits/2026-12-08-android-request-scope.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "40130415de72f0e07345c61c8bca2b392ae02761"
+    },
+    {
       "path": "docs/audits/2026-12-08-audit-durable-history.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -2373,7 +2381,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e27c2e9e1b993509cd3a1a0663a4bbfcc9742218"
+      "blob": "cb4c107455a06e59673c04fbe0fc3e20d4b9cf10"
     },
     {
       "path": "tests/android-native-english-contract.py",
@@ -3815,7 +3823,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "79919f006488f43f9e74683bab44a7d3ffe56326"
+      "blob": "b7be00332887053257e9384a3a85679e8ef77842"
     },
     {
       "path": "tools/run_android_developer_ui.sh",
@@ -3973,6 +3981,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "6894e1966d9a2c74",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "4 implementation/config paths changed since this log's last commit; examples: android/app/src/androidTest/java/com/michelslab/igcleaner/RememberedAccountSwitchTest.java, android/app/src/main/java/com/michelslab/igcleaner/SyncApi.java, tests/android-contract.py, tools/run_android_about_ui.sh",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
