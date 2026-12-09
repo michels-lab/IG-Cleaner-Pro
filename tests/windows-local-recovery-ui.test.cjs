@@ -5,8 +5,8 @@ const script=source.split('WINDOWS_RECOVERY_PANEL = r"""')[1].split('"""')[0].sp
 const protectedKey='ig_v13_protected', reviewedKey='ig_v13_done';
 const scope={owner:'u_fixture_17',active:'ig_fixture_a',generation:0,verified:true,accounts:[{account_key:'ig_fixture_a'}]};
 function harness(initial={},generation=null){
- const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import','abandon','history','generation','export-history','history-status','export-live','live-status','compare','compare-status','compare-report'].map(x=>[x,{disabled:false,textContent:''}]));
- const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,failFinish:false,timers:[],intervals:[],blocked:false,failRequest:null,liveReceipt:null,comparison:null,inventory:[],historical:null};
+ const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import','abandon','history','generation','export-history','history-status','export-live','live-status','compare','compare-status','compare-report','restore-mode','close-preview'].map(x=>[x,{disabled:false,textContent:''}]));
+ const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,restoreMode:null,badBegin:false,badFinish:false,failFinish:false,timers:[],intervals:[],blocked:false,failRequest:null,liveReceipt:null,comparison:null,inventory:[],historical:null};
  const p=structuredClone(scope);
  const context={window:{IGC_INSTAGRAM_PROFILES:p,igcAutoSwitchGuard:()=>true},
    location:{hash:'#igc-robot=12345.fixture_capability_token_12345',reload:()=>state.reload++},
@@ -19,7 +19,7 @@ function harness(initial={},generation=null){
      if(state.pending){const callback=state.pending;state.pending=null;await callback();}
      if(state.failRequest&&url.endsWith(state.failRequest))throw Error('fixture network failure');
      if(url.endsWith('/finish-restore')&&state.failFinish){state.restorePending=null;throw Error('fixture lost response');}
-     return {ok:true,json:async()=>state.blocked&&(url.endsWith('/preview')||url.endsWith('/capture-status'))?{generation:null,corrupt_newer:1,restore_pending:state.restorePending,restore_blocked:true}:url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/compare-live')?state.comparison:url.endsWith('/export-live')?{generation:state.liveReceipt||{schema:1,scope:{owner:body.owner,account:body.account},created:'20261209123456000000',digest:'d'.repeat(64),values:body.values}}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/begin-restore')?(state.restorePending=body.generation,{generation:body.generation,pending:true}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,{pending:false}):{digest:'saved',created:'20261209123456000000'}};
+     return {ok:true,json:async()=>state.blocked&&(url.endsWith('/preview')||url.endsWith('/capture-status'))?{generation:null,corrupt_newer:1,restore_pending:state.restorePending,restore_mode:state.restorePending?(state.restoreMode||'full'):null,restore_blocked:true}:url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/compare-live')?state.comparison:url.endsWith('/export-live')?{generation:state.liveReceipt||{schema:1,scope:{owner:body.owner,account:body.account},created:'20261209123456000000',digest:'d'.repeat(64),values:body.values}}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/begin-restore')?(state.restorePending=body.generation,state.restoreMode=body.mode,{generation:body.generation,pending:true,mode:state.badBegin?'wrong':body.mode}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,state.restoreMode=null,{generation:body.generation,pending:false,mode:state.badFinish?'wrong':body.mode}):{digest:'saved',created:'20261209123456000000'}};
    }
  };
  vm.runInNewContext(script,context);
@@ -357,6 +357,56 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await staleCmp.nodes.preview.onclick();staleCmp.state.pending=async()=>{staleCmp.p.generation+=2;};
  await staleCmp.nodes.compare.onclick();
  assert.equal(staleCmp.nodes['compare-report'].textContent,'');
+ // Independent evidence modes never touch current conflicting ordinary
+ // ledgers and never activate Focus. Exact mode persists through a retry.
+ const auditKey='igc_recovery_audit_events_v1',auditRow={id:'manual_1',action:'reviewed',ts:1};
+ const independent={...withCounts,values:{...withCounts.values,[auditKey]:JSON.stringify([auditRow]),[snapshotKey]:'[{"id":"rel_a"}]'}};
+ const local={[protectedKey]:'["different"]',[reviewedKey]:'["live"]','ig_v68_active_focus_batch':'{"live":true}'};
+ const isolated=harness(local,independent);
+ let auditStored=[],auditWrites=0,snapshotWrites=0,countWrites=0;
+ isolated.context.window.igcWindowsReadDurableAudit=async()=>auditStored;
+ isolated.context.window.igcAuditMergeRemoteEvents=async rows=>{auditWrites++;auditStored=rows;return {ok:true};};
+ isolated.context.window.igcWindowsMergeSnapshots=async()=>{snapshotWrites++;};
+ isolated.context.window.igcWindowsMergeCounts=async()=>{countWrites++;};
+ await isolated.nodes.preview.onclick();
+ isolated.nodes['restore-mode'].value='audit-only';
+ await isolated.nodes.restore.onclick();
+ assert.equal(isolated.state.reload,1,isolated.nodes.status.textContent);
+ assert.equal(auditWrites,1);assert.equal(snapshotWrites,0);assert.equal(countWrites,0);
+ assert.deepEqual(Object.fromEntries(isolated.data),local);
+ const proof=isolated.state.requests.find(x=>x.url.endsWith('/finish-restore')).body;
+ assert.equal(proof.mode,'audit-only');assert.deepEqual(proof.values,{});
+ assert.deepEqual(proof.durable_readback,{[auditKey]:[auditRow]});
+ const retryMode=harness(local,independent);
+ let stored=[],failOnce=true;
+ retryMode.context.window.igcWindowsReadDurableAudit=async()=>stored;
+ retryMode.context.window.igcAuditMergeRemoteEvents=async rows=>{stored=rows;if(failOnce){failOnce=false;throw Error('fixture audit interruption');}return {ok:true};};
+ await retryMode.nodes.preview.onclick();retryMode.nodes['restore-mode'].value='audit-only';
+ await retryMode.nodes.restore.onclick();
+ assert.equal(retryMode.state.restorePending,doc.digest);assert.equal(retryMode.state.restoreMode,'audit-only');
+ assert.equal(retryMode.nodes['restore-mode'].disabled,true);assert.equal(retryMode.nodes['close-preview'].disabled,true);
+ await retryMode.nodes.preview.onclick();assert.equal(retryMode.nodes['restore-mode'].value,'audit-only');
+ await retryMode.nodes.restore.onclick();assert.equal(retryMode.state.reload,1);
+ assert.deepEqual(Object.fromEntries(retryMode.data),local);
+ const changedOrdinary=harness(local,independent);
+ changedOrdinary.context.window.igcWindowsReadDurableAudit=async()=>[];
+ changedOrdinary.context.window.igcAuditMergeRemoteEvents=async()=>{changedOrdinary.data.set(protectedKey,'["later"]');return {ok:true};};
+ await changedOrdinary.nodes.preview.onclick();changedOrdinary.nodes['restore-mode'].value='audit-only';
+ await changedOrdinary.nodes.restore.onclick();
+ assert.equal(changedOrdinary.data.get(protectedKey),'["later"]');assert.equal(changedOrdinary.state.reload,0);
+ assert.equal(changedOrdinary.state.restoreMode,'audit-only');
+ assert.equal(changedOrdinary.state.requests.some(x=>x.url.endsWith('/finish-restore')),false);
+ const badBegin=harness({},doc);badBegin.state.badBegin=true;
+ await badBegin.nodes.preview.onclick();await badBegin.nodes.restore.onclick();
+ assert.equal(badBegin.data.size,0);assert.equal(badBegin.state.reload,0);assert.match(badBegin.nodes.status.textContent,/intent receipt differs/);
+ const badFinish=harness({},doc);badFinish.state.badFinish=true;
+ await badFinish.nodes.preview.onclick();await badFinish.nodes.restore.onclick();
+ assert.equal(badFinish.data.get(protectedKey),doc.values[protectedKey]);assert.equal(badFinish.state.reload,0);
+ assert.match(badFinish.nodes.status.textContent,/completion is uncertain/);
+ const close=harness(doc.values,doc);
+ await close.nodes.preview.onclick();assert.equal(close.nodes['close-preview'].disabled,false);
+ close.nodes['close-preview'].onclick();assert.equal(close.nodes.restore.disabled,true);
+ await close.state.intervals[0]();assert.equal(close.state.requests.at(-1).url.endsWith('/capture'),true);
  const legacy=harness(doc.values);legacy.p.active='legacy';
  await legacy.nodes.save.onclick();assert.equal(legacy.state.requests.length,0);
  console.log('PASS: native recovery capture, verified export, explicit restore, conflict, quota rollback, stale A-B-A, legacy fence');

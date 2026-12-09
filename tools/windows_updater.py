@@ -918,6 +918,24 @@ def _read_recovery(path, scope=None):
         raise ValueError("Recovery is unreadable or corrupt; original preserved.") from exc
 
 
+# Independent durable evidence recovery never writes ordinary review,
+# relationship, protection, pending or active Focus ledgers.
+RESTORE_MODES = {"audit-only": RECOVERY_AUDIT,
+                 "snapshots-only": RECOVERY_SNAPSHOTS,
+                 "counts-only": RECOVERY_COUNTS}
+
+
+def _restore_mode_values(values, mode):
+    if mode == "full":
+        return values
+    if not isinstance(mode, str) or mode not in RESTORE_MODES:
+        raise ValueError("Unsupported recovery restore mode.")
+    key = RESTORE_MODES[mode]
+    if key not in values or not _recovery_has_evidence(_recovery_values({key:values[key]})):
+        raise ValueError("Selected durable recovery has no saved evidence.")
+    return {key:values[key]}
+
+
 class WorkspaceRecovery:
     """Verified local generations, scoped by Windows slot and existing UI identity.
 
@@ -980,27 +998,32 @@ class WorkspaceRecovery:
             doc = json.loads(raw, object_pairs_hook=_unique_json)
         except (UnicodeError, ValueError, RecursionError) as exc:
             raise ValueError("Invalid restore intent; preserve it for inspection.") from exc
-        if (not isinstance(doc, dict) or set(doc) != {"schema", "scope", "generation"}
-                or type(doc["schema"]) is not int or doc["schema"] != 1
+        if (not isinstance(doc, dict) or type(doc.get("schema")) is not int
+                or not ((doc["schema"] == 1 and set(doc) == {"schema", "scope", "generation"})
+                        or (doc["schema"] == 2 and set(doc) == {"schema", "scope", "generation", "mode"}
+                            and isinstance(doc["mode"],str) and doc["mode"] in RESTORE_MODES))
                 or doc["scope"] != scope or not isinstance(doc["generation"], str)
                 or not re.fullmatch(r"[0-9a-f]{64}", doc["generation"]) or _source_fingerprint(path) != fingerprint):
             raise ValueError("Invalid restore intent; preserve it for inspection.")
         return doc
 
-    def begin_restore(self, owner, account, generation):
+    def begin_restore(self, owner, account, generation, mode="full"):
         scope = _recovery_scope(owner, account)
         with self.lock:
             current = self.preview(owner, account)["generation"]
             if not current or current["digest"] != generation:
                 raise ValueError("Recovery changed; preview again.")
+            _restore_mode_values(current["values"], mode)
             existing = self._intent(scope)
             if existing:
-                if existing["generation"] != generation:
-                    raise ValueError("Another restore is pending.")
-                return {"generation": generation, "pending": True}
+                if existing["generation"] != generation or existing.get("mode","full") != mode:
+                    raise ValueError("Another restore mode is pending; resume that mode or explicitly abandon.")
+                return {"generation": generation, "pending": True, "mode": mode}
             directory = self._directory(scope, create=True)
             target = directory / "restore-intent.json"
             doc = {"schema": 1, "scope": scope, "generation": generation}
+            if mode != "full":
+                doc.update(schema=2,mode=mode)
             fd, name = tempfile.mkstemp(prefix=".restore-intent-", suffix=".partial", dir=directory)
             temp = Path(name)
             try:
@@ -1015,28 +1038,31 @@ class WorkspaceRecovery:
                     raise ValueError("Restore intent readback failed.")
             finally:
                 temp.unlink(missing_ok=True)
-            return {"generation": generation, "pending": True}
+            return {"generation": generation, "pending": True, "mode": mode}
 
-    def finish_restore(self, owner, account, generation, values, audit_ids, snapshot_ids=None, counts_receipt=None, durable_readback=None):
+    def finish_restore(self, owner, account, generation, values, audit_ids, snapshot_ids=None, counts_receipt=None, durable_readback=None, mode="full"):
         scope = _recovery_scope(owner, account)
         with self.lock:
             intent = self._intent(scope)
             current = self.preview(owner, account)["generation"]
-            if not intent or intent["generation"] != generation or not current or current["digest"] != generation:
-                raise ValueError("Restore intent changed; preview again.")
-            expected = {k:v for k,v in current["values"].items() if k not in (RECOVERY_FOCUS, RECOVERY_AUDIT, RECOVERY_SNAPSHOTS, RECOVERY_COUNTS)}
-            if not isinstance(values, dict) or any(values.get(k) != v for k,v in expected.items()):
+            if (not intent or intent["generation"] != generation or intent.get("mode","full") != mode
+                    or not current or current["digest"] != generation):
+                raise ValueError("Restore intent or mode changed; preview again.")
+            target = _restore_mode_values(current["values"], mode)
+            expected = {k:v for k,v in target.items() if k not in (RECOVERY_FOCUS, RECOVERY_AUDIT, RECOVERY_SNAPSHOTS, RECOVERY_COUNTS)}
+            if (not isinstance(values, dict) or (mode!="full" and values)
+                    or any(values.get(k) != v for k,v in expected.items())):
                 raise ValueError("Browser recovery readback incomplete.")
-            if RECOVERY_AUDIT in current["values"]:
-                ids = _audit_ids(json.loads(current["values"][RECOVERY_AUDIT]))
+            if RECOVERY_AUDIT in target:
+                ids = _audit_ids(json.loads(target[RECOVERY_AUDIT]))
                 if not isinstance(audit_ids, list) or any(not isinstance(x, str) for x in audit_ids) or not ids <= set(audit_ids):
                     raise ValueError("Audit recovery readback incomplete.")
-            if RECOVERY_SNAPSHOTS in current["values"]:
-                ids = set(_snapshot_records(json.loads(current["values"][RECOVERY_SNAPSHOTS])))
+            if RECOVERY_SNAPSHOTS in target:
+                ids = set(_snapshot_records(json.loads(target[RECOVERY_SNAPSHOTS])))
                 if not isinstance(snapshot_ids, list) or any(not isinstance(x, str) for x in snapshot_ids) or not ids <= set(snapshot_ids):
                     raise ValueError("Snapshot recovery readback incomplete.")
-            if RECOVERY_COUNTS in current["values"]:
-                latest, history = _counts_records(json.loads(current["values"][RECOVERY_COUNTS]))
+            if RECOVERY_COUNTS in target:
+                latest, history = _counts_records(json.loads(target[RECOVERY_COUNTS]))
                 if (not isinstance(counts_receipt, dict) or not isinstance(counts_receipt.get("latest"), list)
                         or not isinstance(counts_receipt.get("history"), list)
                         or any(not isinstance(v, str) for v in counts_receipt["latest"])
@@ -1044,11 +1070,11 @@ class WorkspaceRecovery:
                         or not set(latest) <= set(counts_receipt["latest"])
                         or not set(history) <= {tuple(v) for v in counts_receipt["history"]}):
                     raise ValueError("Profile Counts recovery readback incomplete.")
-            _verify_durable_readback(current["values"], durable_readback)
+            _verify_durable_readback(target, durable_readback)
             # This is the UI's verified readback, not independent access to
             # Chrome storage. Keep every recovery generation unchanged.
             (self._directory(scope) / "restore-intent.json").unlink()
-            return {"generation": generation, "pending": False}
+            return {"generation": generation, "pending": False, "mode":mode}
 
     def abandon_restore(self, owner, account, generation, confirmation):
         scope = _recovery_scope(owner, account)
@@ -1065,6 +1091,7 @@ class WorkspaceRecovery:
         with self.lock:
             intent = self._intent(scope)
             pending = intent["generation"] if intent else None
+            mode = intent.get("mode","full") if intent else None
             corrupt = 0
             for path in self._generations(scope):
                 try:
@@ -1077,12 +1104,12 @@ class WorkspaceRecovery:
                     # restore. Return the verified intent identity so the UI
                     # can offer its existing explicit abandon action.
                     return {"generation": None, "corrupt_newer": corrupt,
-                            "restore_pending": pending, "restore_blocked": True}
-                return {"generation": doc, "corrupt_newer": corrupt, "restore_pending": pending}
+                            "restore_pending": pending, "restore_mode":mode, "restore_blocked": True}
+                return {"generation": doc, "corrupt_newer": corrupt, "restore_pending": pending, "restore_mode":mode}
             if pending:
                 return {"generation": None, "corrupt_newer": corrupt,
-                        "restore_pending": pending, "restore_blocked": True}
-            return {"generation": None, "corrupt_newer": corrupt, "restore_pending": None}
+                        "restore_pending": pending, "restore_mode":mode, "restore_blocked": True}
+            return {"generation": None, "corrupt_newer": corrupt, "restore_pending": None, "restore_mode":None}
 
 
     def list_generations(self, owner, account):

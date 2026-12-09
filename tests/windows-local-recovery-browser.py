@@ -168,6 +168,29 @@ def main():
                         print("PASS: conflicting live evidence exported via Chromium, saved generation unchanged, inspectable portable copy.")
                     finally:
                         conflict.close()
+                    # An independent audit restore must work despite both
+                    # a conflicting ordinary ledger and conflicting Counts.
+                    independent,page=open_page(browser,url,origin)
+                    try:
+                        page.evaluate("""async ({key,foreign})=>{
+                          localStorage.setItem(key,JSON.stringify(['fixture_local']));
+                          await window.igcWindowsMergeCounts({latest:[foreign],history:[foreign]});
+                        }""",{"key":PROTECTED,"foreign":foreign})
+                        panel=page.locator("#igcWindowsRecoveryPanel")
+                        panel.locator("[data-preview]").click()
+                        panel.locator("[data-restore-mode]").select_option("audit-only",timeout=60000)
+                        with page.expect_navigation(wait_until="domcontentloaded",timeout=60000):
+                            panel.locator("[data-restore]").click()
+                        page.wait_for_function("window.igcAuditHistoryReady?.()===true && window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')",timeout=60000)
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED)=='["fixture_local"]'
+                        assert page.evaluate("window.igcWindowsReadDurableCounts()")=={"latest":[foreign],"history":[foreign]}
+                        assert page.evaluate("window.igcWindowsReadDurableSnapshots()")==[]
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",FOCUS) is None
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["generation"]==saved
+                        print("PASS: independent audit restore in real Chromium, conflicting ordinary and Counts ledgers preserved.")
+                    finally:
+                        independent.close()
                     # A fresh browser context has no original browser storage,
                     # while the native LocalAppData fixture is unchanged.
                     fresh, page = open_page(browser, url, origin)

@@ -49,3 +49,6 @@ Verified actual shared Desktop downloadFile prepends UTF-8 BOM; native import no
 
 
 #458 exact 8f8f6254: 6/6 workflows, 8/8 jobs SUCCESS; Windows 148482666209 51 updater tests, real Chromium detached conflicting evidence download and installed migration/reinstall/uninstall PASS (48.3s); merge e99234246e04f9e01dd7bb344f2c08319e3c3e8f. Follow-up #448: native read-only identity-level comparison of live and exact verified saved/historical generation, codec-aware profile history, pending metadata, audit/snapshot/Counts record comparison; unrecognized duplicates and opaque Focus explicit, bounded profile examples, scope and receipt fences. No data writes or automatic reconciliation. Exact CI pending.
+
+
+Follow-up #448 from exact #459 corrected 23fd2c7f: independent durable history recovery (audit, snapshots, Counts) with explicit mode, schema-2 persisted intent, legacy schema-1 full compatibility, chosen-store proof only, ordinary ledger/active Focus fences, exact begin/finish receipts and explicit close preview to resume capture. Native, mocked UI and real Chromium independent audit conflict fixture; exact CI pending. No real account action, data deletion or release.

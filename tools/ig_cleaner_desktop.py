@@ -43,14 +43,18 @@ WINDOWS_RECOVERY_PANEL = r"""
  const vault=document.querySelector('#page-backup .igc-page-flow');
  if(!vault)return;
  const panel=document.createElement('section');panel.id='igcWindowsRecoveryPanel';panel.className='panel';
- panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots, Profile Counts and archived Focus evidence. Up to 32 MiB of normalized data per generation. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p><div class="btnrow"><button type="button" class="btn" data-history>List saved generations</button><select aria-label="Verified historical generation" data-generation disabled><option value="">Select verified generation</option></select><button type="button" class="btn" data-export-history disabled>Export selected generation</button></div><p class="note" role="status" aria-live="polite" data-history-status>Historical generations are export-only; the latest restore selection is unchanged.</p><div class="btnrow"><button type="button" class="btn" data-export-live>Export current evidence</button></div><p class="note" role="status" aria-live="polite" data-live-status>Keep a separate verified copy of current browser evidence before reconciling a conflict. This does not replace any saved generation or activate a batch.</p><div class="btnrow"><button type="button" class="btn" data-compare>Compare current with saved</button></div><p class="note" role="status" aria-live="polite" data-compare-status>Preview a saved recovery or select a verified historical generation. Comparison is read-only.</p><pre class="note" style="white-space:pre-wrap;overflow-wrap:anywhere" data-compare-report></pre>';
+ panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots, Profile Counts and archived Focus evidence. Up to 32 MiB of normalized data per generation. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><select aria-label="Recovery restore scope" data-restore-mode disabled><option value="full">All missing ledgers</option></select><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-close-preview disabled>Close preview</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p><div class="btnrow"><button type="button" class="btn" data-history>List saved generations</button><select aria-label="Verified historical generation" data-generation disabled><option value="">Select verified generation</option></select><button type="button" class="btn" data-export-history disabled>Export selected generation</button></div><p class="note" role="status" aria-live="polite" data-history-status>Historical generations are export-only; the latest restore selection is unchanged.</p><div class="btnrow"><button type="button" class="btn" data-export-live>Export current evidence</button></div><p class="note" role="status" aria-live="polite" data-live-status>Keep a separate verified copy of current browser evidence before reconciling a conflict. This does not replace any saved generation or activate a batch.</p><div class="btnrow"><button type="button" class="btn" data-compare>Compare current with saved</button></div><p class="note" role="status" aria-live="polite" data-compare-status>Preview a saved recovery or select a verified historical generation. Comparison is read-only.</p><pre class="note" style="white-space:pre-wrap;overflow-wrap:anywhere" data-compare-report></pre>';
  vault.append(panel);
  const status=panel.querySelector('[data-status]'),save=panel.querySelector('[data-save]'),preview=panel.querySelector('[data-preview]'),exp=panel.querySelector('[data-export]'),restore=panel.querySelector('[data-restore]'),input=panel.querySelector('[data-import]'),abandon=panel.querySelector('[data-abandon]');
  const history=panel.querySelector('[data-history]'),generationSelect=panel.querySelector('[data-generation]'),exportHistory=panel.querySelector('[data-export-history]'),historyStatus=panel.querySelector('[data-history-status]');
  const exportLive=panel.querySelector('[data-export-live]'),liveStatus=panel.querySelector('[data-live-status]');
  const compare=panel.querySelector('[data-compare]'),compareStatus=panel.querySelector('[data-compare-status]'),compareReport=panel.querySelector('[data-compare-report]');
  let historyScope=null,historyEntries=new Map(),liveScope=null,comparisonScope=null;
- let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,lastFullCapture=0,lastFailedAt=0,automaticScope=null;
+ const restoreMode=panel.querySelector('[data-restore-mode]'),closePreview=panel.querySelector('[data-close-preview]');
+ const modeKeys={'audit-only':auditKey,'snapshots-only':snapshotKey,'counts-only':countsKey};
+ const modeLabels={full:'All missing ledgers','audit-only':'Audit history only','snapshots-only':'Relationship snapshots only','counts-only':'Profile Counts only'};
+ let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,pendingMode=null,lastFullCapture=0,lastFailedAt=0,automaticScope=null;
+ restoreMode.value='full';
  function scope(){
   const p=window.IGC_INSTAGRAM_PROFILES;
   if(!p)return null;
@@ -133,12 +137,26 @@ WINDOWS_RECOVERY_PANEL = r"""
   }finally{clearTimeout(timer);}
  }
  function clearComparison(){comparisonScope=null;compareReport.textContent='';compareStatus.textContent='Preview a saved recovery or select a verified historical generation. Comparison is read-only.';}
- function reset(){clearComparison();selected=null;selectedScope=null;imported=null;pending=null;exp.disabled=true;restore.disabled=true;abandon.disabled=true;}
- function display(doc,s,detail,restorePending=null){
-  pending=restorePending;abandon.disabled=!pending;
+ function modeAvailable(doc,mode){
+  if(mode==='full')return !!doc;
+  if(!doc||!Object.hasOwn(modeKeys,mode)||!Object.hasOwn(doc.values,modeKeys[mode]))return false;
+  const data=JSON.parse(doc.values[modeKeys[mode]]);
+  return mode==='counts-only'?Array.isArray(data.latest)&&Array.isArray(data.history)&&!!(data.latest.length||data.history.length):Array.isArray(data)&&!!data.length;
+ }
+ function refreshModes(){
+  const modes=pendingMode?[pendingMode]:['full',...(!imported?Object.keys(modeKeys).filter(mode=>modeAvailable(selected,mode)):[])];
+  restoreMode.innerHTML=modes.map(mode=>'<option value="'+mode+'">'+modeLabels[mode]+'</option>').join('');
+  restoreMode.value=pendingMode||'full';
+  restore.textContent=restoreMode.value==='full'?'Restore missing ledgers':'Restore '+modeLabels[restoreMode.value];
+ }
+ restoreMode.onchange=()=>{restore.textContent=restoreMode.value==='full'?'Restore missing ledgers':'Restore '+modeLabels[restoreMode.value];};
+ function reset(){clearComparison();selected=null;selectedScope=null;imported=null;pending=null;pendingMode=null;refreshModes();restoreMode.disabled=true;closePreview.disabled=true;exp.disabled=true;restore.disabled=true;abandon.disabled=true;}
+ function display(doc,s,detail,restorePending=null,restorePendingMode=null){
+  if(restorePending&&(!Object.hasOwn(modeLabels,restorePendingMode)||(doc&&!modeAvailable(doc,restorePendingMode))))throw Error('Invalid pending restore scope.');
+  pending=restorePending;pendingMode=restorePending?restorePendingMode:null;abandon.disabled=!pending;
   selected=doc;selectedScope=s;
-  exp.disabled=!doc;restore.disabled=!doc;
-  status.textContent=doc?'Verified recovery: '+doc.created+' UTC · '+Object.keys(doc.values).length+' ledgers. '+detail+' Focus evidence is export-only; no batch is activated.':detail;
+  refreshModes();exp.disabled=!doc;restore.disabled=!doc;
+  status.textContent=doc?'Verified recovery: '+doc.created+' UTC · '+Object.keys(doc.values).length+' ledgers. '+detail+(pendingMode?' Pending scope: '+modeLabels[pendingMode]+'.':'')+' Focus evidence is export-only; no batch is activated.':detail+(pendingMode?' Pending scope: '+modeLabels[pendingMode]+'.':'');
  }
  function clearHistory(){
   clearComparison();historyScope=null;historyEntries=new Map();
@@ -153,7 +171,7 @@ WINDOWS_RECOVERY_PANEL = r"""
   exportHistory.disabled=busy||!valid||!historyEntries.has(generationSelect.value);
  }
  function clearLive(){liveScope=null;liveStatus.textContent='Export current evidence for this account; no saved generation is replaced.';}
- function lock(value){busy=value;exportLive.disabled=value;compare.disabled=value;if(!value&&comparisonScope&&!same(comparisonScope))clearComparison();if(!value&&liveScope&&!same(liveScope))clearLive();if(!value&&selectedScope&&!same(selectedScope)){reset();status.textContent='Workspace changed; preview this account again.';}if(!value&&historyScope&&!same(historyScope))clearHistory();save.disabled=value;preview.disabled=value;input.disabled=value;restore.disabled=value||!selected;exp.disabled=value||!selected;abandon.disabled=value||!pending;historyControls();}
+ function lock(value){busy=value;exportLive.disabled=value;compare.disabled=value;if(!value&&comparisonScope&&!same(comparisonScope))clearComparison();if(!value&&liveScope&&!same(liveScope))clearLive();if(!value&&selectedScope&&!same(selectedScope)){reset();status.textContent='Workspace changed; preview this account again.';}if(!value&&historyScope&&!same(historyScope))clearHistory();save.disabled=value;preview.disabled=value;input.disabled=value;restore.disabled=value||!selected;exp.disabled=value||!selected;abandon.disabled=value||!pending;restoreMode.disabled=value||!selected||!!pending||!!imported;closePreview.disabled=value||!selected||!!pending;historyControls();}
  generationSelect.onchange=()=>{clearComparison();historyControls();};
  history.onclick=async()=>{
   if(busy)return;
@@ -332,6 +350,12 @@ WINDOWS_RECOVERY_PANEL = r"""
   }catch(e){if(same(s)){compareReport.textContent='';compareStatus.textContent='Comparison unavailable: '+String(e.message||e);}else clearComparison();}
   finally{lock(false);}
  };
+ closePreview.onclick=()=>{
+  if(busy||pending||!selected||!selectedScope||!same(selectedScope))return;
+  reset();lastFullCapture=0;lastSaved=null;lastFailedAt=0;
+  status.textContent='Preview closed. Automatic recovery may resume; conflicting evidence is still protected.';
+  lock(false);
+ };
  function bindCaptureScope(s){
   if(automaticScope&&!same(automaticScope)){lastSaved=null;lastFullCapture=0;lastFailedAt=0;}
   automaticScope=s;
@@ -346,19 +370,19 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(!same(s))return;
    if(result.restore_blocked===true){
     if(result.generation!==null||typeof result.restore_pending!=='string'||!/^[0-9a-f]{64}$/.test(result.restore_pending))throw Error('Invalid interrupted restore status.');
-    display(null,s,'Interrupted restore is blocked: the exact generation is missing or no longer current. List saved generations to export evidence, or explicitly abandon this intent. No substitute will be restored.',result.restore_pending);
+    display(null,s,'Interrupted restore is blocked: the exact generation is missing or no longer current. List saved generations to export evidence, or explicitly abandon this intent. No substitute will be restored.',result.restore_pending,result.restore_mode);
     return;
    }
    if(mode==='preview'){
-    display(result.generation,s,result.restore_pending?'Interrupted restore: resume or explicitly abandon the intent.':result.corrupt_newer?'Newer corrupt generation preserved.':'Restore only missing/identical ledgers; conflicts block.',result.restore_pending||null);
+    display(result.generation,s,result.restore_pending?'Interrupted restore: resume or explicitly abandon the intent.':result.corrupt_newer?'Newer corrupt generation preserved.':'Restore only missing/identical ledgers; conflicts block.',result.restore_pending||null,result.restore_mode||null);
     return;
    }
    if(result.restore_pending){
     // Compact capture status is deliberately not a restorable document.
     const full=await request('preview',s);
     if(!same(s))return;
-    if(full.restore_blocked||full.generation?.digest!==result.generation?.digest||full.restore_pending!==result.restore_pending)throw Error('Recovery changed; preview again.');
-    display(full.generation,s,'Interrupted restore: resume or explicitly abandon the intent.',full.restore_pending);
+    if(full.restore_blocked||full.generation?.digest!==result.generation?.digest||full.restore_pending!==result.restore_pending||full.restore_mode!==result.restore_mode)throw Error('Recovery changed; preview again.');
+    display(full.generation,s,'Interrupted restore: resume or explicitly abandon the intent.',full.restore_pending,full.restore_mode);
     return;
    }
    if(result.corrupt_newer)throw Error('Corrupt recovery requires inspection; no automatic replacement.');
@@ -408,33 +432,41 @@ WINDOWS_RECOVERY_PANEL = r"""
   finally{lock(false);}
  };
  restore.onclick=async()=>{
-  const s=selectedScope,doc=selected,external=imported;
+  const s=selectedScope,doc=selected,external=imported,mode=restoreMode.value;
   if(busy||!s||!doc||!same(s)){reset();return;}
+  if(!Object.hasOwn(modeLabels,mode)||!modeAvailable(doc,mode)||(external&&mode!=='full')||(pending&&pendingMode!==mode)){status.textContent='Select an available restore scope or resume the exact pending scope.';return;}
   if(window.igcAutoSwitchGuard?.()!==true){status.textContent='Confirm automations are stopped before restoring.';return;}
   lock(true);
   try{
    const current=external?await request('inspect-import',s,{raw:external.raw}):await request('preview',s);
    if(!same(s)||current.generation?.digest!==doc.digest||(external&&current.local_digest!==external.expected))throw Error('Recovery changed; preview again. Nothing restored.');
+   if(current.restore_pending&&current.restore_mode!==mode)throw Error('Another restore scope is pending; preview again.');
    if(window.igcAutoSwitchGuard?.()!==true)throw Error('Confirm automations are stopped before restoring.');
-   const before=collect();
-   for(const key of keys){
+   const before=collect(),focusBefore=localStorage.getItem(activeFocusKey);
+   const target=mode==='full'?doc.values:{[modeKeys[mode]]:doc.values[modeKeys[mode]]};
+   if(mode==='full')for(const key of keys){
     if(Object.hasOwn(before,key)&&!empty(before[key])&&before[key]!==doc.values[key])throw Error('Different local data exists; export for manual reconciliation. Nothing changed.');
    }
-   const audit=doc.values[auditKey]===undefined?null:JSON.parse(doc.values[auditKey]);
+   const audit=target[auditKey]===undefined?null:JSON.parse(target[auditKey]);
    if(audit!==null&&typeof window.igcAuditMergeRemoteEvents!=='function')throw Error('Audit restore unavailable.');
-   const snapshots=doc.values[snapshotKey]===undefined?null:JSON.parse(doc.values[snapshotKey]);
+   const snapshots=target[snapshotKey]===undefined?null:JSON.parse(target[snapshotKey]);
    if(snapshots&&typeof window.igcWindowsMergeSnapshots!=='function')throw Error('Snapshot restore unavailable.');
-   const counts=doc.values[countsKey]===undefined?null:JSON.parse(doc.values[countsKey]);
+   const counts=target[countsKey]===undefined?null:JSON.parse(target[countsKey]);
    if(counts&&typeof window.igcWindowsMergeCounts!=='function')throw Error('Profile Counts restore unavailable.');
    // Preflight all actual durable stores before any browser write or intent.
    // Each store still rechecks its own identity in its write transaction.
-   const requireRestoreScope=()=>{if(!same(s)||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace or automation changed; restore paused.');};
+   const requireRestoreScope=()=>{
+    if(!same(s)||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace or automation changed; restore paused.');
+    if(mode!=='full'&&(JSON.stringify(before)!==JSON.stringify(collect())||localStorage.getItem(activeFocusKey)!==focusBefore))throw Error('Ordinary ledgers or Focus changed; independent restore paused.');
+   };
    requireRestoreScope();
    await durableEvidence(audit,snapshots,counts,false,requireRestoreScope);
    requireRestoreScope();
    if(JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Local data changed during preflight; preview again.');
-   if(!confirm('Restore verified missing ledgers, audit, historical snapshots and Profile Counts for this window/account? Focus evidence stays archived. No external actions will run.'))return;
-   if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; nothing restored.');
+   const question=mode==='full'?'Restore verified missing ledgers, audit, historical snapshots and Profile Counts for this window/account? Focus evidence stays archived. No external actions will run.':'Restore '+modeLabels[mode]+' for this window/account? Current Reviewed, Protected, Pending, Focus and other ordinary ledgers will not be written. Conflicting records in this store block restoration. No external actions will run.';
+   if(!confirm(question))return;
+   requireRestoreScope();
+   if(JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; nothing restored.');
    // Adopt imported evidence on disk before touching the browser, so an
    // interrupted restore can be retried from the native generation.
    let durableDigest=doc.digest;
@@ -443,13 +475,16 @@ WINDOWS_RECOVERY_PANEL = r"""
     durableDigest=adopted.digest;
     if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; native recovery retained. Preview again.');
    }
-   await request('begin-restore',s,{generation:durableDigest});
-   if(same(s))pending=durableDigest;
+   requireRestoreScope();
+   const begun=await request('begin-restore',s,{generation:durableDigest,mode});
+   if(same(s)){pending=durableDigest;pendingMode=mode;refreshModes();}
+   if(begun.generation!==durableDigest||begun.pending!==true||begun.mode!==mode)throw Error('Restore intent receipt differs; preview again.');
+   requireRestoreScope();
    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace changed; recovery intent retained. Preview again.');
    const written=[];
    let finishing=false;
    try{
-    for(const [key,raw] of Object.entries(doc.values)){
+    for(const [key,raw] of Object.entries(target)){
      if(key===focusKey||key===auditKey||key===snapshotKey||key===countsKey)continue;
      if(!keys.includes(key))throw Error('Unsupported recovery ledger.');
      if(before[key]===raw)continue;
@@ -471,12 +506,14 @@ WINDOWS_RECOVERY_PANEL = r"""
     const proof=await durableEvidence(audit,snapshots,counts,true,requireRestoreScope);
     requireRestoreScope();
     const values=collect();
-    for(const key of keys)if(Object.hasOwn(doc.values,key)&&values[key]!==doc.values[key])throw Error('Ordinary ledger changed before completion.');
+    for(const key of keys)if(Object.hasOwn(target,key)&&values[key]!==target[key])throw Error('Ordinary ledger changed before completion.');
     const ids=(proof[auditKey]||[]).map(row=>row.id),snapshotIds=(proof[snapshotKey]||[]).map(row=>row.id);
     const measured=proof[countsKey],countsReceipt=measured?{latest:measured.latest.map(row=>row.username),history:measured.history.map(row=>[row.username,row.checked_at,row.followers,row.following])}:null;
     finishing=true;
-    await request('finish-restore',s,{generation:durableDigest,values,audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt,durable_readback:proof});
+    const finished=await request('finish-restore',s,{generation:durableDigest,mode,values:mode==='full'?values:{},audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt,durable_readback:proof});
     if(!same(s))return;
+    if(finished.generation!==durableDigest||finished.pending!==false||finished.mode!==mode)throw Error('Invalid completion receipt.');
+    requireRestoreScope();
    }catch(e){
     // A lost final response may mean the native intent was already completed.
     // Keep verified local writes; never undo a possibly successful restore.
