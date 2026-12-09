@@ -812,6 +812,89 @@ def _protect_counts(previous, current):
 
 
 
+# Read-only comparison of normalized evidence. Identity comparisons never
+# authorize a merge, a review decision or an external relationship action.
+_COMPARISON_PROFILE_SETS = {"ig_v13_protected","ig_v13_done","ig_v47_pending_opened",
+                            "igc_pending_double_check_seen_v1","ig_cleaner_v96_double_check_seen",
+                            "ig_cleaner_v96_recheck_seen","ig_cleaner_v95_recheck_seen"}
+_COMPARISON_PROFILE_MAPS = {"ig_v15_review_meta","ig_v43_snooze_map",
+                            "ig_v50_pending_review_meta","ig_v50_pending_snooze_map"}
+_COMPARISON_EXAMPLES = 8
+
+
+def _comparison_profile(user):
+    if not isinstance(user, str) or not re.fullmatch(r"[A-Za-z0-9._]{1,30}", user):
+        raise ValueError("Unrecognized profile identity.")
+    return user.lower()
+
+
+def _comparison_index(rows, identity, evidence=lambda row: row):
+    records = {}
+    for row in rows:
+        key = identity(row)
+        if key in records:
+            raise ValueError("Duplicate comparison identity.")
+        records[key] = _recovery_bytes(evidence(row))
+    return records
+
+
+def _comparison_collections(key, value):
+    """Return indexed collections; reject ambiguous legacy shapes, not bytes."""
+    if key in _COMPARISON_PROFILE_SETS:
+        return {"records": _comparison_index(value, _comparison_profile, _comparison_profile)}
+    if key in _COMPARISON_PROFILE_MAPS:
+        return {"records": _comparison_index(value.items(), lambda row:_comparison_profile(row[0]), lambda row:row[1])}
+    if key == "ig_v69_profile_history":
+        return {"records": {user:_recovery_bytes(row) for user,row in _history_records(value).items()}}
+    if key == "ig_v47_pending_requests":
+        return {"records": _comparison_index(value, lambda row:_comparison_profile(row["username"]))}
+    if key in ("ig_v39_action_log", RECOVERY_AUDIT, RECOVERY_SNAPSHOTS):
+        def identity(row):
+            ident = row["id"]
+            if not isinstance(ident,str) or not ident.strip():
+                raise ValueError("Unrecognized evidence identity.")
+            return ident
+        return {"records": _comparison_index(value, identity)}
+    if key == RECOVERY_COUNTS:
+        latest, history = _counts_records(value)
+        return {"latest": {user:_recovery_bytes(row) for user,(row,_) in latest.items()}, "history":history}
+    # Archived Focus is deliberately not decoded into actionable profiles.
+    return None
+
+
+def _compare_recovery_ledgers(current, saved):
+    rows = []
+    for key in sorted(set(current) | set(saved)):
+        current_present, saved_present = key in current, key in saved
+        base = {"ledger":key, "current_present":current_present,"saved_present":saved_present}
+        try:
+            live = _comparison_collections(key,current[key]) if current_present else None
+            prior = _comparison_collections(key,saved[key]) if saved_present else None
+        except (ValueError, TypeError, KeyError, AttributeError):
+            rows.append({**base,"part":"opaque","mode":"unrecognized"})
+            continue
+        if live is None and prior is None:
+            rows.append({**base,"part":"opaque","mode":"archive-only"})
+            continue
+        profile_examples = key in (_COMPARISON_PROFILE_SETS | _COMPARISON_PROFILE_MAPS |
+                                  {"ig_v69_profile_history","ig_v47_pending_requests"})
+        for part in sorted(set(live or {}) | set(prior or {})):
+            now, old = (live or {}).get(part,{}), (prior or {}).get(part,{})
+            current_only, saved_only = set(now)-set(old), set(old)-set(now)
+            changed = {ident for ident in set(now)&set(old) if now[ident]!=old[ident]}
+            same = len(now)-len(current_only)-len(changed)
+            examples = {}
+            if profile_examples or key == RECOVERY_COUNTS and part == "latest":
+                # Only validated profile names; no opaque audit IDs, dates,
+                # record bodies or arbitrary legacy strings enter the report.
+                examples = {name:sorted(ids)[:_COMPARISON_EXAMPLES] for name,ids in
+                            (("current_only",current_only),("saved_only",saved_only),("changed",changed))}
+            rows.append({**base,"part":part,"mode":"indexed","same":same,
+                         "current_only":len(current_only),"saved_only":len(saved_only),
+                         "changed":len(changed),"examples":examples})
+    return rows
+
+
 def _read_recovery(path, scope=None):
     fingerprint = _source_fingerprint(path)
     if path.stat().st_nlink != 1 or path.stat().st_size > RECOVERY_DOCUMENT_LIMIT:
@@ -1070,6 +1153,21 @@ class WorkspaceRecovery:
         if len(_recovery_bytes(doc)) > RECOVERY_DOCUMENT_LIMIT:
             raise ValueError("Recovery document exceeds supported size.")
         return {"generation":doc}
+
+    def compare_live(self, owner, account, values, generation):
+        """Compare current evidence with one verified existing generation.
+
+        No filesystem or browser mutation, no selection of a substitute if
+        the chosen generation rotated or became unreadable. Empty current
+        storage is meaningful here, unlike capture/export.
+        """
+        scope = _recovery_scope(owner, account)
+        current = {} if isinstance(values,dict) and not values else _recovery_values(values)
+        with self.lock:
+            saved_doc = self.export_generation(owner, account, generation)["generation"]
+            saved = _recovery_values(saved_doc["values"])
+            return {"schema":1,"scope":scope,"saved_digest":saved_doc["digest"],
+                    "rows":_compare_recovery_ledgers(current,saved)}
 
     def inspect_import(self, owner, account, raw):
         """Read-only external round-trip. A checksum is integrity, not authentication."""

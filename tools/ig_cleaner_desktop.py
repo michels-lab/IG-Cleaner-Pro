@@ -43,12 +43,13 @@ WINDOWS_RECOVERY_PANEL = r"""
  const vault=document.querySelector('#page-backup .igc-page-flow');
  if(!vault)return;
  const panel=document.createElement('section');panel.id='igcWindowsRecoveryPanel';panel.className='panel';
- panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots, Profile Counts and archived Focus evidence. Up to 32 MiB of normalized data per generation. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p><div class="btnrow"><button type="button" class="btn" data-history>List saved generations</button><select aria-label="Verified historical generation" data-generation disabled><option value="">Select verified generation</option></select><button type="button" class="btn" data-export-history disabled>Export selected generation</button></div><p class="note" role="status" aria-live="polite" data-history-status>Historical generations are export-only; the latest restore selection is unchanged.</p><div class="btnrow"><button type="button" class="btn" data-export-live>Export current evidence</button></div><p class="note" role="status" aria-live="polite" data-live-status>Keep a separate verified copy of current browser evidence before reconciling a conflict. This does not replace any saved generation or activate a batch.</p>';
+ panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots, Profile Counts and archived Focus evidence. Up to 32 MiB of normalized data per generation. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p><div class="btnrow"><button type="button" class="btn" data-history>List saved generations</button><select aria-label="Verified historical generation" data-generation disabled><option value="">Select verified generation</option></select><button type="button" class="btn" data-export-history disabled>Export selected generation</button></div><p class="note" role="status" aria-live="polite" data-history-status>Historical generations are export-only; the latest restore selection is unchanged.</p><div class="btnrow"><button type="button" class="btn" data-export-live>Export current evidence</button></div><p class="note" role="status" aria-live="polite" data-live-status>Keep a separate verified copy of current browser evidence before reconciling a conflict. This does not replace any saved generation or activate a batch.</p><div class="btnrow"><button type="button" class="btn" data-compare>Compare current with saved</button></div><p class="note" role="status" aria-live="polite" data-compare-status>Preview a saved recovery or select a verified historical generation. Comparison is read-only.</p><pre class="note" style="white-space:pre-wrap;overflow-wrap:anywhere" data-compare-report></pre>';
  vault.append(panel);
  const status=panel.querySelector('[data-status]'),save=panel.querySelector('[data-save]'),preview=panel.querySelector('[data-preview]'),exp=panel.querySelector('[data-export]'),restore=panel.querySelector('[data-restore]'),input=panel.querySelector('[data-import]'),abandon=panel.querySelector('[data-abandon]');
  const history=panel.querySelector('[data-history]'),generationSelect=panel.querySelector('[data-generation]'),exportHistory=panel.querySelector('[data-export-history]'),historyStatus=panel.querySelector('[data-history-status]');
  const exportLive=panel.querySelector('[data-export-live]'),liveStatus=panel.querySelector('[data-live-status]');
- let historyScope=null,historyEntries=new Map(),liveScope=null;
+ const compare=panel.querySelector('[data-compare]'),compareStatus=panel.querySelector('[data-compare-status]'),compareReport=panel.querySelector('[data-compare-report]');
+ let historyScope=null,historyEntries=new Map(),liveScope=null,comparisonScope=null;
  let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,lastFullCapture=0,lastFailedAt=0,automaticScope=null;
  function scope(){
   const p=window.IGC_INSTAGRAM_PROFILES;
@@ -131,7 +132,8 @@ WINDOWS_RECOVERY_PANEL = r"""
    const body=await r.json();if(!r.ok)throw Error(body.error||'Recovery request failed');return body;
   }finally{clearTimeout(timer);}
  }
- function reset(){selected=null;selectedScope=null;imported=null;pending=null;exp.disabled=true;restore.disabled=true;abandon.disabled=true;}
+ function clearComparison(){comparisonScope=null;compareReport.textContent='';compareStatus.textContent='Preview a saved recovery or select a verified historical generation. Comparison is read-only.';}
+ function reset(){clearComparison();selected=null;selectedScope=null;imported=null;pending=null;exp.disabled=true;restore.disabled=true;abandon.disabled=true;}
  function display(doc,s,detail,restorePending=null){
   pending=restorePending;abandon.disabled=!pending;
   selected=doc;selectedScope=s;
@@ -139,7 +141,7 @@ WINDOWS_RECOVERY_PANEL = r"""
   status.textContent=doc?'Verified recovery: '+doc.created+' UTC · '+Object.keys(doc.values).length+' ledgers. '+detail+' Focus evidence is export-only; no batch is activated.':detail;
  }
  function clearHistory(){
-  historyScope=null;historyEntries=new Map();
+  clearComparison();historyScope=null;historyEntries=new Map();
   generationSelect.innerHTML='<option value="">Select verified generation</option>';
   generationSelect.value='';
   historyStatus.textContent='Historical generations are export-only; list again for this account.';
@@ -151,8 +153,8 @@ WINDOWS_RECOVERY_PANEL = r"""
   exportHistory.disabled=busy||!valid||!historyEntries.has(generationSelect.value);
  }
  function clearLive(){liveScope=null;liveStatus.textContent='Export current evidence for this account; no saved generation is replaced.';}
- function lock(value){busy=value;exportLive.disabled=value;if(!value&&liveScope&&!same(liveScope))clearLive();if(!value&&selectedScope&&!same(selectedScope)){reset();status.textContent='Workspace changed; preview this account again.';}if(!value&&historyScope&&!same(historyScope))clearHistory();save.disabled=value;preview.disabled=value;input.disabled=value;restore.disabled=value||!selected;exp.disabled=value||!selected;abandon.disabled=value||!pending;historyControls();}
- generationSelect.onchange=()=>historyControls();
+ function lock(value){busy=value;exportLive.disabled=value;compare.disabled=value;if(!value&&comparisonScope&&!same(comparisonScope))clearComparison();if(!value&&liveScope&&!same(liveScope))clearLive();if(!value&&selectedScope&&!same(selectedScope)){reset();status.textContent='Workspace changed; preview this account again.';}if(!value&&historyScope&&!same(historyScope))clearHistory();save.disabled=value;preview.disabled=value;input.disabled=value;restore.disabled=value||!selected;exp.disabled=value||!selected;abandon.disabled=value||!pending;historyControls();}
+ generationSelect.onchange=()=>{clearComparison();historyControls();};
  history.onclick=async()=>{
   if(busy)return;
   clearHistory();
@@ -260,6 +262,74 @@ WINDOWS_RECOVERY_PANEL = r"""
    }
    liveStatus.textContent=message;
   }catch(e){if(same(s))liveStatus.textContent='Current evidence export unavailable: '+String(e.message||e);else clearLive();}
+  finally{lock(false);}
+ };
+ const comparisonLabels={
+  ig_v13_protected:'Protected profiles',ig_v13_done:'Reviewed membership',ig_v39_action_log:'Action history',
+  ig_v47_pending_requests:'Imported pending requests',ig_v47_pending_opened:'Opened pending profiles',
+  igc_pending_double_check_seen_v1:'Pending double-check cycle',ig_cleaner_v96_double_check_seen:'Double-check cycle',
+  ig_cleaner_v96_recheck_seen:'Recheck cycle',ig_cleaner_v95_recheck_seen:'Legacy recheck cycle',
+  ig_v15_review_meta:'Review metadata',ig_v43_snooze_map:'Snoozed profiles',
+  ig_v50_pending_review_meta:'Pending review metadata',ig_v50_pending_snooze_map:'Pending snoozes',
+  ig_v69_profile_history:'Profile history',igc_recovery_focus_evidence_v1:'Archived Focus',
+  igc_recovery_audit_events_v1:'Audit events',igc_recovery_relation_snapshots_v1:'Relationship snapshots',
+  igc_recovery_profile_counts_v1:'Profile Counts'
+ };
+ function comparisonSelection(s){
+  if(historyScope&&same(historyScope)&&historyEntries.has(generationSelect.value))return generationSelect.value;
+  if(selected&&selectedScope&&same(selectedScope)&&!imported&&typeof selected.digest==='string'&&/^[a-f0-9]{64}$/.test(selected.digest))return selected.digest;
+  return null;
+ }
+ function formatComparison(result,s,id){
+  if(!result||result.schema!==1||result.scope?.owner!==s.owner||result.scope?.account!==s.account||
+     result.saved_digest!==id||!Array.isArray(result.rows)||!result.rows.length||result.rows.length>19)
+    throw Error('Comparison receipt differs.');
+  const seen=new Set(),lines=[];
+  for(const row of result.rows){
+   if(!row||!Object.hasOwn(comparisonLabels,row.ledger)||!['indexed','unrecognized','archive-only'].includes(row.mode)||
+      typeof row.current_present!=='boolean'||typeof row.saved_present!=='boolean'||(!row.current_present&&!row.saved_present))
+     throw Error('Invalid comparison row.');
+   const parts=row.ledger===countsKey?['latest','history']:['records'];
+   if(row.mode==='indexed'?!parts.includes(row.part):row.part!=='opaque')throw Error('Invalid comparison collection.');
+   if((row.mode==='archive-only')!==(row.ledger===focusKey))throw Error('Invalid archive comparison classification.');
+   const identity=row.ledger+':'+row.part;
+   if(seen.has(identity))throw Error('Duplicate comparison collection.');
+   seen.add(identity);
+   const label=comparisonLabels[row.ledger]+(row.ledger===countsKey&&row.mode==='indexed'?' · '+row.part:'');
+   const presence=(!row.current_present?' [current ledger absent]':'')+(!row.saved_present?' [saved ledger absent]':'');
+   if(row.mode!=='indexed'){
+    lines.push(label+presence+': '+(row.mode==='archive-only'?'archive only; not compared as profiles':'unrecognized or duplicate identities; inspect original files'));
+    continue;
+   }
+   const fields=['same','current_only','saved_only','changed'];
+   if(fields.some(k=>!Number.isSafeInteger(row[k])||row[k]<0)||!row.examples||typeof row.examples!=='object'||Array.isArray(row.examples))throw Error('Invalid comparison counts.');
+   if((!row.current_present&&(row.same||row.current_only||row.changed))||(!row.saved_present&&(row.same||row.saved_only||row.changed)))throw Error('Inconsistent comparison counts.');
+   lines.push(label+presence+': '+row.same+' matching · '+row.current_only+' current only · '+row.saved_only+' saved only · '+row.changed+' different');
+   const profileExamples=['ig_v13_protected','ig_v13_done','ig_v47_pending_requests','ig_v47_pending_opened','igc_pending_double_check_seen_v1','ig_cleaner_v96_double_check_seen','ig_cleaner_v96_recheck_seen','ig_cleaner_v95_recheck_seen','ig_v15_review_meta','ig_v43_snooze_map','ig_v50_pending_review_meta','ig_v50_pending_snooze_map','ig_v69_profile_history'].includes(row.ledger)||(row.ledger===countsKey&&row.part==='latest');
+   if(!profileExamples&&Object.keys(row.examples).length)throw Error('Unexpected comparison examples.');
+   for(const [key,examples] of Object.entries(row.examples)){
+    if(!['current_only','saved_only','changed'].includes(key)||!Array.isArray(examples)||examples.length>8||examples.length>row[key]||
+       new Set(examples).size!==examples.length||examples.some(name=>typeof name!=='string'||!/^[a-z0-9._]{1,30}$/.test(name)))throw Error('Invalid comparison examples.');
+    if(examples.length)lines.push('  '+key.replaceAll('_',' ')+': '+examples.join(', ')+(row[key]>examples.length?' …':''));
+   }
+  }
+  return lines.join('\n');
+ }
+ compare.onclick=async()=>{
+  if(busy)return;
+  clearComparison();
+  const s=scope(),id=s&&comparisonSelection(s);
+  if(!s||!id){compareStatus.textContent='Preview a native saved recovery or select a verified historical generation first.';return;}
+  comparisonScope=s;lock(true);
+  try{
+   const capture=await collectDurable(s,null);capture.check();
+   const result=await request('compare-live',s,{generation:id,values:capture.values});
+   capture.check();
+   if(comparisonSelection(s)!==id)throw Error('Saved selection changed; compare again.');
+   const report=formatComparison(result,s,id);
+   compareReport.textContent=report;
+   compareStatus.textContent='Read-only comparison against saved '+id.slice(0,12)+'… · '+new Date().toISOString()+'. Up to 8 example profiles per difference. Missing is not a confirmed deletion; no changes applied.';
+  }catch(e){if(same(s)){compareReport.textContent='';compareStatus.textContent='Comparison unavailable: '+String(e.message||e);}else clearComparison();}
   finally{lock(false);}
  };
  function bindCaptureScope(s){
@@ -435,6 +505,7 @@ WINDOWS_RECOVERY_PANEL = r"""
   if(busy)return;
   if(historyScope&&!same(historyScope)){clearHistory();historyControls();}
   if(liveScope&&!same(liveScope))clearLive();
+  if(comparisonScope&&!same(comparisonScope))clearComparison();
   if(selectedScope&&!same(selectedScope)){reset();status.textContent='Workspace changed; preview this account again.';}
   const s=scope();
   bindCaptureScope(s);

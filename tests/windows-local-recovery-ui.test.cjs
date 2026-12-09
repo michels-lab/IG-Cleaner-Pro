@@ -5,8 +5,8 @@ const script=source.split('WINDOWS_RECOVERY_PANEL = r"""')[1].split('"""')[0].sp
 const protectedKey='ig_v13_protected', reviewedKey='ig_v13_done';
 const scope={owner:'u_fixture_17',active:'ig_fixture_a',generation:0,verified:true,accounts:[{account_key:'ig_fixture_a'}]};
 function harness(initial={},generation=null){
- const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import','abandon','history','generation','export-history','history-status','export-live','live-status'].map(x=>[x,{disabled:false,textContent:''}]));
- const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,failFinish:false,timers:[],intervals:[],blocked:false,failRequest:null,liveReceipt:null,inventory:[],historical:null};
+ const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import','abandon','history','generation','export-history','history-status','export-live','live-status','compare','compare-status','compare-report'].map(x=>[x,{disabled:false,textContent:''}]));
+ const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,failFinish:false,timers:[],intervals:[],blocked:false,failRequest:null,liveReceipt:null,comparison:null,inventory:[],historical:null};
  const p=structuredClone(scope);
  const context={window:{IGC_INSTAGRAM_PROFILES:p,igcAutoSwitchGuard:()=>true},
    location:{hash:'#igc-robot=12345.fixture_capability_token_12345',reload:()=>state.reload++},
@@ -19,7 +19,7 @@ function harness(initial={},generation=null){
      if(state.pending){const callback=state.pending;state.pending=null;await callback();}
      if(state.failRequest&&url.endsWith(state.failRequest))throw Error('fixture network failure');
      if(url.endsWith('/finish-restore')&&state.failFinish){state.restorePending=null;throw Error('fixture lost response');}
-     return {ok:true,json:async()=>state.blocked&&(url.endsWith('/preview')||url.endsWith('/capture-status'))?{generation:null,corrupt_newer:1,restore_pending:state.restorePending,restore_blocked:true}:url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/export-live')?{generation:state.liveReceipt||{schema:1,scope:{owner:body.owner,account:body.account},created:'20261209123456000000',digest:'d'.repeat(64),values:body.values}}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/begin-restore')?(state.restorePending=body.generation,{generation:body.generation,pending:true}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,{pending:false}):{digest:'saved',created:'20261209123456000000'}};
+     return {ok:true,json:async()=>state.blocked&&(url.endsWith('/preview')||url.endsWith('/capture-status'))?{generation:null,corrupt_newer:1,restore_pending:state.restorePending,restore_blocked:true}:url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/compare-live')?state.comparison:url.endsWith('/export-live')?{generation:state.liveReceipt||{schema:1,scope:{owner:body.owner,account:body.account},created:'20261209123456000000',digest:'d'.repeat(64),values:body.values}}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/begin-restore')?(state.restorePending=body.generation,{generation:body.generation,pending:true}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,{pending:false}):{digest:'saved',created:'20261209123456000000'}};
    }
  };
  vm.runInNewContext(script,context);
@@ -317,6 +317,46 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await readDrift.nodes.save.onclick();
  assert.equal(readDrift.state.requests.length,1);
  assert.match(readDrift.nodes.status.textContent,/evidence changed/);
+ const compareDoc={...doc,digest:'e'.repeat(64)};
+ const comparison={schema:1,scope:compareDoc.scope,saved_digest:compareDoc.digest,rows:[
+  {ledger:protectedKey,part:'records',mode:'indexed',current_present:true,saved_present:true,same:0,current_only:1,saved_only:1,changed:0,examples:{current_only:['fixture_c'],saved_only:['fixture_a'],changed:[]}},
+  {ledger:'igc_recovery_focus_evidence_v1',part:'opaque',mode:'archive-only',current_present:false,saved_present:true}
+ ]};
+ const cmp=harness({[protectedKey]:'["fixture_c"]'},compareDoc);
+ cmp.state.comparison=comparison;
+ await cmp.nodes.preview.onclick();await cmp.nodes.compare.onclick();
+ assert.equal(cmp.state.requests.at(-1).url.endsWith('/compare-live'),true);
+ assert.equal(cmp.state.requests.at(-1).body.generation,compareDoc.digest);
+ assert.match(cmp.nodes['compare-report'].textContent,/Protected profiles: 0 matching · 1 current only · 1 saved only · 0 different/);
+ assert.match(cmp.nodes['compare-report'].textContent,/fixture_c/);
+ assert.match(cmp.nodes['compare-report'].textContent,/archive only/);
+ assert.equal(cmp.nodes.restore.disabled,false);
+ assert.equal(cmp.data.get(protectedKey),'["fixture_c"]');
+ assert.equal(cmp.state.exported,null);
+ cmp.p.generation+=2;await cmp.state.intervals[0]();
+ assert.equal(cmp.nodes['compare-report'].textContent,'');
+ for(const bad of [{...comparison,saved_digest:'f'.repeat(64)},{...comparison,scope:{owner:scope.owner,account:'ig_other'}},
+   {...comparison,rows:[{...comparison.rows[0],changed:-1}]},{...comparison,rows:[{...comparison.rows[0],examples:{changed:['<script>']}}]},
+   {...comparison,rows:[comparison.rows[0],comparison.rows[0]]},
+   {...comparison,rows:[{...comparison.rows[1],ledger:reviewedKey}]},
+   {...comparison,rows:[{...comparison.rows[0],ledger:'igc_recovery_audit_events_v1'}]}]){
+   const c=harness(doc.values,compareDoc);c.state.comparison=bad;
+   await c.nodes.preview.onclick();await c.nodes.compare.onclick();
+   assert.equal(c.nodes['compare-report'].textContent,'');
+   assert.match(c.nodes['compare-status'].textContent,/Comparison unavailable/);
+ }
+ const historicalCmp=harness(doc.values,doc);
+ historicalCmp.state.inventory=[{digest:compareDoc.digest,created:compareDoc.created,status:'verified',ledgers:2}];
+ historicalCmp.state.comparison=comparison;
+ await historicalCmp.nodes.history.onclick();
+ historicalCmp.nodes.generation.value=compareDoc.digest;historicalCmp.nodes.generation.onchange();
+ await historicalCmp.nodes.compare.onclick();
+ assert.match(historicalCmp.nodes['compare-report'].textContent,/Protected profiles/);
+ assert.equal(historicalCmp.nodes.restore.disabled,true);
+ const staleCmp=harness(doc.values,compareDoc);staleCmp.state.comparison=comparison;
+ await staleCmp.nodes.preview.onclick();staleCmp.state.pending=async()=>{staleCmp.p.generation+=2;};
+ await staleCmp.nodes.compare.onclick();
+ assert.equal(staleCmp.nodes['compare-report'].textContent,'');
  const legacy=harness(doc.values);legacy.p.active='legacy';
  await legacy.nodes.save.onclick();assert.equal(legacy.state.requests.length,0);
  console.log('PASS: native recovery capture, verified export, explicit restore, conflict, quota rollback, stale A-B-A, legacy fence');
