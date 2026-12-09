@@ -1,0 +1,3 @@
+# Windows-first #448 — normalized recovery generations
+
+Root cause: browser-origin storage was excluded from the existing Windows updater backup. Detection gap: previous tests verified robot evidence/ZIP checksums without removing browser cache and checking review decisions. Candidate adds native-only Vault recovery through the existing token-protected loopback and updater archive. Synthetic tests cover slot/account isolation, absent cache, empty/partial/stale/credential payloads, disk failure, corrupt newest, retention and archive integrity. Pending exact-head CI, browser restore/rollback runtime and full IndexedDB/Focus/import coverage; #448 remains open. No actual account operation, cleanup, new release or edition. v120.84 held.

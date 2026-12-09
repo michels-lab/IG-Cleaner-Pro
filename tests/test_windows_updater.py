@@ -558,3 +558,90 @@ class WindowsUpdaterTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+class WorkspaceRecoveryTests(unittest.TestCase):
+    OWNER = "u_fixture_17"
+    ACCOUNT = "ig_fixture_a"
+    PROTECTED = "ig_v13_protected"
+    REVIEW = "ig_v15_review_meta"
+
+    def values(self, n=1):
+        return {self.PROTECTED: json.dumps(["fixture_" + str(n)]),
+                self.REVIEW: json.dumps({"fixture_" + str(n): {"reviewedAt": n}})}
+
+    def test_recovery_survives_cache_removal_and_isolates_account_and_slot(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = wu.WorkspaceRecovery(root, "primary")
+            second = wu.WorkspaceRecovery(root, "secondary")
+            receipt = first.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+            cache = root / "chrome-cache"
+            cache.mkdir()
+            (cache / "synthetic").write_text("temporary")
+            import shutil
+            shutil.rmtree(cache)
+            reopened = wu.WorkspaceRecovery(root, "primary")
+            self.assertEqual(reopened.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], self.values())
+            self.assertIsNone(second.preview(self.OWNER, self.ACCOUNT)["generation"])
+            self.assertIsNone(reopened.preview(self.OWNER, "ig_fixture_b")["generation"])
+            self.assertIsNone(reopened.preview("u_other_7", self.ACCOUNT)["generation"])
+            self.assertTrue(reopened.capture(self.OWNER, self.ACCOUNT, self.values(), receipt["digest"])["unchanged"])
+
+    def test_empty_partial_stale_and_credentials_cannot_replace_good_generation(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            receipt = store.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+            for values, expected in [
+                ({self.PROTECTED: "[]"}, receipt["digest"]),
+                ({self.PROTECTED: '["other"]'}, receipt["digest"]),
+                (self.values(2), None),
+                ({**self.values(), "igc_v12027_supabase_session": "{}"}, receipt["digest"]),
+                ({**self.values(), self.REVIEW: '{"x":{"access_token":"secret"}}'}, receipt["digest"]),
+                ({**self.values(), self.REVIEW: '{"x":1,"x":2}'}, receipt["digest"]),
+            ]:
+                with self.subTest(values=list(values)), self.assertRaises(ValueError):
+                    store.capture(self.OWNER, self.ACCOUNT, values, expected)
+            self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["digest"], receipt["digest"])
+            with self.assertRaises(ValueError):
+                store.preview(self.OWNER, "legacy")
+
+    def test_disk_failure_and_corrupt_newest_leave_prior_generation_readable(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            first = store.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+            with patch.object(wu.os, "replace", side_effect=OSError("fixture disk failure")):
+                with self.assertRaises(OSError):
+                    store.capture(self.OWNER, self.ACCOUNT, self.values(2), first["digest"])
+            self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["digest"], first["digest"])
+            second = store.capture(self.OWNER, self.ACCOUNT, self.values(2), first["digest"])
+            paths = store._generations(wu._recovery_scope(self.OWNER, self.ACCOUNT))
+            paths[0].write_text('{"truncated":true}')
+            result = store.preview(self.OWNER, self.ACCOUNT)
+            self.assertEqual(result["corrupt_newer"], 1)
+            self.assertEqual(result["generation"]["digest"], first["digest"])
+            with self.assertRaises(ValueError):
+                store.capture(self.OWNER, self.ACCOUNT, self.values(3), second["digest"])
+            self.assertTrue(paths[0].exists())
+
+    def test_retention_and_updater_archive_include_only_verified_recovery(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp) / "app"
+            store = wu.WorkspaceRecovery(home)
+            expected = None
+            for n in range(1, 6):
+                receipt = store.capture(self.OWNER, self.ACCOUNT, self.values(n), expected)
+                expected = receipt["digest"]
+            paths = store._generations(wu._recovery_scope(self.OWNER, self.ACCOUNT))
+            self.assertEqual(len(paths), wu.RECOVERY_RETAIN)
+            self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], self.values(5))
+            (paths[0].parent / "cookies.json").write_text("not a recovery generation")
+            backup = wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83")
+            wu.verify_restore_point(backup)
+            with zipfile.ZipFile(backup) as z:
+                recovery = [name for name in z.namelist() if name.startswith("app/recovery/")]
+                self.assertEqual(len(recovery), wu.RECOVERY_RETAIN)
+                self.assertFalse(any("cookies" in name for name in recovery))
+            paths[0].write_text("{}")
+            with self.assertRaises(ValueError):
+                wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83")

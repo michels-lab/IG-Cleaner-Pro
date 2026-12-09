@@ -30,6 +30,110 @@ from windows_workspace_picker import (chrome_workspace_path, instance_mutex_name
                                       select_workspace, workspace_is_open, validate_workspace_paths)
 
 
+
+# Windows-only Vault; the shared HTML and Android assets stay unchanged.
+WINDOWS_RECOVERY_PANEL = r"""
+<script>
+(function(){
+ const match=/(?:^|[&#])igc-robot=(\d{2,5})\.([A-Za-z0-9_-]{20,})(?:&|$)/.exec(location.hash);
+ if(!match||window.AndroidBridge||location.hash.includes('igc-developer=1'))return;
+ const keys=["ig_v13_protected","ig_v13_done","ig_v39_action_log","ig_v47_pending_requests","ig_v47_pending_opened","igc_pending_double_check_seen_v1","ig_cleaner_v96_double_check_seen","ig_cleaner_v96_recheck_seen","ig_cleaner_v95_recheck_seen","ig_v15_review_meta","ig_v43_snooze_map","ig_v50_pending_review_meta","ig_v50_pending_snooze_map","ig_v69_profile_history"];
+ const vault=document.querySelector('#page-backup .igc-page-flow');
+ if(!vault)return;
+ const panel=document.createElement('section');panel.className='panel';
+ panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Verified review/protection ledgers outside Chrome storage. No login secrets, active robots, Focus batches or raw imports. Three generations per window/account. Not a complete workspace backup.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p>';
+ vault.append(panel);
+ const status=panel.querySelector('[data-status]'),save=panel.querySelector('[data-save]'),preview=panel.querySelector('[data-preview]'),exp=panel.querySelector('[data-export]'),restore=panel.querySelector('[data-restore]');
+ let busy=false,selected=null,selectedScope=null,lastSaved=null;
+ function scope(){
+  const p=window.IGC_INSTAGRAM_PROFILES;
+  if(!p)return null;
+  if(p.active==='legacy'&&p.owner==='signed_out')return {owner:p.owner,account:p.active,generation:p.generation};
+  if(p.active!=='legacy'&&p.verified&&p.accounts.some(a=>a.account_key===p.active)&&/^u_/.test(p.owner))return {owner:p.owner,account:p.active,generation:p.generation};
+  return null;
+ }
+ function same(s){const n=scope();return !!n&&n.owner===s.owner&&n.account===s.account&&n.generation===s.generation;}
+ function collect(){const values={};for(const key of keys){const raw=localStorage.getItem(key);if(raw!==null)values[key]=raw;}return values;}
+ function empty(raw){if(raw===null)return true;const v=JSON.parse(raw);return Array.isArray(v)?v.length===0:!!v&&typeof v==='object'&&Object.keys(v).length===0;}
+ async function request(action,s,extra={}){
+  const r=await fetch('http://127.0.0.1:'+match[1]+'/api/recovery/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-IGC-Bridge-Token':match[2]},body:JSON.stringify({owner:s.owner,account:s.account,...extra})});
+  const body=await r.json();if(!r.ok)throw Error(body.error||'Recovery request failed');return body;
+ }
+ function reset(){selected=null;selectedScope=null;exp.disabled=true;restore.disabled=true;}
+ async function run(mode){
+  if(busy)return;
+  const s=scope();reset();
+  if(!s){status.textContent='Select a verified named account, or signed-out legacy data. Signed-in legacy storage is not independently owner-scoped.';return;}
+  busy=true;save.disabled=true;preview.disabled=true;
+  try{
+   const result=await request('preview',s);
+   if(!same(s))return;
+   if(mode==='preview'){
+    selected=result.generation;selectedScope=s;
+    if(!selected){status.textContent=result.corrupt_newer?'No valid recovery; corrupt files preserved.':'No verified recovery for this window/account.';return;}
+    exp.disabled=false;restore.disabled=false;
+    status.textContent='Verified recovery: '+selected.created+' UTC · '+Object.keys(selected.values).length+' ledgers'+(result.corrupt_newer?' · newer corrupt generation preserved':'')+'. Restore only missing/empty ledgers; nonempty differences block.';
+    return;
+   }
+   if(result.corrupt_newer)throw Error('Corrupt recovery requires inspection; no automatic replacement.');
+   const values=collect();
+   if(!Object.keys(values).length||Object.values(values).every(empty)){
+    status.textContent=result.generation?'Browser ledgers are empty; saved recovery retained. Open Preview recovery.':'No saved decisions yet.';return;
+   }
+   if(!same(s))return;
+   const receipt=await request('capture',s,{values,expected:result.generation?.digest||null});
+   if(!same(s))return;
+   lastSaved=JSON.stringify([s,values]);status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
+  }catch(e){if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);}
+  finally{busy=false;save.disabled=false;preview.disabled=false;}
+ }
+ save.onclick=()=>run('save');preview.onclick=()=>run('preview');
+ exp.onclick=()=>{
+  if(!selected||!selectedScope||!same(selectedScope)){reset();return;}
+  downloadFile('igc-windows-recovery-'+selected.created+'.json',JSON.stringify(selected,null,2),'application/json');
+ };
+ restore.onclick=()=>{
+  const s=selectedScope,doc=selected;
+  if(busy||!s||!doc||!same(s)){reset();return;}
+  if(window.igcAutoSwitchGuard?.()!==true){status.textContent='Confirm automations are stopped before restoring.';return;}
+  try{
+   const before=collect();
+   for(const key of keys){
+    if(Object.hasOwn(before,key)&&!empty(before[key])&&before[key]!==doc.values[key])throw Error('Different local data exists; export for manual reconciliation. Nothing changed.');
+   }
+   if(!confirm('Restore this verified recovery into missing or empty local ledgers for the current window/account? The app will reload. No external actions will run.'))return;
+   if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; nothing restored.');
+   const written=[];
+   try{
+    for(const [key,raw] of Object.entries(doc.values)){
+     if(!keys.includes(key))throw Error('Unsupported recovery ledger.');
+     if(before[key]===raw)continue;
+     written.push(key);localStorage.setItem(key,raw);
+     if(localStorage.getItem(key)!==raw)throw Error('Recovery readback failed.');
+    }
+   }catch(e){
+    let rollback=true;
+    for(const key of written.reverse()){
+     try{if(Object.hasOwn(before,key))localStorage.setItem(key,before[key]);else localStorage.removeItem(key);
+      if(localStorage.getItem(key)!==(Object.hasOwn(before,key)?before[key]:null))rollback=false;
+     }catch(_){rollback=false;}
+    }
+    if(!rollback)throw Error('Restore failed and rollback not fully verified. Do not review or run robots; use preserved recovery.');
+    throw e;
+   }
+   reset();location.reload();
+  }catch(e){status.textContent=String(e.message||e);}
+ };
+ function auto(){
+  if(busy||selected)return;
+  try{const s=scope();if(!s||JSON.stringify([s,collect()])!==lastSaved)run('save');}catch(_){status.textContent='Recovery cannot read local storage.';}
+ }
+ setTimeout(auto,1500);setInterval(auto,10000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')auto();});
+})();
+</script>
+"""
+
 APP_NAME = "Insta Cleaner Pro"
 BUNDLED_HTML = "IG-Cleaner-Pro.html"
 BUNDLED_VERSION = "android-signing.json"
@@ -70,7 +174,7 @@ def prepare_html(source: Path, destination: Path, *, automation_activity=False) 
         position = incoming.rfind(marker)
         if position < 0 or b"igcAutomationActivityPanel" in incoming:
             raise ValueError("The Windows activity panel cannot be inserted safely.")
-        incoming = incoming[:position] + AUTOMATION_ACTIVITY_PANEL.encode("utf-8") + incoming[position:]
+        incoming = incoming[:position] + (AUTOMATION_ACTIVITY_PANEL + WINDOWS_RECOVERY_PANEL).encode("utf-8") + incoming[position:]
     if destination.is_file() and hashlib.sha256(destination.read_bytes()).digest() == hashlib.sha256(incoming).digest():
         return destination
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -459,7 +563,7 @@ def main(argv=None) -> int:
             chrome_workspace = chrome_workspace_path(home, args.workspace or "primary")
             chrome_workspace.mkdir(parents=True, exist_ok=True)
             manager = (None if args.developer else
-                       WindowsUpdater(app_version(), home, legacy / "profile-counts"))
+                       WindowsUpdater(app_version(), home, legacy / "profile-counts", workspace=args.workspace or "primary"))
             collector = window_collector(
                 home, legacy, args.workspace or "primary", developer=args.developer)
             server = build_server(collector, "installer-smoke-session-token", 0,
@@ -520,7 +624,7 @@ def main(argv=None) -> int:
                 home, legacy, workspace, developer=args.developer)
             token = secrets.token_urlsafe(32)
             updater = (None if args.developer else
-                       WindowsUpdater(app_version(), home, legacy / "profile-counts"))
+                       WindowsUpdater(app_version(), home, legacy / "profile-counts", workspace=workspace))
             server = build_server(
                 collector, token, 0, updater=updater,
                 developer_mode=args.developer, audit_root=legacy / "profile-counts")

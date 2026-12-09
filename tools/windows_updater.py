@@ -247,6 +247,24 @@ def _restore_inventory(local_app_home: Path, robot_results: Path):
                 continue
             if not _is_linked(info) and stat.S_ISREG(info.st_mode):
                 inventory[(Path("app") / relative).as_posix()] = (path, _source_fingerprint(path))
+    recovery = local_app_home / "recovery"
+    if _directory_available(recovery):
+        for slot in ("primary", "secondary"):
+            slot_dir = recovery / slot
+            if not _directory_available(slot_dir):
+                continue
+            for scope_dir in sorted(slot_dir.iterdir()):
+                if not RECOVERY_SCOPE.fullmatch(scope_dir.name):
+                    continue
+                if not _directory_available(scope_dir):
+                    continue
+                for path in sorted(scope_dir.iterdir()):
+                    if not RECOVERY_FILE.fullmatch(path.name):
+                        continue
+                    doc = _read_recovery(path)
+                    if hashlib.sha256(_recovery_bytes(doc["scope"])).hexdigest() != scope_dir.name:
+                        raise ValueError("Recovery directory scope mismatch.")
+                    inventory[(Path("app") / path.relative_to(local_app_home)).as_posix()] = (path, _source_fingerprint(path))
     if _directory_available(robot_results):
         def traversal_error(error):
             raise error
@@ -289,8 +307,8 @@ def create_restore_point(destination: Path, local_app_home: Path, robot_results:
     try:
         with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as zipf:
             meta = {"schema": 2, "app_version": version, "utc_created": timestamp,
-                    "contents": "local UI file and robot result CSV/JSON journals only",
-                    "excluded": "Chrome sessions/cookies, raw Instagram uploads, browser localStorage"}
+                    "contents": "local UI file, robot result CSV/JSON journals and verified normalized recovery generations",
+                    "excluded": "Chrome sessions/cookies, raw Instagram uploads, live browser localStorage (only verified recovery generations included)"}
             zipf.writestr("BACKUP-INFO.json", json.dumps(meta))
             for name, (path, fingerprint) in inventory.items():
                 if _source_fingerprint(path) != fingerprint:
@@ -310,13 +328,191 @@ def create_restore_point(destination: Path, local_app_home: Path, robot_results:
     return backup
 
 
+
+# Only normalized local ledgers; never browser sessions, config, cookies,
+# raw uploads or resumable robot/Focus batches.
+RECOVERY_KEYS = {**dict.fromkeys(["ig_v13_protected","ig_v13_done","ig_v39_action_log","ig_v47_pending_requests","ig_v47_pending_opened","igc_pending_double_check_seen_v1","ig_cleaner_v96_double_check_seen","ig_cleaner_v96_recheck_seen","ig_cleaner_v95_recheck_seen"], list),
+                 **dict.fromkeys(["ig_v15_review_meta","ig_v43_snooze_map","ig_v50_pending_review_meta","ig_v50_pending_snooze_map","ig_v69_profile_history"], dict)}
+RECOVERY_LIMIT = 8 * 1024 * 1024
+RECOVERY_RETAIN = 3
+RECOVERY_FILE = re.compile(r"^generation-[0-9]{20}-[0-9a-f]{64}\.json$")
+RECOVERY_SCOPE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _recovery_bytes(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":"),
+                      allow_nan=False).encode("utf-8")
+
+
+def _recovery_scope(owner, account):
+    if not isinstance(owner, str) or not isinstance(account, str):
+        raise ValueError("Invalid recovery scope.")
+    if owner == "signed_out" and account == "legacy":
+        return {"owner": owner, "account": account}
+    if not re.fullmatch(r"u_[a-z0-9]+_[0-9]+", owner) or not re.fullmatch(r"ig_[a-z0-9_-]{8,64}", account):
+        raise ValueError("Recovery requires a verified named account or signed-out legacy data.")
+    return {"owner": owner, "account": account}
+
+
+def _recovery_values(values):
+    if not isinstance(values, dict) or not values or not set(values) <= set(RECOVERY_KEYS):
+        raise ValueError("Unsupported recovery ledger keys.")
+    result = {}
+    def inspect(value):
+        if isinstance(value, dict):
+            for k, v in value.items():
+                if re.sub(r"[^a-z0-9]", "", k.lower()) in {"password", "accesstoken", "refreshtoken", "authorization", "cookie", "cookies", "sessiontoken", "apikey"}:
+                    raise ValueError("Credentials excluded.")
+                inspect(v)
+        elif isinstance(value, list):
+            for v in value:
+                inspect(v)
+    def invalid_number(_):
+        raise ValueError("Invalid ledger number.")
+    for key, raw in values.items():
+        if not isinstance(raw, str):
+            raise ValueError("Recovery requires serialized ledger bytes.")
+        try:
+            parsed = json.loads(raw, object_pairs_hook=_unique_json, parse_constant=invalid_number)
+            if not isinstance(parsed, RECOVERY_KEYS[key]):
+                raise ValueError("Invalid ledger type.")
+            inspect(parsed)
+        except (RecursionError, TypeError, ValueError) as exc:
+            raise ValueError("Invalid or unsupported recovery ledger.") from exc
+        result[key] = parsed
+    if len(_recovery_bytes(values)) > RECOVERY_LIMIT:
+        raise ValueError("Recovery exceeds the local size limit; export manually.")
+    return result
+
+
+def _read_recovery(path, scope=None):
+    fingerprint = _source_fingerprint(path)
+    if path.stat().st_nlink != 1 or path.stat().st_size > RECOVERY_LIMIT * 2:
+        raise ValueError("Invalid recovery file.")
+    try:
+        doc = json.loads(path.read_bytes(), object_pairs_hook=_unique_json)
+        if set(doc) != {"schema", "scope", "created", "values", "digest"} or doc["schema"] != 1:
+            raise ValueError("Unsupported recovery schema.")
+        identity = _recovery_scope(**doc["scope"])
+        if scope is not None and identity != scope:
+            raise ValueError("Recovery scope mismatch.")
+        if not isinstance(doc["created"], str) or not re.fullmatch(r"[0-9]{20}", doc["created"]):
+            raise ValueError("Invalid recovery timestamp.")
+        _recovery_values(doc["values"])
+        digest = hashlib.sha256(_recovery_bytes({k:v for k,v in doc.items() if k != "digest"})).hexdigest()
+        if doc["digest"] != digest or path.name != f"generation-{doc['created']}-{digest}.json":
+            raise ValueError("Recovery checksum mismatch.")
+        if _source_fingerprint(path) != fingerprint:
+            raise ValueError("Recovery changed during verification.")
+        return doc
+    except (TypeError, KeyError, AttributeError, RecursionError, ValueError) as exc:
+        raise ValueError("Recovery is unreadable or corrupt; original preserved.") from exc
+
+
+class WorkspaceRecovery:
+    """Verified local generations, scoped by Windows slot and existing UI identity.
+
+    The launcher holds its single-slot mutex. This lock serializes requests
+    inside that slot; this is not a separate authentication provider.
+    """
+    def __init__(self, home, workspace="primary"):
+        if workspace not in ("primary", "secondary"):
+            raise ValueError("Invalid Windows workspace.")
+        self.home = Path(home)
+        self.workspace = workspace
+        self.lock = threading.RLock()
+
+    def _directory(self, scope, create=False):
+        directory = self.home
+        for part in ("recovery", self.workspace, hashlib.sha256(_recovery_bytes(scope)).hexdigest()):
+            if not _directory_available(directory):
+                if not create:
+                    return None
+                directory.mkdir(parents=True, exist_ok=True)
+                _directory_available(directory)
+            directory = directory / part
+        if not _directory_available(directory):
+            if not create:
+                return None
+            directory.mkdir(exist_ok=True)
+            _directory_available(directory)
+        return directory
+
+    def _generations(self, scope):
+        directory = self._directory(scope)
+        if directory is None:
+            return []
+        return sorted((p for p in directory.iterdir() if RECOVERY_FILE.fullmatch(p.name)), reverse=True)
+
+    def preview(self, owner, account):
+        scope = _recovery_scope(owner, account)
+        with self.lock:
+            corrupt = 0
+            for path in self._generations(scope):
+                try:
+                    doc = _read_recovery(path, scope)
+                except (OSError, ValueError):
+                    corrupt += 1
+                    continue
+                return {"generation": doc, "corrupt_newer": corrupt}
+            return {"generation": None, "corrupt_newer": corrupt}
+
+    def capture(self, owner, account, values, expected):
+        scope = _recovery_scope(owner, account)
+        parsed = _recovery_values(values)
+        if not any(parsed.values()):
+            raise ValueError("Empty recovery cannot replace saved decisions.")
+        with self.lock:
+            current = self.preview(owner, account)
+            previous = current["generation"]
+            if current["corrupt_newer"]:
+                raise ValueError("Newer recovery is corrupt; inspect before saving.")
+            if expected != (previous["digest"] if previous else None):
+                raise ValueError("Recovery changed; refresh before saving.")
+            if previous:
+                old = _recovery_values(previous["values"])
+                if not set(old) <= set(parsed) or any(v and not parsed[k] for k,v in old.items()):
+                    raise ValueError("Recovery would discard a populated ledger; inspect saved data first.")
+                if previous["values"] == values:
+                    return {"digest": previous["digest"], "created": previous["created"], "unchanged": True}
+            directory = self._directory(scope, create=True)
+            for path in self._generations(scope):
+                _read_recovery(path, scope)
+            created = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S%f")
+            if previous and created <= previous["created"]:
+                raise ValueError("System clock moved backwards; recovery preserved.")
+            doc = {"schema": 1, "scope": scope, "created": created, "values": values}
+            digest = hashlib.sha256(_recovery_bytes(doc)).hexdigest()
+            doc["digest"] = digest
+            target = directory / f"generation-{created}-{digest}.json"
+            fd, temp_name = tempfile.mkstemp(prefix=".generation-", suffix=".partial", dir=directory)
+            temp = Path(temp_name)
+            try:
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(_recovery_bytes(doc))
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                if target.exists():
+                    raise ValueError("Recovery generation already exists.")
+                os.replace(temp, target)
+                _read_recovery(target, scope)
+            finally:
+                temp.unlink(missing_ok=True)
+            for obsolete in self._generations(scope)[RECOVERY_RETAIN:]:
+                _read_recovery(obsolete, scope)
+                obsolete.unlink()
+            return {"digest": digest, "created": created, "unchanged": False}
+
+
+
 class WindowsUpdater:
     """Thread-safe update manager exposed ONLY via session-token loopback."""
-    def __init__(self, current: str, app_home: Path, robot_results: Path):
+    def __init__(self, current: str, app_home: Path, robot_results: Path, *, workspace="primary"):
         numeric_version("v"+current)
         self.current = current
         self.app_home = Path(app_home)
         self.robot_results = Path(robot_results)
+        self.recovery = WorkspaceRecovery(self.app_home, workspace)
         self.lock = threading.RLock()
         self.cancel = threading.Event()
         self.worker = None
