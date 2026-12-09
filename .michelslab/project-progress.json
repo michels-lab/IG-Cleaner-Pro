@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#446 restored CSV protection integrated; #449 pacing journal, #450 Focus observed-cohort scope and #451 Windows path admission awaiting exact CI",
-  "last_source_merge": "2c16183644fd57429a7336d6069e102e39e21c62",
+  "phase": "#449 integrated; #450 + #451 combined candidate 51700cc, 1/6 exact workflows SUCCESS at checkpoint; #448 cache recovery gap audited",
+  "last_source_merge": "a934a456dacb83bda7e75468feb1945f69fb8514",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Converge #449, #450 and #451 in verified order; inspect any red job; no fourth active line. #416 and five physical gates pending; v120.84 held.",
+  "next_step": "Verify six exact combined CI workflows on #450 (includes #451); merge only with all applicable gates green, then implement #448 without overlapping writes. #416 and five physical gates pending; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1957,5 +1957,91 @@
       }
     },
     "limits": "Observed-drift checks, not atomic cross-process CAS; Focus independent review-ledger changes without cohort change not covered; Windows simulated alias and synthetic hardlink tests do not prove physical Windows/Instagram acceptance. No release, real Instagram operation, Supabase mutation, data deletion or new Developer edition."
+  },
+  "granada_20261209_combined_convergence": {
+    "date": "2026-12-09",
+    "scope": "Convergence of existing pacing, Focus and Windows isolation PRs; audit of #448 without overlapping writes",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "source_prs_merged": [
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/449",
+        "head_sha": "0da3ba7f150d40ea52ce6b6d678f1be166d4d976",
+        "merge_sha": "a934a456dacb83bda7e75468feb1945f69fb8514",
+        "checks": "7/7 jobs, 5/5 workflows SUCCESS",
+        "runs": [
+          48289819994,
+          48289820142,
+          48289819785,
+          48289820212,
+          48289819781
+        ]
+      }
+    ],
+    "combined": {
+      "pr": 450,
+      "includes_pr": 451,
+      "head_sha": "51700cc4293550c9515cefd26b205562e8ffe4de",
+      "previous_heads": [
+        "edfce181af3c7439a88f9c7064fc13a0d91969cc",
+        "83b98ad76cddf4145bd6a5edf5bd8932cbe82cdf"
+      ],
+      "base": "a934a456dacb83bda7e75468feb1945f69fb8514",
+      "preserved_blobs": 11,
+      "checks": "1/6 workflows SUCCESS at checkpoint",
+      "runs": [
+        {
+          "id": 48292334481,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48292334390,
+          "name": "Android About rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48292334483,
+          "name": "Android Developer Edition runtime",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48292334422,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48292334389,
+          "name": "Profile Counts feature tests",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48292334541,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "state": "open_combined_ci_pending"
+    },
+    "issue448": {
+      "issue": 448,
+      "comment": 7549641493,
+      "state": "audited_not_implemented",
+      "findings": "Windows updater excludes browser localStorage; manual HTML backup lacks full IndexedDB coverage and sequential import is not all-ledger transactional; Android cloud export excludes unsynced data."
+    },
+    "open_prs_before": 3,
+    "open_prs_after": 2,
+    "stable": "v120.83",
+    "release_hold": true,
+    "physical_acceptance": false,
+    "limitations": "No actual account operation, deletion, new edition or publication. Prior separate branch CI is not combined CI; observed drift checks are not atomic CAS. No new source implementation for #448."
   }
 }
