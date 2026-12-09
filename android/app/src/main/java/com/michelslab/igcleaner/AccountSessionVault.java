@@ -26,17 +26,23 @@ import javax.crypto.spec.GCMParameterSpec;
  */
 public final class AccountSessionVault {
     private static final String ALIAS = "igc_multi_account_sessions_v1";
+    private static final Object STORAGE_LOCK = new Object();
     private final SharedPreferences storage;
 
     public AccountSessionVault(Context context) {
-        storage = context.getSharedPreferences("igc_account_sessions_v1", Context.MODE_PRIVATE);
+        this(context.getSharedPreferences("igc_account_sessions_v1", Context.MODE_PRIVATE));
+    }
+
+    // Package-local injection for offline storage-failure instrumentation.
+    AccountSessionVault(SharedPreferences storage) {
+        this.storage = java.util.Objects.requireNonNull(storage);
     }
 
     private static String normalized(String email) {
         return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 
-    private SecretKey secret() throws Exception {
+    private static SecretKey secret() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
         if (store.containsAlias(ALIAS))
@@ -55,37 +61,63 @@ public final class AccountSessionVault {
         return "session:" + normalized(email);
     }
 
-    public synchronized void store(String email, JSONObject session) throws Exception {
-        final String identity = normalized(email);
-        if (identity.isBlank() || !identity.contains("@") ||
-                session == null || session.optString("access_token").isBlank() ||
-                session.optString("refresh_token").isBlank())
-            throw new IllegalArgumentException("No se puede guardar una sesión incompleta.");
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, secret());
-        cipher.updateAAD(identity.getBytes(StandardCharsets.UTF_8));
-        byte[] encrypted = cipher.doFinal(session.toString().getBytes(StandardCharsets.UTF_8));
-        JSONObject envelope = new JSONObject()
-                .put("iv", Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP))
-                .put("payload", Base64.encodeToString(encrypted, Base64.NO_WRAP));
-        storage.edit().putString(key(identity), envelope.toString()).apply();
+    private static void validateSession(String identity, JSONObject session) {
+        JSONObject user = session == null ? null : session.optJSONObject("user");
+        Object owner = user == null ? null : user.opt("email");
+        Object access = session == null ? null : session.opt("access_token");
+        Object refresh = session == null ? null : session.opt("refresh_token");
+        if (identity.isBlank() || !identity.contains("@") || !(owner instanceof String)
+                || !identity.equals(normalized((String) owner)))
+            throw new IllegalArgumentException("The saved session belongs to a different account.");
+        if (!(access instanceof String) || ((String) access).isBlank()
+                || !(refresh instanceof String) || ((String) refresh).isBlank())
+            throw new IllegalArgumentException("Cannot remember an incomplete session.");
     }
 
-    public synchronized JSONObject read(String email) throws Exception {
+    public void store(String email, JSONObject session) throws Exception {
+        final String identity = normalized(email);
+        // Validate before opening the keystore or touching a known-good slot.
+        validateSession(identity, session);
+        synchronized (STORAGE_LOCK) {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, secret());
+            cipher.updateAAD(identity.getBytes(StandardCharsets.UTF_8));
+            byte[] encrypted = cipher.doFinal(session.toString().getBytes(StandardCharsets.UTF_8));
+            JSONObject envelope = new JSONObject()
+                    .put("iv", Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP))
+                    .put("payload", Base64.encodeToString(encrypted, Base64.NO_WRAP));
+            String slot = key(identity);
+            String previous = storage.getString(slot, null);
+            if (!storage.edit().putString(slot, envelope.toString()).commit()) {
+                // A failed commit may still update SharedPreferences' memory.
+                // Restore the previous value best-effort; never claim a durable
+                // backup when either underlying disk write is uncertain.
+                try {
+                    SharedPreferences.Editor rollback = storage.edit();
+                    if (previous == null) rollback.remove(slot);
+                    else rollback.putString(slot, previous);
+                    rollback.commit();
+                } catch (RuntimeException ignored) {}
+                throw new java.io.IOException("Could not save the remembered session on this device.");
+            }
+        }
+    }
+
+    public JSONObject read(String email) throws Exception {
         String identity = normalized(email);
-        String raw = storage.getString(key(identity), "");
-        if (raw.isBlank()) return null;
-        JSONObject envelope = new JSONObject(raw);
-        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.DECRYPT_MODE, secret(),
-                new GCMParameterSpec(128, Base64.decode(envelope.getString("iv"), Base64.NO_WRAP)));
-        cipher.updateAAD(identity.getBytes(StandardCharsets.UTF_8));
-        JSONObject session = new JSONObject(new String(cipher.doFinal(
-                Base64.decode(envelope.getString("payload"), Base64.NO_WRAP)), StandardCharsets.UTF_8));
-        JSONObject user = session.optJSONObject("user");
-        if (user == null || !identity.equals(normalized(user.optString("email"))))
-            throw new IllegalArgumentException("La sesión guardada corresponde a otra cuenta.");
-        return session;
+        synchronized (STORAGE_LOCK) {
+            String raw = storage.getString(key(identity), "");
+            if (raw.isBlank()) return null;
+            JSONObject envelope = new JSONObject(raw);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, secret(),
+                    new GCMParameterSpec(128, Base64.decode(envelope.getString("iv"), Base64.NO_WRAP)));
+            cipher.updateAAD(identity.getBytes(StandardCharsets.UTF_8));
+            JSONObject session = new JSONObject(new String(cipher.doFinal(
+                    Base64.decode(envelope.getString("payload"), Base64.NO_WRAP)), StandardCharsets.UTF_8));
+            validateSession(identity, session);
+            return session;
+        }
     }
 
     public synchronized List<String> accounts() {
@@ -96,7 +128,9 @@ public final class AccountSessionVault {
         return result;
     }
 
-    public synchronized void remove(String email) {
-        storage.edit().remove(key(email)).apply();
+    public void remove(String email) {
+        synchronized (STORAGE_LOCK) {
+            storage.edit().remove(key(email)).apply();
+        }
     }
 }

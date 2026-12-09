@@ -49,10 +49,15 @@ public final class SyncApi {
 
     // Package-local injection only for offline transport instrumentation.
     SyncApi(Context context, ConnectionFactory connections) {
+        this(context, connections, new AccountSessionVault(context));
+    }
+
+    // Offline test injection; production still owns the same encrypted vault.
+    SyncApi(Context context, ConnectionFactory connections, AccountSessionVault accounts) {
         this.connections = java.util.Objects.requireNonNull(connections);
         developerReadOnly = context.getPackageName().endsWith(".developer");
         prefs = context.getSharedPreferences("igc_sync", Context.MODE_PRIVATE);
-        accounts = new AccountSessionVault(context);
+        this.accounts = java.util.Objects.requireNonNull(accounts);
         load();
     }
 
@@ -64,17 +69,23 @@ public final class SyncApi {
         return result;
     }
 
-    private void rememberCurrentSession() {
-        if (!hasSession() || getEmail().isBlank() || getRefreshToken().isBlank()) return;
-        try { accounts.store(getEmail(), webSession()); }
-        catch (Exception ignored) {
-            // Authentication still works, but device-key storage might be unavailable.
-            // Never save passwords or unencrypted multi-account refresh tokens.
+    private boolean rememberCurrentSession() {
+        if (!hasSession()) return true;
+        if (getEmail().isBlank() || getRefreshToken().isBlank()) return false;
+        try {
+            accounts.store(getEmail(), webSession());
+            return true;
+        } catch (Exception ignored) {
+            // Authentication can still work, but account transitions must
+            // not discard the active pair when the encrypted save failed.
+            return false;
         }
     }
 
     public synchronized void activateRememberedAccount(String target) throws Exception {
         String selected = target == null ? "" : target.trim().toLowerCase(Locale.ROOT);
+        if (hasSession() && !selected.equalsIgnoreCase(getEmail()) && !rememberCurrentSession())
+            throw new IOException("Could not remember the active account. It remains signed in; retry before switching.");
         JSONObject saved = accounts.read(selected);
         if (saved == null) throw new IllegalArgumentException("Esta cuenta no tiene una sesión recordada.");
         JSONObject user = saved.optJSONObject("user");
@@ -97,7 +108,12 @@ public final class SyncApi {
     /** Add a login without invalidating remembered sessions. Only Sign out forgets one. */
     public synchronized void prepareAnotherAccount() {
         // Migrate the currently active pre-v120.43 session before leaving it.
-        rememberCurrentSession();
+        if (!rememberCurrentSession())
+            throw new IllegalStateException("Could not remember the active account. It remains signed in; retry before adding another.");
+        clearActiveSession();
+    }
+
+    private void clearActiveSession() {
         requestScopeEpoch++;
         accessToken = "";
         refreshToken = "";
@@ -289,7 +305,8 @@ public final class SyncApi {
         // Sign out is explicitly different from Switch Account: forget this
         // login's remembered token, while other remembered accounts survive.
         String previous = getEmail();
-        prepareAnotherAccount();
+        // Explicit sign-out is not a request to remember the active login.
+        clearActiveSession();
         accounts.remove(previous);
     }
 
@@ -459,7 +476,8 @@ public final class SyncApi {
             throw new IOException("Authentication response does not match the requested account.");
         boolean changed = !hasSession() || !getEmail().equalsIgnoreCase(owner);
         String previousProfile = activeInstagramProfile;
-        if (hasSession() && changed) rememberCurrentSession();
+        if (hasSession() && changed && !rememberCurrentSession())
+            throw new IOException("Could not remember the active account. It remains signed in; retry before switching.");
         email = owner;
         restoreInstagramProfile();
         if (changed || !previousProfile.equals(activeInstagramProfile)) requestScopeEpoch++;
