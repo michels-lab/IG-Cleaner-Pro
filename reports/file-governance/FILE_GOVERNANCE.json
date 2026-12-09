@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 560,
-  "classified_files_total": 556,
-  "docs_content_inspected": 193,
+  "tracked_files_total": 561,
+  "classified_files_total": 557,
+  "docs_content_inspected": 194,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 188,
+    "document": 189,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "fd17359acd30d34ad83907a26525408fe5f3469e9da5eb832d3ce62f532e0d7a",
-  "evidence_fingerprint": "15d2d5e332b429d33eb950593d154431ca26310d89a9fda84ab416a46c5bc5f3",
+  "inventory_fingerprint": "d71910ed1b3dd1b3d940ac97236944180e37d0d0f0b5f9e12c36851c61442517",
+  "evidence_fingerprint": "f33ae5e542b8bea2d0adb9276127052d7d9ff484621d6f561301c4f521c12079",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -2006,6 +2006,13 @@
       "blob": "44825b450d4c07274f7a5791130ea471159377f5"
     },
     {
+      "path": "docs/audits/2026-12-08-reaudit-journal-archive-admission.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "1d2e2cc6371f1204f9cd81d531aeee5ee998d00c"
+    },
+    {
       "path": "docs/audits/2026-12-08-v12084-integration-preflight.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -3459,7 +3466,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4e2bffad36fc480408720a0661183ac7c6935bfa"
+      "blob": "2df6910b93072ac208eeba7b33ded393f59108c5"
     },
     {
       "path": "tests/test_profile_counts_bridge.py",
@@ -3767,14 +3774,14 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6d64d6d603351a7b558b9ae2117c61bf2c25e579"
+      "blob": "d1274f14f1c6c32f9f04dad650f6889a0d72bbe2"
     },
     {
       "path": "tools/profile_counts_bridge.py",
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a6c4ed315143383bfae5e61c175745e5bf4a9599"
+      "blob": "451765180ba54934076bcff6489c1da5ce005f17"
     },
     {
       "path": "tools/profile_counts_instagram.py",
@@ -3998,11 +4005,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "37da85d2eb233134",
+      "id": "1f24a70a6cd87fc4",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "3 implementation/config paths changed since this log's last commit; examples: tests/test_live_relationship_bridge.py, tests/test_live_relationship_snapshot.py, tools/live_relationship_snapshot.py",
+      "observation": "6 implementation/config paths changed since this log's last commit; examples: tests/test_live_relationship_bridge.py, tests/test_live_relationship_snapshot.py, tests/test_profile_counts_audit.py, tools/live_relationship_snapshot.py, tools/profile_counts_audit.py, tools/profile_counts_bridge.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
