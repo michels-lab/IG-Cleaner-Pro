@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#453 merged; #452 real Chromium PASS at 20595a17; combined 4/8 exact workflows SUCCESS at checkpoint",
-  "last_source_merge": "c944f6e5575f9bc1ccaa9723b2e40d676bfa38d9",
+  "phase": "#452 merged with 8/8 workflows and 11/11 jobs exact; #454 same-identity recovery protection candidate, CI pending",
+  "last_source_merge": "b60347af93419b58699266f2ad3fab98efcbb1d6",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact combined #452 CI and installed six-generation fixture; finish recovery capacity, previous-version migration and physical Windows gates before Android features.",
+  "next_step": "Validate #454 exact CI, then converge; address large-account recovery, previous-version migration and five physical Windows acceptance gates before Android features.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -2355,5 +2355,71 @@
     "release_hold": true,
     "physical_acceptance": false,
     "limitations": "Exact final combined CI and installed recovery fixture pending; preceding Chromium round-trip and 37 tests not transferable. Previous Android emulator compact screenshot failed again, exact retry was cancelled by newer candidate; final compatibility mandatory, no Android feature work. Recovery 8 MiB aggregate normalized payload cap blocks very large accounts (no silent truncation), no cross-store ACID, Focus export-only, browser readback client-reported; old manual backup still existing sequential writers (scope/preflight hardened), named unbound older backup requires matching handle + explicit confirmation; existing local owner fingerprint not independent authentication. Same-version installer fixture not previous-version actual migration, no actual CCleaner or physical owner accounts, no release."
+  },
+  "granada_20261209_windows_recovery_integration": {
+    "date": "2026-12-09",
+    "scope": "Windows #448 recovery integration and same-identity monotonic evidence follow-up",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "merged": {
+      "pr": 452,
+      "tested_head": "942801c129935b6d374553418f8fdefb2c662071",
+      "merge": "b60347af93419b58699266f2ad3fab98efcbb1d6",
+      "checks": "8/8 workflows, 11/11 jobs SUCCESS; actual Windows job 148347999770: 37 updater tests and native Chromium/Node/installer stages success; merge delta reports only",
+      "runs": [
+        48316720220,
+        48316720384,
+        48316720471,
+        48316720319,
+        48316720261,
+        48316720294,
+        48316720469,
+        48316720495
+      ]
+    },
+    "candidate": {
+      "pr": 454,
+      "head": "be226f21060acc5c12e15c47b14f2d27bdfd1856",
+      "commits": [
+        "0f5c75eb8375c907eeb9a9836582e9515c17e1aa",
+        "be226f21060acc5c12e15c47b14f2d27bdfd1856"
+      ],
+      "files": 3,
+      "regressions": "Two new Python integration test methods; 16 isolated Python checks PASS against fingerprint-matched exact helper text length 4127 FNV1a c5996676 (not whole-repo Windows suite)",
+      "runs": [
+        {
+          "id": 48322899529,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48322899515,
+          "name": "IG Cleaner Pro CI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48322899495,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48322899635,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "latest_stable": "v120.83",
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "open_prs_before": 1,
+    "open_prs_after": 1,
+    "limitations": "No full local clone: DNS unavailable in container. Analyst BITACORA_CLAUDE_ES.md absent (404), no analyst path in recursive tree. #454 exact CI pending at observation; no merge without gates. Native guard conservative on equal timestamps/ambiguous rollover, not cloud/manual reconciliation. #448 open; 8 MiB cap, no full cross-store transaction, Focus export-only, previous-version migration and owner physical acceptance remain. No actual account operation, Android feature work or release."
   }
 }
