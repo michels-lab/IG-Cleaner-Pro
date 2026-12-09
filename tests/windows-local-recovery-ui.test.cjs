@@ -435,6 +435,11 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  assert.match(badFinish.nodes.status.textContent,/completion is uncertain/);
  const close=harness(doc.values,doc);
  await close.nodes.preview.onclick();assert.equal(close.nodes['close-preview'].disabled,false);
+ const requestsAtPreview=close.state.requests.length;
+ await close.state.timers[0]();
+ assert.equal(close.state.requests.length,requestsAtPreview);
+ assert.equal(close.nodes.restore.disabled,false);
+ assert.equal(close.nodes['close-preview'].disabled,false);
  close.nodes['close-preview'].onclick();assert.equal(close.nodes.restore.disabled,true);
  await close.state.intervals[0]();assert.equal(close.state.requests.at(-1).url.endsWith('/capture'),true);
  const legacy=harness(doc.values);legacy.p.active='legacy';

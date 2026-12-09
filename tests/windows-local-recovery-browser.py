@@ -189,8 +189,13 @@ def main():
                         assert updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is None
                         assert updater.recovery.preview(OWNER,ACCOUNT)["generation"]==saved
                         print("PASS: independent audit restore in real Chromium, conflicting ordinary and Counts ledgers preserved.")
-                        # Same context, still conflicting ordinary and Counts.
+                        # Restore reloads the app, whose default page is
+                        # Home. Navigate back to Vault before the next click.
+                        # Do not force-click a hidden panel.
+                        page.wait_for_function("window.igcAutoSwitchGuard?.()===true",timeout=60000)
+                        page.evaluate("window.showPage('backup')")
                         panel=page.locator("#igcWindowsRecoveryPanel")
+                        panel.locator("[data-preview]").wait_for(state="visible",timeout=60000)
                         panel.locator("[data-preview]").click()
                         panel.locator("[data-restore-mode]").select_option("snapshots-only",timeout=60000)
                         with page.expect_navigation(wait_until="domcontentloaded",timeout=60000):

@@ -554,7 +554,9 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(Date.now()-lastFullCapture>=60000||JSON.stringify([s,now,window.igcWindowsSnapshotFingerprint?.()??null,window.igcWindowsCountsFingerprint?.()??null])!==lastSaved)return run('save');
   }catch(e){status.textContent='Recovery waiting: '+String(e.message||e);}
  }
- setTimeout(function igcRecoveryStartup(){run('save')},1500);setInterval(auto,10000);
+ // A manual preview can be opened before the delayed initial capture.
+ // Respect the same selection/pending fences as recurring auto capture.
+ setTimeout(function igcRecoveryStartup(){return auto()},1500);setInterval(auto,10000);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')auto();});
 })();
 </script>
