@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 568,
-  "classified_files_total": 564,
-  "docs_content_inspected": 201,
+  "tracked_files_total": 572,
+  "classified_files_total": 568,
+  "docs_content_inspected": 202,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,21 +14,22 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 196,
+    "document": 197,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
-    "test": 163,
+    "test": 166,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8
+    "BROKEN_RELATIVE_LINK": 8,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "38e5d684d7052f5bcbfe96b00148de66ef79c5f76c3274a1ee27e07df827ae02",
-  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
+  "finding_total": 9,
+  "inventory_fingerprint": "f87003a9edb7b0c075a11c02a0051abf62110a8dc3aaac1c4bedd7992bb17628",
+  "evidence_fingerprint": "b2a559843304dc58370053fe968e8bbc4f97a66ddc9d4264d26ef0adc3780133",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -112,7 +113,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "53e504b0c69b043c774897b05ba85d36967750e3"
+      "blob": "7be3b08f7023c3c9af46439362cdbf79e702cfb2"
     },
     {
       "path": ".github/workflows/profile-counts-ci.yml",
@@ -126,7 +127,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "b1425731be05e5279e907d4fb429732f19339fd4"
+      "blob": "1c35c5c6a0a9efba6458ebc5728d0b3f5422317a"
     },
     {
       "path": ".github/workflows/release-docs-contract.yml",
@@ -210,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "e0e39af728baeed06c0550ee248e51c8a4b9a8ac"
+      "blob": "8786e7609bc30203b118903da13c6de2e27b2a10"
     },
     {
       "path": ".michelslab/project.yml",
@@ -252,14 +253,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "bcc82e6e509f67dee97ab449bb00b82dc4a6feb1"
+      "blob": "ad3d70369e22cb7c094c820c95f245bc2bec8ca9"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "cc906ef5f056c2253ef9f128357de752cbf76302"
+      "blob": "18177856690ed9e9fe8925602b5a0bbd3a84cace"
     },
     {
       "path": "README_SYNC.md",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "bd1b0dce1b45062aab2f3155ed4ac863aa55db7f"
+      "blob": "16169d6e32df8984b20bce8f40cf8b476df29141"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -910,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "bc1603b701e9dedac91722fa09c01729f00a792f"
+      "blob": "45821b68729a65d5bd149ec009afa1f3d1fe492c"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1589,7 +1590,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "b9a0abf87087c34f70904b219bb772840f95e716"
+      "blob": "dca5b2003b418813b02f0573f91f9e112376dbc4"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1638,14 +1639,14 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "e6406e7f9727bae0ee84c4de8266c54f4c765a9e"
+      "blob": "883264b1d456e770bae4db825668ced43a787526"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "37ea8e81a0347d6674b2340e04fb9747324efdea"
+      "blob": "d11c7202499ba59330645dd893a341f14386d4a5"
     },
     {
       "path": "docs/audits/2026-11-17-automation-history-casefold-reconciliation.md",
@@ -2101,6 +2102,13 @@
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
       "blob": "a175c1e020e6498cb6650b92b8e161e9fb426008"
+    },
+    {
+      "path": "docs/audits/2026-12-09-windows-local-recovery-generations.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "993e9fa601dc7c5f1c19b482c05efe1737001816"
     },
     {
       "path": "docs/chatgpt-sources/README.md",
@@ -3010,7 +3018,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "92121d190416b8a32903bd9cf7fcb121080f5dac"
+      "blob": "440906c743c06f1aabcaba01ce01ddd12d892b72"
     },
     {
       "path": "tests/pending-double-check.test.cjs",
@@ -3612,7 +3620,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "5cbbe13d19bda961d4b0e9fb337e9deca0fa9bb6"
+      "blob": "2b84b6bebaab217cc416c7ef12f69cc3edd5fc57"
     },
     {
       "path": "tests/windows-automations-owner-contract.py",
@@ -3622,11 +3630,32 @@
       "blob": "63a90c62a1eefb0e63cb47ecc4a834cd259e201d"
     },
     {
+      "path": "tests/windows-installed-recovery-fixture.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "393f940e2a2b15303daa4b427b08641efcb4420a"
+    },
+    {
       "path": "tests/windows-installer-contract.py",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
       "blob": "75fc95b7b2b5069510f42af88e9686731b7bda72"
+    },
+    {
+      "path": "tests/windows-local-recovery-browser.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "0cc589e29c285fc36caf747f694b80d3ce27b0d4"
+    },
+    {
+      "path": "tests/windows-local-recovery-ui.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "654bba060146b9feb231642c7e3f20d3d8001c86"
     },
     {
       "path": "tests/windows-updater-ui.test.cjs",
@@ -3773,7 +3802,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f824795b267c0c09b7a762a2c81e425b6aa5fa88"
+      "blob": "bdf008577851344b5fda85669bec14fa0a07de07"
     },
     {
       "path": "tools/ig_structured_probe.py",
@@ -3829,7 +3858,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "017d8c6f46ea57c3f026aee38a9ca4f1ac7e17ae"
+      "blob": "a0aa0f820e5994ee42e87cf03e6040a5da8bd622"
     },
     {
       "path": "tools/profile_counts_instagram.py",
@@ -3927,7 +3956,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "badd4c205bf55b3cb7aea24ea46409524cfe6e41"
+      "blob": "8ce40683394e1efcd630e010132e4bd3de776ba1"
     },
     {
       "path": "tools/test_windows_installer_wizard.ps1",
@@ -3969,7 +3998,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "7717c1f696f300ff9f227e16a624b64e27a03621"
+      "blob": "1de843a183c63c936604faaffee279f325fa3aec"
     },
     {
       "path": "tools/windows_workspace_picker.py",
@@ -4050,6 +4079,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "72c5da496724e675",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "11 implementation/config paths changed since this log's last commit; examples: .github/workflows/profile-counts-windows-preview.yml, desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/pending-double-check-backup.test.cjs, tests/test_windows_updater.py, tests/windows-installed-recovery-fixture.py, tests/windows-local-recovery-browser.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
