@@ -567,10 +567,10 @@ class WorkspaceRecoveryTests(unittest.TestCase):
     REVIEW = "ig_v15_review_meta"
 
     @staticmethod
-    def _observed(store, operation, owner, account, *args):
+    def _observed(store, operation, owner, account, *args, **kwargs):
         # Existing tests exercise normal, freshly observed UI requests.
         revision=store.preview(owner,account)["restore_revision"]
-        return getattr(store,operation)(owner,account,*args,revision=revision)
+        return getattr(store,operation)(owner,account,*args,revision=revision,**kwargs)
 
     def values(self, n=1):
         return {self.PROTECTED: json.dumps(["fixture_" + str(i) for i in range(1,n+1)]),
@@ -1159,6 +1159,54 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             wu.verify_restore_point(point)
             with zipfile.ZipFile(point) as backup:
                 self.assertTrue(any(name.endswith("/restore-intent.json") for name in backup.namelist()))
+
+    def test_terminal_disk_failure_keeps_exact_pending_state_and_idle_corruption_blocks_update(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            store=wu.WorkspaceRecovery(root/"app")
+            digest=store.capture(self.OWNER,self.ACCOUNT,self.values(),None)["digest"]
+            scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            initial=store.preview(self.OWNER,self.ACCOUNT)["restore_revision"]
+            active=store.begin_restore(self.OWNER,self.ACCOUNT,digest,revision=initial)["revision"]
+            state=store._directory(scope)/"restore-intent.json"
+            before=state.read_bytes()
+            with patch.object(wu.os,"replace",side_effect=OSError("fixture terminal disk failure")):
+                with self.assertRaises(OSError):
+                    store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],revision=active)
+                with self.assertRaises(OSError):
+                    store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent",revision=active)
+            self.assertEqual(state.read_bytes(),before)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_revision"],active)
+            store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],revision=active)
+            idle=state.read_bytes()
+            self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
+            self.assertNotEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_revision"],active)
+            state.write_bytes(idle.replace(b'"workspace":"primary"',b'"workspace":"secondary"'))
+            corrupt=state.read_bytes()
+            with self.assertRaises(ValueError):
+                store.preview(self.OWNER,self.ACCOUNT)
+            with self.assertRaises(ValueError):
+                wu.create_restore_point(root/"backup",root/"app",root/"robot","120.83")
+            self.assertEqual(state.read_bytes(),corrupt)
+            state.write_bytes(idle)
+            wu.verify_restore_point(wu.create_restore_point(root/"backup",root/"app",root/"robot","120.83"))
+
+    def test_stale_import_adoption_cannot_bypass_restore_revision(self):
+        with TemporaryDirectory() as tmp:
+            store=wu.WorkspaceRecovery(Path(tmp))
+            digest=store.capture(self.OWNER,self.ACCOUNT,self.values(),None)["digest"]
+            doc=store.preview(self.OWNER,self.ACCOUNT)["generation"]
+            raw=json.dumps(doc)
+            rev=store.inspect_import(self.OWNER,self.ACCOUNT,raw)["restore_revision"]
+            active=store.begin_restore(self.OWNER,self.ACCOUNT,digest,revision=rev)["revision"]
+            store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent",revision=active)
+            with self.assertRaises(ValueError):
+                store.adopt_import(self.OWNER,self.ACCOUNT,raw,digest,revision=rev)
+            current=store.inspect_import(self.OWNER,self.ACCOUNT,raw)["restore_revision"]
+            with self.assertRaises(ValueError):
+                store.adopt_import(self.OWNER,self.ACCOUNT,raw,digest)
+            self.assertTrue(store.adopt_import(self.OWNER,self.ACCOUNT,raw,digest,revision=current)["unchanged"])
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"],doc)
 
     def test_legacy_intent_requires_observed_revision_and_preserves_generations(self):
         for schema,mode in ((1,"full"),(2,"audit-only")):
