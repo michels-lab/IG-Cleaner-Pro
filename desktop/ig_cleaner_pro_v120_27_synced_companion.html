@@ -15680,15 +15680,19 @@ function eventToDb(e){return {id:e.id,event_at:iso(e.ts),username:e.username||nu
 function eventFromDb(r){return {id:r.id,ts:ms(r.event_at),username:r.username||'',action:r.action,deviceId:r.device_id,deviceType:r.device_type,deviceLabel:r.device_label,module:r.module,batchId:r.batch_id||'',batchLabel:r.batch_label||'',batchSize:r.batch_size||0,decision:r.decision||'',originEventId:r.origin_event_id||'',meta:r.meta||{}}}
 async function pushEvents(){
  const assertSameWorkspace=igcCaptureSyncScope();
- if(window.igcAuditHistoryReady?.()!==true)throw Error('Audit history unavailable; reload history before syncing.');
+ const assertHistoryReady=()=>{
+  assertSameWorkspace();
+  if(window.igcAuditHistoryReady?.()!==true)throw Error('Audit history unavailable; reload history before syncing.');
+ };
+ assertHistoryReady();
  const arr=(window.igcAuditGetEvents?.()||[]).map(eventToDb);
  if(!arr.length)return 0;
  for(let i=0;i<arr.length;i+=500){
-  assertSameWorkspace();
+  assertHistoryReady();
   await rest('audit_events?on_conflict=user_id,id',{method:'POST',
    headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
    body:JSON.stringify(arr.slice(i,i+500))});
-  assertSameWorkspace();
+  assertHistoryReady();
  }
  S.stats.eventsUp=arr.length;
  return arr.length;
