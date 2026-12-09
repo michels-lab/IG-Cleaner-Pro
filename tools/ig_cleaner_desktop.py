@@ -20,14 +20,14 @@ import threading
 import time
 import secrets
 import http.client
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, NamedTemporaryFile
 
 from profile_counts_bridge import Collector, build_server
 from windows_updater import WindowsUpdater, numeric_version
 from automation_activity_ui import AUTOMATION_ACTIVITY_PANEL
 from windows_workspace_picker import (chrome_workspace_path, instance_mutex_name,
                                       instagram_robot_session_path, ui_document_path,
-                                      select_workspace, workspace_is_open)
+                                      select_workspace, workspace_is_open, validate_workspace_paths)
 
 
 APP_NAME = "Insta Cleaner Pro"
@@ -74,15 +74,19 @@ def prepare_html(source: Path, destination: Path, *, automation_activity=False) 
     if destination.is_file() and hashlib.sha256(destination.read_bytes()).digest() == hashlib.sha256(incoming).digest():
         return destination
     destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_name(destination.name + ".new")
+    temporary = None
     try:
-        with temporary.open("wb") as f:
+        with NamedTemporaryFile(mode="wb", dir=destination.parent,
+                                prefix=destination.name + ".", suffix=".new",
+                                delete=False) as f:
+            temporary = Path(f.name)
             f.write(incoming)
             f.flush()
             os.fsync(f.fileno())
         os.replace(temporary, destination)
     finally:
-        temporary.unlink(missing_ok=True)
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     return destination
 
 
@@ -159,6 +163,7 @@ def startup_error_message(phase: str, error: Exception) -> str:
         "package": "Check that the official installer completed.",
         "chooser": "Restart and choose an available account window.",
         "slot_lock": "Use the existing account window or close it before reopening.",
+        "workspace_paths": "The account storage paths overlap or cannot be verified. Keep both sessions intact and inspect the startup diagnostic.",
         "prepare_ui": "Check the installation and available disk space.",
         "chrome_discovery": "Check that Google Chrome is installed.",
         "workspace_prepare": "Check that Windows allows access to the app's local storage.",
@@ -367,13 +372,7 @@ def startup_diagnostics():
 
     def independent_paths():
         home, legacy = app_home(), Path.home() / ".ig-cleaner-pro"
-        for mapper, root in ((chrome_workspace_path, home),
-                             (ui_document_path, home),
-                             (instagram_robot_session_path, legacy)):
-            first = mapper(root, "primary").resolve()
-            second = mapper(root, "secondary").resolve()
-            if first == second:
-                raise ValueError("Configured window paths resolve to the same location.")
+        validate_workspace_paths(home, legacy, filename=BUNDLED_HTML)
 
     version = check("Packaged version", version_check) or "unknown"
     source = check("Bundled interface", source_check)
@@ -448,6 +447,8 @@ def main(argv=None) -> int:
             # startup path. No sign-in, network calls, browser automation, or
             # destructive workspace resets. Used by silent Setup acceptance.
             home = app_home() / "developer-edition" if args.developer else app_home()
+            legacy = Path.home() / ".ig-cleaner-pro"
+            validate_workspace_paths(home, legacy, developer=args.developer, filename=BUNDLED_HTML)
             page = prepare_html(source, ui_document_path(home, args.workspace or "primary", BUNDLED_HTML),
                                 automation_activity=not args.developer)
             if page.stat().st_size < 100_000:
@@ -457,7 +458,6 @@ def main(argv=None) -> int:
                 raise FileNotFoundError("Chrome is required for the Windows app.")
             chrome_workspace = chrome_workspace_path(home, args.workspace or "primary")
             chrome_workspace.mkdir(parents=True, exist_ok=True)
-            legacy = Path.home() / ".ig-cleaner-pro"
             manager = (None if args.developer else
                        WindowsUpdater(app_version(), home, legacy / "profile-counts"))
             collector = window_collector(
@@ -500,8 +500,11 @@ def main(argv=None) -> int:
         phase = "slot_lock"
         mutex = acquire_single_instance(developer=args.developer, workspace=workspace)
         try:
-            phase = "prepare_ui"
+            phase = "workspace_paths"
             home = app_home() / "developer-edition" if args.developer else app_home()
+            legacy = Path.home() / ".ig-cleaner-pro"
+            validate_workspace_paths(home, legacy, developer=args.developer, filename=BUNDLED_HTML)
+            phase = "prepare_ui"
             page = prepare_html(source, ui_document_path(home, workspace, BUNDLED_HTML),
                                 automation_activity=not args.developer)
             phase = "chrome_discovery"
@@ -513,7 +516,6 @@ def main(argv=None) -> int:
             # each secondary-window robot has a separate Chrome login root.
             # Canonical owner/account-scoped action results remain shared.
             phase = "controller"
-            legacy = Path.home() / ".ig-cleaner-pro"
             collector = window_collector(
                 home, legacy, workspace, developer=args.developer)
             token = secrets.token_urlsafe(32)
