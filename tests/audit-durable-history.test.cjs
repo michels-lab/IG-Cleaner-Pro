@@ -7,28 +7,29 @@ const fallback="igc_v12026_audit_events_fallback",session="igc_v12027_supabase_s
 const row=(id,extra={})=>({id,ts:1000,action:"reviewed",username:id,module:"main",deviceId:"fixture",decision:"old",...extra});
 function fixture({initial=[],saved=null}={}){
  const registry={owner:"owner-a",active:"legacy",generation:0},raw=new Map(),disk=new Map(initial.map(x=>[x.id,x]));
- const control={failWrite:false,denyFallback:false,failAt:Infinity,beforeCommit:null},errors=[],renders=[];
+ const control={failWrite:false,denyFallback:false,ignoreFallback:false,failAt:Infinity,beforeCommit:null},errors=[],renders=[];
  raw.set(session,JSON.stringify({user:{email:"a@example.test"}}));
  raw.set("igc_v12026_device_identity",JSON.stringify({id:"fixture",type:"desktop",label:"Fixture"}));
  if(saved!==null)raw.set(fallback,saved);
  const storage={
   getItem:k=>raw.get(k)??null,
-  setItem(k,v){if(k===fallback&&control.denyFallback)throw Error("QuotaExceeded");raw.set(k,String(v))},
+  setItem(k,v){if(k===fallback&&control.denyFallback)throw Error("QuotaExceeded");if(k===fallback&&control.ignoreFallback)return;raw.set(k,String(v))},
   removeItem:k=>raw.delete(k)
  };
  const db={close(){},transaction(_store,mode){
   const pending=[],tx={error:null,aborted:false,abort(){this.aborted=true}};
   tx.objectStore=()=>({
    put(x){if(pending.length>=control.failAt)throw Error("write interrupted");pending.push(x)},
+   get(id){const q={result:disk.get(id)};Promise.resolve().then(()=>q.onsuccess?.());return q},
    getAll(){const q={result:[...disk.values()]};Promise.resolve().then(()=>{q.onsuccess?.();tx.oncomplete?.()});return q}
   });
-  if(mode==="readwrite")Promise.resolve().then(()=>{
+  if(mode==="readwrite")Promise.resolve().then(()=>Promise.resolve().then(()=>{
    if(control.beforeCommit){const fn=control.beforeCommit;control.beforeCommit=null;fn()}
    if(tx.aborted){tx.onabort?.();return}
    if(control.failWrite){tx.error=Error("disk denied");tx.onerror?.();return}
    for(const x of pending)disk.set(x.id,x);
    tx.oncomplete?.();
-  });
+  }));
   return tx;
  }};
  const indexedDB={open(){const q={result:db};Promise.resolve().then(()=>q.onsuccess?.());return q}};
@@ -99,6 +100,33 @@ function fixture({initial=[],saved=null}={}){
  same.raw.set(session,JSON.stringify({user:{email:"b@example.test"}}));
  await assert.rejects(same.add(row("different-owner")),/not ready/);
  assert.equal(same.disk.size,1);
+ // Same event ID in IndexedDB and fallback may never hide a contradiction.
+ const collision=fixture({initial:[row("shared")],saved:JSON.stringify([row("shared",{decision:"different"}),row("unrelated")])});
+ const collisionBytes=collision.raw.get(fallback);
+ await collision.load();assert.equal(collision.A.ready,false);
+ assert.equal(collision.raw.get(fallback),collisionBytes);assert.equal(collision.disk.size,1);
+ assert.equal(collision.disk.get("shared").decision,"old");
+ await assert.rejects(collision.add(row("unsafe-after-collision")),/not ready/);
+ const exactCopies=fixture({initial:[row("shared")],saved:JSON.stringify([row("shared"),row("unrelated")])});
+ await exactCopies.load();assert.equal(exactCopies.A.ready,true);assert.equal(exactCopies.A.events.length,2);
+ assert.equal(exactCopies.disk.size,2);
+ // A second client wrote the durable ID after this client loaded.
+ const late=fixture();await late.load();late.disk.set("late",row("late",{decision:"other"}));
+ await assert.rejects(late.mergeAuditRows([row("unrelated"),row("late")]),/Conflicting audit event identity/);
+ assert.equal(late.disk.size,1);assert.equal(late.disk.get("late").decision,"other");
+ assert.equal(late.A.events.length,0);assert.equal(late.raw.has(fallback),false);
+ await late.mergeAuditRows([row("late",{decision:"other"})]);assert.equal(late.disk.size,1);assert.equal(late.A.events.length,1);
+ // Stale fallback is also immutable before IndexedDB or fallback writes.
+ const lateFallback=fixture();await lateFallback.load();
+ const savedLate=JSON.stringify([row("late",{decision:"other"})]);lateFallback.raw.set(fallback,savedLate);
+ await assert.rejects(lateFallback.mergeAuditRows([row("unrelated"),row("late")]),/Conflicting audit event identity/);
+ assert.equal(lateFallback.disk.size,0);assert.equal(lateFallback.raw.get(fallback),savedLate);
+ lateFallback.control.failWrite=true;
+ await assert.rejects(lateFallback.mergeAuditRows([row("late")]),/Conflicting audit event identity/);
+ assert.equal(lateFallback.raw.get(fallback),savedLate);assert.equal(lateFallback.A.events.length,0);
+ const noReadback=fixture();await noReadback.load();noReadback.control.failWrite=true;noReadback.control.ignoreFallback=true;
+ await assert.rejects(noReadback.add(row("not-saved")),/persistence could not be confirmed/);
+ assert.equal(noReadback.A.events.length,0);assert.equal(noReadback.raw.has(fallback),false);
  const damaged=fixture({saved:'{"bad":true}'});
  await damaged.load();assert.equal(damaged.A.ready,false);
  await assert.rejects(damaged.add(row("unsafe")),/not ready/);
