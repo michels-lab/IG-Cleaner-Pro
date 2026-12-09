@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#456 validation convergence b489c982, 2/6 exact workflows success at checkpoint; pending integration",
+  "phase": "#456 b489c982 4/6 exact workflows success; 46/46 updater tests and Chromium Vault step PASS, final installed/Android gates pending",
   "last_source_merge": "8ef14171f5b4f198915ab3e8ff040cb6b8d4e733",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -2739,6 +2739,54 @@
       "javascript_v8_mock_assertions_passed": 88,
       "python_helper_cases_passed": 31
     },
-    "limitations": "No installed or physical acceptance claimed; local git DNS blocked; release held; #448 open."
+    "limitations": "No installed or physical acceptance claimed; local git DNS blocked; release held; #448 open.",
+    "followup": {
+      "checks": [
+        {
+          "name": "Insta Cleaner integrated Windows app preview",
+          "run_id": 48339623650,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Desktop rendered UI",
+          "run_id": 48339623782,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "IG Cleaner release documentation contract",
+          "run_id": 48339623000,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Profile Counts feature tests",
+          "run_id": 48339623126,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "IG Cleaner Pro CI",
+          "run_id": 48339623154,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Android About rendered UI",
+          "run_id": 48339623042,
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "updater_tests_passed": 46,
+      "desktop_job": 148430125841,
+      "chromium_vault_step": "success",
+      "windows_job": 148430127530,
+      "android_attempt_1": "17 tests, 1 compositor failure; exact head retry requested",
+      "master_pr": 169,
+      "master_merge": "97069a50870f354898635f54802774697ab1b806",
+      "master_governance_run": 48340750949
+    }
   }
 }

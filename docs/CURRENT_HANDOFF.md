@@ -4,6 +4,10 @@
 
 **Límites:** #448 abierto; Focus evidencia export-only, límite 32 MiB, no ACID entre stores, no aceptación física; datos previos inválidos o reloj regresivo pueden detener captura sin borrar evidencia. Checkout local bloqueado por DNS github.com. v120.83 estable, v120.84 retenida. Reanudar por CI exacta #456, confirmar Windows instalado y Chromium real, integrar solo con gates verdes; completar Windows antes de Android. Sin acciones reales Instagram ni release.
 
+
+**Seguimiento exacto posterior:** 4/6 workflows SUCCESS. CI general [48339623154](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48339623154) PASS; [Desktop job 148430125841](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48339623154/job/148430125841) 46/46 updater tests PASS incluido el test Counts que fallaba, y Node recovery PASS. [Windows 148430127530](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48339623650/job/148430127530) paso de recuperación Vault en Chromium real SUCCESS; instalador completo al corte in_progress/pending. Android About primer intento 17 pruebas, 1 fallo: emulador no rindió píxeles Home distintos tras 12 capturas, job 148430125621; se solicitó reintento de jobs fallidos del mismo SHA, sin alterar prueba ni gates; [48339623042](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48339623042) in_progress/pending. Master checkpoint sincronizado por [PR #169](https://github.com/michels-lab/Michel-Software-Standards/pull/169), merge 97069a50870f354898635f54802774697ab1b806, governance run 48340750949 SUCCESS. No nueva integración de fuente, no release. No duplicar trabajo ni resetear CI con otro cambio mientras gates pendientes.
+
+
 ---
 
 ## Granada Windows-first — 9-dic-2026: #455 integrado, #456 respaldos históricos
