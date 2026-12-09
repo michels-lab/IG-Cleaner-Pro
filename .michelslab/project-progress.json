@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#459 integrated exact 6/6 workflows, 8/8 jobs and installed migration; #460 independent history restore 368e60dd exact CI 0/5 at checkpoint",
+  "phase": "#459 integrated; #460 eeca7729 corrects hidden-panel fixture and startup preview race, 202 V8 mock assertions PASS; exact CI 0/5 pending",
   "last_source_merge": "8b6e628ea425659d56c41cdc4996104e95cd660e",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -3230,6 +3230,47 @@
         }
       ]
     },
-    "limitations": "No new release, physical acceptance or actual account actions. Focus export-only. Independent durable history only."
+    "limitations": "No new release, physical acceptance or actual account actions. Focus export-only. Independent durable history only.",
+    "followup": {
+      "candidate_head": "eeca7729b357f9aaa0ee81ff361985ddfdf35530",
+      "previous_head": "368e60dd90943ee4d8cfa4ea5e8d7b6c41aea78f",
+      "previous_failure": "Windows 48361453015 job 148508801079: independent audit restore PASS, snapshot navigation after Home reload timed out on hidden Vault",
+      "files": 8,
+      "additions": 355,
+      "deletions": 56,
+      "v8_mock_assertions_passed": 202,
+      "runs": [
+        {
+          "id": 48362132646,
+          "name": "Desktop rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48362132746,
+          "name": "Android About rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48362132637,
+          "name": "IG Cleaner release documentation contract",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48362132764,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48362132615,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
+    }
   }
 }

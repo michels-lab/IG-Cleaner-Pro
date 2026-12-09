@@ -6,6 +6,10 @@
 
 Límites: #460 requiere CI exacta antes de integración. Solo historial durable, no fusión de decisiones ni recuperación selectiva de ledger ordinario, no cross-store ACID, Focus archivado no runnable, #448 abierto, cinco gates físicos pendientes. v120.83 estable, v120.84 retenida. No acciones reales, borrado de datos, nuevo Android funcional o publicación. Reentrada: verificar #460 exacto, resolver fallos, integrar con gates aplicables.
 
+
+**Seguimiento exacto:** head inicial 368e60dd90943ee4d8cfa4ea5e8d7b6c41aea78f, Windows [job 148508801079](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48361453015/job/148508801079) falló después de **PASS real Chromium audit-only** con protección y Counts conflictivos conservados. El paso snapshot posterior intentó pulsar el Vault oculto tras reload de Home. No se omitió el modo ni se forzó click. [Corrección eeca7729](https://github.com/michels-lab/IG-Cleaner-Pro/commit/eeca7729b357f9aaa0ee81ff361985ddfdf35530): navegación real a Backup después de reload, espera de visibilidad, conserva los tres modos; además corrige carrera de startup: temporizador inicial llama auto() con guardas de preview/intent en lugar de run('save') incondicional. Fixture negativo preserva selección manual. **202/202 aserciones JS V8/adaptadores simulados PASS** (no Node/Chromium). Candidato actualizado 8 archivos +355/−56, exact CI 0/5 al corte; no afirmar gates de este SHA antes de ejecución. #460 sin merge ni release.
+
+
 ---
 
 ## Granada Windows-first — 9-dic-2026: #458 integrado y #459 comparación por identidad
