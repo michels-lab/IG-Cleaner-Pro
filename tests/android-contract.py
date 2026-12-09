@@ -65,6 +65,12 @@ for token in ("private long expiresAt;", "tokenExpiry(JSONObject result)",
               "nativeSessionIsNewer()", "incomingExpiry <= expiresAt"):
     assert token in sync_api, f"Native JWT refresh contract missing: {token}"
 
+for token in ("requestScopeEpoch", "captureRequestScope(tableQuery)", "scopeQuery(tableQuery, scope.profile)",
+              "tokenForRequest(scope, allowRefresh)", "ensureRequestScope(scope)",
+              "refreshForRequest(scope)", "Bearer \" + requestToken",
+              "raw(method, path, body, true, headers, scope, false)"):
+    assert token in sync_api, f"Native request scope fence missing: {token}"
+
 assert 'public void delete(String tableQuery)' in sync_api
 assert '"DELETE"' in sync_api
 for token in ("scopeQuery(String query, String profile)", '"instagram_" + table',
@@ -171,7 +177,12 @@ for token in ("followingAndFollowerDatesHaveCorrectDirectionAndHistory",
               "oldDesktopBatchDatesSurviveNewSnapshotAndUnknownsStayUnknown",
               "pendingAndLastBatchUseOwnDatesAndSourceDevice"):
     assert token in focus_test, f"Missing runtime Focus insight QA: {token}"
-assert "OK \\(15 tests\\)" in (ROOT / "tools/run_android_about_ui.sh").read_text(encoding="utf-8"), "Android instrumentation must cover the full public native suite including the Developer-only test class skipped on the public flavor"
+# 15 existing public tests + two new request-scope instrumentation cases.
+request_scope_tests = (ROOT / "android/app/src/androidTest/java/com/michelslab/igcleaner/RememberedAccountSwitchTest.java").read_text(encoding="utf-8")
+for token in ("scopedTransportDiscardsLateSuccessAndNeverRefreshesDifferentOwner",
+              "sameScopeRefreshRetainsFrozenPathAndUpsertDoesNotMutateInput"):
+    assert token in request_scope_tests, f"Missing native request-scope instrumentation: {token}"
+assert "OK \\(17 tests\\)" in (ROOT / "tools/run_android_about_ui.sh").read_text(encoding="utf-8"), "Android instrumentation must cover the full public native suite including the Developer-only test class skipped on the public flavor"
 print("Android UX/Focus/privacy/About regression contract passed.")
 
 # Real Home screens must now be checked in the packaged Android runtime.
