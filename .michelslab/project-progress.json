@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#454 merged exact 4/4 workflows, 6/6 jobs; #455 bounded recovery and published-artifact migration candidate, CI pending",
+  "phase": "#455 convergence: prior >8 MiB Windows test PASS, installer watchdog root corrected, durable receipt and interruption/retry candidate; exact CI pending",
   "last_source_merge": "59812036217f1f69a213f2bf81af34660fea4c22",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Validate #455 exact CI, especially >8 MiB bridge and actual published-Setup migration; review errors, converge, keep #448 open and preserve five physical Windows gates before Android.",
+  "next_step": "Validate #455 exact ad8d967c, inspect real Chromium retry and pinned Setup migration results, fix any remaining CI blockers; merge only after exact gates; #448 stays open pending full/physical acceptance.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -2510,5 +2510,99 @@
     "open_prs_before": 1,
     "open_prs_after": 1,
     "limitations": "Candidate code and fixtures committed, no local execution of full tests: container DNS cannot resolve github.com; exact CI pending at observation. 32 MiB is bounded not unlimited, still whole-document memory/parsing; no chunked transfer, browser quota increase or cross-store ACID. Compact status returns archived Focus only plus counts presence; Focus remains export-only. Installer migration fixture uses published v120.83 artifact SHA256 12647b29a8d9f44e6233e661d919916f04df57b5016e15704f463b132353f5a2; candidate still has same metadata version, not promotion. No real Instagram/account data, cleanup, Android feature development or release. #448 remains open. Independent read-only review recommended of memory bounds/restore interruption and migration fixture."
+  },
+  "granada_20261209_windows_recovery_durable_readback": {
+    "date": "2026-12-09",
+    "scope": "Windows-first #455 convergence and durable restore readback",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "last_source_merge": "59812036217f1f69a213f2bf81af34660fea4c22",
+    "prior_candidate": {
+      "head": "bee414472b222cc09d62b17147a5edff79ccd582",
+      "windows_run": 48327411148,
+      "windows_job": 148386211008,
+      "windows_result": "FAIL at step 27: 1200-second Invoke-IgcBoundedProcess parameter rejected by ValidateRange(1,900); published installer SHA256 verified, candidate Setup and wizard PASS, migration never invoked; native Chromium and 41 updater tests including >8 MiB real loopback PASS, Node fixture PASS",
+      "general_run": 48327411293,
+      "general_job": 148386211826,
+      "general_result": "SUCCESS 41 updater tests",
+      "android_run": 48327411259,
+      "android_result": "Attempt 1 failed focused Home compositor pixel assertion; retry accepted, cancelled by new-head concurrency; not proven product regression"
+    },
+    "intermediate": {
+      "head": "95d9bcc7da1952f2e87033362b485826de116570",
+      "run": 48329230076,
+      "job": 148392743126,
+      "result": "SUCCESS 43 updater tests, including native full-content readback negative checks and snapshot date/count monotonicity"
+    },
+    "candidate": {
+      "pr": 455,
+      "head": "ad8d967c674d22209c259a2d205e1374479fe095",
+      "commits_this_granada": [
+        "95d9bcc7da1952f2e87033362b485826de116570",
+        "2ae6ee634478348bb7270176d63f3f9535cdfddc",
+        "ad8d967c674d22209c259a2d205e1374479fe095"
+      ],
+      "total_pr_commits": 5,
+      "total_pr_files": 13,
+      "total_pr_additions": 679,
+      "total_pr_deletions": 64,
+      "runs": [
+        {
+          "id": 48329848673,
+          "name": "IG Cleaner release documentation contract",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48329848753,
+          "name": "File Steward - tracked-tree audit",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48329848593,
+          "name": "IG Cleaner Pro CI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48329848620,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48329848689,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48329848586,
+          "name": "Profile Counts feature tests",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48329848658,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "scope": [
+        "Durable same-ID conflict preflight before restore intent/writes",
+        "Read actual scoped target audit/snapshot/count rows after merges and verify complete native receipt",
+        "Snapshot original savedAt and monotonic importCount/lastImportedAt rotation guard",
+        "Real Chromium conflict/interruption after audit commit and idempotent retry fixture; offline native UI early general CI",
+        "Fix actual installer watchdog invocation 1200→900 and prevent literal out-of-range deadlines in existing guard contract"
+      ]
+    },
+    "latest_stable": "v120.83",
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "limitations": "No merge: latest exact CI incomplete. 43 tests are intermediate head, not latest candidate acceptance. New full Chromium retry and actual v120.83→candidate migration still pending. No cross-store ACID or independent native IndexedDB read; browser-reported full targeted content only. 32 MiB bounded full-document transport; imported noncanonical rows may require reconciliation; Focus export-only. Container DNS github.com unresolved. No actual account action, data deletion, release or Android feature work. Independent review recommended for installed migration/restore readback and emulator compositor; not invoked."
   }
 }
