@@ -601,7 +601,16 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             entries=store.list_generations(self.OWNER,self.ACCOUNT)["entries"]
             self.assertEqual([e["digest"] for e in entries],ids[::-1])
             self.assertTrue(all(e["status"]=="verified" and "values" not in e for e in entries))
-            self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,ids[0])["generation"]["values"],self.values(1))
+            older=store.export_generation(self.OWNER,self.ACCOUNT,ids[0])["generation"]
+            self.assertEqual(older["values"],self.values(1))
+            # The actual Desktop download helper prefixes UTF-8 BOM.
+            other=wu.WorkspaceRecovery(root,"secondary")
+            raw="\ufeff"+json.dumps(older)
+            self.assertEqual(other.inspect_import(self.OWNER,self.ACCOUNT,raw)["generation"],older)
+            with self.assertRaises(ValueError):
+                other.inspect_import(self.OWNER,self.ACCOUNT,"\ufeff"+raw)
+            with self.assertRaises(ValueError):
+                store.inspect_import(self.OWNER,self.ACCOUNT,raw)
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],ids[-1])
             self.assertEqual(before,{p.name:p.read_bytes() for p in files})
             for other,owner,account in ((store,self.OWNER,"ig_fixture_b"),

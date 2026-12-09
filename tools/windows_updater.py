@@ -630,7 +630,9 @@ def _import_recovery(raw, scope):
     if not isinstance(raw, str) or len(raw.encode("utf-8")) > RECOVERY_DOCUMENT_LIMIT:
         raise ValueError("Invalid or oversized recovery document.")
     try:
-        doc = json.loads(raw, object_pairs_hook=_unique_json)
+        # Existing Desktop downloadFile emits UTF-8 BOM for compatibility.
+        # Strip only one leading marker, never change ledger/digest content.
+        doc = json.loads(raw.removeprefix("\ufeff"), object_pairs_hook=_unique_json)
         return _validate_recovery_doc(doc, scope)
     except (TypeError, KeyError, AttributeError, RecursionError, ValueError) as exc:
         raise ValueError("Recovery import failed schema, scope or checksum verification.") from exc
