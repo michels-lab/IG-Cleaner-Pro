@@ -14887,29 +14887,29 @@ async function auditDbPut(items,scope){
   scope.check();
  }finally{db.close()}
 }
+async function auditReadDb(scope){
+ scope.check();
+ const db=await openDb();
+ try{
+  scope.check();
+  const data=await new Promise((res,rej)=>{
+   const tx=db.transaction(DB_STORE,'readonly'),q=tx.objectStore(DB_STORE).getAll();
+   let rows;
+   q.onsuccess=()=>{rows=q.result};
+   q.onerror=()=>rej(q.error||Error('Audit read failed'));
+   tx.oncomplete=()=>res(rows);
+   tx.onerror=()=>rej(tx.error||Error('Audit read failed'));
+   tx.onabort=()=>rej(tx.error||Error('Audit read aborted'));
+  });
+  scope.check();return validateAuditRows(data);
+ }finally{db.close()}
+}
 async function dbAll(scope){
  scope.check();
  const fallbackRaw=localStorage.getItem(FALLBACK),fallback=auditFallback(fallbackRaw);
- let data;
- try{
-  const db=await openDb();
-  try{
-   scope.check();
-   data=await new Promise((res,rej)=>{
-    const tx=db.transaction(DB_STORE,'readonly'),q=tx.objectStore(DB_STORE).getAll();
-    let rows;
-    q.onsuccess=()=>{rows=q.result||[]};
-    q.onerror=()=>rej(q.error);
-    tx.oncomplete=()=>res(rows);
-    tx.onerror=()=>rej(tx.error||Error('Audit read failed'));
-    tx.onabort=()=>rej(tx.error||Error('Audit read aborted'));
-   });
-  }finally{db.close()}
- }catch(e){
-  scope.check();
-  if(localStorage.getItem(FALLBACK)!==fallbackRaw)throw Error('Audit fallback changed during load. Reload before retrying.');
-  auditStorageFailure(e);return fallback;
- }
+ // A readable fallback is not proof that IndexedDB has no additional events.
+ // Never publish a partial count or resume a session against unknown history.
+ const data=await auditReadDb(scope);
  scope.check();
  if(localStorage.getItem(FALLBACK)!==fallbackRaw)throw Error('Audit fallback changed during load. Reload before retrying.');
  validateAuditRows(data);
@@ -14938,8 +14938,17 @@ async function dbPutMany(items,scope){
   // Never retry in a different workspace and never replace malformed fallback.
   scope.check();
   if(e?.auditEvidenceConflict)throw e;
+  // A denied write may also mean the durable ID could not be read. A
+  // fallback write is safe only after an independent full durable read.
+  let durable;
+  try{durable=new Map((await auditReadDb(scope)).map(x=>[x.id,x]))}
+  catch(readError){
+   scope.check();A.ready=false;auditStorageFailure(readError);render();throw readError;
+  }
   try{
    const raw=localStorage.getItem(FALLBACK),map=new Map(auditFallback(raw).map(x=>[x.id,x]));
+   for(const item of [...map.values(),...A.events,...items])
+    if(durable.has(item.id))assertAuditEvidence(durable.get(item.id),item);
    // A fallback written after this client loaded must not be overwritten
    // by stale RAM, including when IndexedDB itself is unavailable.
    for(const prior of A.events)if(map.has(prior.id))assertAuditEvidence(map.get(prior.id),prior);
@@ -15050,6 +15059,7 @@ async function load(){
  try{
   const scope=captureAuditScope();
   await auditSerial(async()=>{
+   scope.check();A.ready=false;window.IGC_AUDIT_STORAGE_ERROR='';render();
    const rows=(await dbAll(scope)).map(normalizeEvent).sort((a,b)=>Number(b.ts)-Number(a.ts));
    scope.check();
    let active=null,raw=null,activeError='';
@@ -15059,7 +15069,8 @@ async function load(){
    if(activeError)auditStorageFailure(Error(activeError));
    render();
   });
- }catch(e){A.ready=false;auditStorageFailure(e);render()}
+  return true;
+ }catch(e){A.ready=false;auditStorageFailure(e);render();return false}
 }
 function requireActiveAuditReady(scope){
  requireAuditReady(scope);
@@ -15230,7 +15241,7 @@ window.igcAuditCancelActive=async function(){
 };
 function filtered(){const dev=document.getElementById('igcAuditDevice')?.value||'all',act=document.getElementById('igcAuditAction')?.value||'all',mod=document.getElementById('igcAuditModule')?.value||'all',raw=String(document.getElementById('igcAuditSearch')?.value||'').trim().toLowerCase(),q=clean(raw);return A.events.filter(e=>(dev==='all'||e.deviceType===dev)&&(act==='all'||e.action===act)&&(mod==='all'||e.module===mod)&&(!raw||(q&&e.username.includes(q))||String(e.batchLabel||'').toLowerCase().includes(raw)))}
 window.igcAuditRender=render;
-function render(){if(!document.getElementById('page-audit'))return;
+function render(){try{window.igcSyncRenderAuditStats?.()}catch{}if(!document.getElementById('page-audit'))return;
  let available=false;try{available=A.ready&&A.scope===auditIdentity()}catch{}
  if(!available){
   const stats=document.getElementById('igcAuditStats'),sess=document.getElementById('igcAuditActive'),body=document.getElementById('igcAuditBody'),count=document.getElementById('igcAuditCount');
@@ -15253,14 +15264,18 @@ window.igcAuditImportFile=async function(input){
  }catch(e){msg(`Could not import Audit Log: ${e.message||e}`,'e')}finally{input.value=''}
 };
 window.igcAuditMergeRemoteEvents=async function(events){return mergeAuditRows(events)};
+window.igcAuditHistoryReady=function(){
+ try{return A.ready&&A.scope===auditIdentity()}catch{return false}
+};
+window.igcAuditReloadHistory=load;
 window.igcAuditGetEvents=function(){
- try{if(!A.ready||A.scope!==auditIdentity())return []}catch{return []}
+ if(!window.igcAuditHistoryReady())return [];
  return A.events.map(x=>({...x,meta:{...(x.meta||{})}}));
 };
 window.igcAuditSetDevice=function(type,label,id){const d={id:String(id||`${type}_${uid('dev')}`),type:normalizeDeviceType(type),label:String(label||type||'Device')};localStorage.setItem(DEVICE_KEY,JSON.stringify(d));render();return d};
 
 // Inject navigation + Audit page without touching legacy page markup.
-function installUi(){const sys=[...document.querySelectorAll('.igc-nav-group')].find(g=>/SYSTEM/i.test(g.querySelector('.igc-nav-cap')?.textContent||''));if(sys&&!document.getElementById('tab-audit')){const health=document.getElementById('tab-diag'),b=document.createElement('button');b.className='navbtn';b.id='tab-audit';b.title='Audit';b.setAttribute('onclick',"showPage('audit')");b.innerHTML='<span class="igc-nav-icon">⌁</span><span class="igc-nav-label">Audit</span>';sys.insertBefore(b,health||null)}if(!document.getElementById('page-audit')){const main=document.querySelector('main.igc-workspace');const p=document.createElement('div');p.className='page';p.id='page-audit';p.innerHTML=`<div class="igc-page-flow"><div class="igc-page-head"><div class="igc-page-eyebrow">IG CLEANER PRO · TRACEABILITY</div><h2>Audit</h2><p>Rastrea qué perfil se abrió, revisó o auditó, desde qué dispositivo y dentro de qué tanda. Revisar y auditar son eventos separados.</p></div><div class="panel igc-audit-hero"><div class="title">Auditoría cruzada</div><div class="note">Los eventos nuevos de esta versión guardan origen <b>Desktop / Android</b>, hora, módulo y batch. La app de escritorio registra Desktop desde ahora; los eventos Android aparecerán aquí cuando el companion sincronizado los envíe.</div><div class="igc-audit-quick"><button class="btn primary" onclick="igcAuditOpenLastReviewed('android',20)">📱 Abrir últimos 20 revisados Android</button><button class="btn primary" onclick="igcAuditOpenLastReviewed('desktop',20)">🖥 Abrir últimos 20 revisados Desktop</button><button class="btn" onclick="igcAuditOpenLastOpened('android',20)">📱 Últimos 20 abiertos Android</button><button class="btn" onclick="igcAuditOpenLastOpened('desktop',20)">🖥 Últimos 20 abiertos Desktop</button><button class="btn purple" onclick="igcAuditReopenLastCompletedBatch()">↻ Reauditar última tanda completada</button><button class="btn orange" onclick="igcAuditOpenUnconfirmed(20)">⚠ Abiertos pero no confirmados</button></div><div id="igcAuditActive" class="igc-audit-session"></div><div id="igcAuditStats" class="igc-audit-stats"></div></div><div class="panel"><div class="title">Registro de actividad</div><div class="igc-audit-filters"><select id="igcAuditDevice" onchange="igcAuditApplyFilters()"><option value="all">Todos los dispositivos</option><option value="desktop">Desktop</option><option value="android">Android</option><option value="legacy">Legacy / sin origen</option></select><select id="igcAuditAction" onchange="igcAuditApplyFilters()"><option value="all">Todas las acciones</option><option value="opened">Perfil abierto</option><option value="reopened">Perfil reabierto</option><option value="reviewed">Reviewed</option><option value="audited">Auditado</option><option value="audit_open_requested">Audit opening requested (not verified)</option><option value="decision_changed">Decisión modificada</option><option value="batch_completed">Tanda completada</option><option value="unconfirmed">No confirmado</option></select><select id="igcAuditModule" onchange="igcAuditApplyFilters()"><option value="all">Todos los módulos</option><option value="main">Review</option><option value="mutual">Mutuals</option><option value="followers">Followers</option><option value="pending">Pending</option><option value="audit">Audit</option></select><input id="igcAuditSearch" type="text" placeholder="@username or batch" oninput="igcAuditApplyFilters()"><button class="btn" onclick="igcAuditApplyFilters()">Refresh</button></div><div id="igcAuditCount" class="tiny" style="margin:0 0 8px"></div><div class="igc-audit-table-wrap"><table class="igc-audit-table"><thead><tr><th>Evento</th><th>Profile</th><th>Dispositivo</th><th>Módulo</th><th>Fecha</th><th>Decision</th><th>Tanda</th></tr></thead><tbody id="igcAuditBody"></tbody></table></div></div><div class="panel"><div class="title">Puente de sincronización</div><div class="igc-audit-sync-note"><p>El modelo ya es fusionable por <b>ID de evento</b>: no sobrescribe historial y conserva el dispositivo original. Exportar/importar JSON sirve para validar el flujo hoy y es la misma forma que podrá consumir el backend del companion Android. <b>Esto todavía no es sincronización en nube automática.</b></p><div class="igc-audit-sync-actions"><button class="btn" onclick="igcAuditExport()">⬇ Exportar Audit Log</button><label class="btn purple">⬆ Fusionar Audit Log <input type="file" accept=".json,application/json" onchange="igcAuditImportFile(this)"></label></div></div></div></div>`;main.appendChild(p)}const oldShow=window.showPage;if(oldShow&&!oldShow.__auditWrapped){const w=function(id){const r=oldShow.apply(this,arguments);if(id==='audit')render();return r};w.__auditWrapped=true;window.showPage=w}}
+function installUi(){const sys=[...document.querySelectorAll('.igc-nav-group')].find(g=>/SYSTEM/i.test(g.querySelector('.igc-nav-cap')?.textContent||''));if(sys&&!document.getElementById('tab-audit')){const health=document.getElementById('tab-diag'),b=document.createElement('button');b.className='navbtn';b.id='tab-audit';b.title='Audit';b.setAttribute('onclick',"showPage('audit')");b.innerHTML='<span class="igc-nav-icon">⌁</span><span class="igc-nav-label">Audit</span>';sys.insertBefore(b,health||null)}if(!document.getElementById('page-audit')){const main=document.querySelector('main.igc-workspace');const p=document.createElement('div');p.className='page';p.id='page-audit';p.innerHTML=`<div class="igc-page-flow"><div class="igc-page-head"><div class="igc-page-eyebrow">IG CLEANER PRO · TRACEABILITY</div><h2>Audit</h2><p>Rastrea qué perfil se abrió, revisó o auditó, desde qué dispositivo y dentro de qué tanda. Revisar y auditar son eventos separados.</p></div><div class="panel igc-audit-hero"><div class="title">Auditoría cruzada</div><div class="note">Los eventos nuevos de esta versión guardan origen <b>Desktop / Android</b>, hora, módulo y batch. La app de escritorio registra Desktop desde ahora; los eventos Android aparecerán aquí cuando el companion sincronizado los envíe.</div><div class="igc-audit-quick"><button class="btn primary" onclick="igcAuditOpenLastReviewed('android',20)">📱 Abrir últimos 20 revisados Android</button><button class="btn primary" onclick="igcAuditOpenLastReviewed('desktop',20)">🖥 Abrir últimos 20 revisados Desktop</button><button class="btn" onclick="igcAuditOpenLastOpened('android',20)">📱 Últimos 20 abiertos Android</button><button class="btn" onclick="igcAuditOpenLastOpened('desktop',20)">🖥 Últimos 20 abiertos Desktop</button><button class="btn purple" onclick="igcAuditReopenLastCompletedBatch()">↻ Reauditar última tanda completada</button><button class="btn orange" onclick="igcAuditOpenUnconfirmed(20)">⚠ Abiertos pero no confirmados</button></div><div id="igcAuditActive" class="igc-audit-session"></div><div id="igcAuditStats" class="igc-audit-stats"></div></div><div class="panel"><div class="title">Registro de actividad</div><div class="igc-audit-filters"><select id="igcAuditDevice" onchange="igcAuditApplyFilters()"><option value="all">Todos los dispositivos</option><option value="desktop">Desktop</option><option value="android">Android</option><option value="legacy">Legacy / sin origen</option></select><select id="igcAuditAction" onchange="igcAuditApplyFilters()"><option value="all">Todas las acciones</option><option value="opened">Perfil abierto</option><option value="reopened">Perfil reabierto</option><option value="reviewed">Reviewed</option><option value="audited">Auditado</option><option value="audit_open_requested">Audit opening requested (not verified)</option><option value="decision_changed">Decisión modificada</option><option value="batch_completed">Tanda completada</option><option value="unconfirmed">No confirmado</option></select><select id="igcAuditModule" onchange="igcAuditApplyFilters()"><option value="all">Todos los módulos</option><option value="main">Review</option><option value="mutual">Mutuals</option><option value="followers">Followers</option><option value="pending">Pending</option><option value="audit">Audit</option></select><input id="igcAuditSearch" type="text" placeholder="@username or batch" oninput="igcAuditApplyFilters()"><button class="btn" onclick="igcAuditReloadHistory()">Reload history</button></div><div id="igcAuditCount" class="tiny" style="margin:0 0 8px"></div><div class="igc-audit-table-wrap"><table class="igc-audit-table"><thead><tr><th>Evento</th><th>Profile</th><th>Dispositivo</th><th>Módulo</th><th>Fecha</th><th>Decision</th><th>Tanda</th></tr></thead><tbody id="igcAuditBody"></tbody></table></div></div><div class="panel"><div class="title">Puente de sincronización</div><div class="igc-audit-sync-note"><p>El modelo ya es fusionable por <b>ID de evento</b>: no sobrescribe historial y conserva el dispositivo original. Exportar/importar JSON sirve para validar el flujo hoy y es la misma forma que podrá consumir el backend del companion Android. <b>Esto todavía no es sincronización en nube automática.</b></p><div class="igc-audit-sync-actions"><button class="btn" onclick="igcAuditExport()">⬇ Exportar Audit Log</button><label class="btn purple">⬆ Fusionar Audit Log <input type="file" accept=".json,application/json" onchange="igcAuditImportFile(this)"></label></div></div></div></div>`;main.appendChild(p)}const oldShow=window.showPage;if(oldShow&&!oldShow.__auditWrapped){const w=function(id){const r=oldShow.apply(this,arguments);if(id==='audit')render();return r};w.__auditWrapped=true;window.showPage=w}}
 
 // Keep native opener so Audit can intentionally avoid creating duplicate normal-open events.
 const nativeOpen=window.open.bind(window);window.__igcNativeOpen=nativeOpen;
@@ -15425,7 +15440,8 @@ function saveSession(){
 }
 function saveDataMeta(){try{localStorage.setItem(DATA_META,JSON.stringify(dataMeta||{}))}catch{}}
 function status(text,type=''){const el=document.getElementById('igcSyncStatus');if(el){el.className='igc-sync-status '+type;el.textContent=text}renderStats()}
-function renderStats(){const el=document.getElementById('igcSyncKpis');if(!el)return;const ev=window.igcAuditGetEvents?.()||[],android=ev.filter(x=>x.deviceType==='android').length,desktop=ev.filter(x=>x.deviceType==='desktop').length;el.innerHTML=`<div class="igc-sync-kpi"><b>${ev.length}</b><span>eventos locales</span></div><div class="igc-sync-kpi"><b>${desktop}</b><span>desktop</span></div><div class="igc-sync-kpi"><b>${android}</b><span>android</span></div><div class="igc-sync-kpi"><b>${S.stats.profilesDown||0}</b><span>perfiles en nube</span></div><div class="igc-sync-kpi"><b>${S.lastSync?new Date(S.lastSync).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'—'}</b><span>último sync</span></div>`}
+function renderStats(){const el=document.getElementById('igcSyncKpis');if(!el)return;const known=window.igcAuditHistoryReady?.()===true,ev=window.igcAuditGetEvents?.()||[],android=ev.filter(x=>x.deviceType==='android').length,desktop=ev.filter(x=>x.deviceType==='desktop').length;el.innerHTML=`<div class="igc-sync-kpi"><b>${known?ev.length:'—'}</b><span>eventos locales${known?'':' (unknown)'}</span></div><div class="igc-sync-kpi"><b>${known?desktop:'—'}</b><span>desktop</span></div><div class="igc-sync-kpi"><b>${known?android:'—'}</b><span>android</span></div><div class="igc-sync-kpi"><b>${S.stats.profilesDown||0}</b><span>perfiles en nube</span></div><div class="igc-sync-kpi"><b>${S.lastSync?new Date(S.lastSync).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}):'—'}</b><span>último sync</span></div>`}
+window.igcSyncRenderAuditStats=renderStats;
 function cfgFromUi(){S.cfg.email=String(document.getElementById('igcSyncEmail')?.value||S.cfg.email).trim();S.cfg.auto=true;saveCfg();return S.cfg}
 function headers(auth=true,extra={}){const h={'apikey':SUPABASE_KEY,'Content-Type':'application/json',...extra};if(auth&&S.session?.access_token)h.Authorization=`Bearer ${S.session.access_token}`;return h}
 function igcDeveloperReadOnly(){
@@ -15664,14 +15680,19 @@ function eventToDb(e){return {id:e.id,event_at:iso(e.ts),username:e.username||nu
 function eventFromDb(r){return {id:r.id,ts:ms(r.event_at),username:r.username||'',action:r.action,deviceId:r.device_id,deviceType:r.device_type,deviceLabel:r.device_label,module:r.module,batchId:r.batch_id||'',batchLabel:r.batch_label||'',batchSize:r.batch_size||0,decision:r.decision||'',originEventId:r.origin_event_id||'',meta:r.meta||{}}}
 async function pushEvents(){
  const assertSameWorkspace=igcCaptureSyncScope();
+ const assertHistoryReady=()=>{
+  assertSameWorkspace();
+  if(window.igcAuditHistoryReady?.()!==true)throw Error('Audit history unavailable; reload history before syncing.');
+ };
+ assertHistoryReady();
  const arr=(window.igcAuditGetEvents?.()||[]).map(eventToDb);
  if(!arr.length)return 0;
  for(let i=0;i<arr.length;i+=500){
-  assertSameWorkspace();
+  assertHistoryReady();
   await rest('audit_events?on_conflict=user_id,id',{method:'POST',
    headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
    body:JSON.stringify(arr.slice(i,i+500))});
-  assertSameWorkspace();
+  assertHistoryReady();
  }
  S.stats.eventsUp=arr.length;
  return arr.length;
