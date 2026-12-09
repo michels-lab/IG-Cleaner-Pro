@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "Windows #452 recovery expanded (JSON, audit/snapshots, restore intent); 2/7 exact final workflows SUCCESS at checkpoint; no merge",
+  "phase": "#453 merged; #452 real Chromium PASS at 20595a17; combined 4/8 exact workflows SUCCESS at checkpoint",
   "last_source_merge": "c944f6e5575f9bc1ccaa9723b2e40d676bfa38d9",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact #452 final CI, including real Chromium recovery, and repair mandatory compatibility gate; finish Windows #448/physical gates before Android features.",
+  "next_step": "Verify exact combined #452 CI and installed six-generation fixture; finish recovery capacity, previous-version migration and physical Windows gates before Android features.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -2236,5 +2236,124 @@
       172
     ],
     "limitations": "No cross-store ACID transaction: durable restore intent supports explicit retry; browser readback is client-reported, not native independent attestation. Focus evidence export-only (not runnable cohort restore). Audit and relationship snapshot IndexedDB covered in candidate, counts/measurement DB and complete workspace coverage pending. 8 MiB payload cap can block very large histories; no partial silent capture. Signed-in legacy restricted, existing local identity not independent authentication; no actual cache cleaner/reinstall or physical owner evidence. Repeated Android compositor compatibility failure not waived; no Android feature work, real account actions, release or actual data cleanup."
+  },
+  "granada_20261209_windows_recovery_correction": {
+    "date": "2026-12-09",
+    "scope": "Windows #448/#452 correction and convergence, Profile Counts, manual backup ABA, installed generation gate; #453 master contract integrated",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "previous_candidate": {
+      "head": "0f49ea67077b2c7f62f7256378e178f3d710432a",
+      "checks": "6/7 SUCCESS; Windows Chromium false timeout due selector collision",
+      "windows_job": 148314999957
+    },
+    "root_causes": [
+      {
+        "head": "acf26c6533ea83c1622edc024829034da352b525",
+        "job": 148335273123,
+        "observed": "Actual Vault reported Verified Windows recovery saved, but generic [data-status] also matched cloud status; 35 Python tests PASS"
+      },
+      {
+        "head": "4d689b8f046b6b9b755479a3cd46b25f7093f6d5",
+        "job": 148340919589,
+        "observed": "Restore reload destroyed Playwright context during measurement read; test now explicitly waits for navigation"
+      },
+      {
+        "head": "20595a17fb022f12217c9187d9fa61a5eb27f76e",
+        "job": 148342188854,
+        "observed": "Native Chromium full recovery PASS; 37 Python updater tests PASS; Node VM fixture strict deep equality across realms caused failed reload assertion, fixed by JSON normalization without weakening receipt checks"
+      }
+    ],
+    "governance": {
+      "pr": 453,
+      "head": "396aa07303382ee728b3810b818577f0f2dec066",
+      "run": 48315539116,
+      "merge": "1c2735483700cb7e0de66ef9b34246406e26f08c",
+      "checks": "Exact managed copies match master source 2026-12-09.3, unmanaged content preserved; File Steward SUCCESS; merged. Global group canceled recovery steward; per-PR group in final #452."
+    },
+    "candidate": {
+      "pr": 452,
+      "head": "942801c129935b6d374553418f8fdefb2c662071",
+      "base": "cf4544847a4c5736c88edb95e2b35a0eb5d6f8d2",
+      "new_commits": [
+        "acf26c6533ea83c1622edc024829034da352b525",
+        "a6f0c2ff78115efd145df08cfe18ac469d924dcd",
+        "0c3266170841827bb2ca06febf0de53788191297",
+        "4d689b8f046b6b9b755479a3cd46b25f7093f6d5",
+        "20595a17fb022f12217c9187d9fa61a5eb27f76e",
+        "942801c129935b6d374553418f8fdefb2c662071"
+      ],
+      "files": 14,
+      "additions": 1834,
+      "deletions": 11,
+      "runs": [
+        {
+          "id": 48316720495,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48316720261,
+          "name": "Desktop rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48316720294,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48316720220,
+          "name": "IG Cleaner release documentation contract",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48316720384,
+          "name": "File Steward - tracked-tree audit",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48316720319,
+          "name": "Android Developer Edition runtime",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48316720471,
+          "name": "Profile Counts feature tests",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48316720469,
+          "name": "IG Cleaner Pro CI",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "checks": "4/8 workflows SUCCESS at checkpoint",
+      "vault_step": [
+        {
+          "job": 148347999770,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "fixture": "42 Vault + 30 manual backup assertions PASS adapted V8 on exact final script; not full Node/installed",
+      "installed_fixture": "six real synthetic generations (3 each slot) verified across initial Setup/same-version reinstall/uninstall in existing mandatory Windows job; pending exact execution at checkpoint"
+    },
+    "open_prs_before": 2,
+    "open_prs_after": 1,
+    "stable": "v120.83",
+    "release_hold": true,
+    "physical_acceptance": false,
+    "limitations": "Exact final combined CI and installed recovery fixture pending; preceding Chromium round-trip and 37 tests not transferable. Previous Android emulator compact screenshot failed again, exact retry was cancelled by newer candidate; final compatibility mandatory, no Android feature work. Recovery 8 MiB aggregate normalized payload cap blocks very large accounts (no silent truncation), no cross-store ACID, Focus export-only, browser readback client-reported; old manual backup still existing sequential writers (scope/preflight hardened), named unbound older backup requires matching handle + explicit confirmation; existing local owner fingerprint not independent authentication. Same-version installer fixture not previous-version actual migration, no actual CCleaner or physical owner accounts, no release."
   }
 }
