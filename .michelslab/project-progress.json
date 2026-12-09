@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#458 integrated; #459 23fd2c7f 3/6 exact workflows success, 54 updater tests and Chromium Vault step PASS; full gates pending",
-  "last_source_merge": "e99234246e04f9e01dd7bb344f2c08319e3c3e8f",
+  "phase": "#459 integrated exact 6/6 workflows, 8/8 jobs and installed migration; #460 independent history restore 368e60dd exact CI 0/5 at checkpoint",
+  "last_source_merge": "8b6e628ea425659d56c41cdc4996104e95cd660e",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify #459 exact native, Chromium, installer and Android compatibility; converge then finish #448; five physical acceptance gates pending.",
+  "next_step": "Verify #460 exact native, Chromium, installer and Android compatibility; converge then finish #448; five physical acceptance gates pending.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -3169,5 +3169,67 @@
       "master_merge": "1228ae3463c257b1a0397f10dffe18fdec8168b7",
       "master_governance_run": 48359152735
     }
+  },
+  "granada_20261209_independent_history": {
+    "date": "2026-12-09",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "integrated": {
+      "pr": 459,
+      "head": "23fd2c7f35f535b13f68b8b58b9e52b5890d944a",
+      "merge": "8b6e628ea425659d56c41cdc4996104e95cd660e",
+      "workflows": 6,
+      "jobs": 8,
+      "windows_run": 48358673625,
+      "windows_job": 148498847652,
+      "updater_tests_passed": 54,
+      "chromium": "success",
+      "published_setup_migration": "success"
+    },
+    "candidate": {
+      "pr": 460,
+      "head": "368e60dd90943ee4d8cfa4ea5e8d7b6c41aea78f",
+      "branch": "granada/windows-vault-independent-history-20261209",
+      "commits": 2,
+      "files": 8,
+      "additions": 340,
+      "deletions": 55,
+      "v8_mock_assertions_passed": 199,
+      "checks": [
+        {
+          "id": 48361453015,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48361453050,
+          "name": "IG Cleaner release documentation contract",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48361453054,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48361453029,
+          "name": "Desktop rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48361453038,
+          "name": "Profile Counts feature tests",
+          "status": "queued",
+          "conclusion": null
+        }
+      ]
+    },
+    "limitations": "No new release, physical acceptance or actual account actions. Focus export-only. Independent durable history only."
   }
 }
