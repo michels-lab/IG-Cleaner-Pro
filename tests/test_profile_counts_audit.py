@@ -139,6 +139,43 @@ class ProfileCountsReauditTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     read_dated_page(path,offset,size)
 
+    def test_continue_never_adopts_replaced_or_rolled_back_cycle(self):
+        with TemporaryDirectory() as temp:
+            collector = Collector(Path(temp), Path(temp) / "session")
+            scope = dict(owner="owner1", account="account1")
+            request = dict(**scope, usernames=["one", "two"], audit_mode="oldest_first")
+            with patch("profile_counts_bridge.threading.Thread") as thread:
+                thread.return_value.is_alive.return_value = False
+                collector.auto_start(request)
+                collector.status = "paused"
+                cycle_file = audit_cycle_path(collector.result_path())
+                frozen = collector.audit_cycle
+                mark_attempt(cycle_file, frozen, "one")
+                log = cycle_file.with_name(cycle_file.name+"."+frozen["cycle_id"]+".done")
+                original_manifest, original_log = cycle_file.read_bytes(), log.read_bytes()
+                log.write_bytes(b"")
+                with self.assertRaisesRegex(ValueError, "no longer matches"):
+                    collector.continue_collection(scope)
+                self.assertIs(collector.audit_cycle, frozen)
+                self.assertEqual(collector.status, "paused")
+                self.assertEqual(log.read_bytes(), b"")
+                log.write_bytes(original_log)
+                # Same cycle can recover newly durable receipts, but never
+                # silently adopt a different manifest with the same cohort.
+                recovered = collector.continue_collection(scope)
+                self.assertEqual(recovered["audit_completed"], 1)
+                collector.status = "paused"
+                retained = collector.audit_cycle
+                new_cycle(cycle_file, ["one", "two"], {})
+                replacement = cycle_file.read_bytes()
+                with self.assertRaisesRegex(ValueError, "no longer matches"):
+                    collector.continue_collection(scope)
+                self.assertIs(collector.audit_cycle, retained)
+                self.assertEqual(collector.status, "paused")
+                self.assertEqual(cycle_file.read_bytes(), replacement)
+                self.assertNotEqual(replacement, original_manifest)
+                self.assertEqual(log.read_bytes(), original_log)
+
     def test_append_only_progress_does_not_rewrite_large_queue(self):
         with TemporaryDirectory() as temp:
             path = audit_cycle_path(Path(temp) / "large.csv")

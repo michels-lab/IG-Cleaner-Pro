@@ -275,8 +275,13 @@ class Collector:
                 if audit_mode == "oldest_first":
                     cycle_file = audit_cycle_path(candidate_path)
                     previous = resume_cycle(cycle_file, users) if cycle_file.is_file() else None
-                    if resume_authorized and previous is None:
-                        raise ValueError("No previous re-audit cycle exists to resume.")
+                    if resume_authorized:
+                        frozen = self.audit_cycle
+                        if (previous is None or frozen is None or
+                                previous["cycle_id"] != frozen["cycle_id"] or
+                                previous["targets"] != frozen["targets"] or
+                                previous["done"][:len(frozen["done"])] != frozen["done"]):
+                            raise ValueError("Saved re-audit cycle no longer matches the paused session; original evidence preserved. Reopen the workspace explicitly.")
                     # Validate an old manifest BEFORE any additive history write.
                     seed_latest_readings(dated_history_path(candidate_path), saved)
                     if resume_authorized or (previous and len(previous["done"]) < len(previous["targets"])):
