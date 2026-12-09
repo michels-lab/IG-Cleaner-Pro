@@ -42,6 +42,7 @@ from profile_counts_pacing import (check_pacing, history_path, load_history,
 
 MAX_REQUEST = 900_000
 MAX_IMPORT_CHUNK = 2_000  # transport limit per request, not an account-size limit
+MAX_PENDING_IMPORT_SCOPES = 8  # ephemeral transfers only, never evict another account
 
 
 def _valid_count_scope(owner, account):
@@ -83,7 +84,7 @@ class Collector:
         self.current_profile = ""
         self.actions = None
         self.live_relationships = None
-        self.import_stage = None  # ephemeral, owner-scoped upload until commit
+        self.import_stages = {}  # ephemeral transfers keyed by exact (owner, account)
         self.audit_mode = "first_pass"
         self.audit_cycle = None
 
@@ -101,10 +102,23 @@ class Collector:
                 self.actions and self.actions.worker and self.actions.worker.is_alive()
             ):
                 raise ValueError("Pause the active Instagram robot before uploading another job.")
+            scope = (owner, account)
+            if scope not in self.import_stages and len(self.import_stages) >= MAX_PENDING_IMPORT_SCOPES:
+                raise ValueError("Too many pending account uploads. Finish an existing upload before starting another.")
             transfer = secrets.token_urlsafe(20)
-            self.import_stage = dict(owner=owner, account=account, total=total,
-                                     transfer=transfer, usernames=[], seen=set())
+            # A fresh init replaces only this account's ephemeral transfer;
+            # foreign transfers and any durable review/history remain intact.
+            self.import_stages[scope] = dict(owner=owner, account=account, total=total,
+                                              transfer=transfer, usernames=[], seen=set())
             return {"transfer": transfer, "received": 0, "total": total}
+
+    def _matching_import_stage(self, owner, account, transfer):
+        """Caller holds self.lock. Reject malformed tokens as a normal bad request."""
+        stage = self.import_stages.get((owner, account))
+        if (not stage or not isinstance(transfer, str) or not transfer.isascii()
+                or not secrets.compare_digest(stage["transfer"], transfer)):
+            return None
+        return stage
 
     def append_import(self, request):
         """Bound a single HTTP request, not the overall relationship data size."""
@@ -116,9 +130,8 @@ class Collector:
         owner = str(request.get("owner") or "")
         account = str(request.get("account") or "")
         with self.lock:
-            stage = self.import_stage
-            if (not stage or stage["owner"] != owner or stage["account"] != account or
-                not secrets.compare_digest(stage["transfer"], str(request.get("transfer") or ""))):
+            stage = self._matching_import_stage(owner, account, request.get("transfer"))
+            if not stage:
                 raise ValueError("Import session or account mismatch.")
             if type(request.get("offset")) is not int or request["offset"] != len(stage["usernames"]):
                 raise ValueError("Import chunk is out of order; retry from the confirmed offset.")
@@ -181,7 +194,7 @@ class Collector:
             (self.login_ready.set if prior_login else self.login_ready.clear)()
             raise ValueError("Could not start collection; existing workspace and staged import preserved.") from exc
         if consume_stage:
-            self.import_stage = None
+            self.import_stages.pop((prepared['owner'], prepared['account']), None)
         return self.snapshot(saved=saved)
 
     def followings_path(self):
@@ -234,10 +247,8 @@ class Collector:
             if self.live_relationships and self.live_relationships.worker and self.live_relationships.worker.is_alive():
                 raise ValueError("Pause the live Followers/Following verification before Profile Counts.")
             if use_stage:
-                stage = self.import_stage
-                if (not stage or stage["owner"] != owner or stage["account"] != account or
-                    not secrets.compare_digest(stage["transfer"], str(transfer or "")) or
-                    len(stage["usernames"]) != stage["total"]):
+                stage = self._matching_import_stage(owner, account, transfer)
+                if not stage or len(stage["usernames"]) != stage["total"]:
                     raise ValueError("Imported profile upload is incomplete or belongs to another account.")
                 normalized = list(stage["usernames"])
             if not discover and not normalized:
