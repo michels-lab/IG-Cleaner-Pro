@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#458 integrated; #459 23fd2c7f corrected compact fixture, 161 V8 mock assertions PASS; exact CI 1/6 pending",
+  "phase": "#458 integrated; #459 23fd2c7f 3/6 exact workflows success, 54 updater tests and Chromium Vault step PASS; full gates pending",
   "last_source_merge": "e99234246e04f9e01dd7bb344f2c08319e3c3e8f",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -3120,6 +3120,54 @@
         }
       ],
       "master_governance_first_failure": "48358504030: foreign master PR link in ShiftMe primary evidence"
+    },
+    "final_checkpoint": {
+      "candidate_head": "23fd2c7f35f535b13f68b8b58b9e52b5890d944a",
+      "runs": [
+        {
+          "id": 48358673625,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48358673637,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48358673542,
+          "name": "IG Cleaner release documentation contract",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48358673556,
+          "name": "IG Cleaner Pro CI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48358673566,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48358673509,
+          "name": "Profile Counts feature tests",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "updater_tests_passed": 54,
+      "desktop_job": 148498848736,
+      "chromium_vault_step": "success",
+      "windows_job": 148498847652,
+      "master_pr": 178,
+      "master_merge": "1228ae3463c257b1a0397f10dffe18fdec8168b7",
+      "master_governance_run": 48359152735
     }
   }
 }
