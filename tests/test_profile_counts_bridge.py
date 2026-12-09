@@ -542,6 +542,91 @@ class ProfileCountsBridgeTests(unittest.TestCase):
         self.collector.stop()
         self.collector.worker.join(timeout=3)
 
+    def test_failed_staged_admission_preserves_prior_workspace_and_transfer(self):
+        from unittest.mock import patch
+        c=self.collector
+        c.start({"owner":"A","account":"ig-a","usernames":["old.one"]},load_only=True)
+        before=c.snapshot()
+        stage=c.begin_import({"owner":"B","account":"ig-b","total":2})
+        req={"owner":"B","account":"ig-b","use_staged_import":True,"transfer":stage["transfer"]}
+        c.append_import({**req,"offset":0,"usernames":["new.one","new.two"]})
+        staged=c.import_stage
+        with self.assertRaisesRegex(ValueError,"Unsupported"):
+            c.auto_start({**req,"audit_mode":"invalid"})
+        self.assertIs(c.import_stage,staged)
+        self.assertEqual(c.snapshot(),before)
+        with patch("profile_counts_bridge.read_results",side_effect=OSError("fixture disk denial")):
+            with self.assertRaisesRegex(ValueError,"prepare collection storage"):
+                c.auto_start(req)
+        self.assertIs(c.import_stage,staged)
+        self.assertEqual(c.snapshot(),before)
+        with patch("profile_counts_bridge.threading.Thread",side_effect=RuntimeError("fixture constructor denial")):
+            with self.assertRaisesRegex(ValueError,"staged import preserved"):
+                c.auto_start(req)
+        self.assertEqual(c.snapshot(),before)
+        self.assertIs(c.import_stage,staged)
+        c._run=lambda:c._update("complete","Offline fixture",0)
+        result=c.auto_start(req);c.worker.join(timeout=3)
+        self.assertEqual(result["owner"],"B")
+        self.assertEqual(c.usernames,["new.one","new.two"])
+        self.assertIsNone(c.import_stage)
+
+    def test_corrupt_cycle_or_thread_start_failure_does_not_replace_loaded_job(self):
+        from unittest.mock import patch,Mock
+        from profile_counts_audit import audit_cycle_path
+        c=self.collector
+        c.start({"owner":"A","account":"ig-a","usernames":["old.one"]},load_only=True)
+        before=c.snapshot()
+        cycle=audit_cycle_path(c.result_path_for("B","ig-b"))
+        cycle.parent.mkdir(parents=True,exist_ok=True);cycle.write_text("{broken")
+        req={"owner":"B","account":"ig-b","usernames":["new.one"],"audit_mode":"oldest_first"}
+        with self.assertRaises(ValueError):c.auto_start(req)
+        self.assertEqual(c.snapshot(),before);self.assertEqual(cycle.read_text(),"{broken")
+        c.login_ready.set();c.stop_signal.set()
+        failed=Mock();failed.start.side_effect=RuntimeError("fixture start denial");failed.is_alive.return_value=False
+        with patch("profile_counts_bridge.threading.Thread",return_value=failed):
+            with self.assertRaisesRegex(ValueError,"existing workspace"):
+                c.start({"owner":"B","account":"ig-b","usernames":["new.one"]})
+        self.assertEqual(c.snapshot(),before);self.assertTrue(c.login_ready.is_set());self.assertTrue(c.stop_signal.is_set())
+
+    def test_paused_owner_cannot_be_replaced_by_forged_resume_or_load(self):
+        from unittest.mock import patch
+        c=self.collector
+        c.start({"owner":"A","account":"ig-a","usernames":["frozen.one","frozen.two"]},load_only=True)
+        c.status="paused";before=c.snapshot()
+        with self.assertRaisesRegex(ValueError,"through Continue"):
+            c.auto_start({"owner":"B","account":"ig-b","usernames":["foreign"],"resume_requested":True})
+        with self.assertRaisesRegex(ValueError,"Another account is paused"):
+            c.start({"owner":"B","account":"ig-b","usernames":["foreign"]},load_only=True)
+        same=c.start({"owner":"A","account":"ig-a","usernames":["new.import"]},load_only=True)
+        self.assertEqual(same,before);self.assertEqual(c.usernames,["frozen.one","frozen.two"])
+        with patch("profile_counts_bridge.threading.Thread") as thread:
+            thread.return_value.is_alive.return_value=False
+            result=c.continue_collection({"owner":"A","account":"ig-a","usernames":["replacement"],"use_staged_import":True,"transfer":"foreign"})
+            self.assertEqual(result["owner"],"A");self.assertEqual(c.usernames,["frozen.one","frozen.two"])
+            self.assertFalse(c.login_ready.is_set())
+
+    def test_ambiguous_owner_account_delimiter_never_aliases_result_file(self):
+        c=self.collector
+        for owner,account in (("a\0b","c"),("a","b\0c")):
+            req={"owner":owner,"account":account,"usernames":["fixture"]}
+            with self.assertRaises(ValueError):c.start(req,load_only=True)
+            with self.assertRaises(ValueError):c.auto_start(req)
+            with self.assertRaises(ValueError):c.begin_import({**req,"total":1})
+            with self.assertRaises(ValueError):c.result_path_for(owner,account)
+        self.assertEqual(c.status,"idle")
+        self.assertIsNone(c.import_stage)
+        self.assertEqual(c.result_path_for("a","b"),c.data_dir/("profile-counts-"+__import__("hashlib").sha256(b"a\0b").hexdigest()[:32]+".csv"))
+
+    def test_boolean_import_offset_is_not_a_valid_acknowledgement(self):
+        c=self.collector
+        stage=c.begin_import({"owner":"A","account":"ig","total":1})
+        req={"owner":"A","account":"ig","transfer":stage["transfer"],"usernames":["fixture"]}
+        with self.assertRaisesRegex(ValueError,"out of order"):
+            c.append_import({**req,"offset":False})
+        self.assertEqual(c.import_stage["usernames"],[])
+        self.assertEqual(c.append_import({**req,"offset":0})["received"],1)
+
     def test_start_and_login_ready_without_real_browser(self):
         # No Internet/Instagram visit in an offline CI test.
         self.collector._run=lambda: self.collector._update("complete","Simulated done",0)
