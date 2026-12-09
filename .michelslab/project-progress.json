@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#440 Android request scope integrated; #441 audit chunk readiness corrected; #442 local relationship snapshot provenance and rollback in combined CI",
-  "last_source_merge": "852c19371af552deda2c55d3ad33b2f446b2d9e3",
+  "phase": "#441 durable audit recovery integrated; #442 snapshot provenance 5/5 prior CI and reconciled; #443 re-audit receipts, archive admission and exact Continue in combined CI",
+  "last_source_merge": "ed81354fd48fd8610a776345c248aa11ee999347",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact #441 cc93263 and #442 035cb7b, converge #441 before #442 and reconcile combined CI; #416 and five physical P0 gates pending, v120.84 held.",
+  "next_step": "Verify exact #442 82b349b and #443 33a7ec0; converge #442 before #443 and reconcile combined gates; physical #416 and five P0 milestones pending; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1519,5 +1519,52 @@
     "release_hold": true,
     "physical_acceptance": false,
     "limitations": "New local snapshot digest is namespace provenance, not cryptographic authenticity. Valid legacy snapshots without digest remain historical/path-only; malformed or missing read_only/date evidence rejected without deletion. No filesystem CAS; upload already dispatched cannot be canceled. Existing legacy Developer workflow triggered automatically; no new edition. No real Instagram/Supabase operation, release or data reset."
+  },
+  "granada_reaudit_archive_20261208": {
+    "date": "2026-12-08",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "source_pr_merged": {
+      "pr": 441,
+      "head": "cc9326349c4ca46e272ad1cce572fb8b8d42fd1c",
+      "merge": "ed81354fd48fd8610a776345c248aa11ee999347",
+      "checks": "9/9 jobs six workflows SUCCESS",
+      "chromium_job": 147951722828,
+      "desktop_contract_job": 147951727789,
+      "windows_run": 48200626477
+    },
+    "snapshot": {
+      "pr": 442,
+      "previous_head": "035cb7b7bb5e2576e0adb5bed719a2ea02be7625",
+      "previous_checks": "5/5 workflows SUCCESS, 15/15 snapshot and 4/4 local bridge tests; all seven new regression methods executed",
+      "python_job": 147951784657,
+      "windows_run": 48200643029,
+      "combined_head": "82b349bbd84403332fd511c56e97ce8969b7aa49",
+      "preserved_blobs": 4,
+      "combined_checks": "Profile Counts SUCCESS; remaining workflows pending at last read",
+      "combined_profile_counts_run": 48202445871,
+      "combined_windows_run": 48202445666
+    },
+    "reaudit": {
+      "pr": 443,
+      "baseline": "c0140baab3f133e347f0905578d763d9a4c167d2",
+      "head": "33a7ec0a861803a25e459a0e74107e925ee18666",
+      "combined_parent": "ed81354fd48fd8610a776345c248aa11ee999347",
+      "module_blob": "151b278531abfd2040e50d1656968f991a89abda",
+      "local_tests": "11/11 real Python filesystem tests (2 baseline reproductions, 9 patched module tests); exact reconstructed module Git blob matched",
+      "regressions": "six suite methods: stale cycle, duplicate receipt, foreign workspace and malformed targets, torn dated archive, malformed schema/row, paused Continue rollback/replacement",
+      "effect": "manifest/receipt stat fence, bound new workspace, O_APPEND/O_EXCL durable receipt, reject torn archives before append, strict CSV seed/read, exact paused cycle ID/cohort/receipt prefix on Continue",
+      "combined_checks": "final exact CI not yet returned at last query"
+    },
+    "open_prs_before": 2,
+    "open_prs_after": 2,
+    "open_issues_before": 19,
+    "open_issues_after": 19,
+    "stable": "v120.83",
+    "release_hold": true,
+    "physical_acceptance": false,
+    "limitations": "No atomic cross-process CAS or lock; stat checks are best effort. Legacy manifests remain path-only. CSV missing final LF rejected, interior structural damage checked during read/seed not fully scanned on every append. New Continue refuses replacement/rollback; reopening explicitly required. No data deletion, migration, real Instagram/Supabase operations, or new edition/release."
   }
 }
