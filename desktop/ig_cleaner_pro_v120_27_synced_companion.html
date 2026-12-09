@@ -11498,7 +11498,8 @@ function igcCaptureZipRelationshipHistory(zipName=''){
 }
 window.igcCaptureZipRelationshipHistory=igcCaptureZipRelationshipHistory;
 function closeExtraFocusModal(){const modal=document.getElementById('extraFocusModal');if(modal){modal.classList.remove('show');modal.style.display=''}}
-function showExtraFocusModal(kind,rows,label){
+function showExtraFocusModal(kind,rows,label){if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
+  
   activeExtraReviewBatch={kind,rows:[...(rows||[])],label,openedAt:Date.now()};
   if(kind==='pending')lastPendingBatch=[...(rows||[])];
   if(kind==='mutual')lastMutualBatch=[...(rows||[])];
@@ -11513,7 +11514,8 @@ function showExtraFocusModal(kind,rows,label){
   if(list)list.innerHTML=(rows||[]).map(r=>`<div class="focus-review-row"><div class="igc-focus-ident"><span class="igc-avatar">${esc((r.username||'?').slice(0,1).toUpperCase())}</span><div><b>@${esc(r.username)}</b><small class="igc-focus-context">${focusContextHtml(r,kind)}</small></div></div><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></div>`).join('');
   const modal=document.getElementById('extraFocusModal');if(modal){modal.classList.add('show');modal.style.display='flex';}
 }
-function reopenExtraFocusBatch(){
+function reopenExtraFocusBatch(){if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
+  
   const b=activeExtraReviewBatch;
   if(!b||!b.rows||!b.rows.length){msg('No hay una tanda activa para reabrir.','w');return}
   b.rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
@@ -11551,7 +11553,8 @@ function confirmExtraFocusReviewed(){
   msg('Tanda guardada: '+b.rows.length+' perfiles · '+pendingDecisionLabel(decision)+'.','s');
   return true;
 }
-function snoozeExtraFocusBatch(days){
+function snoozeExtraFocusBatch(days){if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
+  
   const b=activeExtraReviewBatch;
   if(!b||!b.rows||!b.rows.length){msg('No active batch.','w');return}
   const until=Date.now()+days*86400000;
