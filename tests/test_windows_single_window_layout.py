@@ -35,6 +35,40 @@ class WindowsIndependentWindowTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     picker.chrome_workspace_path(root, invalid)
 
+    def test_path_admission_rejects_resolved_browser_and_robot_overlap(self):
+        from unittest.mock import patch
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home, legacy = root / "app", root / "legacy"
+            picker.validate_workspace_paths(home, legacy)
+            self.assertFalse(home.exists())
+            self.assertFalse(legacy.exists())
+            primary = picker.chrome_workspace_path(home, "primary")
+            secondary = picker.chrome_workspace_path(home, "secondary")
+            robot = picker.instagram_robot_session_path(legacy, "secondary")
+            real_resolve = Path.resolve
+            for redirected, target in ((secondary, primary),
+                                       (secondary, primary / "child"),
+                                       (robot, primary)):
+                def resolve(path, *args, **kwargs):
+                    return real_resolve(target if path == redirected else path, *args, **kwargs)
+                with self.subTest(redirected=redirected.name, target=target.name), \
+                     patch.object(Path, "resolve", resolve):
+                    with self.assertRaisesRegex(ValueError, "overlap"):
+                        picker.validate_workspace_paths(home, legacy)
+            self.assertFalse(home.exists())
+            self.assertFalse(legacy.exists())
+
+    def test_path_admission_rejects_wrong_type_without_deleting_marker(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp) / "app"
+            path = picker.chrome_workspace_path(home, "secondary")
+            path.parent.mkdir(parents=True)
+            path.write_text("KEEP", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unexpected storage type"):
+                picker.validate_workspace_paths(home, Path(tmp) / "legacy")
+            self.assertEqual(path.read_text(encoding="utf-8"), "KEEP")
+
     def test_two_native_windows_isolate_real_robot_sessions_without_moving_journals(self):
         from action_chrome_profiles import ActionChromeProfiles
         from profile_counts_bridge import build_server

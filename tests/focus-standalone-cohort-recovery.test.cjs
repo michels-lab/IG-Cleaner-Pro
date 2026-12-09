@@ -113,6 +113,10 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     state.esc=str=>String(str).replaceAll("&","&amp;").replaceAll("<","&lt;");
     state.currentMode="following";
     state.window.IGC_INSTAGRAM_PROFILES={active:"A"};
+    // Establish the newly mocked account scope before the first action, as
+    // normal workspace initialization does. Merely changing the account
+    // object after a read must not authorize writing the old cohort.
+    state.loadActiveFocusBatch();
     let opens=0;
     state.window.open=()=>{trace.push("open");opens++};
     state.allMainFocusOpenableRows=()=>rows;

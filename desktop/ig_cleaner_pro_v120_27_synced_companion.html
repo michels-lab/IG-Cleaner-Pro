@@ -4528,6 +4528,35 @@ function igcDecodeActiveFocusBatch(saved){
     return safeBatchRow(row);
   })};
 }
+// The saved raw cohort is the last version actually observed by this window.
+// Never overwrite or delete a newer cohort after another window restored it.
+function igcFocusStorageScope(){
+  const profiles=typeof window==='undefined'?null:window.IGC_INSTAGRAM_PROFILES;
+  return JSON.stringify([LS_ACTIVE_FOCUS_BATCH,profiles?.owner??null,profiles?.active??null,profiles?.generation??null]);
+}
+function igcObserveFocusStorage(raw){
+  globalThis.igcFocusStorageBaseline={raw,scope:igcFocusStorageScope()};
+}
+function igcAssertFocusStorageCurrent(){
+  const observed=globalThis.igcFocusStorageBaseline;
+  if(!observed)return;
+  if(observed.scope!==igcFocusStorageScope()||
+     localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)!==observed.raw){
+    const error=new Error('Saved Focus cohort changed in another window or account. Reload this workspace before continuing.');
+    error.name='FocusRecoveryRequired';
+    throw error;
+  }
+}
+function igcFocusStorageReady(){
+  try{
+    if(globalThis.igcFocusUnreadableBatch)throw Error('Unreadable saved Focus cohort');
+    igcAssertFocusStorageCurrent();
+    return true;
+  }catch(error){
+    try{msg('La tanda guardada cambió o no se puede leer. Conservé los datos; recarga esta cuenta antes de continuar.','w')}catch{}
+    return false;
+  }
+}
 function saveActiveFocusBatch(){
   if(typeof window!=='undefined')window.igcFocusWriteAttempt=null;
   // An unreadable persisted batch is NOT an empty queue: never overwrite it
@@ -4537,7 +4566,8 @@ function saveActiveFocusBatch(){
     error.name='FocusRecoveryRequired';
     throw error;
   }
-  if(!activeFocusBatch){localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);return}
+  igcAssertFocusStorageCurrent();
+  if(!activeFocusBatch){localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);igcObserveFocusStorage(null);return}
   igcValidateFocusCohort(activeFocusBatch);
   const usual=JSON.stringify(igcEncodeActiveFocusBatch(activeFocusBatch));
   // Keep only size, fixed storage key and format in volatile diagnostics;
@@ -4554,7 +4584,13 @@ function saveActiveFocusBatch(){
     }
   };
   recordAttempt('v2',usual);
-  try{localStorage.setItem(LS_ACTIVE_FOCUS_BATCH,usual);clearAttempt()}
+  const publish=payload=>{
+    igcAssertFocusStorageCurrent();
+    localStorage.setItem(LS_ACTIVE_FOCUS_BATCH,payload);
+    igcObserveFocusStorage(payload);
+    clearAttempt();
+  };
+  try{publish(usual)}
   catch(error){
     // A SecurityError or broken storage engine must remain a hard failure.
     // The alternate representation is only for exhausted storage quota.
@@ -4563,21 +4599,22 @@ function saveActiveFocusBatch(){
     const small=JSON.stringify(igcEncodeFocusBatchQuota(activeFocusBatch));
     if(small.length>=usual.length)throw error;
     recordAttempt('v3',small);
-    try{localStorage.setItem(LS_ACTIVE_FOCUS_BATCH,small);clearAttempt()}
+    try{publish(small)}
     catch(compactError){
       if(!(/quota/i.test(String(compactError?.name||''))||
            /quota/i.test(String(compactError?.message||''))))throw compactError;
       const dictionary=JSON.stringify(igcEncodeFocusBatchDictionary(activeFocusBatch));
       if(dictionary.length>=small.length)throw compactError;
       recordAttempt('v4',dictionary);
-      localStorage.setItem(LS_ACTIVE_FOCUS_BATCH,dictionary);
-      clearAttempt();
+      publish(dictionary);
     }
   }
 }
 function loadActiveFocusBatch(){
+  globalThis.igcFocusStorageBaseline=null;
   try{
     const raw=localStorage.getItem(LS_ACTIVE_FOCUS_BATCH);
+    igcObserveFocusStorage(raw);
     if(raw===null){activeFocusBatch=null;globalThis.igcFocusUnreadableBatch=false;return;}
     const restored=igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(raw)));
     activeFocusBatch=restored;
@@ -4701,7 +4738,9 @@ function clearActiveFocusBatch(){
   // Commit the persistent delete before clearing the displayed cohort.
   // The previous two-delete path could leave RAM empty after SecurityError
   // while the old batch still existed on disk and would return on reload.
+  if(globalThis.igcFocusStorageBaseline)igcAssertFocusStorageCurrent();
   localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);
+  if(globalThis.igcFocusStorageBaseline)globalThis.igcFocusStorageBaseline.raw=null;
   activeFocusBatch=null;
   activeExtraReviewBatch=null;
   renderActiveBatchDock();
@@ -4746,7 +4785,11 @@ function pruneResolvedActiveFocusBatch(){
   // Otherwise a rejected write can make the UI disagree with the saved cohort
   // after a reload, silently recycling/reducing the wrong Focus targets.
   if(remaining.length===0){
-    try{localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH)}
+    try{
+      if(globalThis.igcFocusStorageBaseline)igcAssertFocusStorageCurrent();
+      localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);
+      if(globalThis.igcFocusStorageBaseline)globalThis.igcFocusStorageBaseline.raw=null;
+    }
     catch(e){
       console.error('Focus: cannot remove fully resolved durable cohort',e);
       return false;
@@ -4768,8 +4811,12 @@ function pruneResolvedActiveFocusBatch(){
   return true;
 }
 function forceClearStuckFocusBatch(){
-  let raw;
-  try{raw=localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)}
+  let raw,scope;
+  try{
+    if(globalThis.igcFocusStorageBaseline)igcAssertFocusStorageCurrent();
+    raw=localStorage.getItem(LS_ACTIVE_FOCUS_BATCH);
+    scope=typeof igcFocusStorageScope==='function'?igcFocusStorageScope():null;
+  }
   catch(e){
     msg('No pude leer la tanda guardada. No eliminé nada; exporta respaldo y revisa los permisos.','e');
     return false;
@@ -4780,7 +4827,13 @@ function forceClearStuckFocusBatch(){
     return false;
   }
   if(!confirm('¿Eliminar SOLO la tanda activa atascada? No se borran Reviewed, Pending, protegidos ni historial. Si el registro está ilegible, sus perfiles sin confirmar no podrán reconstruirse. Exporta respaldo antes de confirmar.'))return false;
-  try{localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH)}
+  try{
+    if((typeof igcFocusStorageScope==='function'&&igcFocusStorageScope()!==scope)||
+       localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)!==raw)
+      throw Error('Saved Focus cohort changed while awaiting confirmation.');
+    localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);
+    if(globalThis.igcFocusStorageBaseline)globalThis.igcFocusStorageBaseline.raw=null;
+  }
   catch(e){
     // A refused storage deletion must not clear the corresponding RAM state.
     msg('El navegador rechazó eliminar la tanda. Conservé su registro y tus revisiones.','e');
@@ -4804,6 +4857,7 @@ function recoverActiveFocusBatch(){
   else showExtraFocusModal(activeFocusBatch.kind,activeFocusBatch.rows,activeFocusBatch.label);
 }
 function igcReopenSavedFocusBatch(batch){
+  if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   if(!batch||!Array.isArray(batch.rows)||!batch.rows.length){
     msg('No hay una tanda guardada para reabrir.','w');return false;
   }
@@ -8574,6 +8628,10 @@ function importFullBackup(input){
   reader.onload=()=>{
     try{
       const data=JSON.parse(reader.result);
+      if(globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch){
+        if(globalThis.igcFocusUnreadableBatch)throw Error('Saved Focus cohort requires explicit recovery before importing a backup.');
+        igcAssertFocusStorageCurrent();
+      }
       const incoming=typeof data.instagramAccountKey==='string'?data.instagramAccountKey:'legacy';
       const active=window.IGC_INSTAGRAM_PROFILES?.active||'legacy';
       if(incoming!==active){
@@ -8647,7 +8705,7 @@ function renderBackupStats(){
 function clearLocalProgress(){
   if(!confirm('Delete protected profiles, reviews and saved settings?'))return;
   protectedSet.clear();doneSet.clear();
-  reviewedMeta={};actionLog=[];snoozeMap={};dailyGoal=0;pendingRequestsRaw=[];pendingOpenedSet=new Set();pendingReviewedMeta={};pendingSnoozeMap={};activeFocusBatch=null;profileHistory={};guidedSession100=null;internalSnapshot=null;snapLostFollowers=[];snapGainedFollowers=[];snapNewFollowing=[];snapRemovedFollowing=[];localStorage.removeItem(LS_PROT);localStorage.removeItem(LS_DONE);localStorage.removeItem(LS_REVIEW_META);localStorage.removeItem(LS_ACTION_LOG);localStorage.removeItem(LS_SNOOZE);localStorage.removeItem(LS_DAILY_GOAL);localStorage.removeItem(LS_PENDING_REQUESTS);localStorage.removeItem(LS_PENDING_OPENED);localStorage.removeItem(LS_PENDING_REVIEW_META);localStorage.removeItem(LS_PENDING_SNOOZE);localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);localStorage.removeItem(LS_PROFILE_HISTORY);localStorage.removeItem(LS_GUIDED_SESSION_100);localStorage.removeItem(LS_INTERNAL_SNAPSHOT);localStorage.removeItem(LS_CONFIG);
+  reviewedMeta={};actionLog=[];snoozeMap={};dailyGoal=0;pendingRequestsRaw=[];pendingOpenedSet=new Set();pendingReviewedMeta={};pendingSnoozeMap={};activeFocusBatch=null;profileHistory={};guidedSession100=null;internalSnapshot=null;snapLostFollowers=[];snapGainedFollowers=[];snapNewFollowing=[];snapRemovedFollowing=[];localStorage.removeItem(LS_PROT);localStorage.removeItem(LS_DONE);localStorage.removeItem(LS_REVIEW_META);localStorage.removeItem(LS_ACTION_LOG);localStorage.removeItem(LS_SNOOZE);localStorage.removeItem(LS_DAILY_GOAL);localStorage.removeItem(LS_PENDING_REQUESTS);localStorage.removeItem(LS_PENDING_OPENED);localStorage.removeItem(LS_PENDING_REVIEW_META);localStorage.removeItem(LS_PENDING_SNOOZE);localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);igcObserveFocusStorage(null);globalThis.igcFocusUnreadableBatch=false;localStorage.removeItem(LS_PROFILE_HISTORY);localStorage.removeItem(LS_GUIDED_SESSION_100);localStorage.removeItem(LS_INTERNAL_SNAPSHOT);localStorage.removeItem(LS_CONFIG);
   // Explicit all-progress reset must also remove the independent second-pass cycle.
   localStorage.removeItem(IGC_PENDING_DOUBLE_SEEN);
   igcPendingDoubleSelected.clear();
@@ -11440,7 +11498,8 @@ function igcCaptureZipRelationshipHistory(zipName=''){
 }
 window.igcCaptureZipRelationshipHistory=igcCaptureZipRelationshipHistory;
 function closeExtraFocusModal(){const modal=document.getElementById('extraFocusModal');if(modal){modal.classList.remove('show');modal.style.display=''}}
-function showExtraFocusModal(kind,rows,label){
+function showExtraFocusModal(kind,rows,label){if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
+  
   activeExtraReviewBatch={kind,rows:[...(rows||[])],label,openedAt:Date.now()};
   if(kind==='pending')lastPendingBatch=[...(rows||[])];
   if(kind==='mutual')lastMutualBatch=[...(rows||[])];
@@ -11455,7 +11514,8 @@ function showExtraFocusModal(kind,rows,label){
   if(list)list.innerHTML=(rows||[]).map(r=>`<div class="focus-review-row"><div class="igc-focus-ident"><span class="igc-avatar">${esc((r.username||'?').slice(0,1).toUpperCase())}</span><div><b>@${esc(r.username)}</b><small class="igc-focus-context">${focusContextHtml(r,kind)}</small></div></div><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></div>`).join('');
   const modal=document.getElementById('extraFocusModal');if(modal){modal.classList.add('show');modal.style.display='flex';}
 }
-function reopenExtraFocusBatch(){
+function reopenExtraFocusBatch(){if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
+  
   const b=activeExtraReviewBatch;
   if(!b||!b.rows||!b.rows.length){msg('No hay una tanda activa para reabrir.','w');return}
   b.rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
@@ -11493,7 +11553,8 @@ function confirmExtraFocusReviewed(){
   msg('Tanda guardada: '+b.rows.length+' perfiles · '+pendingDecisionLabel(decision)+'.','s');
   return true;
 }
-function snoozeExtraFocusBatch(days){
+function snoozeExtraFocusBatch(days){if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
+  
   const b=activeExtraReviewBatch;
   if(!b||!b.rows||!b.rows.length){msg('No active batch.','w');return}
   const until=Date.now()+days*86400000;
@@ -12268,6 +12329,7 @@ function resetDoubleCheckCycle(show=true){
 <script>
 function closeSafeFocusPopup(){const p=document.getElementById('safeFocusPopup');if(p){p.classList.remove('show');p.style.display='none';}}
 function showSafeFocusPopup(kind,rows,label){
+  if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   const unresolved=(rows||[]).filter(r=>!activeBatchRowResolved(r,kind));
   if(!unresolved.length){clearActiveFocusBatch();closeSafeFocusPopup();msg('Esta tanda ya estaba resuelta; limpié el popup atorado.','s');return;}
   if(!activeFocusBatch||activeFocusBatch.kind!==kind||activeFocusBatch.label!==label){if(setActiveFocusBatch(kind,unresolved,label)===false)return false;}
@@ -12380,6 +12442,7 @@ function markSafeFocusNotReviewed(){
   return true;
 }
 function igcCommitFocusDecision(batch,decision){
+  if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   // Focus decisions are authoritative only after EVERY required localStorage
   // ledger is durable. Never show a lower counter or close Review on a
   // successful first write followed by a rejected second/third write.
@@ -12488,6 +12551,7 @@ function igcRecordCommittedFocusHistory(batch,decision){
   }
 }
 function igcCommitFocusUnconfirmed(batch){
+  if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   // An unfinished second look is never permission to undo an older Reviewed
   // result. Unconfirmed history must be durable BEFORE releasing the cohort.
   const pending=batch.kind==='pending'&&batch.reviewMode!=='double';
@@ -12566,6 +12630,7 @@ function confirmSafeFocusReviewed(){
   return true;
 }
 function snoozeSafeFocusBatch(days){
+  if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   const b=activeExtraReviewBatch||activeFocusBatch;if(!b||!b.rows||!b.rows.length){forceClearStuckFocusBatch();msg('No hay tanda activa real; limpié el estado atorado.','w');return}
   const until=Date.now()+days*86400000;
   if(b.kind==='pending'){b.rows.forEach(r=>pendingSnoozeMap[r.username]=until);savePendingSnoozeMap();renderPendingRequests();logAction('snooze',`Pending pausados ${days} días: ${b.rows.length}`,{count:b.rows.length,source:'pending',days})}

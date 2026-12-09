@@ -147,6 +147,47 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   ctx.loadActiveFocusBatch();
   assert.equal(ctx.activeFocusBatch.rows.length,30);
   assert.equal(ctx.igcFocusUnreadableBatch,false);
+  // Another window restores a new valid cohort after this window loaded A.
+  // Reject save, implicit clear, resolved pruning, and review commit before
+  // any other ledger changes; reloading explicitly admits the new cohort.
+  vm.runInContext(part("function pruneResolvedActiveFocusBatch(","function forceClearStuckFocusBatch("),ctx);
+  ctx.activeBatchRowResolved=()=>true;
+  vm.runInContext(part("function igcCommitFocusDecision(","function igcRecordCommittedFocusHistory("),ctx);
+  const oldBatch=ctx.activeFocusBatch;
+  const replaced={...cohort,openedAt:7777,label:"restored-new-cohort"};
+  const replacedBytes=JSON.stringify(replaced);
+  storage.set("A::activeFocus",replacedBytes);
+  const writesBefore=writes;
+  assert.throws(()=>ctx.saveActiveFocusBatch(),/changed in another window/);
+  assert.throws(()=>ctx.clearActiveFocusBatch(),/changed in another window/);
+  assert.equal(ctx.pruneResolvedActiveFocusBatch(),false);
+  assert.equal(ctx.igcCommitFocusDecision(oldBatch,"reviewed"),false);
+  assert.equal(writes,writesBefore);
+  assert.equal(storage.get("A::activeFocus"),replacedBytes);
+  assert.equal(ctx.activeFocusBatch,oldBatch);
+  assert.equal(storage.get("A::reviewed"),originalReviews);
+  assert.equal(storage.get("A::history"),originalHistory);
+  ctx.loadActiveFocusBatch();
+  assert.equal(ctx.activeFocusBatch.label,"restored-new-cohort");
+  // A blocking confirm dialog can outlive the raw cohort it described.
+  const newerBytes=JSON.stringify({...replaced,openedAt:8888,label:"changed-during-confirm"});
+  ctx.confirm=()=>{storage.set("A::activeFocus",newerBytes);return true;};
+  assert.equal(ctx.forceClearStuckFocusBatch(),false);
+  assert.equal(storage.get("A::activeFocus"),newerBytes);
+  assert.equal(ctx.activeFocusBatch.label,"restored-new-cohort");
+  ctx.confirm=()=>approve;
+  ctx.loadActiveFocusBatch();
+  // Even byte-identical storage in a different native scope must not admit a
+  // delayed operation after A -> B -> A generation change.
+  ctx.window.IGC_INSTAGRAM_PROFILES={owner:"fixture-owner",active:"A",generation:0};
+  ctx.loadActiveFocusBatch();
+  ctx.window.IGC_INSTAGRAM_PROFILES.generation=2;
+  assert.throws(()=>ctx.saveActiveFocusBatch(),/changed in another window/);
+  assert.equal(ctx.igcCommitFocusDecision(ctx.activeFocusBatch,"reviewed"),false);
+  assert.equal(storage.get("A::activeFocus"),newerBytes);
+  ctx.loadActiveFocusBatch();
+  delete ctx.window.IGC_INSTAGRAM_PROFILES;
+  ctx.loadActiveFocusBatch();
   // The packaged Desktop audit wrapper must not relabel a previous cohort
   // or emit batch_opened on failed storage. The audit ID is persisted once.
   if(entry.startsWith("desktop/")){
