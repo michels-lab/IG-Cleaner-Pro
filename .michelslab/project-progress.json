@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#439 isolated staging integrated; #440 Android request policy precedence repaired; #441 audit primary-read admission and frozen-session recovery in combined CI",
-  "last_source_merge": "b114f08d4455be1bf1e771de655f3031d307e452",
+  "phase": "#440 Android request scope integrated; #441 audit chunk readiness corrected; #442 local relationship snapshot provenance and rollback in combined CI",
+  "last_source_merge": "852c19371af552deda2c55d3ad33b2f446b2d9e3",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact #440 eaa373e and #441 58b09ac; converge #440 before #441 and reconcile combined gates. Physical #416 and five P0 milestones pending; v120.84 held.",
+  "next_step": "Verify exact #441 cc93263 and #442 035cb7b, converge #441 before #442 and reconcile combined CI; #416 and five physical P0 gates pending, v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1472,5 +1472,52 @@
     "release_hold": true,
     "physical_acceptance": false,
     "limitations": "Audit deliberately unavailable when primary read fails even with readable fallback; write-only failure fallback requires independent validated primary read. No atomic cross-window DB/localStorage lock; no migration or deletion. Historical Developer workflow triggered automatically; no new edition or release. No real Instagram/Supabase operations."
+  },
+  "granada_snapshot_provenance_20261208": {
+    "date": "2026-12-08",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "source_pr_merged": {
+      "pr": 440,
+      "head": "eaa373e1a6082ce4d458c8b7316a2660bf12b2b7",
+      "merge": "852c19371af552deda2c55d3ad33b2f446b2d9e3",
+      "checks": "7/7 jobs, 4/4 workflows SUCCESS; Android 17/17 in both viewport sizes; historical read-only guard PASS",
+      "android_job": 147945275245,
+      "ci_run": 48198739789
+    },
+    "audit": {
+      "pr": 441,
+      "previous_head": "58b09ac15773b1c8792899350135fbc2963eddc4",
+      "previous_checks": "real Chromium recovery PASS; general Desktop contract FAIL at positive readiness fixture; no false merge",
+      "chromium_job": 147945318751,
+      "failure_job": 147945320964,
+      "repair_head": "8265327c87e754724e030998f197eefd2d8e4e19",
+      "repair": "explicit positive fixture readiness; before/after each chunk check both scope and history, initial and mid-upload denial regressions",
+      "tests": "13 direct V8 source-adapter assertions PASS; previous Chromium run PASS",
+      "combined_head": "cc9326349c4ca46e272ad1cce572fb8b8d42fd1c",
+      "preserved_blobs": 7,
+      "combined_checks": "pending exact combined CI"
+    },
+    "snapshot": {
+      "pr": 442,
+      "baseline": "8153da50a5e313392ef26fdd55a8d2b78d85cbd3",
+      "baseline_evidence": "NUL delimiter aliases two different identity pairs before hashing; source inspection showed malformed evidence and failed admission gaps",
+      "effect": "exact scope codec validation, read-only snapshot schema/handle/date/list integrity, unique JSON keys, hashed workspace provenance, current-completion equality, worker admission rollback and stop-aware local commit",
+      "tested_head": "8bf50a1331ff4cabc66e56feecae993523465a48",
+      "tests": "40/40 real Python assertions on exact 3405-character production helper fragment, verified FNV1a 6596b074; seven additional full-suite methods including localhost HTTP pending CI",
+      "combined_head": "035cb7b7bb5e2576e0adb5bed719a2ea02be7625",
+      "preserved_blobs": 4,
+      "combined_checks": "pending exact combined CI"
+    },
+    "open_prs_before": 2,
+    "open_prs_after": 2,
+    "open_issues_before": 19,
+    "open_issues_after": 19,
+    "stable": "v120.83",
+    "release_hold": true,
+    "physical_acceptance": false,
+    "limitations": "New local snapshot digest is namespace provenance, not cryptographic authenticity. Valid legacy snapshots without digest remain historical/path-only; malformed or missing read_only/date evidence rejected without deletion. No filesystem CAS; upload already dispatched cannot be canceled. Existing legacy Developer workflow triggered automatically; no new edition. No real Instagram/Supabase operation, release or data reset."
   }
 }

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 557,
-  "classified_files_total": 553,
-  "docs_content_inspected": 190,
+  "tracked_files_total": 558,
+  "classified_files_total": 554,
+  "docs_content_inspected": 191,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 185,
+    "document": 186,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -27,7 +27,7 @@
     "BROKEN_RELATIVE_LINK": 8
   },
   "finding_total": 8,
-  "inventory_fingerprint": "f6dd307ef97dbead31487e5c4f245c3e68e8a5f174122f9790caa9948d668993",
+  "inventory_fingerprint": "154263a3d9afddaaeb848ae02aac728d0ebd92b2b575463e99e84e75005515a0",
   "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
   "files": [
     {
@@ -210,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "3c7d0127db76a3db4f21caf560efde31b0f836c7"
+      "blob": "e285737c7863c144d29558f0e1d055b5a2750e12"
     },
     {
       "path": ".michelslab/project.yml",
@@ -252,14 +252,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "2b0b1a422b96ec1f8935ae6f322805dbaad793e5"
+      "blob": "439bc1443f9691e54c21dd683e7413b58cde01ac"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "b022cb8404ffe1a4037db75f84e1ed470ed90db3"
+      "blob": "b6e4c24e7cb1f2ff70cc17642b00ea547856deb2"
     },
     {
       "path": "README_SYNC.md",
@@ -315,7 +315,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f646417d7f15b5563db53d0208b8fe2c5a165d20"
+      "blob": "e57038e184f3b6a0e80b1f13bb2c08698bc6b40e"
     },
     {
       "path": "android/app/src/developer/res/values/strings.xml",
@@ -385,7 +385,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "506149986e20737e66a9e1a8074eb89eb16a5c16"
+      "blob": "33e1765885da4c5c88fb7c584ddc43becd520fc2"
     },
     {
       "path": "android/app/src/main/java/com/michelslab/igcleaner/WorkspaceProfileAdapter.java",
@@ -910,7 +910,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "018efd2b41199876e694aa04c199dcd5f1f756db"
+      "blob": "13e2c298c42c40c873416bfa935207737aaf1e84"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1638,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "220f162cccf36f9b8297fb6c460db1b7e9ebdc44"
+      "blob": "a12fcba873a9a126e7a82d22b1bbd7e7bfbed8e6"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -1905,6 +1905,13 @@
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
       "blob": "61a62fbf7cbf90357cdf63ae45d0113f36134dc5"
+    },
+    {
+      "path": "docs/audits/2026-12-08-android-request-scope.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "40130415de72f0e07345c61c8bca2b392ae02761"
     },
     {
       "path": "docs/audits/2026-12-08-audit-durable-history.md",
@@ -2373,7 +2380,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e27c2e9e1b993509cd3a1a0663a4bbfcc9742218"
+      "blob": "cb4c107455a06e59673c04fbe0fc3e20d4b9cf10"
     },
     {
       "path": "tests/android-native-english-contract.py",
@@ -3815,7 +3822,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "79919f006488f43f9e74683bab44a7d3ffe56326"
+      "blob": "b7be00332887053257e9384a3a85679e8ef77842"
     },
     {
       "path": "tools/run_android_developer_ui.sh",

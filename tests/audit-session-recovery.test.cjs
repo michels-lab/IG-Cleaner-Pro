@@ -9,7 +9,7 @@ const input=[event("one"),event("two"),event("ONE","duplicate"),event("own.profi
 const cohort={id:"old-audit",createdAt:1000,openedAt:1000,label:"saved",originDevice:"desktop",usernames:["one","two"],originEventIds:["one","two"]};
 function fixture({raw=new Map(),disk=new Map(),saved}={}){
  const registry={owner:"a",active:"legacy",generation:0,accounts:[{account_key:"legacy",username:"own.profile"}]};
- const ctrl={denySave:false,denyRemove:false,failDb:false,denyFallback:false,failAt:Infinity,beforeCommit:null},opened=[],alerts=[];
+ const ctrl={denySave:false,denyRemove:false,failRead:false,failGet:false,failDb:false,denyFallback:false,failAt:Infinity,beforeCommit:null},opened=[],alerts=[];
  raw.set("igc_v12027_supabase_session",JSON.stringify({user:{email:"a@example.test"}}));
  raw.set("igc_v12026_device_identity",JSON.stringify({id:"fixture",type:"desktop",label:"Fixture"}));
  if(saved!==undefined)raw.set(KEY,saved);
@@ -22,8 +22,8 @@ function fixture({raw=new Map(),disk=new Map(),saved}={}){
   const pending=[],tx={error:null,aborted:false,abort(){this.aborted=true}};
   tx.objectStore=()=>({
    put(x){if(pending.length>=ctrl.failAt)throw Error("partial disk failure");pending.push(x)},
-   get(id){const q={result:disk.get(id)};Promise.resolve().then(()=>q.onsuccess?.());return q},
-   getAll(){const q={result:[...disk.values()]};Promise.resolve().then(()=>{q.onsuccess?.();tx.oncomplete?.()});return q}
+   get(id){const q={result:disk.get(id)};Promise.resolve().then(()=>{if(ctrl.failGet){q.error=Error("fixture ID read denied");q.onerror?.();return}q.onsuccess?.()});return q},
+   getAll(){const q={result:[...disk.values()]};Promise.resolve().then(()=>{if(ctrl.failRead){q.error=Error("fixture history read denied");q.onerror?.();return}q.onsuccess?.();tx.oncomplete?.()});return q}
   });
   if(mode==="readwrite")Promise.resolve().then(()=>Promise.resolve().then(()=>{
    if(ctrl.beforeCommit){const f=ctrl.beforeCommit;ctrl.beforeCommit=null;f()}
@@ -43,6 +43,26 @@ function fixture({raw=new Map(),disk=new Map(),saved}={}){
  return {...api,window,registry,raw,disk,ctrl,opened,alerts};
 }
 (async()=>{
+ // A frozen cohort must survive an unavailable primary history and
+ // may only resume/complete after the original evidence is readable again.
+ const recovering=fixture({saved:JSON.stringify(cohort),disk:new Map([["one",event("one")],["two",event("two")]])});
+ recovering.ctrl.failRead=true;
+ assert.equal(await recovering.load(),false);
+ assert.equal(await recovering.window.igcAuditCompleteActive(),false);
+ assert.equal(await recovering.window.igcAuditReopenActive(),false);
+ assert.equal(await recovering.window.igcAuditCancelActive(),false);
+ assert.equal(recovering.raw.get(KEY),JSON.stringify(cohort));assert.equal(recovering.opened.length,0);
+ recovering.ctrl.failRead=false;
+ assert.equal(await recovering.load(),true);assert.equal(recovering.A.active.id,cohort.id);
+ recovering.ctrl.failGet=true;recovering.ctrl.failRead=true;
+ assert.equal(await recovering.window.igcAuditCompleteActive(),false);
+ assert.equal(recovering.A.ready,false);assert.equal(recovering.raw.get(KEY),JSON.stringify(cohort));
+ assert.equal(recovering.disk.size,2);assert.equal(recovering.raw.has(FALLBACK),false);
+ recovering.ctrl.failGet=false;recovering.ctrl.failRead=false;
+ assert.equal(await recovering.load(),true);
+ assert.equal(await recovering.window.igcAuditCompleteActive(),true);
+ assert.equal(recovering.raw.has(KEY),false);
+ assert.equal(recovering.A.events.filter(e=>e.action==="audited").length,2);
  const f=fixture();await f.load();assert.equal(f.A.ready,true);
  f.ctrl.denySave=true;
  const denied=await f.startAuditFromEvents(input,"fixture","desktop",20);
