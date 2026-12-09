@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#437 and #438 integrated after exact combined CI; #439 scoped staged import and #440 Android request fencing reconciled and awaiting combined CI",
-  "last_source_merge": "b6b92a3eea86261d489c55135760c5b8cf394915",
+  "phase": "#439 isolated staging integrated; #440 Android request policy precedence repaired; #441 audit primary-read admission and frozen-session recovery in combined CI",
+  "last_source_merge": "b114f08d4455be1bf1e771de655f3031d307e452",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact combined #439/#440, converge #439 before #440, retain current scope and regression evidence; physical #416 and five P0 gates pending; v120.84 held.",
+  "next_step": "Verify exact #440 eaa373e and #441 58b09ac; converge #440 before #441 and reconcile combined gates. Physical #416 and five P0 milestones pending; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1423,5 +1423,54 @@
       "merge": "b6b92a3eea86261d489c55135760c5b8cf394915",
       "checks": "9/9 jobs, 6/6 workflows SUCCESS"
     }
+  },
+  "granada_primary_audit_read_recovery_20261208": {
+    "date": "2026-12-08",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "source_pr_merged": {
+      "pr": 439,
+      "head": "35b13d63c97f1a9092ecc279c9cf200e54c2cd46",
+      "merge": "b114f08d4455be1bf1e771de655f3031d307e452",
+      "checks": "7/7 jobs, 5/5 workflows SUCCESS, 122/122 Python tests",
+      "python_job": 147939922160,
+      "windows_run": 48197185608
+    },
+    "android": {
+      "pr": 440,
+      "previous_head": "2b6a1371ae999f0458388906c616fcb51ce6501d",
+      "previous_checks": "public installed Android 17/17 in both viewport sizes, new request-scope cases executed, general and rendered Desktop SUCCESS; historical read-only guard runtime failure",
+      "android_job": 147940381067,
+      "failure_job": 147940380678,
+      "repair": "shared explicit transport-policy guard at mutation entrypoints before session capture; raw guard retained; no new edition",
+      "repair_head": "0400f934e359d1d106078a56f4532b4fe7bab8b9",
+      "combined_head": "eaa373e1a6082ce4d458c8b7316a2660bf12b2b7",
+      "preserved_blobs": 5,
+      "combined_android_run": 48198739838,
+      "combined_checks": "four workflows pending"
+    },
+    "audit": {
+      "pr": 441,
+      "baseline": "8845778e28ff8316bf3bc69c3f89cf453604ccb8",
+      "baseline_reproduced": "primary read denied, one durable row, ready=true with published count zero",
+      "effect": "readonly primary admission; independent read on write failure; no false completion, frozen cohort retained, explicit reload, unknown Audit/Sync counters and veto to unavailable-history push",
+      "initial_head": "3df403d0b250cbc5fd6299446446291b3def1f92",
+      "tested_head": "952ace5b78a8b0a8af34a823345a6fd923bcad42",
+      "combined_head": "58b09ac15773b1c8792899350135fbc2963eddc4",
+      "preserved_blobs": 6,
+      "tests": "103 durable-history + 85 active-session + 4 cloud push source-adapter assertions PASS; actual Node and real Chromium expanded regression pending",
+      "combined_chromium_run": 48198759231,
+      "combined_checks": "six workflows pending"
+    },
+    "open_prs_before": 2,
+    "open_prs_after": 2,
+    "open_issues_before": 19,
+    "open_issues_after": 19,
+    "stable": "v120.83",
+    "release_hold": true,
+    "physical_acceptance": false,
+    "limitations": "Audit deliberately unavailable when primary read fails even with readable fallback; write-only failure fallback requires independent validated primary read. No atomic cross-window DB/localStorage lock; no migration or deletion. Historical Developer workflow triggered automatically; no new edition or release. No real Instagram/Supabase operations."
   }
 }

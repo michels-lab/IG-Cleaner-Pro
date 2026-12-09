@@ -32,6 +32,11 @@ public final class SyncApi {
     private long expiresAt;
     private String email;
     private String activeInstagramProfile = "legacy";
+    private long requestScopeEpoch;
+    @FunctionalInterface interface ConnectionFactory {
+        HttpURLConnection open(URL url) throws IOException;
+    }
+    private final ConnectionFactory connections;
     private static final Set<String> SCOPED_IG_TABLES = Set.of(
             "audit_events", "focus_batches", "focus_batch_items", "profile_state",
             "list_snapshots", "workspace_state");
@@ -39,6 +44,12 @@ public final class SyncApi {
     private final boolean developerReadOnly;
 
     public SyncApi(Context context) {
+        this(context, url -> (HttpURLConnection) url.openConnection());
+    }
+
+    // Package-local injection only for offline transport instrumentation.
+    SyncApi(Context context, ConnectionFactory connections) {
+        this.connections = java.util.Objects.requireNonNull(connections);
         developerReadOnly = context.getPackageName().endsWith(".developer");
         prefs = context.getSharedPreferences("igc_sync", Context.MODE_PRIVATE);
         accounts = new AccountSessionVault(context);
@@ -87,6 +98,7 @@ public final class SyncApi {
     public synchronized void prepareAnotherAccount() {
         // Migrate the currently active pre-v120.43 session before leaving it.
         rememberCurrentSession();
+        requestScopeEpoch++;
         accessToken = "";
         refreshToken = "";
         expiresAt = 0;
@@ -143,6 +155,7 @@ public final class SyncApi {
         prefs.edit().putString("instagram_profile_" + ownerKey, normalized)
                 .putString("instagram_profile_label_" + ownerKey,
                         label == null || label.isBlank() ? "Instagram" : label).apply();
+        if (!activeInstagramProfile.equals(normalized)) requestScopeEpoch++;
         activeInstagramProfile = normalized;
     }
 
@@ -208,10 +221,12 @@ public final class SyncApi {
         String next = value == null ? "" : value.trim();
         if (hasSession() && !next.equalsIgnoreCase(getEmail()))
             throw new IllegalStateException("Cannot change the owner of an active session.");
-        boolean changed = email != null && !email.isBlank() && !email.equalsIgnoreCase(next);
+        boolean changed = !getEmail().equalsIgnoreCase(next);
+        String previousProfile = activeInstagramProfile;
         email = next;
         if (changed) activeInstagramProfile = "legacy";
         restoreInstagramProfile();
+        if (changed || !previousProfile.equals(activeInstagramProfile)) requestScopeEpoch++;
         prefs.edit().putString("email", email).apply();
     }
 
@@ -255,12 +270,12 @@ public final class SyncApi {
     }
 
     public void updatePassword(String password) throws Exception {
+        requireTransportAllowed("PUT", "/auth/v1/user");
         String pass = password == null ? "" : password;
         if (pass.length() < 8) throw new IllegalArgumentException("La contraseña debe tener al menos 8 caracteres.");
-        if (!hasSession()) throw new IllegalStateException("Verifica primero tu correo.");
-        requestObject("PUT", "/auth/v1/user",
-                new JSONObject().put("password", pass),
-                true, null);
+        NativeAccountScope scope = captureRequestScope(null);
+        raw("PUT", "/auth/v1/user", new JSONObject().put("password", pass).toString(),
+                true, null, scope, true);
     }
 
     public void verifyOtpAndSetPassword(String email, String code, String password) throws Exception {
@@ -292,18 +307,25 @@ public final class SyncApi {
     }
 
     public JSONArray get(String tableQuery) throws Exception {
-        requireConfirmedProfile(tableQuery);
-        return getUnscoped(scopeQuery(tableQuery, activeInstagramProfile));
+        NativeAccountScope scope = captureRequestScope(tableQuery);
+        return getUnscoped(scopeQuery(tableQuery, scope.profile), scope);
     }
 
     public JSONArray getUnscoped(String tableQuery) throws Exception {
-        String response = raw("GET", "/rest/v1/" + tableQuery, null, true, null);
+        return getUnscoped(tableQuery, captureRequestScope(null));
+    }
+
+    private JSONArray getUnscoped(String tableQuery, NativeAccountScope scope) throws Exception {
+        String response = raw("GET", "/rest/v1/" + tableQuery, null, true, null, scope, true);
         return response.isBlank() ? new JSONArray() : new JSONArray(response);
     }
 
     public void upsert(String table, String conflict, JSONArray rows) throws Exception {
-        requireConfirmedProfile(table);
-        boolean scoped = !"legacy".equals(activeInstagramProfile) && SCOPED_IG_TABLES.contains(table);
+        requireTransportAllowed("POST", "/rest/v1/" + table);
+        NativeAccountScope scope = captureRequestScope(table);
+        // Do not rewrite the caller's rows if admission or transport fails.
+        rows = new JSONArray(rows.toString());
+        boolean scoped = !"legacy".equals(scope.profile) && SCOPED_IG_TABLES.contains(table);
         if (scoped) {
             table = "instagram_" + table;
             String[] keys = conflict.split(",");
@@ -318,31 +340,35 @@ public final class SyncApi {
             }
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject row = rows.optJSONObject(i);
-                if (row != null) row.put("account_key", activeInstagramProfile);
+                if (row != null) row.put("account_key", scope.profile);
             }
         }
         Map<String, String> headers = new HashMap<>();
         headers.put("Prefer", "resolution=merge-duplicates,return=minimal");
         raw("POST", "/rest/v1/" + table + "?on_conflict=" +
-                URLEncoder.encode(conflict, StandardCharsets.UTF_8), rows.toString(), true, headers);
+                URLEncoder.encode(conflict, StandardCharsets.UTF_8), rows.toString(), true, headers, scope, true);
     }
 
     public void patch(String tableQuery, JSONObject body) throws Exception {
-        requireConfirmedProfile(tableQuery);
+        requireTransportAllowed("PATCH", "/rest/v1/" + tableQuery);
+        NativeAccountScope scope = captureRequestScope(tableQuery);
         Map<String, String> headers = new HashMap<>();
         headers.put("Prefer", "return=minimal");
-        raw("PATCH", "/rest/v1/" + scopeQuery(tableQuery, activeInstagramProfile),
-                body.toString(), true, headers);
+        raw("PATCH", "/rest/v1/" + scopeQuery(tableQuery, scope.profile),
+                body.toString(), true, headers, scope, true);
     }
 
     public void delete(String tableQuery) throws Exception {
-        requireConfirmedProfile(tableQuery);
-        deleteUnscoped(scopeQuery(tableQuery, activeInstagramProfile));
+        requireTransportAllowed("DELETE", "/rest/v1/" + tableQuery);
+        NativeAccountScope scope = captureRequestScope(tableQuery);
+        deleteUnscoped(scopeQuery(tableQuery, scope.profile), scope);
     }
 
     // One atomic, owner-RLS-protected server transaction; never accept a legacy key.
     /** Atomic metadata-only identity update; profile keys and historical rows never move. */
     public void setInstagramUsername(String key, String username, String expected, String transferFrom) throws Exception {
+        requireTransportAllowed("POST", "/rest/v1/rpc/igc_set_instagram_username");
+        NativeAccountScope scope = captureRequestScope(null);
         if (key == null || !key.matches("(legacy|ig_[a-z0-9_-]{8,64})"))
             throw new IllegalArgumentException("Perfil de Instagram inválido.");
         if (username == null || !username.matches("[a-z0-9._]{1,30}"))
@@ -352,7 +378,7 @@ public final class SyncApi {
                 .put("p_expected_username", expected == null || expected.isBlank() ? JSONObject.NULL : expected)
                 .put("p_transfer_from_key", transferFrom == null ? JSONObject.NULL : transferFrom);
         String result = raw("POST", "/rest/v1/rpc/igc_set_instagram_username",
-                input.toString(), true, null);
+                input.toString(), true, null, scope, true);
         if (!"true".equals(result.trim()))
             throw new IOException("La base de datos no confirmó el cambio de usuario.");
     }
@@ -362,6 +388,8 @@ public final class SyncApi {
     }
 
     public void deleteInstagramProfile(String key, String expectedUsername) throws Exception {
+        requireTransportAllowed("POST", "/rest/v1/rpc/igc_delete_instagram_profile");
+        NativeAccountScope scope = captureRequestScope(null);
         if (key == null || !key.matches("ig_[a-z0-9_-]{8,64}"))
             throw new IllegalArgumentException("No se puede borrar Datos anteriores.");
         if (expectedUsername != null && !expectedUsername.isBlank()
@@ -371,15 +399,20 @@ public final class SyncApi {
                 .put("p_expected_username", expectedUsername == null || expectedUsername.isBlank()
                         ? JSONObject.NULL : expectedUsername);
         String result = raw("POST", "/rest/v1/rpc/igc_delete_instagram_profile",
-                input.toString(), true, null);
+                input.toString(), true, null, scope, true);
         if (!"true".equals(result.trim()))
             throw new IOException("No se pudo confirmar la eliminación del perfil.");
     }
 
     public void deleteUnscoped(String tableQuery) throws Exception {
+        requireTransportAllowed("DELETE", "/rest/v1/" + tableQuery);
+        deleteUnscoped(tableQuery, captureRequestScope(null));
+    }
+
+    private void deleteUnscoped(String tableQuery, NativeAccountScope scope) throws Exception {
         Map<String, String> headers = new HashMap<>();
         headers.put("Prefer", "return=minimal");
-        raw("DELETE", "/rest/v1/" + tableQuery, null, true, headers);
+        raw("DELETE", "/rest/v1/" + tableQuery, null, true, headers, scope, true);
     }
 
     private void load() {
@@ -424,9 +457,12 @@ public final class SyncApi {
                 || !owner.equalsIgnoreCase(expectedOwner.trim()) || access.isBlank()
                 || refresh.isBlank() || expiry <= 0)
             throw new IOException("Authentication response does not match the requested account.");
-        if (hasSession() && !getEmail().equalsIgnoreCase(owner)) rememberCurrentSession();
+        boolean changed = !hasSession() || !getEmail().equalsIgnoreCase(owner);
+        String previousProfile = activeInstagramProfile;
+        if (hasSession() && changed) rememberCurrentSession();
         email = owner;
         restoreInstagramProfile();
+        if (changed || !previousProfile.equals(activeInstagramProfile)) requestScopeEpoch++;
         accessToken = access;
         refreshToken = refresh;
         expiresAt = expiry;
@@ -462,9 +498,37 @@ public final class SyncApi {
         return raw.isBlank() ? new JSONObject() : new JSONObject(raw);
     }
 
+    private synchronized NativeAccountScope captureRequestScope(String tableQuery) {
+        if (tableQuery != null) requireConfirmedProfile(tableQuery);
+        if (!hasSession() || getEmail().isBlank())
+            throw new IllegalStateException("Sign in before accessing synchronized data.");
+        return new NativeAccountScope(getEmail(), activeInstagramProfile, requestScopeEpoch);
+    }
+
+    private synchronized void ensureRequestScope(NativeAccountScope scope) throws IOException {
+        if (scope == null || !scope.matches(hasSession(), getEmail(), activeInstagramProfile, requestScopeEpoch))
+            throw new IOException("Account or Instagram workspace changed during request; response discarded.");
+    }
+
+    private synchronized String tokenForRequest(NativeAccountScope scope, boolean allowRefresh) throws IOException {
+        ensureRequestScope(scope);
+        if (allowRefresh && expiresAt > 0 && expiresAt <= System.currentTimeMillis() / 1000L + 90) {
+            refreshSession(); // One bounded preflight; the 401 fallback remains intact.
+        }
+        ensureRequestScope(scope);
+        return accessToken;
+    }
+
+    private synchronized boolean refreshForRequest(NativeAccountScope scope) throws IOException {
+        ensureRequestScope(scope);
+        boolean refreshed = refreshSession();
+        ensureRequestScope(scope);
+        return refreshed;
+    }
+
     private String raw(String method, String path, String body, boolean auth,
                        Map<String, String> headers) throws Exception {
-        return raw(method, path, body, auth, headers, true);
+        return raw(method, path, body, auth, headers, auth ? captureRequestScope(null) : null, true);
     }
 
     static boolean blocksDeveloperMutation(String method, String path) {
@@ -476,65 +540,78 @@ public final class SyncApi {
                 || (route.startsWith("/auth/v1/user") && !"GET".equals(verb));
     }
 
-    private String raw(String method, String path, String body, boolean auth,
-                       Map<String, String> headers, boolean allowRefresh) throws Exception {
+    private void requireTransportAllowed(String method, String path) throws IOException {
         if (developerReadOnly && blocksDeveloperMutation(method, path))
             throw new IOException("Developer Edition: production cloud modifications are disabled.");
-        if (auth && allowRefresh && hasSession() && expiresAt > 0
-                && expiresAt <= System.currentTimeMillis() / 1000L + 90) {
-            refreshSession(); // One bounded preflight; the 401 fallback remains intact.
-        }
-        HttpURLConnection connection = (HttpURLConnection) new URL(BASE_URL + path).openConnection();
-        connection.setRequestMethod(method);
-        connection.setConnectTimeout(15_000);
-        connection.setReadTimeout(20_000);
-        connection.setRequestProperty("apikey", PUBLISHABLE_KEY);
-        connection.setRequestProperty("Content-Type", "application/json");
-        connection.setRequestProperty("Accept", "application/json");
-        if (auth && hasSession()) connection.setRequestProperty("Authorization", "Bearer " + accessToken);
-        if (headers != null) {
-            for (Map.Entry<String, String> entry : headers.entrySet()) {
-                connection.setRequestProperty(entry.getKey(), entry.getValue());
+    }
+
+    private String raw(String method, String path, String body, boolean auth,
+                       Map<String, String> headers, NativeAccountScope scope,
+                       boolean allowRefresh) throws Exception {
+        requireTransportAllowed(method, path);
+        // The URL, body, and token belong to one captured scope. Never borrow
+        // another account's token after a switch, including A-B-A and 401.
+        String requestToken = auth ? tokenForRequest(scope, allowRefresh) : "";
+        HttpURLConnection connection = connections.open(new URL(BASE_URL + path));
+        try {
+            if (auth) ensureRequestScope(scope);
+            connection.setRequestMethod(method);
+            connection.setConnectTimeout(15_000);
+            connection.setReadTimeout(20_000);
+            connection.setRequestProperty("apikey", PUBLISHABLE_KEY);
+            connection.setRequestProperty("Content-Type", "application/json");
+            connection.setRequestProperty("Accept", "application/json");
+            if (auth) connection.setRequestProperty("Authorization", "Bearer " + requestToken);
+            if (headers != null) {
+                for (Map.Entry<String, String> entry : headers.entrySet()) {
+                    if (auth && "Authorization".equalsIgnoreCase(entry.getKey()))
+                        throw new IOException("Authenticated request cannot override its captured token.");
+                    connection.setRequestProperty(entry.getKey(), entry.getValue());
+                }
             }
-        }
 
-        if (body != null) {
-            connection.setDoOutput(true);
-            try (OutputStream stream = connection.getOutputStream()) {
-                stream.write(body.getBytes(StandardCharsets.UTF_8));
+            if (auth) ensureRequestScope(scope);
+            if (body != null) {
+                connection.setDoOutput(true);
+                try (OutputStream stream = connection.getOutputStream()) {
+                    stream.write(body.getBytes(StandardCharsets.UTF_8));
+                }
             }
-        }
 
-        int status = connection.getResponseCode();
-        InputStream input = status >= 200 && status < 300
-                ? connection.getInputStream()
-                : connection.getErrorStream();
+            int status = connection.getResponseCode();
+            InputStream input = status >= 200 && status < 300
+                    ? connection.getInputStream()
+                    : connection.getErrorStream();
 
-        String response = "";
-        if (input != null) {
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
-                StringBuilder builder = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) builder.append(line);
-                response = builder.toString();
+            String response = "";
+            if (input != null) {
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
+                    StringBuilder builder = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) builder.append(line);
+                    response = builder.toString();
+                }
             }
-        }
 
-        if ((status == 401 || status == 403) && auth && allowRefresh && refreshSession()) {
-            return raw(method, path, body, true, headers, false);
-        }
+            if (auth) ensureRequestScope(scope);
+            if ((status == 401 || status == 403) && auth && allowRefresh && refreshForRequest(scope)) {
+                return raw(method, path, body, true, headers, scope, false);
+            }
 
-        if (status < 200 || status >= 300) {
-            String message = response;
-            try {
-                JSONObject error = new JSONObject(response);
-                message = error.optString("msg",
-                        error.optString("message",
-                                error.optString("error_description", response)));
-            } catch (Exception ignored) {}
-            throw new IOException("HTTP " + status + (message.isBlank() ? "" : " · " + message));
-        }
+            if (status < 200 || status >= 300) {
+                String message = response;
+                try {
+                    JSONObject error = new JSONObject(response);
+                    message = error.optString("msg",
+                            error.optString("message",
+                                    error.optString("error_description", response)));
+                } catch (Exception ignored) {}
+                throw new IOException("HTTP " + status + (message.isBlank() ? "" : " · " + message));
+            }
 
-        return response;
+            return response;
+        } finally {
+            connection.disconnect();
+        }
     }
 }
