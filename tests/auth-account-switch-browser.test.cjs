@@ -137,7 +137,16 @@ const {chromium}=require("playwright");
       window.igcAutoSwitchGuard=()=>++window.__switchRaceChecks===1;
     },{capture:true,once:true});
   });
-  await raceTarget.click();
+  // A periodic sync may start between Playwright's readiness poll and its
+  // mouse dispatch. Arm and dispatch the real DOM click in the same browser
+  // task as a fresh production readiness check; do not bypass either guard.
+  await page.waitForFunction(()=>{
+    if(window.igcSyncSwitchState?.().ready!==true)return false;
+    const button=[...document.querySelectorAll("#igcLoginChooser button")]
+      .find(b=>b.textContent.includes("first@example.test"));
+    if(!button||button.disabled)return false;
+    button.click();return true;
+  },null,{timeout:20000});
   await page.waitForFunction(()=>
     window.__switchRaceChecks>=2 &&
     document.querySelector("#igcLoginChooser")?.open &&

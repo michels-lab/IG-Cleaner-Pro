@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#432 Android native storage and session integrity integrated; #434 reconciled durable audit and #435 consistent Windows restore point pending combined CI",
-  "last_source_merge": "626ba8306c8e327a606fb5800657fd0bb801d192",
+  "phase": "#434 durable audit and #435 Windows restore consistency integrated; #436 frozen audit session recovery and #437 transactional Profile Counts admission pending exact combined CI",
+  "last_source_merge": "1dae462f021593c3cfaa12942f54fb4e7a68a03d",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Converge #434 and #435 using exact-head CI; inspect Python updater regression and installed Windows; physical #371/#360/#377/#164/#172 and startup #416 pending; v120.84 held.",
+  "next_step": "Converge #436 and #437 using exact-head CI (rendered fixture race repaired; installed Windows gate); physical #371/#360/#377/#164/#172 and startup #416 remain pending; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1242,6 +1242,86 @@
       ],
       "status": "exact CI queued/in progress",
       "limitations": "Not a filesystem snapshot or hostile local-process defense; previous browser localStorage/cookie exclusion unchanged; physical owner upgrade and restored data not tested"
+    },
+    "open_pr_before": 2,
+    "open_pr_after": 2,
+    "issues_before": 19,
+    "issues_after": 19,
+    "stable": "v120.83",
+    "release_hold": true,
+    "owner_acceptance": false
+  },
+  "granada_audit_updater_merge_session_counts_20261208": {
+    "date": "2026-12-08",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "audit_merge": {
+      "pr": 434,
+      "head": "b450e8b04285f2e770706ac935093bde016b22f9",
+      "merge": "5aa19c165119abac62f8726ce9a9db2096b15bd9",
+      "checks": "9/9 jobs across six workflows exact combined candidate, Windows installed, Android public/Developer, real Chromium, 4017-event pagination and durable audit Node regressions",
+      "runs": [
+        48185570549,
+        48185570607,
+        48185570513,
+        48185570561,
+        48185570692,
+        48185570605
+      ]
+    },
+    "updater_merge": {
+      "pr": 435,
+      "previous": "f57fb1ae745799212a6c5584b52fcad44429c382",
+      "head": "c468eeabd9aed1b54611386f63dbdb9c66c496b6",
+      "merge": "1dae462f021593c3cfaa12942f54fb4e7a68a03d",
+      "checks": "6/6 jobs four workflows exact combined candidate, Windows installed, actual 23/23 updater Python tests",
+      "runs": [
+        48188512189,
+        48188512113,
+        48188512193,
+        48188512188
+      ]
+    },
+    "audit_session": {
+      "pr": 436,
+      "head": "20f53157ec4362ef966206d3aff9e227d9301a63",
+      "implementation": "bc210557c06ba264bb0fa574860ad3f11c60d73b",
+      "scope": "Frozen active audit readback, failed persistence blocks opening, strict active validation, serialized start/reopen/complete/cancel, known self-profile exclusion, explicit unverified request records, atomic completion with stable IDs, recover old partial receipts, reject conflicting history IDs, full unconfirmed scan",
+      "direct": "68/68 session + 53/53 durable assertions in V8 source adapter. Baseline actually attempted 4 synthetic opens after denied save and accepted contradictory event identity. Prior exact candidate cf54f47223f9dcb6606572927632c3c9352b6bc0 general CI Node regressions PASS (job 147912925168). Rendered run 48189394561 job 147912924863 failed late robot veto fixture because sync became busy between readiness and click (chooser remained open, guard denied). Fixed fixture same-task actual DOM click without overriding production guards at f504cc99a58b87d4dff00126cc44316ca08e062a.",
+      "status": "3/6 workflows success; exact combined Chromium switch fixture PASS, general CI and Profile Counts PASS; remaining installed/runtime gates in progress.",
+      "runs": [
+        48190293793,
+        48190293461,
+        48190293384,
+        48190293391,
+        48190293789,
+        48190293410
+      ],
+      "limitations": "No same-origin multi-client atomic lock, no migration of unbound legacy web storage, fallback/DB initial conflicts and cloud upsert not comprehensively redesigned. Known own profile exclusion only when registry supplies handle. No actual visits verified.",
+      "render_repair_verified": {
+        "run": 48190293461,
+        "job": 147916080645,
+        "conclusion": "success",
+        "actual": "PASS real Chromium chooser supports startup sync, account change and late robot veto"
+      }
+    },
+    "counts_admission": {
+      "pr": 437,
+      "head": "0ff7acb03f521cd769b8688ed2011c9bebd1eb68",
+      "implementation": "0cbf50f1dd0980e5b9b44174eed69e84a9d6d99d",
+      "scope": "Candidate path and validation before state publication, retain staged import until successful thread start, rollback owner/queue/flags on denial, preserve paused scope and frozen queue, internal Continue only and same locks, reject NUL delimiter and bool offset",
+      "tests": "5/5 new offline regression methods PASS within 120/120 main Profile Counts Python tests; actual job 147916208838. CI general and Desktop rendered also SUCCESS.",
+      "runs": [
+        48190344934,
+        48190344899,
+        48190344923,
+        48190344905,
+        48190344895
+      ],
+      "status": "3/5 workflows success; Windows installed and Android About pending.",
+      "limitations": "No redesign of legacy manual login verification, multi-transfer staging or external concurrent writers. No actual account actions."
     },
     "open_pr_before": 2,
     "open_pr_after": 2,
