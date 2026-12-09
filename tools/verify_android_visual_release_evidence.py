@@ -51,6 +51,7 @@ def verify(root: Path, sha: str):
 
     seen = set()
     pixel_hashes = set()
+    decoded = set()
     for item in shots:
         assert isinstance(item, dict), "Screenshot entry must be an object"
         viewport = item.get("viewport")
@@ -90,7 +91,11 @@ def verify(root: Path, sha: str):
             assert dims == (item.get("width"), item.get("height")), (
                 "Screenshot metadata dimensions mismatch"
             )
-            assert max(ImageStat.Stat(im.convert("RGB").resize((64, 64))).stddev) >= 9, (
+            rgb = im.convert("RGB")
+            pixels = (dims, hashlib.sha256(rgb.tobytes()).hexdigest())
+            assert pixels not in decoded, "Duplicate decoded Android pixels"
+            decoded.add(pixels)
+            assert max(ImageStat.Stat(rgb.resize((64, 64))).stddev) >= 9, (
                 "Blank or near-uniform screenshot"
             )
     assert seen == {

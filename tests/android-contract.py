@@ -147,14 +147,17 @@ for token in ("getGlobalVisibleRect", "requireVisibleView(dialog.findViewById(R.
               "requireVisibleView(dialog.findViewById(res),id,140,66)",
               "R.id.headerAboutButton",
               "aboutInstagram", "aboutFacebook", "aboutLinkedin", "aboutGithub", "aboutEmail",
-              "screenshot(\"about\",\"complete\")"):
+              "screenshot(scenario,\"about\",\"complete\",homeFrame)",
+              "registerFrameCommitCallback", "hasWindowFocus()",
+              "differentContent(previousSurface, candidate)"):
     assert token in testcode, f"Missing actual About render test assertion: {token}"
 # Exact same-dialog author, studio and social content is one rendered UI state.
 # Never relabel identical About pixels as three independent screenshots.
-assert testcode.count('screenshot("about","complete")') == 1
-for redundant in ('screenshot("about","author")',
-                  'screenshot("about","studio")',
-                  'screenshot("about","socials")'):
+home_capture = 'screenshot(scenario,"home","initial",null)'
+about_capture = 'screenshot(scenario,"about","complete",homeFrame)'
+assert testcode.count(home_capture) == testcode.count(about_capture) == 1
+assert testcode.index(home_capture) < testcode.index(about_capture), "Home must precede About in the real transition"
+for redundant in ('"about","author"', '"about","studio"', '"about","socials"'):
     assert redundant not in testcode, "Duplicate unchanged About screenshot regression"
 
 
@@ -187,7 +190,7 @@ print("Android UX/Focus/privacy/About regression contract passed.")
 
 # Real Home screens must now be checked in the packaged Android runtime.
 assert 'realHomeRendersNavigationAndWorkspace' in testcode
-assert 'screenshot("home","initial")' in testcode and 'R.id.bottomNav' in testcode
+assert home_capture in testcode and 'R.id.bottomNav' in testcode
 
 # Native exports are staged and are not reported as successful until publish.
 for token in ("MediaStore.Downloads.IS_PENDING, 1", "MediaStore.Downloads.IS_PENDING, 0",
