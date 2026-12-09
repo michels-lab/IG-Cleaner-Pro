@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from urllib.parse import urlparse
@@ -65,23 +67,56 @@ LEGACY_MISSING_RELATIONSHIP_CONTROL = "The profile does not show the state requi
 
 def _atomic_json(path: Path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(path.suffix + ".tmp")
-    with temp.open("w", encoding="utf-8") as stream:
-        json.dump(value, stream, ensure_ascii=False, separators=(",", ":"))
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.replace(temp, path)
+    # Stage only in a file owned by this call. A shared fixed .tmp can be
+    # truncated by another writer before os.replace publishes it.
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix=path.name + ".", suffix=".tmp", delete=False) as stream:
+            temp = Path(stream.name)
+            json.dump(value, stream, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp, path)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+
+def _unique_journal_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate key in stored robot evidence.")
+        result[key] = value
+    return result
+
+
+def _invalid_json_constant(value):
+    raise ValueError("Non-finite number in stored robot evidence.")
+
+
+def _finite_json_float(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("Non-finite number in stored robot evidence.")
+    return number
 
 
 def _read_json(path: Path, default):
-    if not path.exists():
-        return default
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            raw = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            if path.is_symlink():
+                raise ValueError("Stored robot evidence points to a missing file.")
+            return default
+        value = json.loads(raw, object_pairs_hook=_unique_journal_object,
+                           parse_constant=_invalid_json_constant, parse_float=_finite_json_float)
         if not isinstance(value, type(default)):
-            raise ValueError("Tipo de registro incorrecto.")
+            raise ValueError("Invalid stored robot evidence type.")
         return value
-    except (OSError, ValueError, TypeError) as exc:
+    except (OSError, ValueError, TypeError, RecursionError) as exc:
         raise ValueError("Corrupted robot activity journal. Review it before continuing.") from exc
 
 
