@@ -824,6 +824,9 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
         session_for_scope=action_chrome_profiles.directory)
         if developer_mode else None)
     developer_session_gate = threading.RLock()
+    # One bounded recovery request at a time per native slot. A timed-out
+    # client cannot make the next request overlap a large parse/write.
+    recovery_request_gate = threading.Lock()
     actions = ActionRobot(
         collector, collector.data_dir, collector.session_dir,
         session_for_scope=action_chrome_profiles.directory)
@@ -861,11 +864,28 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
             self.end_headers()
 
         def _send(self, code, data):
-            payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
+            recovery = self.path.startswith("/api/recovery/")
+            if recovery:
+                payload = json.dumps(data, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
+            else:
+                payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
             # Explicit framing avoids treating a denied loopback POST as a
             # missing/retryable action response when the socket closes.
-            self._header(code, content_length=len(payload))
-            self.wfile.write(payload)
+            if not recovery:
+                self._header(code, content_length=len(payload))
+                self.wfile.write(payload)
+                return
+            previous = self.connection.gettimeout()
+            try:
+                # A client which stopped reading must not hold the per-slot
+                # recovery gate forever. The native generation is authoritative.
+                self.connection.settimeout(30)
+                self._header(code, content_length=len(payload))
+                self.wfile.write(payload)
+            except OSError:
+                self.close_connection = True
+            finally:
+                self.connection.settimeout(previous)
 
         def _drain_rejected_post_body(self):
             """Finish a SMALL denied POST before replying with JSON 403.
@@ -877,7 +897,7 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
             if self.command != "POST":
                 return
             declared = self.headers.get("Content-Length", "")
-            if not declared.isascii() or not declared.isdecimal():
+            if not declared.isascii() or not declared.isdecimal() or len(declared) > 10:
                 return
             size = int(declared)
             if not 0 < size <= 65536:
@@ -954,21 +974,66 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
             else:
                 self._send(404, {"error": "Ruta desconocida."})
 
+        def _read_recovery_body(self):
+            from windows_updater import RECOVERY_TRANSPORT_LIMIT, RECOVERY_SMALL_REQUEST_LIMIT
+            # Reject ambiguous framing before allocating any request body.
+            lengths = self.headers.get_all("Content-Length", [])
+            if (len(lengths) != 1 or self.headers.get_all("Transfer-Encoding")
+                    or not lengths[0].isascii() or not lengths[0].isdecimal()
+                    or len(lengths[0]) > 10):
+                raise ValueError("Invalid recovery request framing.")
+            length = int(lengths[0])
+            large = self.path in ("/api/recovery/capture", "/api/recovery/inspect-import",
+                                  "/api/recovery/adopt-import", "/api/recovery/finish-restore")
+            limit = RECOVERY_TRANSPORT_LIMIT if large else RECOVERY_SMALL_REQUEST_LIMIT
+            if not 0 < length <= limit:
+                # Only drain small well-framed denied bodies; never allocate
+                # or consume an unbounded rejected transfer.
+                self._drain_rejected_post_body()
+                raise ValueError("Recovery request exceeds the supported transport size.")
+            prior_timeout = self.connection.gettimeout()
+            deadline = time.monotonic() + 45
+            body = bytearray()
+            try:
+                while len(body) < length:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise ValueError("Recovery request timed out.")
+                    self.connection.settimeout(min(remaining, 10))
+                    chunk = self.rfile.read1(min(256 * 1024, length - len(body)))
+                    if not chunk:
+                        raise ValueError("Recovery request body is incomplete.")
+                    body.extend(chunk)
+                return body
+            except (OSError, TimeoutError) as exc:
+                raise ValueError("Recovery request interrupted or timed out.") from exc
+            finally:
+                self.connection.settimeout(prior_timeout)
+
         def do_POST(self):
             if not self._authorized():
                 return
-            if self.path not in ("/api/start", "/api/load", "/api/stop", "/api/resume", "/api/auto", "/api/queue/init", "/api/queue/append", "/api/continue", "/api/config", "/api/actions/start", "/api/actions/history", "/api/actions/pause", "/api/actions/cancel-batch", "/api/actions/continue", "/api/actions/protect", "/api/actions/skip", "/api/actions/review-batch", "/api/actions/approve-batch", "/api/actions/defer-protected-batch", "/api/actions/replan-batch", "/api/actions/new-batch", "/api/actions/deferred-batches", "/api/actions/recheck-batch", "/api/actions/recheck-history", "/api/actions/history-recheck-status", "/api/actions/open-profile", "/api/actions/open-dual-chrome", "/api/actions/dual-robots/start", "/api/actions/dual-robots/stop", "/api/actions/dual-robots/stop-one", "/api/actions/dual-robots/restart-one", "/api/actions/dual-robots/preflight", "/api/actions/dual-action-workspaces/configure", "/api/actions/dual-action-workspaces/preflight-new-one", "/api/actions/dual-action-workspaces/start-one", "/api/actions/dual-action-workspaces/pause-one", "/api/actions/dual-action-workspaces/cancel-batch-one", "/api/actions/dual-action-workspaces/review-one", "/api/actions/dual-action-workspaces/archived-one", "/api/actions/dual-action-workspaces/archived-detail-one", "/api/actions/dual-action-workspaces/open-review-one", "/api/actions/dual-action-workspaces/approve-one", "/api/actions/live-start", "/api/actions/live-stop", "/api/actions/live-results", "/api/developer/audit", "/api/developer/live-start", "/api/developer/live-stop", "/api/developer/action-start", "/api/developer/action-stop", "/api/update/check", "/api/update/download", "/api/update/cancel", "/api/update/install", "/api/recovery/preview", "/api/recovery/capture", "/api/recovery/inspect-import", "/api/recovery/adopt-import", "/api/recovery/begin-restore", "/api/recovery/finish-restore", "/api/recovery/abandon-restore"):
+            if self.path not in ("/api/start", "/api/load", "/api/stop", "/api/resume", "/api/auto", "/api/queue/init", "/api/queue/append", "/api/continue", "/api/config", "/api/actions/start", "/api/actions/history", "/api/actions/pause", "/api/actions/cancel-batch", "/api/actions/continue", "/api/actions/protect", "/api/actions/skip", "/api/actions/review-batch", "/api/actions/approve-batch", "/api/actions/defer-protected-batch", "/api/actions/replan-batch", "/api/actions/new-batch", "/api/actions/deferred-batches", "/api/actions/recheck-batch", "/api/actions/recheck-history", "/api/actions/history-recheck-status", "/api/actions/open-profile", "/api/actions/open-dual-chrome", "/api/actions/dual-robots/start", "/api/actions/dual-robots/stop", "/api/actions/dual-robots/stop-one", "/api/actions/dual-robots/restart-one", "/api/actions/dual-robots/preflight", "/api/actions/dual-action-workspaces/configure", "/api/actions/dual-action-workspaces/preflight-new-one", "/api/actions/dual-action-workspaces/start-one", "/api/actions/dual-action-workspaces/pause-one", "/api/actions/dual-action-workspaces/cancel-batch-one", "/api/actions/dual-action-workspaces/review-one", "/api/actions/dual-action-workspaces/archived-one", "/api/actions/dual-action-workspaces/archived-detail-one", "/api/actions/dual-action-workspaces/open-review-one", "/api/actions/dual-action-workspaces/approve-one", "/api/actions/live-start", "/api/actions/live-stop", "/api/actions/live-results", "/api/developer/audit", "/api/developer/live-start", "/api/developer/live-stop", "/api/developer/action-start", "/api/developer/action-stop", "/api/update/check", "/api/update/download", "/api/update/cancel", "/api/update/install", "/api/recovery/preview", "/api/recovery/capture-status", "/api/recovery/capture", "/api/recovery/inspect-import", "/api/recovery/adopt-import", "/api/recovery/begin-restore", "/api/recovery/finish-restore", "/api/recovery/abandon-restore"):
                 self._send(404, {"error": "Ruta desconocida."})
                 return
+            is_recovery = self.path.startswith("/api/recovery/")
+            if is_recovery and not recovery_request_gate.acquire(blocking=False):
+                self._drain_rejected_post_body()
+                self._send(409, {"error": "Another local recovery request is still running; retry after it finishes."})
+                return
             try:
-                length = int(self.headers.get("Content-Length", "0"))
-                if length < 0 or length > (20 * 1024 * 1024 if self.path.startswith("/api/recovery/") else MAX_REQUEST):
-                    raise ValueError("The list exceeds the maximum size.")
-                body = self.rfile.read(length)
-                if self.path.startswith("/api/recovery/"):
+                if is_recovery:
                     from windows_updater import _unique_json
-                    data = json.loads(body or b"{}", object_pairs_hook=_unique_json)
+                    body = self._read_recovery_body()
+                    try:
+                        data = json.loads(body, object_pairs_hook=_unique_json)
+                    except RecursionError as exc:
+                        raise ValueError("Recovery request nesting is too deep.") from exc
                 else:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if length < 0 or length > MAX_REQUEST:
+                        raise ValueError("The list exceeds the maximum size.")
+                    body = self.rfile.read(length)
                     data = json.loads(body or b"{}")
                 if not isinstance(data, dict):
                     raise ValueError("Invalid request.")
@@ -1031,6 +1096,8 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                     try:
                         if self.path == "/api/recovery/preview":
                             result = recovery.preview(data.get("owner"), data.get("account"))
+                        elif self.path == "/api/recovery/capture-status":
+                            result = recovery.capture_status(data.get("owner"), data.get("account"))
                         elif self.path == "/api/recovery/inspect-import":
                             result = recovery.inspect_import(data.get("owner"), data.get("account"), data.get("raw"))
                         elif self.path == "/api/recovery/adopt-import":
@@ -1038,7 +1105,7 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                         elif self.path == "/api/recovery/begin-restore":
                             result = recovery.begin_restore(data.get("owner"), data.get("account"), data.get("generation"))
                         elif self.path == "/api/recovery/finish-restore":
-                            result = recovery.finish_restore(data.get("owner"), data.get("account"), data.get("generation"), data.get("values"), data.get("audit_ids"), data.get("snapshot_ids"), data.get("counts_receipt"))
+                            result = recovery.finish_restore(data.get("owner"), data.get("account"), data.get("generation"), data.get("values"), data.get("audit_ids"), data.get("snapshot_ids"), data.get("counts_receipt"), data.get("durable_readback"))
                         elif self.path == "/api/recovery/abandon-restore":
                             result = recovery.abandon_restore(data.get("owner"), data.get("account"), data.get("generation"), data.get("confirmation"))
                         else:
@@ -1196,6 +1263,9 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                                  "safe_no_click": True})
             except (ValueError, json.JSONDecodeError) as exc:
                 self._send(400, {"error": str(exc)})
+            finally:
+                if is_recovery:
+                    recovery_request_gate.release()
 
         def log_message(self, format, *args):
             # Never write the app token, following list or Instagram usernames to logs.

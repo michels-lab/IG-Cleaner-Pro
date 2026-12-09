@@ -335,8 +335,13 @@ def create_restore_point(destination: Path, local_app_home: Path, robot_results:
 # raw uploads or resumable robot/Focus batches.
 RECOVERY_KEYS = {**dict.fromkeys(["ig_v13_protected","ig_v13_done","ig_v39_action_log","ig_v47_pending_requests","ig_v47_pending_opened","igc_pending_double_check_seen_v1","ig_cleaner_v96_double_check_seen","ig_cleaner_v96_recheck_seen","ig_cleaner_v95_recheck_seen"], list),
                  **dict.fromkeys(["ig_v15_review_meta","ig_v43_snooze_map","ig_v50_pending_review_meta","ig_v50_pending_snooze_map","ig_v69_profile_history"], dict)}
-RECOVERY_LIMIT = 8 * 1024 * 1024
-RECOVERY_DOCUMENT_LIMIT = RECOVERY_LIMIT + 16 * 1024
+# Canonical serialized normalized values, not an unlimited account size.
+# The outer import request contains a JSON string of the document: every
+# escape may be doubled. Budget that separately from the stored generation.
+RECOVERY_LIMIT = 32 * 1024 * 1024
+RECOVERY_DOCUMENT_LIMIT = RECOVERY_LIMIT + 64 * 1024
+RECOVERY_TRANSPORT_LIMIT = 2 * RECOVERY_DOCUMENT_LIMIT + 64 * 1024
+RECOVERY_SMALL_REQUEST_LIMIT = 64 * 1024
 RECOVERY_RETAIN = 3
 RECOVERY_FILE = re.compile(r"^generation-[0-9]{20}-[0-9a-f]{64}\.json$")
 RECOVERY_SCOPE = re.compile(r"^[0-9a-f]{64}$")
@@ -499,6 +504,11 @@ def _protect_profile_history(old, new):
 def _recovery_values(values):
     if not isinstance(values, dict) or not values or not set(values) <= set(RECOVERY_KEYS):
         raise ValueError("Unsupported recovery ledger keys.")
+    if any(not isinstance(raw, str) for raw in values.values()):
+        raise ValueError("Recovery requires serialized ledger bytes.")
+    # Reject over-limit payloads before decoding/allocating nested ledgers.
+    if len(_recovery_bytes(values)) > RECOVERY_LIMIT:
+        raise ValueError("Recovery exceeds the 32 MiB normalized-data limit; previous recovery retained.")
     result = {}
     def inspect(value):
         if isinstance(value, dict):
@@ -512,8 +522,6 @@ def _recovery_values(values):
     def invalid_number(_):
         raise ValueError("Invalid ledger number.")
     for key, raw in values.items():
-        if not isinstance(raw, str):
-            raise ValueError("Recovery requires serialized ledger bytes.")
         try:
             parsed = json.loads(raw, object_pairs_hook=_unique_json, parse_constant=invalid_number)
             if not isinstance(parsed, RECOVERY_KEYS[key]):
@@ -532,8 +540,6 @@ def _recovery_values(values):
         except (RecursionError, TypeError, ValueError) as exc:
             raise ValueError("Invalid or unsupported recovery ledger: " + key) from exc
         result[key] = parsed
-    if len(_recovery_bytes(values)) > RECOVERY_LIMIT:
-        raise ValueError("Recovery exceeds the local size limit; export manually.")
     return result
 
 
@@ -674,6 +680,67 @@ def _counts_records(value):
     return latest, history
 
 
+def _protect_snapshot_history(previous, current):
+    # Reimporting an identical relationship set legitimately updates
+    # lastImportedAt/importCount and provenance, but its original date
+    # must not move and accumulated import evidence cannot shrink.
+    old = _snapshot_records(previous)
+    new = _snapshot_records(current)
+    if any(new.get(k) != v for k,v in old.items()):
+        raise ValueError("Recovery would discard or change snapshot relationship evidence.")
+    latest = {row["id"]:row for row in current}
+    for row in previous:
+        incoming = latest[row["id"]]
+        if row["savedAt"] != incoming["savedAt"]:
+            raise ValueError("Recovery would change the original snapshot date.")
+        if type(row.get("importCount")) is int and row["importCount"] > 0:
+            count = incoming.get("importCount")
+            if type(count) is not int or count < row["importCount"]:
+                raise ValueError("Recovery would downgrade snapshot import count.")
+        if isinstance(row.get("lastImportedAt"), str):
+            try:
+                before = dt.datetime.fromisoformat(row["lastImportedAt"].replace("Z","+00:00"))
+                after = dt.datetime.fromisoformat(incoming["lastImportedAt"].replace("Z","+00:00"))
+                if after < before:
+                    raise ValueError("Snapshot import date regressed.")
+            except (KeyError, AttributeError, TypeError, ValueError) as exc:
+                raise ValueError("Recovery would downgrade snapshot import date.") from exc
+
+
+def _verify_durable_readback(expected, readback):
+    """Verify the browser-reported actual rows, not just their identities.
+
+    This is not independent access to IndexedDB. The native layer compares
+    complete scoped target rows, with no unrelated account records required.
+    """
+    keys = set(expected) & {RECOVERY_AUDIT, RECOVERY_SNAPSHOTS, RECOVERY_COUNTS}
+    if readback is None and not keys:
+        return
+    if not isinstance(readback, dict) or set(readback) != keys:
+        raise ValueError("Durable recovery readback missing or unexpected ledger.")
+    for key in keys:
+        prior = json.loads(expected[key], object_pairs_hook=_unique_json)
+        actual = readback[key]
+        if key == RECOVERY_COUNTS:
+            if not isinstance(actual, dict):
+                raise ValueError("Profile Counts durable readback incomplete.")
+            old_latest, old_history = _counts_records(prior)
+            new_latest, new_history = _counts_records(actual)
+            if (set(old_latest) != set(new_latest) or old_history != new_history
+                    or any(_recovery_bytes(row) != _recovery_bytes(new_latest[user][0])
+                           for user,(row,_) in old_latest.items())):
+                raise ValueError("Profile Counts durable readback differs.")
+        else:
+            if not isinstance(actual, list):
+                raise ValueError("Durable recovery readback is not an array.")
+            validator = _audit_ids if key == RECOVERY_AUDIT else _snapshot_records
+            validator(actual)
+            before = {r["id"]:_recovery_bytes(r) for r in prior}
+            after = {r["id"]:_recovery_bytes(r) for r in actual}
+            if before != after:
+                raise ValueError("Durable recovery readback differs: " + key)
+
+
 def _protect_counts(previous, current):
     old_latest, old_history = _counts_records(previous)
     new_latest, new_history = _counts_records(current)
@@ -688,10 +755,16 @@ def _protect_counts(previous, current):
 
 def _read_recovery(path, scope=None):
     fingerprint = _source_fingerprint(path)
-    if path.stat().st_nlink != 1 or path.stat().st_size > RECOVERY_LIMIT * 2:
+    if path.stat().st_nlink != 1 or path.stat().st_size > RECOVERY_DOCUMENT_LIMIT:
         raise ValueError("Invalid recovery file.")
     try:
-        doc = json.loads(path.read_bytes(), object_pairs_hook=_unique_json)
+        # Bound the actual read as well as the preflight stat; the file may
+        # have changed after stat. Never parse a growing/oversized document.
+        with path.open("rb") as stream:
+            raw = stream.read(RECOVERY_DOCUMENT_LIMIT + 1)
+        if len(raw) > RECOVERY_DOCUMENT_LIMIT:
+            raise ValueError("Recovery document exceeds supported size.")
+        doc = json.loads(raw, object_pairs_hook=_unique_json)
         identity = _recovery_scope(**doc["scope"])
         _validate_recovery_doc(doc, scope if scope is not None else identity)
         if path.name != f"generation-{doc['created']}-{doc['digest']}.json":
@@ -788,7 +861,7 @@ class WorkspaceRecovery:
                 temp.unlink(missing_ok=True)
             return {"generation": generation, "pending": True}
 
-    def finish_restore(self, owner, account, generation, values, audit_ids, snapshot_ids=None, counts_receipt=None):
+    def finish_restore(self, owner, account, generation, values, audit_ids, snapshot_ids=None, counts_receipt=None, durable_readback=None):
         scope = _recovery_scope(owner, account)
         with self.lock:
             intent = self._intent(scope)
@@ -815,6 +888,7 @@ class WorkspaceRecovery:
                         or not set(latest) <= set(counts_receipt["latest"])
                         or not set(history) <= {tuple(v) for v in counts_receipt["history"]}):
                     raise ValueError("Profile Counts recovery readback incomplete.")
+            _verify_durable_readback(current["values"], durable_readback)
             # This is the UI's verified readback, not independent access to
             # Chrome storage. Keep every recovery generation unchanged.
             (self._directory(scope) / "restore-intent.json").unlink()
@@ -849,6 +923,21 @@ class WorkspaceRecovery:
                 raise ValueError("Pending restore generation is missing; original preserved.")
             return {"generation": None, "corrupt_newer": corrupt, "restore_pending": None}
 
+
+    def capture_status(self, owner, account):
+        """Compact, verified CAS input for automatic capture, not a restore."""
+        result = self.preview(owner, account)
+        doc = result["generation"]
+        if doc is not None:
+            # Only archived Focus is needed when the active batch disappeared.
+            # All other ledgers stay on disk until an explicit preview.
+            result["generation"] = {
+                "digest": doc["digest"], "created": doc["created"],
+                "values": {RECOVERY_FOCUS: doc["values"][RECOVERY_FOCUS]}
+                          if RECOVERY_FOCUS in doc["values"] else {},
+                "has_counts": RECOVERY_COUNTS in doc["values"],
+            }
+        return result
 
     def inspect_import(self, owner, account, raw):
         """Read-only external round-trip. A checksum is integrity, not authentication."""
@@ -912,10 +1001,7 @@ class WorkspaceRecovery:
                     if any(current_audit.get(k) != v for k,v in prior_audit.items()):
                         raise ValueError("Recovery would discard or change audit evidence.")
                 if RECOVERY_SNAPSHOTS in old:
-                    prior_snapshots = _snapshot_records(old[RECOVERY_SNAPSHOTS])
-                    current_snapshots = _snapshot_records(parsed[RECOVERY_SNAPSHOTS])
-                    if any(current_snapshots.get(k) != v for k,v in prior_snapshots.items()):
-                        raise ValueError("Recovery would discard or change snapshot relationship evidence.")
+                    _protect_snapshot_history(old[RECOVERY_SNAPSHOTS], parsed[RECOVERY_SNAPSHOTS])
                 if RECOVERY_COUNTS in old:
                     _protect_counts(old[RECOVERY_COUNTS], parsed[RECOVERY_COUNTS])
                 if previous["values"] == values:

@@ -1,6 +1,7 @@
 param(
   [Parameter(Mandatory=$true)][string]$Installer,
-  [Parameter(Mandatory=$true)][string]$Version
+  [Parameter(Mandatory=$true)][string]$Version,
+  [string]$PreviousInstaller = ''
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -28,11 +29,37 @@ function CheckRecoveryFixture($mode) {
     if ($LASTEXITCODE -ne 0) { throw "Native recovery fixture $mode failed." }
   }
 }
+function CheckBrowserFixture($mode) {
+  if ($PreviousInstaller) {
+    python (Join-Path $PSScriptRoot '..\tests\windows-installed-recovery-fixture.py') $mode --home $state --manifest $browserManifest
+    if ($LASTEXITCODE -ne 0) { throw "Installed browser fixture $mode failed." }
+  }
+}
+$browserManifest = Join-Path $env:RUNNER_TEMP ("igc-browser-migration-fixture-" + [guid]::NewGuid().ToString('N') + ".json")
+$previousDigest = $null
 try {
+  if ($PreviousInstaller) {
+    if (!$recoveryFixture) { throw "Published-artifact migration fixture is GitHub Actions only." }
+    $previousSetup = (Resolve-Path -LiteralPath $PreviousInstaller).Path
+    if ((Get-FileHash -LiteralPath $previousSetup -Algorithm SHA256).Hash.ToLowerInvariant() -ne '12647b29a8d9f44e6233e661d919916f04df57b5016e15704f463b132353f5a2') {
+      throw "Published v120.83 Setup checksum mismatch."
+    }
+    RunBounded $previousSetup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('/DIR="'+$prefix+'"')) 'Published v120.83 Setup'
+    $previousExe = Join-Path $prefix "InstaCleanerPro.exe"
+    $previousDigest = (Get-FileHash -LiteralPath $previousExe -Algorithm SHA256).Hash
+    RunBounded $previousExe @('--healthcheck') 'Published installed binary' 75
+    RunBounded $previousExe @('--smoke-startup') 'Published primary origin' 100
+    RunBounded $previousExe @('--smoke-startup','--workspace','secondary') 'Published secondary origin' 100
+    CheckBrowserFixture 'browser-seed'
+    CheckBrowserFixture 'browser-check'
+  }
   CheckRecoveryFixture 'seed'
   RunBounded $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('/DIR="'+$prefix+'"'),('/LOG="'+$log+'"')) 'Setup'
   $exe = Join-Path $prefix "InstaCleanerPro.exe"
   $uninstaller = Join-Path $prefix "unins000.exe"
+  if ($previousDigest -and (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -eq $previousDigest) {
+    throw "Candidate did not replace the published executable."
+  }
   foreach ($file in @($exe,$uninstaller,(Join-Path $prefix "README.txt"),
     (Join-Path $prefix "BUILD-INFO.txt"),(Join-Path $prefix "chrome-extension\manifest.json"),
     (Join-Path $prefix "chrome-extension\popup.js"),(Join-Path $prefix "TaskbarPinning.txt"))) {
@@ -79,6 +106,7 @@ try {
   if ($firstUiDigest -ne $secondUiDigest) { throw 'Different window slots received mismatched versioned interface bytes.' }
   if (!(Test-Path $marker)) { throw "Setup erased existing user data" }
   CheckRecoveryFixture 'check'
+  CheckBrowserFixture 'browser-check'
   # Exercise the upgrade/reinstall path with the SAME stable AppId and folder.
   RunBounded $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('/DIR="'+$prefix+'"')) 'In-place upgrade'
   if (!(Test-Path $exe) -or !(Test-Path $marker) -or !(Test-Path $ui) -or
@@ -90,6 +118,7 @@ try {
     throw 'In-place upgrade altered the saved UI origin or source bytes.'
   }
   CheckRecoveryFixture 'check'
+  CheckBrowserFixture 'browser-check'
   RunBounded $uninstaller @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') 'Uninstall' 120
   if (Test-Path $exe) { throw "Installed executable remained after uninstall" }
   if (!(Test-Path $marker)) { throw "Uninstall deleted local review/import data" }
@@ -99,6 +128,7 @@ try {
   }
   if ($legacyWasPresent -and !(Test-Path $legacy)) { throw "Uninstall deleted legacy robot data" }
   CheckRecoveryFixture 'check'
+  CheckBrowserFixture 'browser-check'
   Write-Host "PASS: installed public app, BOTH account slots, unchanged profile data across upgrade/uninstall and isolated UI origins. Physical two-window Instagram acceptance is still open."
 }
 finally {

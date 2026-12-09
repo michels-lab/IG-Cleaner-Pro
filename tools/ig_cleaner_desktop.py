@@ -43,10 +43,10 @@ WINDOWS_RECOVERY_PANEL = r"""
  const vault=document.querySelector('#page-backup .igc-page-flow');
  if(!vault)return;
  const panel=document.createElement('section');panel.id='igcWindowsRecoveryPanel';panel.className='panel';
- panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots, Profile Counts and archived Focus evidence. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p>';
+ panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots, Profile Counts and archived Focus evidence. Up to 32 MiB of normalized data per generation. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p>';
  vault.append(panel);
  const status=panel.querySelector('[data-status]'),save=panel.querySelector('[data-save]'),preview=panel.querySelector('[data-preview]'),exp=panel.querySelector('[data-export]'),restore=panel.querySelector('[data-restore]'),input=panel.querySelector('[data-import]'),abandon=panel.querySelector('[data-abandon]');
- let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,lastFullCapture=0;
+ let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,lastFullCapture=0,lastFailedAt=0;
  function scope(){
   const p=window.IGC_INSTAGRAM_PROFILES;
   if(!p)return null;
@@ -58,6 +58,51 @@ WINDOWS_RECOVERY_PANEL = r"""
  }
  function same(s){const n=scope();return !!n&&n.owner===s.owner&&n.account===s.account&&n.generation===s.generation;}
  function collect(){const values={};for(const key of keys){const raw=localStorage.getItem(key);if(raw!==null)values[key]=raw;}return values;}
+ function canonical(value){
+  if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';
+  if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}';
+  return JSON.stringify(value);
+ }
+ function matchingRows(expected,actual,identity,complete,label){
+  if(!Array.isArray(expected)||!Array.isArray(actual))throw Error(label+' durable ledger unavailable.');
+  const index=rows=>{
+   const map=new Map();
+   for(const row of rows){
+    const id=identity(row);
+    if(typeof id!=='string'||!id||map.has(id))throw Error(label+' duplicate or invalid identity.');
+    map.set(id,row);
+   }
+   return map;
+  };
+  const wanted=index(expected),found=index(actual),matched=[];
+  for(const [id,row] of wanted){
+   if(!found.has(id)){if(complete)throw Error(label+' durable readback missing.');continue;}
+   if(canonical(row)!==canonical(found.get(id)))throw Error(label+' conflicting durable evidence; original preserved.');
+   matched.push(found.get(id));
+  }
+  return matched;
+ }
+ const countIdentity=row=>JSON.stringify([row.username,row.checked_at,row.followers,row.following]);
+ async function durableEvidence(audit,snapshots,counts,complete,guard){
+  const proof={};
+  if(audit!==null){
+   if(typeof window.igcWindowsReadDurableAudit!=='function')throw Error('Durable audit reader unavailable.');
+   const actual=await window.igcWindowsReadDurableAudit();guard();
+   proof[auditKey]=matchingRows(audit,actual,row=>row.id,complete,'Audit');
+  }
+  if(snapshots!==null){
+   if(typeof window.igcWindowsReadDurableSnapshots!=='function')throw Error('Durable snapshot reader unavailable.');
+   const actual=await window.igcWindowsReadDurableSnapshots();guard();
+   proof[snapshotKey]=matchingRows(snapshots,actual,row=>row.id,complete,'Snapshot');
+  }
+  if(counts!==null){
+   if(typeof window.igcWindowsReadDurableCounts!=='function')throw Error('Durable Profile Counts reader unavailable.');
+   const actual=await window.igcWindowsReadDurableCounts();guard();
+   proof[countsKey]={latest:matchingRows(counts.latest,actual.latest,row=>row.username,complete,'Latest Profile Counts'),
+    history:matchingRows(counts.history,actual.history,countIdentity,complete,'Historical Profile Counts')};
+  }
+  return proof;
+ }
  function empty(raw){if(raw===null)return true;const v=JSON.parse(raw);return Array.isArray(v)?v.length===0:!!v&&typeof v==='object'&&Object.keys(v).length===0;}
  function auditRows(){
   if(window.igcAuditHistoryReady?.()!==true||typeof window.igcAuditGetEvents!=='function')throw Error('Audit history is not ready; previous recovery retained.');
@@ -77,7 +122,7 @@ WINDOWS_RECOVERY_PANEL = r"""
   return result;
  }
  async function request(action,s,extra={}){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
   try{
    const r=await fetch('http://127.0.0.1:'+match[1]+'/api/recovery/'+action,{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json','X-IGC-Bridge-Token':match[2]},body:JSON.stringify({owner:s.owner,account:s.account,...extra})});
    const body=await r.json();if(!r.ok)throw Error(body.error||'Recovery request failed');return body;
@@ -97,14 +142,18 @@ WINDOWS_RECOVERY_PANEL = r"""
   if(!s){status.textContent='Select a verified named account or signed-out legacy data; reload after changing login.';return;}
   lock(true);
   try{
-   const result=await request('preview',s);
+   const result=await request(mode==='preview'?'preview':'capture-status',s);
    if(!same(s))return;
    if(mode==='preview'){
     display(result.generation,s,result.restore_pending?'Interrupted restore: resume or explicitly abandon the intent.':result.corrupt_newer?'Newer corrupt generation preserved.':'Restore only missing/identical ledgers; conflicts block.',result.restore_pending||null);
     return;
    }
    if(result.restore_pending){
-    display(result.generation,s,'Interrupted restore: resume or explicitly abandon the intent.',result.restore_pending);
+    // Compact capture status is deliberately not a restorable document.
+    const full=await request('preview',s);
+    if(!same(s))return;
+    if(full.generation?.digest!==result.generation?.digest||full.restore_pending!==result.restore_pending)throw Error('Recovery changed; preview again.');
+    display(full.generation,s,'Interrupted restore: resume or explicitly abandon the intent.',full.restore_pending);
     return;
    }
    if(result.corrupt_newer)throw Error('Corrupt recovery requires inspection; no automatic replacement.');
@@ -120,7 +169,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    }
    if(typeof window.igcWindowsReadDurableCounts==='function'){
     const counts=await window.igcWindowsReadDurableCounts();
-    if(counts.latest.length||counts.history.length||result.generation?.values?.[countsKey])values[countsKey]=JSON.stringify(counts);
+    if(counts.latest.length||counts.history.length||result.generation?.has_counts)values[countsKey]=JSON.stringify(counts);
     if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||localStorage.getItem(activeFocusKey)!==(live[focusKey]??null))throw Error('Workspace changed during Profile Counts capture; retry.');
    }
    if(!Object.keys(values).length||Object.values(values).every(empty)){
@@ -129,8 +178,8 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(!same(s))return;
    const receipt=await request('capture',s,{values,expected:result.generation?.digest||null});
    if(!same(s))return;
-   lastSaved=JSON.stringify([s,live,snapshotFingerprint,countsFingerprint]);lastFullCapture=Date.now();status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
-  }catch(e){if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);else status.textContent='Workspace changed during recovery; original retained.';}
+   lastSaved=JSON.stringify([s,live,snapshotFingerprint,countsFingerprint]);lastFullCapture=Date.now();lastFailedAt=0;status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
+  }catch(e){lastFailedAt=Date.now();if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);else status.textContent='Workspace changed during recovery; original retained.';}
   finally{lock(false);}
  }
  save.onclick=()=>run('save');preview.onclick=()=>run('preview');
@@ -140,7 +189,7 @@ WINDOWS_RECOVERY_PANEL = r"""
   if(!s||!file)return;
   lock(true);
   try{
-   if(file.size>8*1024*1024+16*1024)throw Error('Recovery file exceeds the supported size.');
+   if(file.size>32*1024*1024+64*1024)throw Error('Recovery file exceeds the supported size.');
    const raw=await file.text();if(!same(s))return;
    const result=await request('inspect-import',s,{raw});if(!same(s))return;
    imported={raw,expected:result.local_digest};
@@ -150,7 +199,7 @@ WINDOWS_RECOVERY_PANEL = r"""
  };
  exp.onclick=()=>{
   if(busy||!selected||!selectedScope||!same(selectedScope)){reset();return;}
-  downloadFile('igc-windows-recovery-'+selected.created+'.json',JSON.stringify(selected,null,2),'application/json');
+  downloadFile('igc-windows-recovery-'+selected.created+'.json',JSON.stringify(selected),'application/json');
  };
  abandon.onclick=async()=>{
   const s=selectedScope, id=pending;
@@ -178,16 +227,18 @@ WINDOWS_RECOVERY_PANEL = r"""
     if(Object.hasOwn(before,key)&&!empty(before[key])&&before[key]!==doc.values[key])throw Error('Different local data exists; export for manual reconciliation. Nothing changed.');
    }
    const audit=doc.values[auditKey]===undefined?null:JSON.parse(doc.values[auditKey]);
-   if(audit){
-    const existing=new Map(auditRows().map(row=>[row.id,JSON.stringify(row)]));
-    // Existing audit merge additionally checks durable identity conflicts.
-    for(const row of audit)if(existing.has(row.id)&&existing.get(row.id)!==JSON.stringify(row))throw Error('Audit evidence conflicts; nothing restored.');
-    if(typeof window.igcAuditMergeRemoteEvents!=='function')throw Error('Audit restore unavailable.');
-   }
+   if(audit!==null&&typeof window.igcAuditMergeRemoteEvents!=='function')throw Error('Audit restore unavailable.');
    const snapshots=doc.values[snapshotKey]===undefined?null:JSON.parse(doc.values[snapshotKey]);
    if(snapshots&&typeof window.igcWindowsMergeSnapshots!=='function')throw Error('Snapshot restore unavailable.');
    const counts=doc.values[countsKey]===undefined?null:JSON.parse(doc.values[countsKey]);
    if(counts&&typeof window.igcWindowsMergeCounts!=='function')throw Error('Profile Counts restore unavailable.');
+   // Preflight all actual durable stores before any browser write or intent.
+   // Each store still rechecks its own identity in its write transaction.
+   const requireRestoreScope=()=>{if(!same(s)||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace or automation changed; restore paused.');};
+   requireRestoreScope();
+   await durableEvidence(audit,snapshots,counts,false,requireRestoreScope);
+   requireRestoreScope();
+   if(JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Local data changed during preflight; preview again.');
    if(!confirm('Restore verified missing ledgers, audit, historical snapshots and Profile Counts for this window/account? Focus evidence stays archived. No external actions will run.'))return;
    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; nothing restored.');
    // Adopt imported evidence on disk before touching the browser, so an
@@ -199,8 +250,8 @@ WINDOWS_RECOVERY_PANEL = r"""
     if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; native recovery retained. Preview again.');
    }
    await request('begin-restore',s,{generation:durableDigest});
+   if(same(s))pending=durableDigest;
    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace changed; recovery intent retained. Preview again.');
-   pending=durableDigest;
    const written=[];
    let finishing=false;
    try{
@@ -211,18 +262,26 @@ WINDOWS_RECOVERY_PANEL = r"""
      written.push(key);localStorage.setItem(key,raw);
      if(localStorage.getItem(key)!==raw)throw Error('Recovery readback failed.');
     }
-    let ids=[];
-    if(audit){
+    if(audit!==null){
      const result=await window.igcAuditMergeRemoteEvents(audit);
-     if(!same(s)||result?.ok!==true)throw Error('Audit recovery did not complete.');
-     ids=auditRows().map(row=>row.id);
-     if(audit.some(row=>!ids.includes(row.id)))throw Error('Audit recovery readback failed.');
+     requireRestoreScope();
+     if(result?.ok!==true)throw Error('Audit recovery did not complete.');
     }
-    const snapshotIds=snapshots?await window.igcWindowsMergeSnapshots(snapshots):[];
-    const countsReceipt=counts?await window.igcWindowsMergeCounts(counts):null;
-    if(!same(s))throw Error('Workspace changed; restore intent retained.');
+    // Each awaited store is a scope boundary. Then re-read the actual
+    // target records, not the IDs echoed by a merge operation or RAM cache.
+    requireRestoreScope();
+    if(snapshots!==null)await window.igcWindowsMergeSnapshots(snapshots);
+    requireRestoreScope();
+    if(counts!==null)await window.igcWindowsMergeCounts(counts);
+    requireRestoreScope();
+    const proof=await durableEvidence(audit,snapshots,counts,true,requireRestoreScope);
+    requireRestoreScope();
+    const values=collect();
+    for(const key of keys)if(Object.hasOwn(doc.values,key)&&values[key]!==doc.values[key])throw Error('Ordinary ledger changed before completion.');
+    const ids=(proof[auditKey]||[]).map(row=>row.id),snapshotIds=(proof[snapshotKey]||[]).map(row=>row.id);
+    const measured=proof[countsKey],countsReceipt=measured?{latest:measured.latest.map(row=>row.username),history:measured.history.map(row=>[row.username,row.checked_at,row.followers,row.following])}:null;
     finishing=true;
-    await request('finish-restore',s,{generation:durableDigest,values:collect(),audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt});
+    await request('finish-restore',s,{generation:durableDigest,values,audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt,durable_readback:proof});
     if(!same(s))return;
    }catch(e){
     // A lost final response may mean the native intent was already completed.
@@ -242,11 +301,14 @@ WINDOWS_RECOVERY_PANEL = r"""
     throw e;
    }
    reset();location.reload();
-  }catch(e){status.textContent=String(e.message||e);}
+  }catch(e){
+   if(!same(s)){reset();status.textContent='Workspace changed during restore; original account recovery retained. Preview this account again.';}
+   else status.textContent=String(e.message||e);
+  }
   finally{lock(false);}
  };
  function auto(){
-  if(busy||selected)return;
+  if(busy||selected||(lastFailedAt&&Date.now()-lastFailedAt<60000))return;
   try{
    const s=scope();if(!s)return;
    // Audit and Focus can change without modifying an ordinary ledger.
