@@ -117,6 +117,20 @@ WINDOWS_RECOVERY_PANEL = r"""
   return proof;
  }
  function empty(raw){if(raw===null)return true;const v=JSON.parse(raw);return Array.isArray(v)?v.length===0:!!v&&typeof v==='object'&&Object.keys(v).length===0;}
+ // The ordinary selective modes accept only a genuinely empty ledger of
+ // the expected type. An empty compact history is not populated evidence.
+ // Malformed/wrong-type local data is a conflict, not permission to replace.
+ function emptyOrdinary(key,raw){
+  const value=JSON.parse(raw);
+  if(['ig_v13_protected','ig_v13_done','ig_v47_pending_opened'].includes(key))return Array.isArray(value)&&value.length===0;
+  if(!value||typeof value!=='object'||Array.isArray(value))return false;
+  if(key==='ig_v69_profile_history'&&Object.hasOwn(value,'__igcHistoryCompact')){
+   if(![2,3].includes(value.__igcHistoryCompact)||!Array.isArray(value.rows)||value.rows.length)return false;
+   return value.__igcHistoryCompact===2?Object.keys(value).every(k=>['__igcHistoryCompact','rows'].includes(k)):
+    Array.isArray(value.dictionary)&&value.dictionary.every(pair=>Array.isArray(pair)&&pair.length===2)&&Object.keys(value).every(k=>['__igcHistoryCompact','rows','dictionary'].includes(k));
+  }
+  return Object.keys(value).length===0;
+ }
  function auditRows(){
   if(window.igcAuditHistoryReady?.()!==true||typeof window.igcAuditGetEvents!=='function')throw Error('Audit history is not ready; previous recovery retained.');
   const rows=window.igcAuditGetEvents();
@@ -462,7 +476,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    const expectedOrdinary={...before};
    // All populated conflicting target bytes block before any intent.
    for(const key of mode==='full'?keys:ordinaryTarget){
-    if(Object.hasOwn(before,key)&&!empty(before[key])&&before[key]!==target[key])throw Error('Different local data exists; export for manual reconciliation. Nothing changed.');
+    if(Object.hasOwn(before,key)&&before[key]!==target[key]&&!(mode==='full'?empty(before[key]):emptyOrdinary(key,before[key])))throw Error('Different local data exists; export for manual reconciliation. Nothing changed.');
    }
    const audit=target[auditKey]===undefined?null:JSON.parse(target[auditKey]);
    if(audit!==null&&typeof window.igcAuditMergeRemoteEvents!=='function')throw Error('Audit restore unavailable.');

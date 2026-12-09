@@ -1157,6 +1157,14 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                     self.assertEqual(original,{p.name:p.read_bytes() for p in store._generations(scope)})
                     with self.assertRaises(ValueError):
                         store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode,revision=idle)
+                    second=store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode,
+                        revision=store.preview(self.OWNER,self.ACCOUNT)["restore_revision"])["revision"]
+                    with self.assertRaises(ValueError):
+                        store.finish_restore(self.OWNER,self.ACCOUNT,digest,target,[],[],None,{},mode,revision=begun["revision"])
+                    with self.assertRaises(ValueError):
+                        store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent",mode,revision=begun["revision"])
+                    self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_revision"],second)
+                    store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent",mode,revision=second)
 
     def test_selective_ordinary_missing_companions_and_empty_evidence(self):
         for mode,values in (

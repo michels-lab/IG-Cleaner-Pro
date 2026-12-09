@@ -515,6 +515,16 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await groupQuota.nodes.preview.onclick();groupQuota.state.failKey=null;await groupQuota.nodes.restore.onclick();
  assert.equal(groupQuota.state.reload,1);
  assert.equal(groupQuota.data.get(reviewMeta),ordinaryDoc.values[reviewMeta]);
+ const wrongEmpty=harness({[reviewMeta]:'[]'},ordinaryDoc);
+ await wrongEmpty.nodes.preview.onclick();wrongEmpty.nodes['restore-mode'].value='review-decisions-only';await wrongEmpty.nodes.restore.onclick();
+ assert.equal(wrongEmpty.state.confirm,0);assert.equal(wrongEmpty.data.get(reviewMeta),'[]');
+ const compactLocal=harness({[profileHistory]:'{"__igcHistoryCompact":3,"rows":[],"dictionary":[]}'},ordinaryDoc);
+ await compactLocal.nodes.preview.onclick();compactLocal.nodes['restore-mode'].value='profile-history-only';await compactLocal.nodes.restore.onclick();
+ assert.equal(compactLocal.state.reload,1,compactLocal.nodes.status.textContent);
+ assert.equal(compactLocal.data.get(profileHistory),ordinaryDoc.values[profileHistory]);
+ const malformedCompact=harness({[profileHistory]:'{"__igcHistoryCompact":3,"rows":[]}'},ordinaryDoc);
+ await malformedCompact.nodes.preview.onclick();malformedCompact.nodes['restore-mode'].value='profile-history-only';await malformedCompact.nodes.restore.onclick();
+ assert.equal(malformedCompact.state.confirm,0);
  const compactEmpty=harness({}, {...doc,values:{...doc.values,[profileHistory]:'{"__igcHistoryCompact":3,"rows":[],"dictionary":[]}' }});
  await compactEmpty.nodes.preview.onclick();compactEmpty.nodes['restore-mode'].value='profile-history-only';await compactEmpty.nodes.restore.onclick();
  assert.equal(compactEmpty.state.confirm,0);
