@@ -11,12 +11,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, PngImagePlugin
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from collect_android_about_screenshots import EXPECTED, SIZES
 from verify_android_visual_release_evidence import verify
+from android_about_visual_evidence import create_manifest
 
 SOURCE = "a" * 40
 
@@ -85,6 +86,27 @@ class AndroidReleaseEvidenceTests(unittest.TestCase):
         self.save()
         with self.assertRaisesRegex(AssertionError, "Duplicate screenshot bytes"):
             verify(self.root, SOURCE)
+
+    def test_reencoded_identical_pixels_are_rejected_at_capture_and_release(self):
+        shots = self.doc["screenshots"]
+        folder = self.root / "android/igc-ui-capture"
+        src, dst = folder / shots[0]["path"], folder / shots[1]["path"]
+        with Image.open(src) as im:
+            metadata = PngImagePlugin.PngInfo()
+            metadata.add_text("fixture", "different encoded bytes, identical pixels")
+            im.save(dst, pnginfo=metadata)
+        self.assertNotEqual(sha(src), sha(dst))
+        shots[1]["sha256"] = sha(dst)
+        self.save()
+        with self.assertRaisesRegex(AssertionError, "Duplicate decoded Android pixels"):
+            create_manifest(folder, self.apk, SOURCE)
+        with self.assertRaisesRegex(AssertionError, "Duplicate decoded Android pixels"):
+            verify(self.root, SOURCE)
+
+    def test_capture_producer_accepts_four_genuinely_distinct_frames(self):
+        doc = create_manifest(self.root / "android/igc-ui-capture", self.apk, SOURCE)
+        self.assertEqual(len(doc["screenshots"]), 4)
+        self.assertEqual(doc["human_visual_review"]["decision"], "PENDING")
 
     def test_missing_or_unexpected_png_fails_closed(self):
         folder = self.root / "android/igc-ui-capture"

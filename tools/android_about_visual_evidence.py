@@ -21,6 +21,7 @@ def create_manifest(folder: Path, apk: Path, sha: str):
     assert apk.is_file() and apk.stat().st_size > 500_000, "Missing actual built Android APK"
     shots = []
     seen = {}
+    decoded = set()
     for viewport in ('compact', 'wide'):
         for part in ('complete',):
             path = folder / f'about-{viewport}-{part}.png'
@@ -31,7 +32,9 @@ def create_manifest(folder: Path, apk: Path, sha: str):
             with Image.open(path) as picture:
                 w, h = picture.size
                 assert w >= 600 and h >= 1100, f'Invalid screen dimensions: {w}x{h}'
-                std = ImageStat.Stat(picture.convert('RGB').resize((64,64))).stddev
+                rgb = picture.convert('RGB')
+                pixels = (picture.size, hashlib.sha256(rgb.tobytes()).hexdigest())
+                std = ImageStat.Stat(rgb.resize((64,64))).stddev
                 assert max(std) >= 9, f'Blank/near-uniform screenshot {path}'
             expected = (720,1280) if viewport == 'compact' else (1080,1920)
             assert (w,h) == expected, f'{viewport} screenshot must use actual {expected} viewport; got {w,h}'
@@ -41,6 +44,8 @@ def create_manifest(folder: Path, apk: Path, sha: str):
             # visible. Duplicate bytes are not independent screenshots.
             assert hsh not in seen, f'Duplicate Android About screenshot: {path}'
             seen[hsh] = viewport
+            assert pixels not in decoded, f'Duplicate decoded Android pixels: {path}'
+            decoded.add(pixels)
             shots.append(dict(
                 platform='android', surface='about',
                 viewport=viewport, section=part,
@@ -57,10 +62,14 @@ def create_manifest(folder: Path, apk: Path, sha: str):
             w, h = im.size
             expected = (720,1280) if viewport == 'compact' else (1080,1920)
             assert (w,h) == expected, f'Invalid Home viewport {w}x{h}'
-            assert max(ImageStat.Stat(im.convert('RGB').resize((64,64))).stddev) >= 9, 'Blank Home screenshot'
+            rgb = im.convert('RGB')
+            pixels = (im.size, hashlib.sha256(rgb.tobytes()).hexdigest())
+            assert max(ImageStat.Stat(rgb.resize((64,64))).stddev) >= 9, 'Blank Home screenshot'
         hsh = digest(path)
         assert hsh not in seen, 'Home screenshot duplicates a previous rendered surface'
         seen[hsh] = viewport
+        assert pixels not in decoded, f'Duplicate decoded Android pixels: {path}'
+        decoded.add(pixels)
         shots.append(dict(
             platform='android', surface='home', viewport=viewport, section='initial',
             path=path.name, width=w, height=h, sha256=hsh,
