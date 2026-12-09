@@ -31,6 +31,8 @@ on:
       - 'tools/windows_updater.py'
       - 'tests/test_windows_updater.py'
       - 'tests/windows-updater-ui.test.cjs'
+      - 'tests/windows-local-recovery-ui.test.cjs'
+      - 'tests/windows-local-recovery-browser.py'
       - 'tools/profile_actions.py'
       - 'tools/profile_lists_live.py'
       - 'tools/live_relationship_snapshot.py'
@@ -95,6 +97,7 @@ on:
       - 'tests/test_installer_process_guard.ps1'
       - 'tools/build_windows_installer.ps1'
       - 'tools/test_windows_installer.ps1'
+      - 'tests/windows-installed-recovery-fixture.py'
       - 'tests/windows-installer-contract.py'
       - 'release/distribution-manifest.json'
       - '.github/workflows/release.yml'
@@ -130,6 +133,8 @@ on:
       - 'tools/windows_updater.py'
       - 'tests/test_windows_updater.py'
       - 'tests/windows-updater-ui.test.cjs'
+      - 'tests/windows-local-recovery-ui.test.cjs'
+      - 'tests/windows-local-recovery-browser.py'
       - 'tools/profile_actions.py'
       - 'tools/profile_lists_live.py'
       - 'tools/live_relationship_snapshot.py'
@@ -194,6 +199,7 @@ on:
       - 'tests/test_installer_process_guard.ps1'
       - 'tools/build_windows_installer.ps1'
       - 'tools/test_windows_installer.ps1'
+      - 'tests/windows-installed-recovery-fixture.py'
       - 'tests/windows-installer-contract.py'
       - 'release/distribution-manifest.json'
       - '.github/workflows/release.yml'
@@ -237,6 +243,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup dependency install failed." }
           python tests/windows-installer-contract.py
           if ($LASTEXITCODE -ne 0) { throw "Installer/brand/EULA contract failed." }
+      - name: Verify native Vault recovery in real Chromium (offline)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "artifacts\profile-counts-preview" | Out-Null
+          python tools/build_standalone_desktop_html.py --source desktop/ig_cleaner_pro_v120_27_synced_companion.html --assets-root desktop --output artifacts/profile-counts-preview/IG-Cleaner-Pro.html --version ((Get-Content release/android-signing.json -Raw | ConvertFrom-Json).versionName)
+          if ($LASTEXITCODE -ne 0) { throw 'Recovery fixture standalone build failed.' }
+          python -c "import sys; from pathlib import Path; sys.path.insert(0,'tools'); from ig_cleaner_desktop import prepare_html; prepare_html(Path('artifacts/profile-counts-preview/IG-Cleaner-Pro.html'), Path('artifacts/profile-counts-preview/IG-Cleaner-Pro-Native.html'), automation_activity=True)"
+          if ($LASTEXITCODE -ne 0) { throw 'Native recovery fixture preparation failed.' }
+          python tests/windows-local-recovery-browser.py "artifacts/profile-counts-preview/IG-Cleaner-Pro-Native.html"
+          if ($LASTEXITCODE -ne 0) { throw 'Native Vault Chromium recovery acceptance failed.' }
       - name: Verify bounded installer process guard (success, failure, hang)
         shell: pwsh
         run: |
@@ -401,6 +417,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Native Windows updater security tests failed." }
           node tests/windows-updater-ui.test.cjs
           if ($LASTEXITCODE -ne 0) { throw "Windows Update dialog acceptance tests failed." }
+          node tests/windows-local-recovery-ui.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw "Windows Vault recovery UI contract failed." }
       - name: Validate integrated app launch and persistence contracts
         shell: pwsh
         run: |

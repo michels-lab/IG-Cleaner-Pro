@@ -558,3 +558,309 @@ class WindowsUpdaterTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+class WorkspaceRecoveryTests(unittest.TestCase):
+    OWNER = "u_fixture_17"
+    ACCOUNT = "ig_fixture_a"
+    PROTECTED = "ig_v13_protected"
+    REVIEW = "ig_v15_review_meta"
+
+    def values(self, n=1):
+        return {self.PROTECTED: json.dumps(["fixture_" + str(i) for i in range(1,n+1)]),
+                self.REVIEW: json.dumps({"fixture_" + str(i): {"reviewedAt": i} for i in range(1,n+1)})}
+
+    def test_recovery_survives_cache_removal_and_isolates_account_and_slot(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = wu.WorkspaceRecovery(root, "primary")
+            second = wu.WorkspaceRecovery(root, "secondary")
+            receipt = first.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+            cache = root / "chrome-cache"
+            cache.mkdir()
+            (cache / "synthetic").write_text("temporary")
+            import shutil
+            shutil.rmtree(cache)
+            reopened = wu.WorkspaceRecovery(root, "primary")
+            self.assertEqual(reopened.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], self.values())
+            self.assertIsNone(second.preview(self.OWNER, self.ACCOUNT)["generation"])
+            self.assertIsNone(reopened.preview(self.OWNER, "ig_fixture_b")["generation"])
+            self.assertIsNone(reopened.preview("u_other_7", self.ACCOUNT)["generation"])
+            self.assertTrue(reopened.capture(self.OWNER, self.ACCOUNT, self.values(), receipt["digest"])["unchanged"])
+
+    def test_empty_partial_stale_and_credentials_cannot_replace_good_generation(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            receipt = store.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+            for values, expected in [
+                ({self.PROTECTED: "[]"}, receipt["digest"]),
+                ({self.PROTECTED: '["other"]'}, receipt["digest"]),
+                (self.values(2), None),
+                ({**self.values(), "igc_v12027_supabase_session": "{}"}, receipt["digest"]),
+                ({**self.values(), self.REVIEW: '{"x":{"access_token":"secret"}}'}, receipt["digest"]),
+                ({**self.values(), self.REVIEW: '{"x":1,"x":2}'}, receipt["digest"]),
+            ]:
+                with self.subTest(values=list(values)), self.assertRaises(ValueError):
+                    store.capture(self.OWNER, self.ACCOUNT, values, expected)
+            self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["digest"], receipt["digest"])
+            with self.assertRaises(ValueError):
+                store.preview(self.OWNER, "legacy")
+
+    def test_disk_failure_and_corrupt_newest_leave_prior_generation_readable(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            first = store.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+            with patch.object(wu.os, "replace", side_effect=OSError("fixture disk failure")):
+                with self.assertRaises(OSError):
+                    store.capture(self.OWNER, self.ACCOUNT, self.values(2), first["digest"])
+            self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["digest"], first["digest"])
+            second = store.capture(self.OWNER, self.ACCOUNT, self.values(2), first["digest"])
+            paths = store._generations(wu._recovery_scope(self.OWNER, self.ACCOUNT))
+            paths[0].write_text('{"truncated":true}')
+            result = store.preview(self.OWNER, self.ACCOUNT)
+            self.assertEqual(result["corrupt_newer"], 1)
+            self.assertEqual(result["generation"]["digest"], first["digest"])
+            with self.assertRaises(ValueError):
+                store.capture(self.OWNER, self.ACCOUNT, self.values(3), second["digest"])
+            self.assertTrue(paths[0].exists())
+
+    def test_retention_and_updater_archive_include_only_verified_recovery(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp) / "app"
+            store = wu.WorkspaceRecovery(home)
+            expected = None
+            for n in range(1, 6):
+                receipt = store.capture(self.OWNER, self.ACCOUNT, self.values(n), expected)
+                expected = receipt["digest"]
+            paths = store._generations(wu._recovery_scope(self.OWNER, self.ACCOUNT))
+            self.assertEqual(len(paths), wu.RECOVERY_RETAIN)
+            self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], self.values(5))
+            (paths[0].parent / "cookies.json").write_text("not a recovery generation")
+            backup = wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83")
+            wu.verify_restore_point(backup)
+            with zipfile.ZipFile(backup) as z:
+                recovery = [name for name in z.namelist() if name.startswith("app/recovery/")]
+                self.assertEqual(len(recovery), wu.RECOVERY_RETAIN)
+                self.assertFalse(any("cookies" in name for name in recovery))
+            paths[0].write_text("{}")
+            with self.assertRaises(ValueError):
+                wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83")
+
+    def test_partial_nonempty_history_cannot_rotate_full_generation(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            full = self.values(5)
+            receipt = store.capture(self.OWNER, self.ACCOUNT, full, None)
+            for key in (self.PROTECTED, self.REVIEW):
+                reduced = dict(full)
+                reduced[key] = self.values(1)[key]
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, "would remove saved"):
+                    store.capture(self.OWNER, self.ACCOUNT, reduced, receipt["digest"])
+            self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], full)
+
+    def test_recovery_bridge_requires_token_and_uses_native_slot(self):
+        import http.client
+        import threading
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            updater = wu.WindowsUpdater("120.83", root / "app", root / "robots", workspace="secondary")
+            server = build_server(Collector(root / "robots", root / "chrome"), "fixture-capability", 0, updater=updater)
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            def post(action, body, token="fixture-capability", origin="null"):
+                connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                try:
+                    connection.request("POST", "/api/recovery/" + action, json.dumps(body),
+                                       {"X-IGC-Bridge-Token": token, "Origin": origin,
+                                        "Content-Type": "application/json"})
+                    response = connection.getresponse()
+                    return response.status, json.loads(response.read())
+                finally:
+                    connection.close()
+            scope = {"owner": self.OWNER, "account": self.ACCOUNT}
+            try:
+                self.assertEqual(post("capture", {**scope, "values": self.values(), "expected": None}, token="wrong")[0], 403)
+                self.assertEqual(post("capture", {**scope, "values": self.values(), "expected": None}, origin="https://example.invalid")[0], 403)
+                self.assertIsNone(updater.recovery.preview(self.OWNER, self.ACCOUNT)["generation"])
+                status, receipt = post("capture", {**scope, "values": self.values(), "expected": None, "workspace": "primary"})
+                self.assertEqual(status, 200)
+                self.assertEqual(post("preview", scope)[1]["generation"]["digest"], receipt["digest"])
+                self.assertIsNone(wu.WorkspaceRecovery(root / "app", "primary").preview(self.OWNER, self.ACCOUNT)["generation"])
+                self.assertIsNone(post("preview", {**scope, "account": "ig_fixture_b"})[1]["generation"])
+                self.assertEqual(post("capture", {**scope, "values": self.values(2), "expected": None})[0], 400)
+            finally:
+                server.shutdown()
+                server.server_close()
+                worker.join(timeout=5)
+
+
+    def test_export_import_roundtrip_and_rejects_scope_tamper_and_duplicates(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = wu.WorkspaceRecovery(root / "source")
+            source.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+            doc = source.preview(self.OWNER, self.ACCOUNT)["generation"]
+            raw = json.dumps(doc)
+            target = wu.WorkspaceRecovery(root / "target")
+            inspected = target.inspect_import(self.OWNER, self.ACCOUNT, raw)
+            self.assertEqual(inspected["generation"], doc)
+            self.assertIsNone(target.preview(self.OWNER, self.ACCOUNT)["generation"])
+            with self.assertRaises(ValueError):
+                target.inspect_import(self.OWNER, "ig_fixture_b", raw)
+            for bad in [raw.replace('"schema": 1', '"schema": 1, "schema": 1'),
+                        raw.replace("fixture_1", "fixture_X"),
+                        raw.replace('"schema": 1', '"schema": true')]:
+                with self.subTest(bad=bad[:50]), self.assertRaises(ValueError):
+                    target.inspect_import(self.OWNER, self.ACCOUNT, bad)
+            result = target.adopt_import(self.OWNER, self.ACCOUNT, raw, None)
+            self.assertEqual(target.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], doc["values"])
+            with self.assertRaises(ValueError):
+                target.adopt_import(self.OWNER, self.ACCOUNT, raw, None)
+            self.assertEqual(target.inspect_import(self.OWNER, self.ACCOUNT, raw)["local_digest"], result["digest"])
+            target.capture(self.OWNER, self.ACCOUNT, self.values(2), result["digest"])
+            with self.assertRaises(ValueError):
+                target.inspect_import(self.OWNER, self.ACCOUNT, raw)
+
+    def test_focus_evidence_is_not_an_active_batch_and_audit_history_cannot_shrink(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            values = {**self.values(),
+                      wu.RECOVERY_FOCUS: '{"storageFormat":4,"rows":[["fixture_1"]]}',
+                      wu.RECOVERY_AUDIT: json.dumps([{"id":"event-a","action":"reviewed","ts":1}])}
+            receipt = store.capture(self.OWNER, self.ACCOUNT, values, None)
+            for invalid in [{**values,"ig_v68_active_focus_batch":"{}"},
+                            {**values,wu.RECOVERY_AUDIT:'[{"id":"event-b","action":"reviewed","ts":2}]'},
+                            {**values,wu.RECOVERY_AUDIT:'[{"id":"event-a","action":"reviewed","ts":1},{"id":"event-a","action":"opened","ts":2}]'},
+                            {**values,wu.RECOVERY_AUDIT:'[{"id":"event-a","action":"opened","ts":1}]'}]:
+                with self.assertRaises(ValueError):
+                    store.capture(self.OWNER, self.ACCOUNT, invalid, receipt["digest"])
+            self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], values)
+
+
+    def test_interrupted_restore_fences_capture_and_update_until_verified_readback(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp) / "app"
+            store = wu.WorkspaceRecovery(home)
+            receipt = store.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+            digest = receipt["digest"]
+            with patch.object(wu.os, "replace", side_effect=OSError("fixture disk failure")):
+                with self.assertRaises(OSError):
+                    store.begin_restore(self.OWNER, self.ACCOUNT, digest)
+            self.assertIsNone(store.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
+            store.begin_restore(self.OWNER, self.ACCOUNT, digest)
+            reopened = wu.WorkspaceRecovery(home)
+            self.assertEqual(reopened.preview(self.OWNER, self.ACCOUNT)["restore_pending"], digest)
+            self.assertEqual(reopened.begin_restore(self.OWNER, self.ACCOUNT, digest)["generation"], digest)
+            with self.assertRaises(ValueError):
+                reopened.capture(self.OWNER, self.ACCOUNT, self.values(2), digest)
+            with self.assertRaises(ValueError):
+                reopened.finish_restore(self.OWNER, self.ACCOUNT, digest, {}, [])
+            with self.assertRaises(ValueError):
+                wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83")
+            with self.assertRaises(ValueError):
+                reopened.abandon_restore(self.OWNER, self.ACCOUNT, digest, "no")
+            reopened.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [])
+            self.assertIsNone(reopened.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
+            self.assertEqual(reopened.preview(self.OWNER, self.ACCOUNT)["generation"]["digest"], digest)
+            wu.verify_restore_point(wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83"))
+
+    def test_restore_intent_is_scope_bound_and_explicit_abandon_preserves_data(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            values = {**self.values(), wu.RECOVERY_AUDIT: '[{"id":"a","action":"reviewed","ts":1}]'}
+            digest = store.capture(self.OWNER, self.ACCOUNT, values, None)["digest"]
+            store.begin_restore(self.OWNER, self.ACCOUNT, digest)
+            self.assertIsNone(store.preview(self.OWNER, "ig_fixture_b")["restore_pending"])
+            with self.assertRaises(ValueError):
+                store.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [])
+            with self.assertRaises(ValueError):
+                store.abandon_restore(self.OWNER, "ig_fixture_b", digest, "abandon_restore_intent")
+            store.abandon_restore(self.OWNER, self.ACCOUNT, digest, "abandon_restore_intent")
+            self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], values)
+
+
+    def test_snapshot_history_is_preserved_and_receipt_is_required(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            snapshot = {"id":"rel_fixture", "savedAt":"2026-12-09T12:00:00Z",
+                        "following":[["fixture_a",1]], "followers":[], "pending":[]}
+            values = {**self.values(), wu.RECOVERY_SNAPSHOTS: json.dumps([snapshot])}
+            digest = store.capture(self.OWNER, self.ACCOUNT, values, None)["digest"]
+            for bad in [[], [{**snapshot,"following":[["fixture_b",1]]}],
+                        [snapshot,snapshot], [{**snapshot,"following":[["invalid/target",1]]}]]:
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    store.capture(self.OWNER, self.ACCOUNT,
+                                  {**values,wu.RECOVERY_SNAPSHOTS:json.dumps(bad)}, digest)
+            store.begin_restore(self.OWNER, self.ACCOUNT, digest)
+            with self.assertRaises(ValueError):
+                store.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [], [])
+            store.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [], ["rel_fixture"])
+            self.assertIsNone(store.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
+
+
+    def test_history_codec_rotation_uses_actual_profiles_not_envelope_keys(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            key = "ig_v69_profile_history"
+            def packed(users, version):
+                if version == 1:
+                    return {u: {"reviewed": 1, "events": [{"ts": 1, "event": "review", "details": {}}]} for u in users}
+                rows = [[u, (1 << 3) | (1 << 10), None, None, None, 1,
+                         None, None, None, None, None, None,
+                         [[0, 1, 0]] if version == 3 else [[0, 1, "review", {}]], {}] for u in users]
+                value = {"__igcHistoryCompact": version, "rows": rows}
+                if version == 3:
+                    value["dictionary"] = [["review", {}]]
+                return value
+            full = {**self.values(), key: json.dumps(packed(["fixture_a", "fixture_b"], 3))}
+            digest = store.capture(self.OWNER, self.ACCOUNT, full, None)["digest"]
+            for codec in (1, 2, 3):
+                reduced = {**full, key: json.dumps(packed(["fixture_a"], codec))}
+                with self.subTest(codec=codec), self.assertRaisesRegex(ValueError, "would remove saved"):
+                    store.capture(self.OWNER, self.ACCOUNT, reduced, digest)
+            for malformed in (packed(["fixture_a","FIXTURE_A"],3),
+                              {"__igcHistoryCompact": 4, "rows": []},
+                              {**packed(["fixture_a"],3), "dictionary": []}):
+                with self.subTest(malformed=malformed), self.assertRaises(ValueError):
+                    store.capture(self.OWNER, self.ACCOUNT, {**full,key:json.dumps(malformed)}, digest)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"], digest)
+            # A valid lossless migration across all three codecs is allowed.
+            for codec in (2,1,3):
+                values = {**full,key:json.dumps(packed(["fixture_a","fixture_b"],codec))}
+                digest = store.capture(self.OWNER,self.ACCOUNT,values,digest)["digest"]
+                self.assertEqual(set(wu._history_records(json.loads(values[key]))), {"fixture_a","fixture_b"})
+
+
+    def test_profile_counts_recovery_preserves_dated_evidence_and_latest(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            k = wu.RECOVERY_COUNTS
+            row = {"username":"fixture_a","followers":"42","following":"3",
+                   "checked_at":"2026-12-09T12:00:00Z","status":"ok",
+                   "source":"fixture","approximate":False}
+            first = {**self.values(),k:json.dumps({"latest":[row],"history":[row]})}
+            digest = store.capture(self.OWNER,self.ACCOUNT,first,None)["digest"]
+            later = {**row,"followers":"43","checked_at":"2026-12-09T13:00:00Z"}
+            for latest, history in [([later],[later]), ([],[row]), ([row],[{**row,"source":"changed"}]),
+                                    ([{**row,"status":"error"}],[row]),([row],[row,row])]:
+                with self.subTest(latest=latest,history=history), self.assertRaises(ValueError):
+                    store.capture(self.OWNER,self.ACCOUNT,{**first,k:json.dumps({"latest":latest,"history":history})},digest)
+            second={**first,k:json.dumps({"latest":[later],"history":[row,later]})}
+            digest=store.capture(self.OWNER,self.ACCOUNT,second,digest)["digest"]
+            store.begin_restore(self.OWNER,self.ACCOUNT,digest)
+            with self.assertRaises(ValueError):
+                store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],{"latest":["fixture_a"],"history":[]})
+            receipt={"latest":["fixture_a"],"history":[[r["username"],r["checked_at"],r["followers"],r["following"]] for r in (row,later)]}
+            store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt)
+            self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
+
+
+    def test_empty_compact_history_and_count_envelopes_are_not_recovery_evidence(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            values={"ig_v69_profile_history":'{"__igcHistoryCompact":3,"dictionary":[],"rows":[]}',
+                    wu.RECOVERY_COUNTS:'{"latest":[],"history":[]}'}
+            with self.assertRaisesRegex(ValueError,"Empty recovery"):
+                store.capture(self.OWNER,self.ACCOUNT,values,None)
+            self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["generation"])
+

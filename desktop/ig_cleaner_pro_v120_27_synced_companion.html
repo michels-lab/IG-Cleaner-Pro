@@ -8585,6 +8585,7 @@ function exportFullBackup(){
   const backup={
     version:'v13',
     instagramAccountKey:window.IGC_INSTAGRAM_PROFILES?.active||'legacy',
+    instagramOwnerFingerprint:window.IGC_INSTAGRAM_PROFILES?.owner||null,
     instagramUsername:window.IGC_INSTAGRAM_PROFILES?.accounts.find(x=>x.account_key===window.IGC_INSTAGRAM_PROFILES?.active)?.username||'',
     exportedAt:new Date().toISOString(),
     protected:[...protectedSet],
@@ -8624,10 +8625,28 @@ function exportFullBackup(){
 function importFullBackup(input){
   const file=input.files&&input.files[0];
   if(!file)return;
+  const identity=()=>{
+    const p=window.IGC_INSTAGRAM_PROFILES;
+    return JSON.stringify([p?.owner??null,p?.active||'legacy',p?.generation??null,
+      typeof igcOwnerFingerprint==='function'?igcOwnerFingerprint():p?.owner??null]);
+  };
+  const durableKeys=['ig_v13_protected','ig_v13_done','ig_v15_review_meta','ig_v39_action_log',
+    'ig_v43_snooze_map','ig_v47_pending_requests','ig_v47_pending_opened','ig_v50_pending_review_meta',
+    'ig_v50_pending_snooze_map','igc_pending_double_check_seen_v1','ig_v68_active_focus_batch','ig_v69_profile_history'];
+  const baseline=()=>JSON.stringify(durableKeys.map(key=>localStorage.getItem(key)));
+  let frozen,observed;
+  try{frozen=identity();observed=baseline()}catch(e){msg('No pude leer el estado actual: '+e.message,'e');input.value='';return;}
   const reader=new FileReader();
+  reader.onerror=reader.onabort=()=>{msg('No pude leer el archivo de respaldo.','e');input.value='';};
   reader.onload=()=>{
     try{
+      if(identity()!==frozen||baseline()!==observed)throw Error('Backup workspace changed while reading; nothing imported.');
+      if(typeof window.igcAutoSwitchGuard==='function'&&window.igcAutoSwitchGuard()!==true)throw Error('Stop automations before importing a backup.');
       const data=JSON.parse(reader.result);
+      if(!data||typeof data!=='object'||Array.isArray(data)||data.version!=='v13')throw Error('Unsupported full backup schema.');
+      const owner=window.IGC_INSTAGRAM_PROFILES?.owner||null;
+      if(typeof igcOwnerFingerprint==='function'&&owner&&igcOwnerFingerprint()!==owner)throw Error('Backup workspace owner changed; reload first.');
+      if(data.instagramOwnerFingerprint!=null&&data.instagramOwnerFingerprint!==owner)throw Error('Este respaldo pertenece a otro propietario.');
       if(globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch){
         if(globalThis.igcFocusUnreadableBatch)throw Error('Saved Focus cohort requires explicit recovery before importing a backup.');
         igcAssertFocusStorageCurrent();
@@ -8640,9 +8659,36 @@ function importFullBackup(input){
       if(!Object.hasOwn(data,'instagramAccountKey')&&active!=='legacy'){
         throw new Error('Este respaldo anterior no identifica un Instagram. Impórtalo primero en Datos anteriores; no puede asignarse automáticamente a otro perfil.');
       }
+      if(owner&&owner!=='signed_out'&&data.instagramOwnerFingerprint==null){
+        const handle=window.IGC_INSTAGRAM_PROFILES?.accounts?.find(x=>x.account_key===active)?.username;
+        if(active==='legacy'||!handle||cleanUsername(handle)!==cleanUsername(data.instagramUsername)||
+           typeof confirm!=='function'||!confirm('This older backup lacks an app-owner fingerprint. Import only if you verified that it belongs to this exact Instagram account.'))throw Error('Unbound legacy backup requires a verified matching named account.');
+      }
+      if(identity()!==frozen||baseline()!==observed)throw Error('Backup workspace changed; nothing imported.');
+      // Preflight durable decisions before any writer is called. An older
+      // manual backup must not discard a newer protected/review identity.
+      for(const [field,current] of [['protected',protectedSet],['reviewed',doneSet]]){
+        if(!Object.hasOwn(data,field))continue;
+        if(!Array.isArray(data[field]))throw Error('Invalid backup decision ledger.');
+        const incomingSet=new Set(data[field].map(cleanUsername).filter(Boolean));
+        if([...current].some(user=>!incomingSet.has(user)))throw Error('Backup would remove saved decision identities; export and reconcile first.');
+      }
+      for(const [field,current] of [['reviewedMeta',reviewedMeta],['pendingReviewedMeta',pendingReviewedMeta],['profileHistory',profileHistory]]){
+        if(!Object.hasOwn(data,field))continue;
+        const incoming=data[field];
+        if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))throw Error('Invalid backup history ledger.');
+        for(const [user,entry] of Object.entries(current||{})){
+          if(!Object.hasOwn(incoming,user))throw Error('Backup would remove saved history; export and reconcile first.');
+          if(Number(entry?.reviewedAt||entry?.lastReviewed||0)>Number(incoming[user]?.reviewedAt||incoming[user]?.lastReviewed||0))throw Error('Backup would replace newer history; export and reconcile first.');
+        }
+      }
+      if(data.activeFocusBatch){
+        if(typeof igcValidateFocusCohort==='function')igcValidateFocusCohort(data.activeFocusBatch);
+        if(activeFocusBatch&&JSON.stringify(activeFocusBatch)!==JSON.stringify(data.activeFocusBatch))throw Error('Different active Focus cohort exists; preserve it before importing.');
+      }
       if(Array.isArray(data.protected))protectedSet=new Set(data.protected.map(cleanUsername).filter(Boolean));
       if(Array.isArray(data.reviewed))doneSet=new Set(data.reviewed.map(cleanUsername).filter(Boolean));
-      reviewedMeta=(data.reviewedMeta && typeof data.reviewedMeta==='object')?data.reviewedMeta:{};
+      if(Object.hasOwn(data,'reviewedMeta'))reviewedMeta=data.reviewedMeta;
       if(Array.isArray(data.actionLog)){actionLog=data.actionLog.slice(0,500);saveActionLog();}
       if(data.snoozeMap && typeof data.snoozeMap==='object'){snoozeMap=data.snoozeMap;saveSnoozeMap();}
       if(data.dailyGoal){dailyGoal=Number(data.dailyGoal)||0;localStorage.setItem(LS_DAILY_GOAL,String(dailyGoal));}

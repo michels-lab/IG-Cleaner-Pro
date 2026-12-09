@@ -21,7 +21,8 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: file-steward-main
+  # PR audits must not cancel another PR's queued exact-head check.
+  group: file-steward-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
   cancel-in-progress: false
 jobs:
   audit:

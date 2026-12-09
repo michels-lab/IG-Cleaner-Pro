@@ -247,6 +247,26 @@ def _restore_inventory(local_app_home: Path, robot_results: Path):
                 continue
             if not _is_linked(info) and stat.S_ISREG(info.st_mode):
                 inventory[(Path("app") / relative).as_posix()] = (path, _source_fingerprint(path))
+    recovery = local_app_home / "recovery"
+    if _directory_available(recovery):
+        for slot in ("primary", "secondary"):
+            slot_dir = recovery / slot
+            if not _directory_available(slot_dir):
+                continue
+            for scope_dir in sorted(slot_dir.iterdir()):
+                if not RECOVERY_SCOPE.fullmatch(scope_dir.name):
+                    continue
+                if not _directory_available(scope_dir):
+                    continue
+                for path in sorted(scope_dir.iterdir()):
+                    if path.name == "restore-intent.json":
+                        raise ValueError("Finish or abandon pending Windows recovery before updating.")
+                    if not RECOVERY_FILE.fullmatch(path.name):
+                        continue
+                    doc = _read_recovery(path)
+                    if hashlib.sha256(_recovery_bytes(doc["scope"])).hexdigest() != scope_dir.name:
+                        raise ValueError("Recovery directory scope mismatch.")
+                    inventory[(Path("app") / path.relative_to(local_app_home)).as_posix()] = (path, _source_fingerprint(path))
     if _directory_available(robot_results):
         def traversal_error(error):
             raise error
@@ -289,8 +309,8 @@ def create_restore_point(destination: Path, local_app_home: Path, robot_results:
     try:
         with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as zipf:
             meta = {"schema": 2, "app_version": version, "utc_created": timestamp,
-                    "contents": "local UI file and robot result CSV/JSON journals only",
-                    "excluded": "Chrome sessions/cookies, raw Instagram uploads, browser localStorage"}
+                    "contents": "local UI file, robot result CSV/JSON journals and verified normalized recovery generations",
+                    "excluded": "Chrome sessions/cookies, raw Instagram uploads, live browser localStorage (only verified recovery generations included)"}
             zipf.writestr("BACKUP-INFO.json", json.dumps(meta))
             for name, (path, fingerprint) in inventory.items():
                 if _source_fingerprint(path) != fingerprint:
@@ -310,13 +330,557 @@ def create_restore_point(destination: Path, local_app_home: Path, robot_results:
     return backup
 
 
+
+# Only normalized local ledgers; never browser sessions, config, cookies,
+# raw uploads or resumable robot/Focus batches.
+RECOVERY_KEYS = {**dict.fromkeys(["ig_v13_protected","ig_v13_done","ig_v39_action_log","ig_v47_pending_requests","ig_v47_pending_opened","igc_pending_double_check_seen_v1","ig_cleaner_v96_double_check_seen","ig_cleaner_v96_recheck_seen","ig_cleaner_v95_recheck_seen"], list),
+                 **dict.fromkeys(["ig_v15_review_meta","ig_v43_snooze_map","ig_v50_pending_review_meta","ig_v50_pending_snooze_map","ig_v69_profile_history"], dict)}
+RECOVERY_LIMIT = 8 * 1024 * 1024
+RECOVERY_DOCUMENT_LIMIT = RECOVERY_LIMIT + 16 * 1024
+RECOVERY_RETAIN = 3
+RECOVERY_FILE = re.compile(r"^generation-[0-9]{20}-[0-9a-f]{64}\.json$")
+RECOVERY_SCOPE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _recovery_bytes(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":"),
+                      allow_nan=False).encode("utf-8")
+
+
+def _recovery_scope(owner, account):
+    if not isinstance(owner, str) or not isinstance(account, str):
+        raise ValueError("Invalid recovery scope.")
+    if owner == "signed_out" and account == "legacy":
+        return {"owner": owner, "account": account}
+    if not re.fullmatch(r"u_[a-z0-9]+_[0-9]+", owner) or not re.fullmatch(r"ig_[a-z0-9_-]{8,64}", account):
+        raise ValueError("Recovery requires a verified named account or signed-out legacy data.")
+    return {"owner": owner, "account": account}
+
+
+
+HISTORY_FIELDS = ("username", "opened", "reopened", "reviewed", "unconfirmed",
+                  "snoozed", "lastOpened", "lastReviewed", "lastDecision", "lastSection", "events")
+
+
+def _history_records(value):
+    """Inspect actual profile identities across the existing plain/v2/v3 codecs.
+
+    Do not use envelope keys as profile identities. Reject unknown formats,
+    duplicate users and bad dictionary references without rewriting evidence.
+    """
+    if not isinstance(value, dict):
+        raise ValueError("Invalid profile history.")
+    version = value.get("__igcHistoryCompact")
+    if "__igcHistoryCompact" not in value:
+        result = value
+    else:
+        if type(version) is not int or version not in (2, 3) or not isinstance(value.get("rows"), list):
+            raise ValueError("Unknown or malformed profile history codec.")
+        dictionary = value.get("dictionary", [])
+        if version == 3 and (not isinstance(dictionary, list) or any(not isinstance(pair, list) or len(pair) != 2 for pair in dictionary)):
+            raise ValueError("Invalid profile history dictionary.")
+        result = {}
+        for row in value["rows"]:
+            if not isinstance(row, list) or len(row) < 2 or not isinstance(row[0], str) or row[0] in result or type(row[1]) is not int:
+                raise ValueError("Duplicate or malformed profile history row.")
+            user, mask = row[:2]
+            if mask == -1 and len(row) == 3:
+                result[user] = row[2]
+                continue
+            if not 0 <= mask < 1 << len(HISTORY_FIELDS) or len(row) != len(HISTORY_FIELDS) + 3 or not isinstance(row[-1], dict):
+                raise ValueError("Invalid profile history field mask.")
+            entry = {}
+            for i, name in enumerate(HISTORY_FIELDS):
+                if not mask & (1 << i):
+                    continue
+                data = row[2+i]
+                if name == "events" and isinstance(data, list):
+                    events = []
+                    for ev in data:
+                        if not isinstance(ev, list) or not ev or type(ev[0]) is not int:
+                            raise ValueError("Invalid compact history event.")
+                        if ev[0] == 1 and len(ev) == 2:
+                            events.append(ev[1])
+                        elif ev[0] == 0 and version == 2 and len(ev) == 4:
+                            events.append({"ts": ev[1], "event": ev[2], "details": ev[3]})
+                        elif ev[0] == 0 and version == 3 and len(ev) == 3 and type(ev[2]) is int and 0 <= ev[2] < len(dictionary):
+                            pair = dictionary[ev[2]]
+                            events.append({"ts": ev[1], "event": pair[0], "details": pair[1]})
+                        else:
+                            raise ValueError("Invalid history event dictionary reference.")
+                    data = events
+                entry[name] = data
+            if set(entry) & set(row[-1]):
+                raise ValueError("Conflicting compact history fields.")
+            entry.update(row[-1])
+            result[user] = entry
+    normalized = {}
+    for user, entry in result.items():
+        if not isinstance(user, str) or not re.fullmatch(r"[A-Za-z0-9._]{1,30}", user) or user.lower() in normalized:
+            raise ValueError("Invalid or duplicate profile history identity.")
+        normalized[user.lower()] = entry
+    return normalized
+
+
+
+def _recovery_values(values):
+    if not isinstance(values, dict) or not values or not set(values) <= set(RECOVERY_KEYS):
+        raise ValueError("Unsupported recovery ledger keys.")
+    result = {}
+    def inspect(value):
+        if isinstance(value, dict):
+            for k, v in value.items():
+                if re.sub(r"[^a-z0-9]", "", k.lower()) in {"password", "accesstoken", "refreshtoken", "authorization", "cookie", "cookies", "sessiontoken", "apikey"}:
+                    raise ValueError("Credentials excluded.")
+                inspect(v)
+        elif isinstance(value, list):
+            for v in value:
+                inspect(v)
+    def invalid_number(_):
+        raise ValueError("Invalid ledger number.")
+    for key, raw in values.items():
+        if not isinstance(raw, str):
+            raise ValueError("Recovery requires serialized ledger bytes.")
+        try:
+            parsed = json.loads(raw, object_pairs_hook=_unique_json, parse_constant=invalid_number)
+            if not isinstance(parsed, RECOVERY_KEYS[key]):
+                raise ValueError("Invalid ledger type.")
+            inspect(parsed)
+            if key == "ig_v69_profile_history":
+                _history_records(parsed)
+            if key == RECOVERY_AUDIT:
+                _audit_ids(parsed)
+            if key == RECOVERY_SNAPSHOTS:
+                _snapshot_records(parsed)
+            if key == RECOVERY_COUNTS:
+                _counts_records(parsed)
+            if key == RECOVERY_FOCUS and (not isinstance(parsed.get("rows"), list) or not parsed["rows"]):
+                raise ValueError("Invalid archived Focus evidence.")
+        except (RecursionError, TypeError, ValueError) as exc:
+            raise ValueError("Invalid or unsupported recovery ledger: " + key) from exc
+        result[key] = parsed
+    if len(_recovery_bytes(values)) > RECOVERY_LIMIT:
+        raise ValueError("Recovery exceeds the local size limit; export manually.")
+    return result
+
+
+
+RECOVERY_FOCUS = "igc_recovery_focus_evidence_v1"
+RECOVERY_AUDIT = "igc_recovery_audit_events_v1"
+RECOVERY_SNAPSHOTS = "igc_recovery_relation_snapshots_v1"
+RECOVERY_COUNTS = "igc_recovery_profile_counts_v1"
+RECOVERY_KEYS[RECOVERY_FOCUS] = dict
+RECOVERY_KEYS[RECOVERY_AUDIT] = list
+RECOVERY_KEYS[RECOVERY_SNAPSHOTS] = list
+RECOVERY_KEYS[RECOVERY_COUNTS] = dict
+
+
+def _recovery_has_evidence(parsed):
+    for key, value in parsed.items():
+        if key == "ig_v69_profile_history":
+            if _history_records(value):
+                return True
+        elif key == RECOVERY_COUNTS:
+            if value["latest"] or value["history"]:
+                return True
+        elif value:
+            return True
+    return False
+
+
+def _validate_recovery_doc(doc, scope):
+    if not isinstance(doc, dict) or set(doc) != {"schema", "scope", "created", "values", "digest"} or type(doc["schema"]) is not int or doc["schema"] != 1:
+        raise ValueError("Unsupported recovery schema.")
+    if doc["scope"] != scope or _recovery_scope(**doc["scope"]) != scope:
+        raise ValueError("Recovery belongs to a different account.")
+    if not isinstance(doc["created"], str) or not re.fullmatch(r"[0-9]{20}", doc["created"]):
+        raise ValueError("Invalid recovery timestamp.")
+    parsed = _recovery_values(doc["values"])
+    if not _recovery_has_evidence(parsed):
+        raise ValueError("Empty recovery is not restorable.")
+    digest = hashlib.sha256(_recovery_bytes({k:v for k,v in doc.items() if k != "digest"})).hexdigest()
+    if doc["digest"] != digest:
+        raise ValueError("Recovery checksum mismatch.")
+    return doc
+
+
+def _import_recovery(raw, scope):
+    if not isinstance(raw, str) or len(raw.encode("utf-8")) > RECOVERY_DOCUMENT_LIMIT:
+        raise ValueError("Invalid or oversized recovery document.")
+    try:
+        doc = json.loads(raw, object_pairs_hook=_unique_json)
+        return _validate_recovery_doc(doc, scope)
+    except (TypeError, KeyError, AttributeError, RecursionError, ValueError) as exc:
+        raise ValueError("Recovery import failed schema, scope or checksum verification.") from exc
+
+
+def _audit_ids(rows):
+    ids = set()
+    for row in rows:
+        if (not isinstance(row, dict) or not isinstance(row.get("id"), str)
+                or not row["id"].strip() or row["id"] in ids
+                or not isinstance(row.get("action"), str) or not row["action"].strip()
+                or type(row.get("ts")) not in (int, float)
+                or not 0 < row["ts"] <= 8640000000000000):
+            raise ValueError("Invalid or duplicate audit recovery event.")
+        ids.add(row["id"])
+    return ids
+
+
+
+def _snapshot_records(rows):
+    result = {}
+    for row in rows:
+        if (not isinstance(row, dict) or not isinstance(row.get("id"), str)
+                or not re.fullmatch(r"(?:rel_|legacy_)[a-z0-9]+", row["id"])
+                or row["id"] in result or not isinstance(row.get("savedAt"), str)):
+            raise ValueError("Invalid or duplicate relationship snapshot.")
+        try:
+            dt.datetime.fromisoformat(row["savedAt"].replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("Invalid snapshot date.") from exc
+        for kind in ("following", "followers", "pending"):
+            if not isinstance(row.get(kind), list):
+                raise ValueError("Invalid snapshot relationship list.")
+            for item in row[kind]:
+                if (not isinstance(item, list) or len(item) != 2
+                        or not isinstance(item[0], str) or not re.fullmatch(r"[A-Za-z0-9._]{1,30}", item[0])
+                        or (item[1] is not None and type(item[1]) not in (int, float))):
+                    raise ValueError("Invalid normalized snapshot relationship.")
+        result[row["id"]] = _recovery_bytes({k:row[k] for k in ("following","followers","pending")})
+    return result
+
+
+
+def _counts_records(value):
+    """Only normalized measurement fields; no controller credentials or work queues."""
+    if not isinstance(value, dict) or set(value) != {"latest", "history"}:
+        raise ValueError("Invalid Profile Counts recovery schema.")
+    required = {"username", "followers", "following", "checked_at", "status", "source", "approximate"}
+    latest, history = {}, {}
+    def record(row, historical=False):
+        if not isinstance(row, dict) or set(row) != required:
+            raise ValueError("Invalid Profile Counts record fields.")
+        user = row["username"]
+        if not isinstance(user, str) or not re.fullmatch(r"[a-z0-9._]{1,30}", user):
+            raise ValueError("Invalid Profile Counts username.")
+        if row["status"] not in ("ok", "error", "unavailable") or historical and row["status"] != "ok":
+            raise ValueError("Invalid Profile Counts status.")
+        for k in ("followers","following"):
+            count = row[k]
+            if not isinstance(count, str) or (count != "" and not re.fullmatch(r"[0-9]{1,15}", count)) or (row["status"] == "ok" and count == ""):
+                raise ValueError("Invalid Profile Counts measurement.")
+        if type(row["approximate"]) is not bool or not isinstance(row["source"], str) or not row["source"] or len(row["source"]) > 128:
+            raise ValueError("Invalid Profile Counts provenance.")
+        stamp = row["checked_at"]
+        if not isinstance(stamp, str) or not re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T", stamp):
+            raise ValueError("Invalid Profile Counts timestamp.")
+        try:
+            moment = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("Invalid Profile Counts timestamp.") from exc
+        if moment.tzinfo is None:
+            raise ValueError("Profile Counts timestamp has no timezone.")
+        return user, moment
+    if not isinstance(value["latest"], list) or not isinstance(value["history"], list):
+        raise ValueError("Invalid Profile Counts recovery collections.")
+    for row in value["latest"]:
+        user, moment = record(row)
+        if user in latest:
+            raise ValueError("Duplicate latest Profile Counts identity.")
+        latest[user] = (row, moment)
+    for row in value["history"]:
+        user, _ = record(row, True)
+        ident = (user,row["checked_at"],row["followers"],row["following"])
+        if ident in history:
+            raise ValueError("Duplicate historical Profile Counts identity.")
+        history[ident] = _recovery_bytes(row)
+    for row, _ in latest.values():
+        if row["status"] == "ok" and (row["username"],row["checked_at"],row["followers"],row["following"]) not in history:
+            raise ValueError("Latest successful count lacks historical evidence.")
+    return latest, history
+
+
+def _protect_counts(previous, current):
+    old_latest, old_history = _counts_records(previous)
+    new_latest, new_history = _counts_records(current)
+    if any(new_history.get(k) != v for k,v in old_history.items()) or not set(old_latest) <= set(new_latest):
+        raise ValueError("Recovery would discard or change dated Profile Counts evidence.")
+    for user, (old, stamp) in old_latest.items():
+        new, new_stamp = new_latest[user]
+        if new_stamp < stamp or (new_stamp == stamp and old != new) or (old["status"] == "ok" and new["status"] != "ok"):
+            raise ValueError("Recovery would downgrade latest Profile Counts.")
+
+
+
+def _read_recovery(path, scope=None):
+    fingerprint = _source_fingerprint(path)
+    if path.stat().st_nlink != 1 or path.stat().st_size > RECOVERY_LIMIT * 2:
+        raise ValueError("Invalid recovery file.")
+    try:
+        doc = json.loads(path.read_bytes(), object_pairs_hook=_unique_json)
+        identity = _recovery_scope(**doc["scope"])
+        _validate_recovery_doc(doc, scope if scope is not None else identity)
+        if path.name != f"generation-{doc['created']}-{doc['digest']}.json":
+            raise ValueError("Recovery checksum mismatch.")
+        if _source_fingerprint(path) != fingerprint:
+            raise ValueError("Recovery changed during verification.")
+        return doc
+    except (TypeError, KeyError, AttributeError, RecursionError, ValueError) as exc:
+        raise ValueError("Recovery is unreadable or corrupt; original preserved.") from exc
+
+
+class WorkspaceRecovery:
+    """Verified local generations, scoped by Windows slot and existing UI identity.
+
+    The launcher holds its single-slot mutex. This lock serializes requests
+    inside that slot; this is not a separate authentication provider.
+    """
+    def __init__(self, home, workspace="primary"):
+        if workspace not in ("primary", "secondary"):
+            raise ValueError("Invalid Windows workspace.")
+        self.home = Path(home)
+        self.workspace = workspace
+        self.lock = threading.RLock()
+
+    def _directory(self, scope, create=False):
+        directory = self.home
+        for part in ("recovery", self.workspace, hashlib.sha256(_recovery_bytes(scope)).hexdigest()):
+            if not _directory_available(directory):
+                if not create:
+                    return None
+                directory.mkdir(parents=True, exist_ok=True)
+                _directory_available(directory)
+            directory = directory / part
+        if not _directory_available(directory):
+            if not create:
+                return None
+            directory.mkdir(exist_ok=True)
+            _directory_available(directory)
+        return directory
+
+    def _generations(self, scope):
+        directory = self._directory(scope)
+        if directory is None:
+            return []
+        return sorted((p for p in directory.iterdir() if RECOVERY_FILE.fullmatch(p.name)), reverse=True)
+
+
+    def _intent(self, scope):
+        directory = self._directory(scope)
+        if directory is None:
+            return None
+        path = directory / "restore-intent.json"
+        try:
+            fingerprint = _source_fingerprint(path)
+        except FileNotFoundError:
+            return None
+        if path.stat().st_nlink != 1 or path.stat().st_size > 4096:
+            raise ValueError("Invalid restore intent; preserve it for inspection.")
+        doc = json.loads(path.read_bytes(), object_pairs_hook=_unique_json)
+        if (not isinstance(doc, dict) or set(doc) != {"schema", "scope", "generation"}
+                or type(doc["schema"]) is not int or doc["schema"] != 1
+                or doc["scope"] != scope or not isinstance(doc["generation"], str)
+                or not SHA.fullmatch(doc["generation"]) or _source_fingerprint(path) != fingerprint):
+            raise ValueError("Invalid restore intent; preserve it for inspection.")
+        return doc
+
+    def begin_restore(self, owner, account, generation):
+        scope = _recovery_scope(owner, account)
+        with self.lock:
+            current = self.preview(owner, account)["generation"]
+            if not current or current["digest"] != generation:
+                raise ValueError("Recovery changed; preview again.")
+            existing = self._intent(scope)
+            if existing:
+                if existing["generation"] != generation:
+                    raise ValueError("Another restore is pending.")
+                return {"generation": generation, "pending": True}
+            directory = self._directory(scope, create=True)
+            target = directory / "restore-intent.json"
+            doc = {"schema": 1, "scope": scope, "generation": generation}
+            fd, name = tempfile.mkstemp(prefix=".restore-intent-", suffix=".partial", dir=directory)
+            temp = Path(name)
+            try:
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(_recovery_bytes(doc))
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                if target.exists():
+                    raise ValueError("Another restore is pending.")
+                os.replace(temp, target)
+                if self._intent(scope) != doc:
+                    raise ValueError("Restore intent readback failed.")
+            finally:
+                temp.unlink(missing_ok=True)
+            return {"generation": generation, "pending": True}
+
+    def finish_restore(self, owner, account, generation, values, audit_ids, snapshot_ids=None, counts_receipt=None):
+        scope = _recovery_scope(owner, account)
+        with self.lock:
+            intent = self._intent(scope)
+            current = self.preview(owner, account)["generation"]
+            if not intent or intent["generation"] != generation or not current or current["digest"] != generation:
+                raise ValueError("Restore intent changed; preview again.")
+            expected = {k:v for k,v in current["values"].items() if k not in (RECOVERY_FOCUS, RECOVERY_AUDIT, RECOVERY_SNAPSHOTS, RECOVERY_COUNTS)}
+            if not isinstance(values, dict) or any(values.get(k) != v for k,v in expected.items()):
+                raise ValueError("Browser recovery readback incomplete.")
+            if RECOVERY_AUDIT in current["values"]:
+                ids = _audit_ids(json.loads(current["values"][RECOVERY_AUDIT]))
+                if not isinstance(audit_ids, list) or any(not isinstance(x, str) for x in audit_ids) or not ids <= set(audit_ids):
+                    raise ValueError("Audit recovery readback incomplete.")
+            if RECOVERY_SNAPSHOTS in current["values"]:
+                ids = set(_snapshot_records(json.loads(current["values"][RECOVERY_SNAPSHOTS])))
+                if not isinstance(snapshot_ids, list) or any(not isinstance(x, str) for x in snapshot_ids) or not ids <= set(snapshot_ids):
+                    raise ValueError("Snapshot recovery readback incomplete.")
+            if RECOVERY_COUNTS in current["values"]:
+                latest, history = _counts_records(json.loads(current["values"][RECOVERY_COUNTS]))
+                if (not isinstance(counts_receipt, dict) or not isinstance(counts_receipt.get("latest"), list)
+                        or not isinstance(counts_receipt.get("history"), list)
+                        or any(not isinstance(v, str) for v in counts_receipt["latest"])
+                        or any(not isinstance(v, list) or len(v) != 4 or any(not isinstance(x, str) for x in v) for v in counts_receipt["history"])
+                        or not set(latest) <= set(counts_receipt["latest"])
+                        or not set(history) <= {tuple(v) for v in counts_receipt["history"]}):
+                    raise ValueError("Profile Counts recovery readback incomplete.")
+            # This is the UI's verified readback, not independent access to
+            # Chrome storage. Keep every recovery generation unchanged.
+            (self._directory(scope) / "restore-intent.json").unlink()
+            return {"generation": generation, "pending": False}
+
+    def abandon_restore(self, owner, account, generation, confirmation):
+        scope = _recovery_scope(owner, account)
+        with self.lock:
+            intent = self._intent(scope)
+            if confirmation != "abandon_restore_intent" or not intent or intent["generation"] != generation:
+                raise ValueError("Explicit confirmation of the current restore intent required.")
+            (self._directory(scope) / "restore-intent.json").unlink()
+            return {"generation": generation, "pending": False}
+
+
+    def preview(self, owner, account):
+        scope = _recovery_scope(owner, account)
+        with self.lock:
+            intent = self._intent(scope)
+            pending = intent["generation"] if intent else None
+            corrupt = 0
+            for path in self._generations(scope):
+                try:
+                    doc = _read_recovery(path, scope)
+                except (OSError, ValueError):
+                    corrupt += 1
+                    continue
+                if pending and pending != doc["digest"]:
+                    raise ValueError("Pending restore generation is missing or changed; original preserved.")
+                return {"generation": doc, "corrupt_newer": corrupt, "restore_pending": pending}
+            if pending:
+                raise ValueError("Pending restore generation is missing; original preserved.")
+            return {"generation": None, "corrupt_newer": corrupt, "restore_pending": None}
+
+
+    def inspect_import(self, owner, account, raw):
+        """Read-only external round-trip. A checksum is integrity, not authentication."""
+        scope = _recovery_scope(owner, account)
+        doc = _import_recovery(raw, scope)
+        with self.lock:
+            local = self.preview(owner, account)
+            previous = local["generation"]
+            if local["restore_pending"] or local["corrupt_newer"] or (previous and previous["values"] != doc["values"]):
+                raise ValueError("Existing native recovery differs; keep both exports for reconciliation.")
+            return {"generation": doc, "local_digest": previous["digest"] if previous else None}
+
+    def adopt_import(self, owner, account, raw, expected):
+        with self.lock:
+            checked = self.inspect_import(owner, account, raw)
+            if checked["local_digest"] != expected:
+                raise ValueError("Recovery changed; preview the file again.")
+            return self.capture(owner, account, checked["generation"]["values"], expected)
+
+
+    def capture(self, owner, account, values, expected):
+        scope = _recovery_scope(owner, account)
+        parsed = _recovery_values(values)
+        if not _recovery_has_evidence(parsed):
+            raise ValueError("Empty recovery cannot replace saved decisions.")
+        with self.lock:
+            current = self.preview(owner, account)
+            previous = current["generation"]
+            if current["restore_pending"]:
+                raise ValueError("Finish or abandon the pending restore before capturing.")
+            if current["corrupt_newer"]:
+                raise ValueError("Newer recovery is corrupt; inspect before saving.")
+            if expected != (previous["digest"] if previous else None):
+                raise ValueError("Recovery changed; refresh before saving.")
+            if previous:
+                old = _recovery_values(previous["values"])
+                if not set(old) <= set(parsed) or any(v and not parsed[k] for k,v in old.items()):
+                    raise ValueError("Recovery would discard a populated ledger; inspect saved data first.")
+                # A non-empty partial reimport/cloud pull is not evidence
+                # that older decisions were intentionally removed. Freeze
+                # automatic rotation on loss of any durable decision identity.
+                for key in ("ig_v13_protected", "ig_v13_done", "ig_v15_review_meta",
+                            "ig_v50_pending_review_meta", "ig_v69_profile_history"):
+                    if key not in old:
+                        continue
+                    if key == "ig_v69_profile_history":
+                        old_keys = set(_history_records(old[key]))
+                        new_keys = set(_history_records(parsed[key]))
+                    else:
+                        old_keys = set(old[key]) if isinstance(old[key], dict) else {_recovery_bytes(v) for v in old[key]}
+                        new_keys = set(parsed[key]) if isinstance(parsed[key], dict) else {_recovery_bytes(v) for v in parsed[key]}
+                    if not old_keys <= new_keys:
+                        raise ValueError("Recovery would remove saved decision identities; export and reconcile first.")
+                if RECOVERY_AUDIT in old:
+                    prior_audit = {r["id"]: _recovery_bytes(r) for r in old[RECOVERY_AUDIT]}
+                    current_audit = {r["id"]: _recovery_bytes(r) for r in parsed[RECOVERY_AUDIT]}
+                    if any(current_audit.get(k) != v for k,v in prior_audit.items()):
+                        raise ValueError("Recovery would discard or change audit evidence.")
+                if RECOVERY_SNAPSHOTS in old:
+                    prior_snapshots = _snapshot_records(old[RECOVERY_SNAPSHOTS])
+                    current_snapshots = _snapshot_records(parsed[RECOVERY_SNAPSHOTS])
+                    if any(current_snapshots.get(k) != v for k,v in prior_snapshots.items()):
+                        raise ValueError("Recovery would discard or change snapshot relationship evidence.")
+                if RECOVERY_COUNTS in old:
+                    _protect_counts(old[RECOVERY_COUNTS], parsed[RECOVERY_COUNTS])
+                if previous["values"] == values:
+                    return {"digest": previous["digest"], "created": previous["created"], "unchanged": True}
+            directory = self._directory(scope, create=True)
+            for path in self._generations(scope):
+                _read_recovery(path, scope)
+            created = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S%f")
+            if previous and created <= previous["created"]:
+                raise ValueError("System clock moved backwards; recovery preserved.")
+            doc = {"schema": 1, "scope": scope, "created": created, "values": values}
+            digest = hashlib.sha256(_recovery_bytes(doc)).hexdigest()
+            doc["digest"] = digest
+            target = directory / f"generation-{created}-{digest}.json"
+            fd, temp_name = tempfile.mkstemp(prefix=".generation-", suffix=".partial", dir=directory)
+            temp = Path(temp_name)
+            try:
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(_recovery_bytes(doc))
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                if target.exists():
+                    raise ValueError("Recovery generation already exists.")
+                os.replace(temp, target)
+                _read_recovery(target, scope)
+            finally:
+                temp.unlink(missing_ok=True)
+            for obsolete in self._generations(scope)[RECOVERY_RETAIN:]:
+                _read_recovery(obsolete, scope)
+                obsolete.unlink()
+            return {"digest": digest, "created": created, "unchanged": False}
+
+
+
 class WindowsUpdater:
     """Thread-safe update manager exposed ONLY via session-token loopback."""
-    def __init__(self, current: str, app_home: Path, robot_results: Path):
+    def __init__(self, current: str, app_home: Path, robot_results: Path, *, workspace="primary"):
         numeric_version("v"+current)
         self.current = current
         self.app_home = Path(app_home)
         self.robot_results = Path(robot_results)
+        self.recovery = WorkspaceRecovery(self.app_home, workspace)
         self.lock = threading.RLock()
         self.cancel = threading.Event()
         self.worker = None

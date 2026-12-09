@@ -1,0 +1,122 @@
+"""Real Chromium + native Windows loopback recovery; synthetic profiles only.
+
+Uses the exact prepared native HTML artifact, real localStorage/IndexedDB and
+actual WorkspaceRecovery. Blocks all network except the test loopback.
+"""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import threading
+from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from profile_counts_bridge import Collector, build_server
+from windows_updater import WindowsUpdater, RECOVERY_FOCUS, RECOVERY_AUDIT, RECOVERY_SNAPSHOTS, RECOVERY_COUNTS
+
+TOKEN = "synthetic-recovery-capability-1234567890"
+OWNER = "signed_out"
+ACCOUNT = "legacy"
+PROTECTED = "ig_v13_protected"
+REVIEWED = "ig_v13_done"
+FOCUS = "ig_v68_active_focus_batch"
+EVENT = {"id": "fixture_event_1", "action": "reviewed", "ts": 1700000000000,
+         "username": "fixture_a", "deviceId": "fixture_desktop", "deviceType": "desktop",
+         "deviceLabel": "Fixture", "module": "main", "decision": "keep"}
+SNAPSHOT = {"id":"rel_fixture", "savedAt":"2026-12-09T12:00:00Z", "following":[["fixture_a",1]], "followers":[], "pending":[]}
+COUNT = {"username":"fixture_a","followers":"42","following":"3","checked_at":"2026-12-09T12:00:00Z","status":"ok","source":"fixture","approximate":False}
+COUNTS = {"latest":[COUNT],"history":[COUNT]}
+COHORT = {"kind": "main", "openedAt": 1700000000000, "rows": [{"username": "fixture_b", "href": None}]}
+
+
+def open_page(browser, url, origin):
+    ctx = browser.new_context()
+    ctx.route("**/*", lambda route: route.continue_()
+              if route.request.url.startswith((origin + "/", "file:", "data:", "blob:"))
+              else route.abort())
+    page = ctx.new_page()
+    page.on("dialog", lambda dialog: dialog.accept())
+    # No automatic recovery during deterministic manual test. All other
+    # app timers, including the robot status reader, run normally.
+    page.add_init_script("""(() => {
+      const timeout = window.setTimeout.bind(window), interval=window.setInterval.bind(window);
+      window.setTimeout=(fn,ms,...args)=>ms===1500&&String(fn).includes('igcRecoveryStartup')?0:timeout(fn,ms,...args);
+      window.setInterval=(fn,ms,...args)=>ms===10000&&String(fn).includes('evidence(collect()')?0:interval(fn,ms,...args);
+    })()""")
+    page.goto(url, wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_function("window.igcAuditHistoryReady?.()===true && window.igcAutoSwitchGuard?.()===true", timeout=60000)
+    page.evaluate("window.showPage('backup')")
+    panel = page.locator("#igcWindowsRecoveryPanel")
+    assert panel.count() == 1 and panel.locator("[data-status]").count() == 1
+    assert page.locator("#igcInstagramCloudStatus").count() == 1, "Keep unrelated cloud status in the fixture"
+    panel.locator("[data-save]").wait_for(state="visible")
+    return ctx, page
+
+
+def main():
+    source = Path(sys.argv[1]).resolve()
+    assert source.is_file(), source
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        updater = WindowsUpdater("120.83", root / "app", root / "robot")
+        server = build_server(Collector(root / "robot", root / "chrome"), TOKEN, 0, updater=updater)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        origin = f"http://127.0.0.1:{server.server_port}"
+        url = source.as_uri() + f"#igc-robot={server.server_port}.{TOKEN}"
+        try:
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(headless=True, args=["--no-sandbox"])
+                try:
+                    old, page = open_page(browser, url, origin)
+                    page.evaluate("""async ({protectedKey, reviewedKey, focusKey, cohort, event, snapshot, counts})=>{
+                      localStorage.setItem(protectedKey, JSON.stringify(['fixture_a']));
+                      localStorage.setItem(reviewedKey, JSON.stringify(['fixture_a']));
+                      localStorage.setItem(focusKey, JSON.stringify(cohort));
+                      const receipt=await window.igcAuditMergeRemoteEvents([event]);
+                      if(receipt.ok!==true)throw Error('Fixture audit seed failed');
+                      await window.igcWindowsMergeSnapshots([snapshot]);
+                      await window.igcWindowsMergeCounts(counts);
+                    }""", dict(protectedKey=PROTECTED, reviewedKey=REVIEWED, focusKey=FOCUS, cohort=COHORT, event=EVENT, snapshot=SNAPSHOT, counts=COUNTS))
+                    page.locator("#igcWindowsRecoveryPanel [data-save]").click()
+                    page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled", timeout=60000)
+                    outcome = page.locator("#igcWindowsRecoveryPanel [data-status]").inner_text()
+                    assert "Verified Windows recovery saved" in outcome, "Native capture rejected: " + outcome
+                    saved = updater.recovery.preview(OWNER, ACCOUNT)["generation"]
+                    assert json.loads(saved["values"][PROTECTED]) == ["fixture_a"]
+                    assert json.loads(saved["values"][RECOVERY_FOCUS]) == COHORT
+                    assert any(row["id"] == EVENT["id"] for row in json.loads(saved["values"][RECOVERY_AUDIT]))
+                    assert json.loads(saved["values"][RECOVERY_SNAPSHOTS]) == [SNAPSHOT]
+                    assert json.loads(saved["values"][RECOVERY_COUNTS]) == COUNTS
+                    old.close()
+                    # A fresh browser context has no original browser storage,
+                    # while the native LocalAppData fixture is unchanged.
+                    fresh, page = open_page(browser, url, origin)
+                    assert page.evaluate("(key)=>localStorage.getItem(key)", PROTECTED) in (None, '[]')
+                    assert not page.evaluate("window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')")
+                    page.locator("#igcWindowsRecoveryPanel [data-preview]").click()
+                    page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-restore]').disabled")
+                    try:
+                        with page.expect_navigation(wait_until="domcontentloaded", timeout=60000):
+                            page.locator("#igcWindowsRecoveryPanel [data-restore]").click()
+                    except Exception as exc:
+                        outcome=page.locator("#igcWindowsRecoveryPanel [data-status]").inner_text(timeout=5000)
+                        raise AssertionError("Native restore did not reload after verified receipt: "+outcome) from exc
+                    page.wait_for_function("""(key)=>localStorage.getItem(key)==='["fixture_a"]' && window.igcAuditHistoryReady?.()===true && window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')""", arg=PROTECTED, timeout=60000)
+                    assert page.evaluate("(key)=>localStorage.getItem(key)", REVIEWED) == '["fixture_a"]'
+                    assert page.evaluate("(key)=>localStorage.getItem(key)", FOCUS) is None
+                    assert page.evaluate("window.igcWindowsReadDurableSnapshots()") == [SNAPSHOT]
+                    assert page.evaluate("window.igcWindowsReadDurableCounts()") == COUNTS
+                    assert updater.recovery.preview(OWNER, ACCOUNT)["restore_pending"] is None
+                    fresh.close()
+                    print("PASS: native Chromium recovery across fresh browser storage; real audit DB, archived Focus, verified restore intent completion.")
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
+
+if __name__ == "__main__":
+    main()
