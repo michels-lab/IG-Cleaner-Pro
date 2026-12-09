@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#455 convergence: prior >8 MiB Windows test PASS, installer watchdog root corrected, durable receipt and interruption/retry candidate; exact CI pending",
-  "last_source_merge": "59812036217f1f69a213f2bf81af34660fea4c22",
+  "phase": "#455 integrated verified 7/7 workflows, 9/9 jobs; #456 historical generation export, action log continuity and BOM round-trip exact CI pending",
+  "last_source_merge": "8ef14171f5b4f198915ab3e8ff040cb6b8d4e733",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Validate #455 exact ad8d967c, inspect real Chromium retry and pinned Setup migration results, fix any remaining CI blockers; merge only after exact gates; #448 stays open pending full/physical acceptance.",
+  "next_step": "Validate #456 exact a4b5b624 and actual historical download/restore, fix any failing gates, converge; #448 open, Windows first, v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -2604,5 +2604,88 @@
     "release_hold": true,
     "owner_physical_acceptance": false,
     "limitations": "No merge: latest exact CI incomplete. 43 tests are intermediate head, not latest candidate acceptance. New full Chromium retry and actual v120.83→candidate migration still pending. No cross-store ACID or independent native IndexedDB read; browser-reported full targeted content only. 32 MiB bounded full-document transport; imported noncanonical rows may require reconciliation; Focus export-only. Container DNS github.com unresolved. No actual account action, data deletion, release or Android feature work. Independent review recommended for installed migration/restore readback and emulator compositor; not invoked."
+  },
+  "granada_20261209_historical_recovery_export": {
+    "date": "2026-12-09",
+    "scope": "Converge prior #455 receipt and complete #456 historical export, rolling action history and UTF-8 round-trip",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "last_source_merge": "8ef14171f5b4f198915ab3e8ff040cb6b8d4e733",
+    "integrated": {
+      "pr": 455,
+      "head": "ad8d967c674d22209c259a2d205e1374479fe095",
+      "merge": "8ef14171f5b4f198915ab3e8ff040cb6b8d4e733",
+      "workflows": 7,
+      "jobs": 9,
+      "windows_run": 48329848620,
+      "windows_job": 148394970889,
+      "windows_result": "SUCCESS 43 updater tests; Chromium durable preflight/conflict/interruption/retry, pinned published Setup migration/reinstall/uninstall completed (71.7s); Android compatibility PASS. Merge verified, source delta reports only."
+    },
+    "candidate": {
+      "pr": 456,
+      "head": "a4b5b62463fdb52a22cb26f0af50359d60710f1b",
+      "branch": "granada/windows-recovery-generations-export-20261209",
+      "prior_branch_commit": "87987720c12f1ec84c1a3bcaecc4d90d246fdf6b",
+      "commits_this_granada": [
+        "491a98ff278c87bf8298942afe8e424d2315d489",
+        "a4b5b62463fdb52a22cb26f0af50359d60710f1b"
+      ],
+      "files": 8,
+      "commits": 3,
+      "additions": 333,
+      "deletions": 11,
+      "runs": [
+        {
+          "id": 48335422744,
+          "name": "IG Cleaner release documentation contract",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48335422791,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48335422697,
+          "name": "Android About rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48335422838,
+          "name": "Desktop rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48335422836,
+          "name": "Profile Counts feature tests",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48335422707,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "scope": [
+        "Existing 3-generation inventory and exact digest export, metadata for unreadable generations, no browser mutation or restore selection downgrade",
+        "Native/loopback/UI tests for owner/account/slot isolation, corruption, stale inventory, A-B-A, interrupted intent",
+        "500-event rolling action-log continuity, reject stale/partial/reordered/same-ID modified rows; allow valid canonical newer window",
+        "Profile Counts successful latest row must match dated source and approximation, native/browser parity",
+        "Accept single leading UTF-8 BOM from actual Desktop download helper while retaining checksum and scope validation, reject double BOM",
+        "Real Chromium test creates second generation, downloads older native generation, checks exact JSON and safe inspect in empty synthetic slot, rejects replacing latest, restores two-profile latest after interruption"
+      ]
+    },
+    "latest_stable": "v120.83",
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "limitations": "No #456 merge before exact CI. No native independent browser attestation or cross-store ACID; historical export-only, cannot directly adopt over newer generation. Previously contradictory latest/count provenance may be flagged unreadable; original retained. Changed malformed/legacy action log may block rotation; unchanged legacy logs remain readable. No user data deleted, no real accounts or new Android functions, no release. Local container GitHub DNS unavailable; CI via GitHub. Five physical P0 gates remain."
   }
 }
