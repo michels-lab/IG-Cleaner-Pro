@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 563,
-  "classified_files_total": 559,
-  "docs_content_inspected": 196,
+  "tracked_files_total": 564,
+  "classified_files_total": 560,
+  "docs_content_inspected": 197,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 191,
+    "document": 192,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8
+    "BROKEN_RELATIVE_LINK": 8,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "2134216d7e2641d8247dda743495642a95700217791fc00bca14954eb6c52dfb",
-  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
+  "finding_total": 9,
+  "inventory_fingerprint": "58b418ad800ccda1728939de3ffb937b0c6beb2c97e2882472a3c0ef04813be9",
+  "evidence_fingerprint": "9d6e12d5a4d07e592445161ce30243cca4c6041360ba4eae027be0d21d532510",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -315,7 +316,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e57038e184f3b6a0e80b1f13bb2c08698bc6b40e"
+      "blob": "e346eb965c60c6c0816a18b823d4f0c6e38ab792"
     },
     {
       "path": "android/app/src/developer/res/values/strings.xml",
@@ -343,7 +344,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "d457ff04b53f364650dfb96954365435aa45fc81"
+      "blob": "edef73705a801d45e01622f665cc9d2529c7c882"
     },
     {
       "path": "android/app/src/main/java/com/michelslab/igcleaner/ExportTransaction.java",
@@ -385,7 +386,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "33e1765885da4c5c88fb7c584ddc43becd520fc2"
+      "blob": "cef30f0e58886ca45fd5d1a2cf811b3ee6df9031"
     },
     {
       "path": "android/app/src/main/java/com/michelslab/igcleaner/WorkspaceProfileAdapter.java",
@@ -2066,6 +2067,13 @@
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
       "blob": "6bfbf2d3015d5236fca5e5fa4e7fedbbb2178f56"
+    },
+    {
+      "path": "docs/audits/2026-12-09-android-vault-preserve-session.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "d28b444269a69db7915350be9d8a12725829a6a5"
     },
     {
       "path": "docs/chatgpt-sources/README.md",
@@ -4015,6 +4023,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "d93ba5579065ab54",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "3 implementation/config paths changed since this log's last commit; examples: android/app/src/androidTest/java/com/michelslab/igcleaner/RememberedAccountSwitchTest.java, android/app/src/main/java/com/michelslab/igcleaner/AccountSessionVault.java, android/app/src/main/java/com/michelslab/igcleaner/SyncApi.java",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
