@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#444 journal JSON guard, #445 focused Android render proof and #447 account vault preservation integrated; #446 CSV stale-write fence reconciled after #447, exact combined CI pending",
-  "last_source_merge": "841084db5b99b23e1a660d4d5b758fae8f574466",
+  "phase": "#446 restored CSV protection integrated; #449 pacing journal, #450 Focus observed-cohort scope and #451 Windows path admission awaiting exact CI",
+  "last_source_merge": "2c16183644fd57429a7336d6069e102e39e21c62",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify #446 exact combined head df386f34ce5c96bd7a04ecec501df5477ca174a2; previous Android frame failure on 829bd40 was retried before reconciliation. Diagnose distinct focus/frame/pixels if it recurs; no merge without exact applicable CI. #416 and five physical gates pending, v120.84 held.",
+  "next_step": "Converge #449, #450 and #451 in verified order; inspect any red job; no fourth active line. #416 and five physical gates pending; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1787,5 +1787,175 @@
     "open_issues_before": 19,
     "open_issues_after": 19,
     "note": "No real Instagram actions, real Supabase mutation, data deletion or new Developer edition/release. CSV drift check is best-effort, not a multi-file CAS; vault rollback best-effort and existing sign-out/active preferences unchanged. Pre-existing legacy Android validation workflow ran; no new edition published."
+  },
+  "granada_20261209_pacing_focus_windows": {
+    "date": "2026-12-09",
+    "scope": "CSV convergence; stale pacing ledger preservation; Focus observed-version and account scope admission; Windows path alias admission",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "source_prs_merged": [
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/446",
+        "head_sha": "df386f34ce5c96bd7a04ecec501df5477ca174a2",
+        "merge_sha": "2c16183644fd57429a7336d6069e102e39e21c62",
+        "checks": "7/7 jobs five workflows success",
+        "runs": [
+          48288139829,
+          48288140073,
+          48288139889,
+          48288139863,
+          48288139990
+        ]
+      }
+    ],
+    "current_prs": [
+      {
+        "pr": 449,
+        "head_sha": "0da3ba7f150d40ea52ce6b6d678f1be166d4d976",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/449",
+        "runs": [
+          {
+            "id": 48289820212,
+            "name": "IG Cleaner Pro CI",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48289819994,
+            "name": "Desktop rendered UI",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 48289819781,
+            "name": "Insta Cleaner integrated Windows app preview",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 48289820142,
+            "name": "Profile Counts feature tests",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 48289819785,
+            "name": "Android About rendered UI",
+            "status": "in_progress",
+            "conclusion": null
+          }
+        ]
+      },
+      {
+        "pr": 450,
+        "head_sha": "edfce181af3c7439a88f9c7064fc13a0d91969cc",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/450",
+        "runs": [
+          {
+            "id": 48290926592,
+            "name": "IG Cleaner Pro CI",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48290926601,
+            "name": "Android About rendered UI",
+            "status": "pending",
+            "conclusion": null
+          },
+          {
+            "id": 48290926663,
+            "name": "Insta Cleaner integrated Windows app preview",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48290926511,
+            "name": "Profile Counts feature tests",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48290926705,
+            "name": "Android Developer Edition runtime",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48290926591,
+            "name": "Desktop rendered UI",
+            "status": "in_progress",
+            "conclusion": null
+          }
+        ]
+      },
+      {
+        "pr": 451,
+        "head_sha": "83b98ad76cddf4145bd6a5edf5bd8932cbe82cdf",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/451",
+        "runs": [
+          {
+            "id": 48290617603,
+            "name": "Insta Cleaner integrated Windows app preview",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48290617740,
+            "name": "Desktop rendered UI",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 48290617690,
+            "name": "Android About rendered UI",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 48290617440,
+            "name": "IG Cleaner Pro CI",
+            "status": "in_progress",
+            "conclusion": null
+          }
+        ]
+      }
+    ],
+    "release_hold": true,
+    "latest_stable": "v120.83",
+    "owner_physical_acceptance": false,
+    "open_prs_before": 1,
+    "open_prs_after": 3,
+    "open_issues": 19,
+    "blocker_issues": [
+      416,
+      377,
+      371,
+      360,
+      164,
+      172
+    ],
+    "evidence": {
+      "pacing": {
+        "prior_failure": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48289142458/job/148251681866",
+        "root_cause": "new test missing import finish_visit",
+        "combined_pass": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48289820142/job/148254022821",
+        "named_new_regressions": 5,
+        "executions_in_job": 350
+      },
+      "focus": {
+        "prior_failure": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48289636499/job/148253383737",
+        "second_failure": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48290165901/job/148255242196",
+        "prior_success": "Both entrypoints dictionary quota and observed-cohort regressions passed on c73b73e; subsequent standalone fixture lacked account scope initialization. No credit to new SHA until CI.",
+        "new_head": "edfce181af3c7439a88f9c7064fc13a0d91969cc"
+      },
+      "windows": {
+        "scope": "six paths, normal + smoke + diagnostic read-only admission, per-call UI staging",
+        "tests_added": 4
+      }
+    },
+    "limits": "Observed-drift checks, not atomic cross-process CAS; Focus independent review-ledger changes without cohort change not covered; Windows simulated alias and synthetic hardlink tests do not prove physical Windows/Instagram acceptance. No release, real Instagram operation, Supabase mutation, data deletion or new Developer edition."
   }
 }
