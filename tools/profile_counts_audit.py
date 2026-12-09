@@ -124,9 +124,11 @@ def _runtime(path: Path, cycle: dict, done: list[str], manifest_token, done_toke
 def new_cycle(path: Path, usernames: list[str], saved: dict) -> dict:
     # Old completion logs are kept unchanged for recovery. The new cycle's
     # random ID ensures it never reuses a prior append-only log.
+    if not isinstance(usernames, list) or not usernames or any(
+            not isinstance(u, str) or not USERNAME.fullmatch(u) for u in usernames):
+        raise ValueError("Invalid audit targets; existing cycle preserved.")
     targets = ordered_audit_targets(usernames, saved)
-    if (not targets or any(not isinstance(u, str) or not USERNAME.fullmatch(u) for u in targets)
-            or len(targets) != len({u.casefold() for u in targets})):
+    if len(targets) != len({u.casefold() for u in targets}):
         raise ValueError("Invalid or duplicate audit targets; existing cycle preserved.")
     manifest = {
         "schema": "igc-profile-reaudit-v1",
@@ -204,13 +206,15 @@ def mark_attempt(path: Path, cycle: dict, username: str) -> dict:
     done_file.parent.mkdir(parents=True, exist_ok=True)
     # Exclusive create for the first receipt; never recreate a missing old
     # journal or append to a file replaced since the admission read.
-    mode = "x" if cycle["_done_token"] is None else "r+"
-    with done_file.open(mode, encoding="utf-8", newline="\n") as output:
+    flags = os.O_WRONLY | os.O_APPEND
+    if cycle["_done_token"] is None:
+        flags |= os.O_CREAT | os.O_EXCL
+    fd = os.open(done_file, flags, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8", newline="\n") as output:
         if cycle["_done_token"] is not None and _stat_token(os.fstat(output.fileno())) != cycle["_done_token"]:
             raise ValueError("Saved re-audit progress changed before append.")
         if _file_token(path) != cycle["_manifest_token"]:
             raise ValueError("Saved re-audit manifest changed before append.")
-        output.seek(0, os.SEEK_END)
         output.write(username + "\n")
         output.flush()
         os.fsync(output.fileno())

@@ -97,7 +97,7 @@ class ProfileCountsReauditTests(unittest.TestCase):
             path = audit_cycle_path(Path(temp) / "a.csv")
             new_cycle(path, ["one", "two"], {})
             before = path.read_bytes()
-            for users in ([], ["one", "ONE"], ["bad/path"]):
+            for users in ([], ["one", "ONE"], ["bad/path"], [["one"]]):
                 with self.assertRaises(ValueError):
                     new_cycle(path, users, {})
                 self.assertEqual(path.read_bytes(), before)
@@ -125,12 +125,10 @@ class ProfileCountsReauditTests(unittest.TestCase):
         with TemporaryDirectory() as temp:
             path = dated_history_path(Path(temp) / "a.csv")
             good = row("one", 10, 20, "2026-01-01T00:00:00Z")
-            malformed = [b"", b"username,username,status\\n", 
-                         (",".join(COLUMNS)+"\\none,10,20\\n").encode(),
-                         (",".join(COLUMNS)+"\\none,10,20,2026-01-01T00:00:00Z,visible,ok,false,extra\\n").encode()]
+            malformed = [b"", b"username,username,status\n",
+                         (",".join(COLUMNS)+"\none,10,20\n").encode(),
+                         (",".join(COLUMNS)+"\none,10,20,2026-01-01T00:00:00Z,visible,ok,false,extra\n").encode()]
             for raw in malformed:
-                # The literals use escaped newlines so file bytes are deterministic.
-                raw = raw.replace(b"\\n", b"\n")
                 path.write_bytes(raw)
                 for operation in (lambda: seed_latest_readings(path, {"one": good}),
                                   lambda: read_dated_page(path, 0, 10)):
