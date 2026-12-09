@@ -2,6 +2,7 @@ import csv
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from tools.profile_counts_instagram import (
     user_from_href, own_profile_from_anchors,
     write_following_cache, read_following_cache,
@@ -100,6 +101,73 @@ class ProfileCountsRobotTests(unittest.TestCase):
         self.assertEqual(valid_username("https://www.instagram.com/Some_Name/"), "some_name")
         self.assertIsNone(valid_username("https://example.com/Some_Name"))
         self.assertIsNone(valid_username("../../private"))
+    @staticmethod
+    def _record(username, followers="23"):
+        return dict(username=username, followers=followers, following="45",
+                    checked_at="2026-10-11T00:00:00+00:00",
+                    source="visible", status="ok", approximate="false")
+
+    def test_stale_latest_index_cannot_overwrite_a_newer_restore(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "results.csv"
+            save_results(path, {"one": self._record("one")})
+            old = read_results(path)
+            newer = {"one": self._record("one", "99"), "two": self._record("two")}
+            save_results(path, newer, expected=old)
+            before = path.read_bytes()
+            with self.assertRaisesRegex(ValueError, "changed on disk"):
+                save_results(path, {**old, "three": self._record("three")}, expected=old)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(read_results(path), newer)
+            self.assertFalse(list(path.parent.glob("*.tmp")))
+
+    def test_replacement_during_staging_is_preserved(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "results.csv"
+            save_results(path, {"one": self._record("one")})
+            old = read_results(path)
+            restored = Path(folder) / "restore.csv"
+            save_results(restored, {"two": self._record("two")})
+            replacement = restored.read_bytes()
+            import os
+            sync = os.fsync
+            def external_restore(fd):
+                sync(fd)
+                os.replace(restored, path)
+            with patch("tools.profile_counts_robot.os.fsync", side_effect=external_restore):
+                with self.assertRaisesRegex(ValueError, "changed during staging"):
+                    save_results(path, {**old, "three": self._record("three")}, expected=old)
+            self.assertEqual(path.read_bytes(), replacement)
+            self.assertFalse(list(path.parent.glob("*.tmp")))
+
+    def test_bad_row_and_failed_replace_leave_previous_and_foreign_temp_unchanged(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "results.csv"
+            foreign = path.with_suffix(path.suffix + ".tmp")
+            foreign.write_bytes(b"another writer")
+            save_results(path, {"one": self._record("one")})
+            before = path.read_bytes()
+            for invalid in ({"one": self._record("two")},
+                            {"one": {**self._record("one"), "unrecognized": "evidence"}}):
+                with self.assertRaisesRegex(ValueError, "does not match"):
+                    save_results(path, invalid)
+                self.assertEqual(path.read_bytes(), before)
+            with patch("tools.profile_counts_robot.os.replace", side_effect=OSError("fixture")):
+                with self.assertRaises(OSError):
+                    save_results(path, {"two": self._record("two")})
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(foreign.read_bytes(), b"another writer")
+            self.assertEqual(set(path.parent.iterdir()), {path, foreign})
+
+    def test_corrupt_existing_index_cannot_be_replaced_by_seed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "results.csv"
+            raw = b"username,username,followers,following,checked_at,status\none,two,1,2,2026-01-01,ok\n"
+            path.write_bytes(raw)
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                save_results(path, {"one": self._record("one")})
+            self.assertEqual(path.read_bytes(), raw)
+
     def test_queue_dedup_and_atomic_resume(self):
         with tempfile.TemporaryDirectory() as folder:
             base=Path(folder); src=base/"queue.csv"; dest=base/"result.csv"

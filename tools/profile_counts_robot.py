@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import sys
+import tempfile
 import time
 from urllib.parse import urlparse
 
@@ -141,10 +142,14 @@ def read_results(path: Path):
     current writer would silently drop. Never collapse conflicting rows into a
     dict then rewrite the source; require explicit owner review instead.
     """
-    if not path.exists():
-        return {}
     mandatory = {"username", "followers", "following", "checked_at", "status"}
-    with path.open("r", encoding="utf-8-sig", newline="") as f:
+    try:
+        stream = path.open("r", encoding="utf-8-sig", newline="")
+    except FileNotFoundError:
+        if path.is_symlink():
+            raise ValueError("Profile Counts results point to a missing file; original link preserved.")
+        return {}
+    with stream as f:
         try:
             reader = csv.DictReader(f, strict=True)
             names = reader.fieldnames
@@ -179,16 +184,57 @@ def read_results(path: Path):
             ) from exc
 
 
-def save_results(path: Path, results: dict):
+def _result_token(path: Path):
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        if path.is_symlink():
+            raise ValueError("Profile Counts results point to a missing file; original link preserved.")
+        return None
+    return (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+
+
+def assert_results_unchanged(path: Path, expected):
+    """Best-effort stale-index fence; not an atomic cross-process CAS."""
+    token = _result_token(path)
+    current = read_results(path)
+    if token != _result_token(path) or (expected is not None and current != expected):
+        raise ValueError("Saved Profile Counts results changed on disk; original evidence preserved. Reload the workspace.")
+    return token
+
+
+def save_results(path: Path, results: dict, *, expected=None):
+    # Always validate existing storage before replacement, even for the
+    # initial/explicit writer. Active collectors supply their previous map.
+    token = assert_results_unchanged(path, expected)
+    if not isinstance(results, dict):
+        raise ValueError("Invalid Profile Counts result map.")
+    for username, row in results.items():
+        if (not isinstance(username, str) or valid_username(username) != username
+                or not isinstance(row, dict)
+                or valid_username(row.get("username")) != username
+                or any(key not in FIELDS for key in row)):
+            raise ValueError("Profile Counts result row does not match its profile or schema; original evidence preserved.")
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(path.suffix + ".tmp")
-    with temp.open("w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDS, extrasaction="ignore")
-        writer.writeheader()
-        writer.writerows(results[u] for u in sorted(results))
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(temp, path)
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8-sig", newline="",
+                                         dir=path.parent, prefix=path.name + ".",
+                                         suffix=".tmp", delete=False) as f:
+            temp = Path(f.name)
+            writer = csv.DictWriter(f, fieldnames=FIELDS)
+            writer.writeheader()
+            writer.writerows(results[u] for u in sorted(results))
+            f.flush()
+            os.fsync(f.fileno())
+        # A restore or another window may have replaced the current index
+        # while the new CSV was being staged. Keep its bytes in that case.
+        if token != _result_token(path):
+            raise ValueError("Saved Profile Counts results changed during staging; original evidence preserved. Reload the workspace.")
+        os.replace(temp, path)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
 
 
 def iso_now():
@@ -308,8 +354,9 @@ def run(args):
                 if counts:
                     row.update(followers=str(counts[0]), following=str(counts[1]),
                                approximate=str(bool(counts[2])).lower())
-                results[username] = row
-                save_results(args.output, results)
+                updated = {**results, username: row}
+                save_results(args.output, updated, expected=results)
+                results = updated
                 print(f"[{index}/{len(pending)}] @{username}: {row['followers'] or '—'} followers, "
                       f"{row['following'] or '—'} following ({status})")
         finally:
