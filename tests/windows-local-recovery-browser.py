@@ -96,19 +96,12 @@ def main():
                     assert not page.evaluate("window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')")
                     page.locator("#igcWindowsRecoveryPanel [data-preview]").click()
                     page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-restore]').disabled")
-                    page.locator("#igcWindowsRecoveryPanel [data-restore]").click()
-                    page.wait_for_function("""(key)=>localStorage.getItem(key)==='["fixture_a"]' ||
-                      /Restore interrupted|Nothing changed|conflicts|different|failed|unavailable|incomplete|uncertain/i.test(document.querySelector('#igcWindowsRecoveryPanel [data-status]')?.textContent||'')""",arg=PROTECTED,timeout=60000)
-                    pending=updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"]
-                    if pending is not None:
-                        page.wait_for_function("document.querySelector('#igcWindowsRecoveryPanel [data-restore]')?.disabled===false || window.igcAuditHistoryReady?.()===true && !document.querySelector('#igcWindowsRecoveryPanel [data-status]')?.textContent.includes('Verified recovery:')",timeout=60000)
-                    # Wait for the explicit native receipt rather than using a generic
-                    # UI status selector or treating a browser write as success.
-                    import time
-                    deadline=time.monotonic()+60
-                    while updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is not None and time.monotonic()<deadline:
-                        page.wait_for_timeout(100)
-                    assert updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is None, page.locator("#igcWindowsRecoveryPanel [data-status]").inner_text()
+                    try:
+                        with page.expect_navigation(wait_until="domcontentloaded", timeout=60000):
+                            page.locator("#igcWindowsRecoveryPanel [data-restore]").click()
+                    except Exception as exc:
+                        outcome=page.locator("#igcWindowsRecoveryPanel [data-status]").inner_text(timeout=5000)
+                        raise AssertionError("Native restore did not reload after verified receipt: "+outcome) from exc
                     page.wait_for_function("""(key)=>localStorage.getItem(key)==='["fixture_a"]' && window.igcAuditHistoryReady?.()===true && window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')""", arg=PROTECTED, timeout=60000)
                     assert page.evaluate("(key)=>localStorage.getItem(key)", REVIEWED) == '["fixture_a"]'
                     assert page.evaluate("(key)=>localStorage.getItem(key)", FOCUS) is None

@@ -22,7 +22,7 @@ function harness(initial={},generation=null){
    }
  };
  vm.runInNewContext(script,context);
- return {nodes,state,data,p};
+ return {nodes,state,data,p,context};
 }
 const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'20261209123456000000',digest:'fixture',values:{[protectedKey]:'["fixture_a"]',[reviewedKey]:'["fixture_b"]'}};
 (async()=>{
@@ -88,6 +88,28 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await startup.state.timers[0]();
  await Promise.resolve();await Promise.resolve();await Promise.resolve();await Promise.resolve();
  assert.equal(startup.state.requests[0].url.endsWith('/preview'),true);
+
+ const countsKey='igc_recovery_profile_counts_v1';
+ const countRow={username:'fixture_a',followers:'42',following:'3',checked_at:'2026-12-09T12:00:00Z',status:'ok',source:'fixture',approximate:false};
+ const counts={latest:[countRow],history:[countRow]};
+ const withCounts={...doc,values:{...doc.values,[countsKey]:JSON.stringify(counts)}};
+ const recovered=harness({},withCounts);
+ recovered.context.window.igcWindowsMergeCounts=async(payload)=>{assert.deepEqual(payload,counts);return {latest:['fixture_a'],history:[['fixture_a',countRow.checked_at,'42','3']]}};
+ await recovered.nodes.preview.onclick();await recovered.nodes.restore.onclick();
+ assert.equal(recovered.state.reload,1);
+ assert.equal(recovered.data.has(countsKey),false);
+ assert.deepEqual(recovered.state.requests.find(x=>x.url.endsWith('/finish-restore')).body.counts_receipt,{latest:['fixture_a'],history:[['fixture_a',countRow.checked_at,'42','3']]});
+ const failedCounts=harness({},withCounts);
+ failedCounts.context.window.igcWindowsMergeCounts=async()=>{throw Error('fixture counts conflict')};
+ await failedCounts.nodes.preview.onclick();await failedCounts.nodes.restore.onclick();
+ assert.equal(failedCounts.state.reload,0);
+ assert.equal(failedCounts.state.restorePending,doc.digest);
+ assert.equal(failedCounts.data.size,0);
+ const captureCounts=harness(doc.values);
+ captureCounts.context.window.igcWindowsReadDurableCounts=async()=>counts;
+ await captureCounts.nodes.save.onclick();
+ assert.deepEqual(JSON.parse(captureCounts.state.requests.find(x=>x.url.endsWith('/capture')).body.values[countsKey]),counts);
+
  const legacy=harness(doc.values);legacy.p.active='legacy';
  await legacy.nodes.save.onclick();assert.equal(legacy.state.requests.length,0);
  console.log('PASS: native recovery capture, verified export, explicit restore, conflict, quota rollback, stale A-B-A, legacy fence');

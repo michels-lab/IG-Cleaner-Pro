@@ -124,7 +124,7 @@ WINDOWS_RECOVERY_PANEL = r"""
     if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||localStorage.getItem(activeFocusKey)!==(live[focusKey]??null))throw Error('Workspace changed during Profile Counts capture; retry.');
    }
    if(!Object.keys(values).length||Object.values(values).every(empty)){
-    status.textContent=result.generation?'Browser ledgers are empty; saved recovery retained. Open Preview recovery.':'No saved decisions yet.';return;
+    status.textContent=result.generation?'Browser ledgers are empty; saved recovery retained. Open Preview recovery.':'No saved decisions yet.';lastFullCapture=Date.now();return;
    }
    if(!same(s))return;
    const receipt=await request('capture',s,{values,expected:result.generation?.digest||null});

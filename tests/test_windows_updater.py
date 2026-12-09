@@ -854,3 +854,13 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt)
             self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
 
+
+    def test_empty_compact_history_and_count_envelopes_are_not_recovery_evidence(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            values={"ig_v69_profile_history":'{"__igcHistoryCompact":3,"dictionary":[],"rows":[]}',
+                    wu.RECOVERY_COUNTS:'{"latest":[],"history":[]}'}
+            with self.assertRaisesRegex(ValueError,"Empty recovery"):
+                store.capture(self.OWNER,self.ACCOUNT,values,None)
+            self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["generation"])
+

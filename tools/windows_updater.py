@@ -475,6 +475,19 @@ RECOVERY_KEYS[RECOVERY_SNAPSHOTS] = list
 RECOVERY_KEYS[RECOVERY_COUNTS] = dict
 
 
+def _recovery_has_evidence(parsed):
+    for key, value in parsed.items():
+        if key == "ig_v69_profile_history":
+            if _history_records(value):
+                return True
+        elif key == RECOVERY_COUNTS:
+            if value["latest"] or value["history"]:
+                return True
+        elif value:
+            return True
+    return False
+
+
 def _validate_recovery_doc(doc, scope):
     if not isinstance(doc, dict) or set(doc) != {"schema", "scope", "created", "values", "digest"} or type(doc["schema"]) is not int or doc["schema"] != 1:
         raise ValueError("Unsupported recovery schema.")
@@ -483,7 +496,7 @@ def _validate_recovery_doc(doc, scope):
     if not isinstance(doc["created"], str) or not re.fullmatch(r"[0-9]{20}", doc["created"]):
         raise ValueError("Invalid recovery timestamp.")
     parsed = _recovery_values(doc["values"])
-    if not any(parsed.values()):
+    if not _recovery_has_evidence(parsed):
         raise ValueError("Empty recovery is not restorable.")
     digest = hashlib.sha256(_recovery_bytes({k:v for k,v in doc.items() if k != "digest"})).hexdigest()
     if doc["digest"] != digest:
@@ -786,7 +799,7 @@ class WorkspaceRecovery:
     def capture(self, owner, account, values, expected):
         scope = _recovery_scope(owner, account)
         parsed = _recovery_values(values)
-        if not any(parsed.values()):
+        if not _recovery_has_evidence(parsed):
             raise ValueError("Empty recovery cannot replace saved decisions.")
         with self.lock:
             current = self.preview(owner, account)
