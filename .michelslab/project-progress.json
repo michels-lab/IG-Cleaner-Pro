@@ -3,14 +3,14 @@
   "project": "IG Cleaner Pro",
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
-  "as_of": "2026-12-08",
+  "as_of": "2026-12-09",
   "scope": "P0 12 milestones; v120.83 published; five physical acceptance gates pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#441 durable audit recovery integrated; #442 snapshot provenance 5/5 prior CI and reconciled; #443 re-audit receipts, archive admission and exact Continue in combined CI",
-  "last_source_merge": "ed81354fd48fd8610a776345c248aa11ee999347",
+  "phase": "#442 scoped snapshot provenance and #443 Windows-compatible durable re-audit merged; #444 shared JSON evidence and isolated staging reconciled, exact combined CI pending",
+  "last_source_merge": "dcb665d8fa551d376acea1afb7229abbdb24f5c0",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact #442 82b349b and #443 33a7ec0; converge #442 before #443 and reconcile combined gates; physical #416 and five P0 milestones pending; v120.84 held.",
+  "next_step": "Verify #444 exact combined head 77d1f0a9f0f7b940d6f1a02e9aeccc3dc33c4f61; #416 and five physical gates remain pending; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1566,5 +1566,84 @@
     "release_hold": true,
     "physical_acceptance": false,
     "limitations": "No atomic cross-process CAS or lock; stat checks are best effort. Legacy manifests remain path-only. CSV missing final LF rejected, interior structural damage checked during read/seed not fully scanned on every append. New Continue refuses replacement/rollback; reopening explicitly required. No data deletion, migration, real Instagram/Supabase operations, or new edition/release."
+  },
+  "granada_20261209_persistence_convergence": {
+    "date": "2026-12-09",
+    "scope": "P0 saved relationship snapshots, re-audit receipt recovery, and fail-closed robot JSON persistence",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "source_prs_merged": [
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/442",
+        "head_sha": "82b349bbd84403332fd511c56e97ce8969b7aa49",
+        "merge_sha": "86a54b32218004c2556af4e0e1e20d973ad93def",
+        "checks": "7/7 jobs; 5/5 workflows success"
+      },
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/443",
+        "head_sha": "3c11adc8a926e48b00869a87a41addcaf44449f7",
+        "merge_sha": "dcb665d8fa551d376acea1afb7229abbdb24f5c0",
+        "checks": "7/7 jobs; 5/5 workflows success",
+        "prior_failure": "23 Windows tests, 10 errors at old head 33a7ec0; repaired Windows descriptor/path stat portability, unique staging and torn CR receipt",
+        "local_python": "8/8 exact reconstructed 11685-character source prefix (FNV1a 86e42d29)"
+      }
+    ],
+    "current_pr": {
+      "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/444",
+      "state": "open_combined_ci_pending",
+      "previous_head": "040b223744ac1e2e040819ecce6aa2b02a9401c3",
+      "head_sha": "77d1f0a9f0f7b940d6f1a02e9aeccc3dc33c4f61",
+      "local_python": "8/8 tests (2 old-behavior reproductions; 6 targeted checks), reconstructed 2041-character new helper fragment FNV1a d88ca0c8",
+      "runs": [
+        {
+          "id": 48283080761,
+          "name": "Desktop rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48283080797,
+          "name": "Android About rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48283080775,
+          "name": "Profile Counts feature tests",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48283080856,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48283080716,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
+    },
+    "release_hold": true,
+    "latest_stable": "v120.83",
+    "owner_physical_acceptance": false,
+    "blocker_issues": [
+      371,
+      377,
+      360,
+      164,
+      172,
+      416
+    ],
+    "open_prs_before": 2,
+    "open_prs_after": 1,
+    "open_issues_before": 19,
+    "open_issues_after": 19,
+    "note": "No actual Instagram/account action, Supabase production operation, data deletion, new edition or release. File fingerprints and unique staging are not atomic interprocess CAS; Windows exact-head installer success is synthetic, not owner physical acceptance."
   }
 }
