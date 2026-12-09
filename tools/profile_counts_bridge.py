@@ -33,7 +33,7 @@ from dual_action_workspaces import DualActionWorkspaces
 from profile_counts_robot import collect_visible_counts, iso_now, read_results, save_results, valid_username, valid_saved_measurement
 from profile_counts_audit import (audit_cycle_path, dated_history_path, new_cycle,
                                   resume_cycle, mark_attempt, append_dated_reading,
-                                  seed_latest_readings, read_dated_page)
+                                  seed_latest_readings, read_dated_page, assert_cycle_current)
 from profile_counts_pacing import (check_pacing, history_path, load_history,
                                    register_visit, finish_visit, wait_required,
                                    DEFAULT_COUNT, DEFAULT_WINDOW_MINUTES, DEFAULT_DELAY_SECONDS,
@@ -541,6 +541,7 @@ class Collector:
                             if self.audit_mode == "oldest_first":
                                 if not self.audit_cycle:
                                     raise RuntimeError("A user-confirmed re-audit cycle is required.")
+                                assert_cycle_current(audit_cycle_path(self.result_path()), self.audit_cycle)
                                 done = set(self.audit_cycle["done"])
                                 remaining = [u for u in self.audit_cycle["targets"] if u not in done]
                             else:
@@ -570,6 +571,8 @@ class Collector:
                                 with self.lock:
                                     self.wait_until = 0
                                     self.current_profile = username
+                                if self.audit_mode == "oldest_first":
+                                    assert_cycle_current(audit_cycle_path(self.result_path()), self.audit_cycle)
                                 # Persist a budget event BEFORE navigating. Crashes and
                                 # blocked/login pages cannot silently reset the cooldown.
                                 visits = register_visit(visits_file, visits)
@@ -590,6 +593,8 @@ class Collector:
                                 if counts:
                                     row.update(followers=str(counts[0]), following=str(counts[1]),
                                                approximate=str(bool(counts[2])).lower())
+                                if self.audit_mode == "oldest_first":
+                                    assert_cycle_current(audit_cycle_path(self.result_path()), self.audit_cycle)
                                 # A later blocked/failed recheck never erases the last
                                 # successful observation from the latest-results index.
                                 previous = saved.get(username, {})
@@ -613,6 +618,7 @@ class Collector:
                                 return
                             unresolved = any(not valid_saved_measurement(saved.get(u)) for u in self.usernames)
                             if self.audit_mode == "oldest_first":
+                                assert_cycle_current(audit_cycle_path(self.result_path()), self.audit_cycle)
                                 done = len(self.audit_cycle["done"])
                                 total = len(self.audit_cycle["targets"])
                                 self._update("complete" if done == total else "partial",
