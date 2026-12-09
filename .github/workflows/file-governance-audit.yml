@@ -5,6 +5,8 @@ on:
     - cron: '29 8 * * 2'
   pull_request:
     paths:
+      - 'AGENTS.md'
+      - '.github/copilot-instructions.md'
       - 'tools/repository_file_auditor.py'
       - 'tools/test_repository_file_auditor.py'
       - '.michelslab/file-audit-policy.json'
@@ -33,6 +35,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Verify managed child contract markers and identical local copies
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          pattern = re.compile(r"<!-- MICHELSLAB_SHARED_CONTRACT_BEGIN id=child-agent-core version=([^\s]+) -->\n(.*?)\n<!-- MICHELSLAB_SHARED_CONTRACT_END id=child-agent-core -->", re.S)
+          blocks = []
+          for path in ("AGENTS.md", ".github/copilot-instructions.md"):
+              text = pathlib.Path(path).read_text(encoding="utf-8")
+              matches = pattern.findall(text)
+              if (len(matches) != 1 or text.count("MICHELSLAB_SHARED_CONTRACT_BEGIN id=child-agent-core") != 1
+                      or text.count("MICHELSLAB_SHARED_CONTRACT_END id=child-agent-core") != 1
+                      or not matches[0][1].strip()):
+                  raise SystemExit(f"Invalid managed contract markers: {path}")
+              blocks.append(matches[0])
+          if blocks[0] != blocks[1]:
+              raise SystemExit("Managed child contract copies differ")
+          print("Managed contract local parity PASS:", blocks[0][0])
+          PY
       - name: Prove audit safety and moving-main publish recovery in real git fixtures
         run: |
           python3 tools/test_repository_file_auditor.py
