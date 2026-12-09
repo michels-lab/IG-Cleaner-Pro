@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#456 b489c982 4/6 exact workflows success; 46/46 updater tests and Chromium Vault step PASS, final installed/Android gates pending",
-  "last_source_merge": "8ef14171f5b4f198915ab3e8ff040cb6b8d4e733",
+  "phase": "#456 integrated exact 6/6 workflows and 8/8 jobs; #457 blocked restore reentry 615e9ac5 exact CI 1/5 at checkpoint",
+  "last_source_merge": "7c3c5ac1c76ff89dd77a3a5e45093f41b509a537",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Complete exact #456 Windows/Chromium and remaining CI, merge only on green; finish #448 Windows recovery before Android; physical gates pending.",
+  "next_step": "Verify #457 exact native/Chromium/installer and Android compatibility, converge, finish #448 Windows recovery; five physical gates pending.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -2788,5 +2788,68 @@
       "master_merge": "97069a50870f354898635f54802774697ab1b806",
       "master_governance_run": 48340750949
     }
+  },
+  "granada_20261209_restore_intent_reentry": {
+    "date": "2026-12-09",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "integrated": {
+      "pr": 456,
+      "head": "b489c982f33e5615abcd422fc28f3697ca516e46",
+      "merge": "7c3c5ac1c76ff89dd77a3a5e45093f41b509a537",
+      "workflows": 6,
+      "jobs": 8,
+      "windows_run": 48339623650,
+      "windows_job": 148430127530,
+      "updater_tests_passed": 46,
+      "chromium": "success",
+      "published_setup_migration": "success",
+      "android_retry": "success"
+    },
+    "candidate": {
+      "pr": 457,
+      "head": "615e9ac53d03ad0a24678eea57688b815b496a93",
+      "branch": "granada/windows-restore-intent-reentry-20261209",
+      "commits": 2,
+      "files": 7,
+      "additions": 234,
+      "deletions": 20,
+      "v8_mock_assertions_passed": 109,
+      "checks": [
+        {
+          "id": 48351047318,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48351047308,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48351047334,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48351047629,
+          "name": "IG Cleaner release documentation contract",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48351047373,
+          "name": "Desktop rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
+    },
+    "limitations": "No new release, physical acceptance or actual account actions. Focus export-only. Local GitHub DNS blocked."
   }
 }
