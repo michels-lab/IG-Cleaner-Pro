@@ -58,6 +58,77 @@ class LiveRelationshipSnapshotTests(unittest.TestCase):
         self.assertEqual(other["usernames"],[])
         self.assertFalse(other["complete"])
 
+    def test_ambiguous_scope_delimiter_never_aliases_saved_files(self):
+        from live_relationship_snapshot import _scope_digest
+        import hashlib
+        # The old concatenation aliases these distinct pairs byte-for-byte.
+        self.assertEqual("a\0b"+"\0"+"c","a"+"\0"+"b\0c")
+        for owner,account in (("a\0b","c"),("a","b\0c")):
+            req={"owner":owner,"account":account}
+            for method in (self.robot.results,self.robot.configuration,self.robot.pause,self.robot.start):
+                with self.assertRaisesRegex(ValueError,"exact app login"):
+                    method(req)
+            for path in (self.robot._file_for,self.robot._settings_file,self.robot._cooldown_file):
+                with self.assertRaises(ValueError):
+                    path(owner,account)
+        self.assertEqual(_scope_digest("a","b"),hashlib.sha256(b"a\0b").hexdigest()[:32])
+
+    def test_malformed_saved_snapshot_never_publishes_negative_evidence(self):
+        self.sample()
+        path=self.robot._file_for(**self.scope)
+        original=json.loads(path.read_text())
+        from copy import deepcopy
+        variants=[{}, {**original,"read_only":False}, {**original,"expected_handle":"@bad"},
+                  {**original,"captured_at":"2026-10-27T11:00:00"},
+                  {**original,"captured_at":"not-a-date"}]
+        for key,rows in (("followers",["a","a"]),("followers",["a",{}]),
+                         ("not_following_back",["unknown"]),("fans",["bad/path"])):
+            malformed=deepcopy(original)
+            malformed["lists"][key]=rows
+            variants.append(malformed)
+        for invalid in variants:
+            _atomic_json(path,invalid)
+            raw=path.read_bytes()
+            with self.subTest(invalid=invalid),self.assertRaises(ValueError):
+                self.robot.results(self.scope)
+            self.assertEqual(path.read_bytes(),raw)
+        _atomic_json(path,original)
+        self.assertEqual(self.robot.results(self.scope)["usernames"],["d","e"])
+
+    def test_replaced_snapshot_same_handle_remains_historical(self):
+        self._run_fake({"100":"a"},{"100":"a","200":"b"})
+        self.assertTrue(self.robot.results(self.scope)["complete"])
+        path=self.robot._file_for(**self.scope)
+        replacement=json.loads(path.read_text())
+        replacement["captured_at"]="2026-10-27T11:00:00Z"
+        _atomic_json(path,replacement)
+        read=self.robot.results(self.scope)
+        self.assertTrue(read["last_verified"])
+        self.assertFalse(read["complete"])
+        self.assertEqual(read["usernames"],["b"])
+
+    def test_worker_admission_failure_preserves_previous_scope_and_snapshot(self):
+        self.sample()
+        self.robot.status="paused"; self.robot.message="previous context"
+        self.robot.pages_completed=7; self.robot.stop_event.set()
+        self.robot.members_loaded={"followers":3,"following":4}
+        before=self.robot._status()
+        path=self.robot._file_for(**self.scope)
+        raw=path.read_bytes()
+        params={"owner":"another","account":"another-ig","expected_handle":"other.profile",
+                "read_only_consent":True,"confirmation":"live-relationships:other.profile"}
+        with patch("live_relationship_snapshot.ActionLease") as lease, \
+             patch("live_relationship_snapshot.threading.Thread") as thread:
+            held=lease.return_value.acquire.return_value
+            thread.return_value.start.side_effect=RuntimeError("fixture worker denied")
+            thread.return_value.is_alive.return_value=False
+            with self.assertRaisesRegex(ValueError,"saved snapshots preserved"):
+                self.robot.start(params)
+            held.release.assert_called_once()
+        self.assertEqual(self.robot._status(),before)
+        self.assertTrue(self.robot.stop_event.is_set())
+        self.assertEqual(path.read_bytes(),raw)
+
     def test_no_invalid_kind_large_page_or_cross_account_active_scan(self):
         self.sample()
         for change in ({"list":"unfollow"},{"limit":300},{"offset":-1},{"limit":True}):
