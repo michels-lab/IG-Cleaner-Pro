@@ -66,6 +66,21 @@ function fixture({initial=[],saved=null}={}){
  f.control.failWrite=false;
  await Promise.all([f.mergeAuditRows([row("remote-2")]),f.mergeAuditRows([row("remote-3")])]);
  assert.equal(f.A.events.length,6);
+ // Immutable event IDs: exact replays are accepted, contradictory rows
+ // cannot change the original bytes or make a partial merge.
+ const historic=f.A.events.find(e=>e.id==="remote-2");
+ const exact=await f.mergeAuditRows([historic]);
+ assert.equal(exact.count,1);
+ const beforeConflict=JSON.stringify(f.A.events),diskBeforeConflict=f.disk.size;
+ await assert.rejects(f.mergeAuditRows([row("new-but-not-committed"),{...historic,action:"opened"}]),/Conflicting audit event identity/);
+ assert.equal(JSON.stringify(f.A.events),beforeConflict);assert.equal(f.disk.size,diskBeforeConflict);
+ await assert.rejects(f.add({...historic,decision:"different"}),/Conflicting audit event identity/);
+ assert.equal(JSON.stringify(f.A.events),beforeConflict);
+ const metaRow=row("meta-order",{meta:{nested:{z:1,a:2},x:3}});
+ await f.mergeAuditRows([metaRow]);
+ const metaReplay=row("meta-order",{meta:{x:3,nested:{a:2,z:1}}});
+ assert.equal((await f.mergeAuditRows([metaReplay])).count,1);
+ assert.equal(f.A.events.filter(e=>e.id==="meta-order").length,1);
  const old=JSON.stringify(f.A.events),oldFallback=f.raw.get(fallback);
  f.control.failWrite=true;
  f.control.beforeCommit=()=>{f.registry.active="ig_other_account";f.registry.generation++};

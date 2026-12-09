@@ -189,6 +189,7 @@ jobs:
           node tests/cloud-review-pagination-9896.test.cjs
           node tests/cloud-audit-pagination.test.cjs
           node tests/audit-durable-history.test.cjs
+          node tests/audit-session-recovery.test.cjs
           node tests/review-current-vs-historical.test.cjs
           node tests/cloud-list-snapshot-freshness.test.cjs
           node tests/native-webview-device-sync.test.cjs
