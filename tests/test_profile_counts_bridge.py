@@ -124,7 +124,7 @@ class ProfileCountsBridgeTests(unittest.TestCase):
         self.assertEqual(result["total"], total)
         self.assertEqual(c.usernames[0], "p000000")
         self.assertEqual(c.usernames[-1], "p050002")
-        self.assertIsNone(c.import_stage)
+        self.assertEqual(c.import_stages, {})
         self.assertEqual(c.following()["usernames"], [])
         self.assertEqual(result["queue_transport"], "chunked")
 
@@ -168,7 +168,7 @@ class ProfileCountsBridgeTests(unittest.TestCase):
                 "usernames": ["second.user", "first.user"]})
         self.assertEqual(duplicate.exception.code, 400)
         # Failed chunks never partially append.
-        self.assertEqual(len(self.collector.import_stage["usernames"]), 1)
+        self.assertEqual(len(self.collector.import_stages[("A","ig_one")]["usernames"]), 1)
         with self.assertRaises(HTTPError) as incomplete:
             self.request("/api/auto", body={
                 **b, "use_staged_import": True, "transfer": stage["transfer"]})
@@ -184,6 +184,63 @@ class ProfileCountsBridgeTests(unittest.TestCase):
         self.collector.worker.join(timeout=3)
         self.assertEqual(launched["total"], 3)
         self.assertEqual(self.collector.usernames, ["first.user", "second.user", "third.user"])
+
+    def test_interleaved_staged_imports_preserve_each_exact_scope(self):
+        c = self.collector
+        a = {"owner":"A","account":"same","total":2}
+        b = {"owner":"B","account":"same","total":2}
+        other = {"owner":"A","account":"other","total":1}
+        ta = self.request("/api/queue/init", body=a)["transfer"]
+        self.request("/api/queue/append", body={**a,"transfer":ta,"offset":0,"usernames":["shared.name"]})
+        tb = self.request("/api/queue/init", body=b)["transfer"]
+        tc = self.request("/api/queue/init", body=other)["transfer"]
+        self.request("/api/queue/append", body={**b,"transfer":tb,"offset":0,"usernames":["shared.name","b.only"]})
+        self.request("/api/queue/append", body={**other,"transfer":tc,"offset":0,"usernames":["other.only"]})
+        for token in (tb,tc,"ñ",123,["token"]):
+            with self.assertRaises(HTTPError) as bad:
+                self.request("/api/queue/append",body={**a,"transfer":token,"offset":1,"usernames":["a.only"]})
+            self.assertEqual(bad.exception.code,400)
+        self.assertEqual(self.request("/api/queue/append",body={**a,"transfer":ta,"offset":1,"usernames":["a.only"]})["received"],2)
+        c._run=lambda:c._update("complete","Offline fixture",0)
+        launched=self.request("/api/auto",body={**b,"transfer":tb,"use_staged_import":True})
+        c.worker.join(timeout=3)
+        self.assertEqual(launched["owner"],"B")
+        self.assertEqual(c.usernames,["shared.name","b.only"])
+        self.assertEqual(c.import_stages[("A","same")]["usernames"],["shared.name","a.only"])
+        self.assertEqual(c.import_stages[("A","other")]["usernames"],["other.only"])
+        self.assertNotIn(("B","same"),c.import_stages)
+        for token in ("ñ",123,tc):
+            with self.assertRaises(HTTPError) as bad:
+                self.request("/api/auto",body={**a,"transfer":token,"use_staged_import":True})
+            self.assertEqual(bad.exception.code,400)
+        self.assertEqual(c.owner,"B")
+        launched=self.request("/api/auto",body={**a,"transfer":ta,"use_staged_import":True})
+        c.worker.join(timeout=3)
+        self.assertEqual(launched["owner"],"A")
+        self.assertEqual(c.usernames,["shared.name","a.only"])
+        self.assertEqual(set(c.import_stages),{("A","other")})
+
+    def test_staged_scope_capacity_and_same_scope_restart_do_not_evict_foreign(self):
+        from profile_counts_bridge import MAX_PENDING_IMPORT_SCOPES
+        c=self.collector
+        first={"owner":"A","account":"ig-0","total":1}
+        old=c.begin_import(first)
+        c.append_import({**first,"transfer":old["transfer"],"offset":0,"usernames":["fixture"]})
+        for i in range(1,MAX_PENDING_IMPORT_SCOPES):
+            c.begin_import({"owner":"A","account":f"ig-{i}","total":1})
+        before=dict(c.import_stages)
+        with self.assertRaisesRegex(ValueError,"Too many pending"):
+            c.begin_import({"owner":"B","account":"new","total":1})
+        self.assertEqual(c.import_stages,before)
+        fresh=c.begin_import(first)
+        self.assertNotEqual(fresh["transfer"],old["transfer"])
+        with self.assertRaisesRegex(ValueError,"mismatch"):
+            c.append_import({**first,"transfer":old["transfer"],"offset":0,"usernames":["fixture"]})
+        self.assertEqual(c.import_stages[("A","ig-0")]["usernames"],[])
+        for scope,stage in before.items():
+            if scope!=("A","ig-0"):
+                self.assertIs(c.import_stages[scope],stage)
+        self.assertEqual(len(c.import_stages),MAX_PENDING_IMPORT_SCOPES)
 
     def test_action_robot_prevents_parallel_counts_browser(self):
         # Both robots use the same persistent Chrome profile. Never race.
@@ -550,26 +607,26 @@ class ProfileCountsBridgeTests(unittest.TestCase):
         stage=c.begin_import({"owner":"B","account":"ig-b","total":2})
         req={"owner":"B","account":"ig-b","use_staged_import":True,"transfer":stage["transfer"]}
         c.append_import({**req,"offset":0,"usernames":["new.one","new.two"]})
-        staged=c.import_stage
+        staged=c.import_stages[('B','ig-b')]
         with self.assertRaisesRegex(ValueError,"Unsupported"):
             c.auto_start({**req,"audit_mode":"invalid"})
-        self.assertIs(c.import_stage,staged)
+        self.assertIs(c.import_stages[('B','ig-b')],staged)
         self.assertEqual(c.snapshot(),before)
         with patch("profile_counts_bridge.read_results",side_effect=OSError("fixture disk denial")):
             with self.assertRaisesRegex(ValueError,"prepare collection storage"):
                 c.auto_start(req)
-        self.assertIs(c.import_stage,staged)
+        self.assertIs(c.import_stages[('B','ig-b')],staged)
         self.assertEqual(c.snapshot(),before)
         with patch("profile_counts_bridge.threading.Thread",side_effect=RuntimeError("fixture constructor denial")):
             with self.assertRaisesRegex(ValueError,"staged import preserved"):
                 c.auto_start(req)
         self.assertEqual(c.snapshot(),before)
-        self.assertIs(c.import_stage,staged)
+        self.assertIs(c.import_stages[('B','ig-b')],staged)
         c._run=lambda:c._update("complete","Offline fixture",0)
         result=c.auto_start(req);c.worker.join(timeout=3)
         self.assertEqual(result["owner"],"B")
         self.assertEqual(c.usernames,["new.one","new.two"])
-        self.assertIsNone(c.import_stage)
+        self.assertEqual(c.import_stages, {})
 
     def test_corrupt_cycle_or_thread_start_failure_does_not_replace_loaded_job(self):
         from unittest.mock import patch,Mock
@@ -615,7 +672,7 @@ class ProfileCountsBridgeTests(unittest.TestCase):
             with self.assertRaises(ValueError):c.begin_import({**req,"total":1})
             with self.assertRaises(ValueError):c.result_path_for(owner,account)
         self.assertEqual(c.status,"idle")
-        self.assertIsNone(c.import_stage)
+        self.assertEqual(c.import_stages, {})
         self.assertEqual(c.result_path_for("a","b"),c.data_dir/("profile-counts-"+__import__("hashlib").sha256(b"a\0b").hexdigest()[:32]+".csv"))
 
     def test_boolean_import_offset_is_not_a_valid_acknowledgement(self):
@@ -624,7 +681,7 @@ class ProfileCountsBridgeTests(unittest.TestCase):
         req={"owner":"A","account":"ig","transfer":stage["transfer"],"usernames":["fixture"]}
         with self.assertRaisesRegex(ValueError,"out of order"):
             c.append_import({**req,"offset":False})
-        self.assertEqual(c.import_stage["usernames"],[])
+        self.assertEqual(c.import_stages[("A","ig")]["usernames"],[])
         self.assertEqual(c.append_import({**req,"offset":0})["received"],1)
 
     def test_start_and_login_ready_without_real_browser(self):
