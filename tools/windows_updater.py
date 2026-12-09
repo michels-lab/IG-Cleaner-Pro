@@ -452,6 +452,8 @@ def _recovery_values(values):
                 _audit_ids(parsed)
             if key == RECOVERY_SNAPSHOTS:
                 _snapshot_records(parsed)
+            if key == RECOVERY_COUNTS:
+                _counts_records(parsed)
             if key == RECOVERY_FOCUS and (not isinstance(parsed.get("rows"), list) or not parsed["rows"]):
                 raise ValueError("Invalid archived Focus evidence.")
         except (RecursionError, TypeError, ValueError) as exc:
@@ -466,9 +468,11 @@ def _recovery_values(values):
 RECOVERY_FOCUS = "igc_recovery_focus_evidence_v1"
 RECOVERY_AUDIT = "igc_recovery_audit_events_v1"
 RECOVERY_SNAPSHOTS = "igc_recovery_relation_snapshots_v1"
+RECOVERY_COUNTS = "igc_recovery_profile_counts_v1"
 RECOVERY_KEYS[RECOVERY_FOCUS] = dict
 RECOVERY_KEYS[RECOVERY_AUDIT] = list
 RECOVERY_KEYS[RECOVERY_SNAPSHOTS] = list
+RECOVERY_KEYS[RECOVERY_COUNTS] = dict
 
 
 def _validate_recovery_doc(doc, scope):
@@ -532,6 +536,68 @@ def _snapshot_records(rows):
                     raise ValueError("Invalid normalized snapshot relationship.")
         result[row["id"]] = _recovery_bytes({k:row[k] for k in ("following","followers","pending")})
     return result
+
+
+
+def _counts_records(value):
+    """Only normalized measurement fields; no controller credentials or work queues."""
+    if not isinstance(value, dict) or set(value) != {"latest", "history"}:
+        raise ValueError("Invalid Profile Counts recovery schema.")
+    required = {"username", "followers", "following", "checked_at", "status", "source", "approximate"}
+    latest, history = {}, {}
+    def record(row, historical=False):
+        if not isinstance(row, dict) or set(row) != required:
+            raise ValueError("Invalid Profile Counts record fields.")
+        user = row["username"]
+        if not isinstance(user, str) or not re.fullmatch(r"[a-z0-9._]{1,30}", user):
+            raise ValueError("Invalid Profile Counts username.")
+        if row["status"] not in ("ok", "error", "unavailable") or historical and row["status"] != "ok":
+            raise ValueError("Invalid Profile Counts status.")
+        for k in ("followers","following"):
+            count = row[k]
+            if not isinstance(count, str) or (count != "" and not re.fullmatch(r"[0-9]{1,15}", count)) or (row["status"] == "ok" and count == ""):
+                raise ValueError("Invalid Profile Counts measurement.")
+        if type(row["approximate"]) is not bool or not isinstance(row["source"], str) or not row["source"] or len(row["source"]) > 128:
+            raise ValueError("Invalid Profile Counts provenance.")
+        stamp = row["checked_at"]
+        if not isinstance(stamp, str) or not re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T", stamp):
+            raise ValueError("Invalid Profile Counts timestamp.")
+        try:
+            moment = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("Invalid Profile Counts timestamp.") from exc
+        if moment.tzinfo is None:
+            raise ValueError("Profile Counts timestamp has no timezone.")
+        return user, moment
+    if not isinstance(value["latest"], list) or not isinstance(value["history"], list):
+        raise ValueError("Invalid Profile Counts recovery collections.")
+    for row in value["latest"]:
+        user, moment = record(row)
+        if user in latest:
+            raise ValueError("Duplicate latest Profile Counts identity.")
+        latest[user] = (row, moment)
+    for row in value["history"]:
+        user, _ = record(row, True)
+        ident = (user,row["checked_at"],row["followers"],row["following"])
+        if ident in history:
+            raise ValueError("Duplicate historical Profile Counts identity.")
+        history[ident] = _recovery_bytes(row)
+    for row, _ in latest.values():
+        if row["status"] == "ok" and (row["username"],row["checked_at"],row["followers"],row["following"]) not in history:
+            raise ValueError("Latest successful count lacks historical evidence.")
+    return latest, history
+
+
+def _protect_counts(previous, current):
+    old_latest, old_history = _counts_records(previous)
+    new_latest, new_history = _counts_records(current)
+    if any(new_history.get(k) != v for k,v in old_history.items()) or not set(old_latest) <= set(new_latest):
+        raise ValueError("Recovery would discard or change dated Profile Counts evidence.")
+    for user, (old, stamp) in old_latest.items():
+        new, new_stamp = new_latest[user]
+        if new_stamp < stamp or (new_stamp == stamp and old != new) or (old["status"] == "ok" and new["status"] != "ok"):
+            raise ValueError("Recovery would downgrade latest Profile Counts.")
+
 
 
 def _read_recovery(path, scope=None):
@@ -636,14 +702,14 @@ class WorkspaceRecovery:
                 temp.unlink(missing_ok=True)
             return {"generation": generation, "pending": True}
 
-    def finish_restore(self, owner, account, generation, values, audit_ids, snapshot_ids=None):
+    def finish_restore(self, owner, account, generation, values, audit_ids, snapshot_ids=None, counts_receipt=None):
         scope = _recovery_scope(owner, account)
         with self.lock:
             intent = self._intent(scope)
             current = self.preview(owner, account)["generation"]
             if not intent or intent["generation"] != generation or not current or current["digest"] != generation:
                 raise ValueError("Restore intent changed; preview again.")
-            expected = {k:v for k,v in current["values"].items() if k not in (RECOVERY_FOCUS, RECOVERY_AUDIT, RECOVERY_SNAPSHOTS)}
+            expected = {k:v for k,v in current["values"].items() if k not in (RECOVERY_FOCUS, RECOVERY_AUDIT, RECOVERY_SNAPSHOTS, RECOVERY_COUNTS)}
             if not isinstance(values, dict) or any(values.get(k) != v for k,v in expected.items()):
                 raise ValueError("Browser recovery readback incomplete.")
             if RECOVERY_AUDIT in current["values"]:
@@ -654,6 +720,15 @@ class WorkspaceRecovery:
                 ids = set(_snapshot_records(json.loads(current["values"][RECOVERY_SNAPSHOTS])))
                 if not isinstance(snapshot_ids, list) or any(not isinstance(x, str) for x in snapshot_ids) or not ids <= set(snapshot_ids):
                     raise ValueError("Snapshot recovery readback incomplete.")
+            if RECOVERY_COUNTS in current["values"]:
+                latest, history = _counts_records(json.loads(current["values"][RECOVERY_COUNTS]))
+                if (not isinstance(counts_receipt, dict) or not isinstance(counts_receipt.get("latest"), list)
+                        or not isinstance(counts_receipt.get("history"), list)
+                        or any(not isinstance(v, str) for v in counts_receipt["latest"])
+                        or any(not isinstance(v, list) or len(v) != 4 or any(not isinstance(x, str) for x in v) for v in counts_receipt["history"])
+                        or not set(latest) <= set(counts_receipt["latest"])
+                        or not set(history) <= {tuple(v) for v in counts_receipt["history"]}):
+                    raise ValueError("Profile Counts recovery readback incomplete.")
             # This is the UI's verified readback, not independent access to
             # Chrome storage. Keep every recovery generation unchanged.
             (self._directory(scope) / "restore-intent.json").unlink()
@@ -751,6 +826,8 @@ class WorkspaceRecovery:
                     current_snapshots = _snapshot_records(parsed[RECOVERY_SNAPSHOTS])
                     if any(current_snapshots.get(k) != v for k,v in prior_snapshots.items()):
                         raise ValueError("Recovery would discard or change snapshot relationship evidence.")
+                if RECOVERY_COUNTS in old:
+                    _protect_counts(old[RECOVERY_COUNTS], parsed[RECOVERY_COUNTS])
                 if previous["values"] == values:
                     return {"digest": previous["digest"], "created": previous["created"], "unchanged": True}
             directory = self._directory(scope, create=True)

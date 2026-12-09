@@ -39,11 +39,11 @@ WINDOWS_RECOVERY_PANEL = r"""
  const match=/(?:^|[&#])igc-robot=(\d{2,5})\.([A-Za-z0-9_-]{20,})(?:&|$)/.exec(location.hash);
  if(!match||window.AndroidBridge||location.hash.includes('igc-developer=1'))return;
  const keys=["ig_v13_protected","ig_v13_done","ig_v39_action_log","ig_v47_pending_requests","ig_v47_pending_opened","igc_pending_double_check_seen_v1","ig_cleaner_v96_double_check_seen","ig_cleaner_v96_recheck_seen","ig_cleaner_v95_recheck_seen","ig_v15_review_meta","ig_v43_snooze_map","ig_v50_pending_review_meta","ig_v50_pending_snooze_map","ig_v69_profile_history"];
- const focusKey='igc_recovery_focus_evidence_v1',auditKey='igc_recovery_audit_events_v1',snapshotKey='igc_recovery_relation_snapshots_v1',activeFocusKey='ig_v68_active_focus_batch';
+ const focusKey='igc_recovery_focus_evidence_v1',auditKey='igc_recovery_audit_events_v1',snapshotKey='igc_recovery_relation_snapshots_v1',countsKey='igc_recovery_profile_counts_v1',activeFocusKey='ig_v68_active_focus_batch';
  const vault=document.querySelector('#page-backup .igc-page-flow');
  if(!vault)return;
  const panel=document.createElement('section');panel.className='panel';
- panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots and archived Focus evidence. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p>';
+ panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots, Profile Counts and archived Focus evidence. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p>';
  vault.append(panel);
  const status=panel.querySelector('[data-status]'),save=panel.querySelector('[data-save]'),preview=panel.querySelector('[data-preview]'),exp=panel.querySelector('[data-export]'),restore=panel.querySelector('[data-restore]'),input=panel.querySelector('[data-import]'),abandon=panel.querySelector('[data-abandon]');
  let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null;
@@ -108,7 +108,7 @@ WINDOWS_RECOVERY_PANEL = r"""
     return;
    }
    if(result.corrupt_newer)throw Error('Corrupt recovery requires inspection; no automatic replacement.');
-   const before=collect(), live=evidence(before,null), values=evidence(before,result.generation), snapshotFingerprint=window.igcWindowsSnapshotFingerprint?.()??null;
+   const before=collect(), live=evidence(before,null), values=evidence(before,result.generation), snapshotFingerprint=window.igcWindowsSnapshotFingerprint?.()??null,countsFingerprint=window.igcWindowsCountsFingerprint?.()??null;
    if(typeof window.igcAuditGetEvents==='function'){
     if(typeof window.igcWindowsReadDurableAudit!=='function')throw Error('Native durable audit reader unavailable.');
     values[auditKey]=JSON.stringify(await window.igcWindowsReadDurableAudit());
@@ -118,13 +118,18 @@ WINDOWS_RECOVERY_PANEL = r"""
     values[snapshotKey]=JSON.stringify(await window.igcWindowsReadDurableSnapshots());
     if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||localStorage.getItem(activeFocusKey)!==(live[focusKey]??null))throw Error('Workspace changed during snapshot capture; retry.');
    }
+   if(typeof window.igcWindowsReadDurableCounts==='function'){
+    const counts=await window.igcWindowsReadDurableCounts();
+    if(counts.latest.length||counts.history.length||result.generation?.values?.[countsKey])values[countsKey]=JSON.stringify(counts);
+    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||localStorage.getItem(activeFocusKey)!==(live[focusKey]??null))throw Error('Workspace changed during Profile Counts capture; retry.');
+   }
    if(!Object.keys(values).length||Object.values(values).every(empty)){
     status.textContent=result.generation?'Browser ledgers are empty; saved recovery retained. Open Preview recovery.':'No saved decisions yet.';return;
    }
    if(!same(s))return;
    const receipt=await request('capture',s,{values,expected:result.generation?.digest||null});
    if(!same(s))return;
-   lastSaved=JSON.stringify([s,live,snapshotFingerprint]);status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
+   lastSaved=JSON.stringify([s,live,snapshotFingerprint,countsFingerprint]);status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
   }catch(e){if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);else status.textContent='Workspace changed during recovery; original retained.';}
   finally{lock(false);}
  }
@@ -181,7 +186,9 @@ WINDOWS_RECOVERY_PANEL = r"""
    }
    const snapshots=doc.values[snapshotKey]===undefined?null:JSON.parse(doc.values[snapshotKey]);
    if(snapshots&&typeof window.igcWindowsMergeSnapshots!=='function')throw Error('Snapshot restore unavailable.');
-   if(!confirm('Restore verified missing ledgers, audit and historical snapshots for this window/account? Focus evidence stays archived. No external actions will run.'))return;
+   const counts=doc.values[countsKey]===undefined?null:JSON.parse(doc.values[countsKey]);
+   if(counts&&typeof window.igcWindowsMergeCounts!=='function')throw Error('Profile Counts restore unavailable.');
+   if(!confirm('Restore verified missing ledgers, audit, historical snapshots and Profile Counts for this window/account? Focus evidence stays archived. No external actions will run.'))return;
    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; nothing restored.');
    // Adopt imported evidence on disk before touching the browser, so an
    // interrupted restore can be retried from the native generation.
@@ -198,7 +205,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    let finishing=false;
    try{
     for(const [key,raw] of Object.entries(doc.values)){
-     if(key===focusKey||key===auditKey||key===snapshotKey)continue;
+     if(key===focusKey||key===auditKey||key===snapshotKey||key===countsKey)continue;
      if(!keys.includes(key))throw Error('Unsupported recovery ledger.');
      if(before[key]===raw)continue;
      written.push(key);localStorage.setItem(key,raw);
@@ -212,9 +219,10 @@ WINDOWS_RECOVERY_PANEL = r"""
      if(audit.some(row=>!ids.includes(row.id)))throw Error('Audit recovery readback failed.');
     }
     const snapshotIds=snapshots?await window.igcWindowsMergeSnapshots(snapshots):[];
+    const countsReceipt=counts?await window.igcWindowsMergeCounts(counts):null;
     if(!same(s))throw Error('Workspace changed; restore intent retained.');
     finishing=true;
-    await request('finish-restore',s,{generation:durableDigest,values:collect(),audit_ids:ids,snapshot_ids:snapshotIds});
+    await request('finish-restore',s,{generation:durableDigest,values:collect(),audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt});
     if(!same(s))return;
    }catch(e){
     // A lost final response may mean the native intent was already completed.
@@ -244,7 +252,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    // Audit and Focus can change without modifying an ordinary ledger.
    // Avoid posting unchanged generations; preserve archived Focus evidence.
    const now=evidence(collect(),null);
-   if(JSON.stringify([s,now,window.igcWindowsSnapshotFingerprint?.()??null])!==lastSaved)run('save');
+   if(JSON.stringify([s,now,window.igcWindowsSnapshotFingerprint?.()??null,window.igcWindowsCountsFingerprint?.()??null])!==lastSaved)run('save');
   }catch(e){status.textContent='Recovery waiting: '+String(e.message||e);}
  }
  setTimeout(function igcRecoveryStartup(){run('save')},1500);setInterval(auto,10000);
@@ -365,6 +373,115 @@ window.igcWindowsMergeSnapshots=async function(rows){
 };
 """
 
+WINDOWS_DURABLE_COUNTS_HOOK = r"""
+
+function windowsCountsScope(){
+ const p=window.IGC_INSTAGRAM_PROFILES;
+ if(!p||igcOwnerFingerprint()!==p.owner)throw Error('Counts recovery owner changed.');
+ return {identity:JSON.stringify([p.owner,p.active,p.generation]),key:key()};
+}
+function windowsCountsCheck(s){const n=windowsCountsScope();if(n.identity!==s.identity||n.key!==s.key)throw Error('Counts recovery workspace changed.');}
+function windowsCountRecord(row,history=false){
+ if(!row||typeof row!=='object'||Array.isArray(row))throw Error('Invalid saved Profile Counts record.');
+ const username=normalize(row.username),followers=validCount(row.followers),following=validCount(row.following),
+  checked_at=row.checked_at,status=row.status,source=row.source;
+ if(!username||username!==row.username||followers===null||following===null||!['ok','unavailable','error'].includes(status)||
+    (history&&status!=='ok')||(status==='ok'&&(followers===''||following===''))||
+    typeof checked_at!=='string'||!/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(checked_at)||!Number.isFinite(Date.parse(checked_at))||
+    typeof source!=='string'||!source||source.length>128||![true,false,'true','false',undefined].includes(row.approximate))throw Error('Invalid saved Profile Counts evidence.');
+ return {username,followers,following,checked_at,status,source,approximate:row.approximate===true||row.approximate==='true'};
+}
+function windowsCountId(row){return JSON.stringify([row.username,row.checked_at,row.followers,row.following]);}
+function windowsCountsCanonical(row){return JSON.stringify(windowsCountRecord(row));}
+function windowsCountsPayload(data){
+ if(!data||typeof data!=='object'||!Array.isArray(data.latest)||!Array.isArray(data.history))throw Error('Invalid Profile Counts recovery payload.');
+ const latest=new Map(),history=new Map();
+ for(const r of data.latest){const row=windowsCountRecord(r);if(latest.has(row.username))throw Error('Duplicate latest count.');latest.set(row.username,row);}
+ for(const r of data.history){const row=windowsCountRecord(r,true),id=windowsCountId(row);if(history.has(id))throw Error('Duplicate dated measurement.');history.set(id,row);}
+ for(const row of latest.values())if(row.status==='ok'&&!history.has(windowsCountId(row)))throw Error('Latest successful count lacks dated evidence.');
+ return {latest,history};
+}
+async function windowsCountsRead(s){
+ const legacyRaw=window.localStorage.getItem(s.key),historyName=historyKey(),fallbackRaw=window.localStorage.getItem(historyName);
+ let legacy={};
+ if(legacyRaw!==null){
+  const doc=JSON.parse(legacyRaw);
+  if(doc?.schema!==SCHEMA||!doc.records||typeof doc.records!=='object'||Array.isArray(doc.records))throw Error('Unreadable legacy counts; original preserved.');
+  legacy=doc.records;
+ }
+ const db=await countsDb();if(!db)throw Error('Counts IndexedDB unavailable.');
+ let stored;
+ try{windowsCountsCheck(s);stored=await countsRows(db,s.key);}finally{db.close();}
+ windowsCountsCheck(s);
+ const dated=await historyRead();
+ windowsCountsCheck(s);
+ if(window.localStorage.getItem(s.key)!==legacyRaw||window.localStorage.getItem(historyName)!==fallbackRaw)throw Error('Counts fallback changed during read.');
+ const fallback=fallbackRaw===null?[]:JSON.parse(fallbackRaw);
+ if(!Array.isArray(fallback))throw Error('Unreadable dated count fallback.');
+ const latest=new Map(),history=new Map();
+ function addHistory(raw){
+  const row=windowsCountRecord(raw,true),id=windowsCountId(row);
+  if(history.has(id)&&windowsCountsCanonical(history.get(id))!==windowsCountsCanonical(row))throw Error('Conflicting dated count evidence.');
+  history.set(id,row);
+ }
+ for(const r of [...dated,...fallback]){
+  if(r.scope!==s.key||r.id!==historyId(s.key,r)||r.profile!==s.key+'\u0000'+r.username)throw Error('Foreign or malformed dated count identity.');
+  addHistory(r);
+ }
+ for(const source of [legacy,stored])for(const [u,raw] of Object.entries(source)){
+  const row=windowsCountRecord(raw);
+  if(u!==row.username)throw Error('Invalid latest count identity.');
+  if(row.status==='ok')addHistory(row);
+  const old=latest.get(u);
+  if(old&&Date.parse(old.checked_at)===Date.parse(row.checked_at)&&windowsCountsCanonical(old)!==windowsCountsCanonical(row))throw Error('Conflicting latest count evidence.');
+  if(!old||(Date.parse(row.checked_at)>Date.parse(old.checked_at)&&!(old.status==='ok'&&row.status!=='ok')))latest.set(u,row);
+ }
+ return {latest:[...latest.values()].sort((a,b)=>a.username.localeCompare(b.username)),history:[...history.values()].sort((a,b)=>windowsCountId(a).localeCompare(windowsCountId(b)))};
+}
+window.igcWindowsCountsFingerprint=()=>JSON.stringify(read());
+window.igcWindowsReadDurableCounts=()=>windowsCountsRead(windowsCountsScope());
+window.igcWindowsMergeCounts=async function(payload){
+ const incoming=windowsCountsPayload(payload),s=windowsCountsScope(),previous=windowsCountsPayload(await windowsCountsRead(s));
+ windowsCountsCheck(s);
+ // Conservative restore: no older replacement of a valid latest record.
+ for(const [u,row] of incoming.latest)if(previous.latest.has(u)&&windowsCountsCanonical(previous.latest.get(u))!==windowsCountsCanonical(row))throw Error('Different latest Profile Counts exists; reconcile manually.');
+ for(const [id,row] of incoming.history)if(previous.history.has(id)&&windowsCountsCanonical(previous.history.get(id))!==windowsCountsCanonical(row))throw Error('Different historical Profile Counts exists; reconcile manually.');
+ const names=[...incoming.latest.keys()],historyRows=[...incoming.history.values()];
+ async function insert(open,storeName,rows,make,compare){
+  const db=await open();if(!db)throw Error('Profile Counts IndexedDB unavailable.');
+  try{
+   windowsCountsCheck(s);
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction(storeName,'readwrite'),store=tx.objectStore(storeName);
+    const abort=e=>{try{tx.abort()}catch{}reject(e)};
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Counts restore failed.'));tx.onabort=()=>reject(tx.error||Error('Counts restore aborted.'));
+    try{for(const row of rows){
+     const record=make(row),q=store.get(record.id);
+     q.onsuccess=()=>{try{windowsCountsCheck(s);if(q.result!==undefined){
+      if(!compare(q.result,row))throw Error('Counts identity changed during restore.');
+     }else store.add(record);}catch(e){abort(e)}};
+     q.onerror=()=>abort(q.error||Error('Counts identity read failed.'));
+    }}catch(e){abort(e)}
+   });
+  }finally{db.close();}
+ }
+ // Restore append-only history first, then latest; the durable intent survives
+ // interruption between databases. Never replace an existing valid record.
+ await insert(historyDb,HISTORY_STORE,historyRows,row=>({...row,id:historyId(s.key,row),scope:s.key,profile:s.key+'\u0000'+row.username}),
+  (stored,row)=>stored.scope===s.key&&windowsCountsCanonical(stored)===windowsCountsCanonical(row));
+ windowsCountsCheck(s);
+ await insert(countsDb,COUNTS_STORE,[...incoming.latest.values()],row=>({id:s.key+'\u0000'+row.username,scope:s.key,username:row.username,record:row}),
+  (stored,row)=>stored.scope===s.key&&stored.username===row.username&&windowsCountsCanonical(stored.record)===windowsCountsCanonical(row));
+ windowsCountsCheck(s);
+ const after=windowsCountsPayload(await windowsCountsRead(s));
+ for(const [u,row] of incoming.latest)if(!after.latest.has(u)||windowsCountsCanonical(after.latest.get(u))!==windowsCountsCanonical(row))throw Error('Latest count readback incomplete.');
+ for(const [id,row] of incoming.history)if(!after.history.has(id)||windowsCountsCanonical(after.history.get(id))!==windowsCountsCanonical(row))throw Error('Historical count readback incomplete.');
+ countsCache.set(s.key,Object.fromEntries(after.latest));
+ window.igcCountsRender();
+ return {latest:names,history:historyRows.map(r=>[r.username,r.checked_at,r.followers,r.following])};
+};
+"""
+
 APP_NAME = "Insta Cleaner Pro"
 BUNDLED_HTML = "IG-Cleaner-Pro.html"
 BUNDLED_VERSION = "android-signing.json"
@@ -401,6 +518,9 @@ def prepare_html(source: Path, destination: Path, *, automation_activity=False) 
         raise ValueError("The bundled interface is incomplete.")
     if automation_activity:
         # One statistics/history disclosure for this window's account only.
+        counts_marker = b"window.igcCountsStorageReady=countsHydrate;"
+        if incoming.count(counts_marker) == 1:
+            incoming = incoming.replace(counts_marker, WINDOWS_DURABLE_COUNTS_HOOK.encode("utf-8") + counts_marker, 1)
         snapshot_marker = b"async function migrate(){try{const all=await dbAll();"
         if incoming.count(snapshot_marker) == 1:
             incoming = incoming.replace(snapshot_marker, WINDOWS_DURABLE_SNAPSHOT_HOOK.encode("utf-8") + snapshot_marker, 1)

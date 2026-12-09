@@ -830,3 +830,27 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 digest = store.capture(self.OWNER,self.ACCOUNT,values,digest)["digest"]
                 self.assertEqual(set(wu._history_records(json.loads(values[key]))), {"fixture_a","fixture_b"})
 
+
+    def test_profile_counts_recovery_preserves_dated_evidence_and_latest(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            k = wu.RECOVERY_COUNTS
+            row = {"username":"fixture_a","followers":"42","following":"3",
+                   "checked_at":"2026-12-09T12:00:00Z","status":"ok",
+                   "source":"fixture","approximate":False}
+            first = {**self.values(),k:json.dumps({"latest":[row],"history":[row]})}
+            digest = store.capture(self.OWNER,self.ACCOUNT,first,None)["digest"]
+            later = {**row,"followers":"43","checked_at":"2026-12-09T13:00:00Z"}
+            for latest, history in [([later],[later]), ([],[row]), ([row],[{**row,"source":"changed"}]),
+                                    ([{**row,"status":"error"}],[row]),([row],[row,row])]:
+                with self.subTest(latest=latest,history=history), self.assertRaises(ValueError):
+                    store.capture(self.OWNER,self.ACCOUNT,{**first,k:json.dumps({"latest":latest,"history":history})},digest)
+            second={**first,k:json.dumps({"latest":[later],"history":[row,later]})}
+            digest=store.capture(self.OWNER,self.ACCOUNT,second,digest)["digest"]
+            store.begin_restore(self.OWNER,self.ACCOUNT,digest)
+            with self.assertRaises(ValueError):
+                store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],{"latest":["fixture_a"],"history":[]})
+            receipt={"latest":["fixture_a"],"history":[[r["username"],r["checked_at"],r["followers"],r["following"]] for r in (row,later)]}
+            store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt)
+            self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
+
