@@ -184,7 +184,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    const result=await request('export-generation',s,{generation:id});
    if(!same(s)){clearHistory();return;}
    const doc=result.generation,entry=historyEntries.get(id);
-   if(!doc||doc.digest!==id||doc.created!==entry.created||doc.scope?.owner!==s.owner||doc.scope?.account!==s.account)throw Error('Historical generation changed; list again.');
+   if(!doc||doc.schema!==1||doc.digest!==id||doc.created!==entry.created||doc.scope?.owner!==s.owner||doc.scope?.account!==s.account||!doc.values||typeof doc.values!=='object'||Array.isArray(doc.values)||Object.keys(doc.values).length!==entry.ledgers||Object.values(doc.values).some(v=>typeof v!=='string'))throw Error('Historical generation changed; list again.');
    downloadFile('igc-windows-recovery-'+doc.created+'.json',JSON.stringify(doc),'application/json');
    historyStatus.textContent='Verified historical JSON exported. No browser data changed.';
   }catch(e){if(same(s)){clearHistory();historyStatus.textContent='Historical export unavailable: '+String(e.message||e);}}

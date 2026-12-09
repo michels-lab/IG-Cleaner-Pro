@@ -201,7 +201,16 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await staleArchive.nodes['export-history'].onclick();
  assert.equal(staleArchive.state.exported,null);
  assert.match(staleArchive.nodes['history-status'].textContent,/changed/);
- const historicalWrongScope=harness({},doc);
+ for(const bad of [{...older,schema:2},{...older,values:null},{...older,values:{[protectedKey]:'[]'}},{...older,values:{[protectedKey]:[],[reviewedKey]:'[]'}}]){
+    const malformed=harness({},doc);
+    malformed.state.inventory=archive.state.inventory;malformed.state.historical=bad;
+    await malformed.nodes.history.onclick();malformed.nodes.generation.value=older.digest;malformed.nodes.generation.onchange();
+    await malformed.nodes['export-history'].onclick();
+    assert.equal(malformed.state.exported,null);
+    assert.equal(malformed.nodes['export-history'].disabled,true);
+    assert.equal(malformed.state.requests.some(x=>x.url.endsWith('/begin-restore')),false);
+  }
+  const historicalWrongScope=harness({},doc);
  historicalWrongScope.state.inventory=archive.state.inventory;
  historicalWrongScope.state.historical={...older,scope:{owner:scope.owner,account:'ig_other'}};
  await historicalWrongScope.nodes.history.onclick();

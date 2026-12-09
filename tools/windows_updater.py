@@ -508,7 +508,7 @@ def _protect_action_log(before, after):
     oldest tail. Never let a stale or partially loaded list rotate recovery.
     Validate only changed logs to keep existing legacy generations readable.
     """
-    if before == after or not before:
+    if before == after:
         return
     def records(rows):
         if not isinstance(rows,list) or len(rows)>500:
@@ -516,13 +516,19 @@ def _protect_action_log(before, after):
         ids = set()
         for row in rows:
             if (not isinstance(row,dict) or not isinstance(row.get("id"),str)
-                    or not row["id"] or row["id"] in ids
-                    or type(row.get("ts")) not in (int,float) or row["ts"]<=0):
+                    or not row["id"].strip() or row["id"] in ids
+                    or type(row.get("ts")) not in (int,float)
+                    or not 0 < row["ts"] <= 8640000000000000):
                 raise ValueError("Invalid or duplicate rolling action history.")
             ids.add(row["id"])
         return [_recovery_bytes(row) for row in rows], ids
-    prior, prior_ids = records(before)
     incoming, incoming_ids = records(after)
+    if not before:
+        dates = [row["ts"] for row in after]
+        if dates != sorted(dates, reverse=True):
+            raise ValueError("Invalid rolling action history order.")
+        return
+    prior, prior_ids = records(before)
     if not incoming:
         raise ValueError("Recovery would lose rolling action history.")
     # All shared IDs must keep their full evidence, including description,
@@ -1057,8 +1063,10 @@ class WorkspaceRecovery:
                 raise ValueError("Newer recovery is corrupt; inspect before saving.")
             if expected != (previous["digest"] if previous else None):
                 raise ValueError("Recovery changed; refresh before saving.")
+            old = _recovery_values(previous["values"]) if previous else {}
+            if "ig_v39_action_log" in parsed:
+                _protect_action_log(old.get("ig_v39_action_log"), parsed["ig_v39_action_log"])
             if previous:
-                old = _recovery_values(previous["values"])
                 if not set(old) <= set(parsed) or any(v and not parsed[k] for k,v in old.items()):
                     raise ValueError("Recovery would discard a populated ledger; inspect saved data first.")
                 # A non-empty partial reimport/cloud pull is not evidence
@@ -1080,8 +1088,6 @@ class WorkspaceRecovery:
                         _protect_profile_history(_history_records(old[key]), _history_records(parsed[key]))
                     elif key in ("ig_v15_review_meta", "ig_v50_pending_review_meta"):
                         _protect_review_metadata(old[key], parsed[key])
-                if "ig_v39_action_log" in old:
-                    _protect_action_log(old["ig_v39_action_log"],parsed["ig_v39_action_log"])
                 if RECOVERY_AUDIT in old:
                     prior_audit = {r["id"]: _recovery_bytes(r) for r in old[RECOVERY_AUDIT]}
                     current_audit = {r["id"]: _recovery_bytes(r) for r in parsed[RECOVERY_AUDIT]}

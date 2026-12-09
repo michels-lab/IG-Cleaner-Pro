@@ -967,6 +967,31 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertIsNone(store.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
 
 
+    def test_first_action_log_rejects_malformed_evidence_without_rotating(self):
+        key="ig_v39_action_log"
+        def event(n):
+            return {"id":"fixture_"+str(n),"ts":n,"type":"verify","description":"Synthetic","mode":"main","data":{}}
+        invalid=([event(1),event(1)],[event(1),event(2)],[event(0)],
+                 [{**event(1),"id":" "}],[{**event(1),"ts":8640000000000001}],
+                 [event(n) for n in range(501,0,-1)])
+        for initial in (None, [], "absent"):
+            with self.subTest(initial=initial), TemporaryDirectory() as tmp:
+                store=wu.WorkspaceRecovery(Path(tmp))
+                digest=None
+                if initial is not None:
+                    base=self.values()
+                    if initial == []:
+                        base={**base,key:"[]"}
+                    digest=store.capture(self.OWNER,self.ACCOUNT,base,None)["digest"]
+                for rows in invalid:
+                    with self.assertRaisesRegex(ValueError,"rolling action history"):
+                        store.capture(self.OWNER,self.ACCOUNT,{**self.values(),key:json.dumps(rows)},digest)
+                    current=store.preview(self.OWNER,self.ACCOUNT)["generation"]
+                    self.assertEqual(current["digest"] if current else None,digest)
+                rows=[event(2),event(1)]
+                saved=store.capture(self.OWNER,self.ACCOUNT,{**self.values(),key:json.dumps(rows)},digest)
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],saved["digest"])
+
     def test_action_log_cannot_rotate_stale_modified_or_partial_history(self):
         with TemporaryDirectory() as tmp:
             store=wu.WorkspaceRecovery(Path(tmp))
@@ -1136,7 +1161,13 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             receipt={"latest":["fixture_a"],"history":[[r["username"],r["checked_at"],r["followers"],r["following"]] for r in (row,later)]}
             with self.assertRaisesRegex(ValueError,"Durable recovery readback"):
                 store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt)
-            for incorrect in [{"latest":[{**later,"source":"changed"}],"history":[row,later]},
+            inconsistent={"latest":[{**later,"source":"changed"}],"history":[row,later]}
+            with self.assertRaisesRegex(ValueError,"matching historical evidence and provenance"):
+                store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt,
+                                     durable_readback={k:inconsistent})
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
+            changed={**later,"source":"changed"}
+            for incorrect in [{"latest":[changed],"history":[row,changed]},
                               {"latest":[later],"history":[{**row,"approximate":True},later]}]:
                 with self.assertRaisesRegex(ValueError,"readback differs"):
                     store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt,
