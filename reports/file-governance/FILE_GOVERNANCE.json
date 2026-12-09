@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 566,
-  "classified_files_total": 562,
-  "docs_content_inspected": 199,
+  "tracked_files_total": 568,
+  "classified_files_total": 564,
+  "docs_content_inspected": 201,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 194,
+    "document": 196,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8
+    "BROKEN_RELATIVE_LINK": 8,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "efe8a6c9fb38463a37508fff28a10febe7f4414f7a583adba926fcfc3c134801",
-  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
+  "finding_total": 9,
+  "inventory_fingerprint": "a9ff2494e833ae8908d15f06a5c82f198fc0dc13c7b65b0e778c22f82e50cf13",
+  "evidence_fingerprint": "6d2eff5d6f3a059bccc3c92cdd1e8f8c79ee20b481862ffffb0fba0a3269f826",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "630453b4e2692fe8ec653a816d007215e2770f0a"
+      "blob": "bd1b0dce1b45062aab2f3155ed4ac863aa55db7f"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -2075,6 +2076,13 @@
       "blob": "d28b444269a69db7915350be9d8a12725829a6a5"
     },
     {
+      "path": "docs/audits/2026-12-09-focus-observed-cohort-fence.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "0456fdaa69b4674bae55ce079eb7bd0cccabdf2f"
+    },
+    {
       "path": "docs/audits/2026-12-09-pacing-journal-preservation.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -2087,6 +2095,13 @@
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
       "blob": "3e078f5e270d41078a095f730dc8e1e1399fafe5"
+    },
+    {
+      "path": "docs/audits/2026-12-09-windows-isolated-path-admission.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "a175c1e020e6498cb6650b92b8e161e9fb426008"
     },
     {
       "path": "docs/chatgpt-sources/README.md",
@@ -2254,7 +2269,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "1f822203302d653a79653b3688fa5303f86f156c"
+      "blob": "b6b4b6bb5bec37981ceb3c644c31da6f851a5c65"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2842,7 +2857,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "fcf578076465e4ac33e095065c499fb3032bf7fb"
+      "blob": "66a86e5d0db319fb3d58d18b2e5d1a06f0b55b33"
     },
     {
       "path": "tests/focus-counters-no-rebound.test.cjs",
@@ -2863,7 +2878,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a90556e29ac823b101a5c90b96b869c7d813be57"
+      "blob": "ca8925999e0f43421dd55e05471e4b158a80d469"
     },
     {
       "path": "tests/focus-failed-attempt-requeue.test.cjs",
@@ -2905,7 +2920,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "b039f2f11184e4856956de5c27800347789efabf"
+      "blob": "e3fc6809b70c0e57d197c62dfb5c9a5b1a0a90a1"
     },
     {
       "path": "tests/focus-storage-all-modes.test.cjs",
@@ -3479,7 +3494,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "5f86f0e046c2b247960730b01bdfb5433f365067"
+      "blob": "9d1c46b34ba53e4359d4b7cfff68d378f8afd999"
     },
     {
       "path": "tests/test_profile_actions_chromium.py",
@@ -3591,7 +3606,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "faf971139891450dfcce79ac733abe744fd687a5"
+      "blob": "835056d7a74a8f83227d3ae4e3c962a4817c4719"
     },
     {
       "path": "tests/test_windows_updater.py",
@@ -3759,7 +3774,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4b46af47337aab71f75f7484e1f100f876fb9abf"
+      "blob": "f824795b267c0c09b7a762a2c81e425b6aa5fa88"
     },
     {
       "path": "tools/ig_structured_probe.py",
@@ -3962,7 +3977,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "b3a81b3172b928bc2051d78f650791fa0ce8349d"
+      "blob": "5dbe1df76a17113522d08b3615652c7483c2aa6d"
     }
   ],
   "findings": [
@@ -4036,6 +4051,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "eef99e0dd6698e04",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "9 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/focus-corrupt-cohort-guard.test.cjs, tests/focus-dictionary-quota-recovery.test.cjs, tests/focus-standalone-cohort-recovery.test.cjs, tests/test_native_desktop.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
