@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#457 integrated exact 5/5 workflows, 7/7 jobs and Windows migration; #458 detached current evidence 8f8f6254 exact CI 2/6 at checkpoint",
+  "phase": "#457 integrated; #458 8f8f6254 5/6 exact workflows success, 51 updater tests and Chromium Vault step PASS; full gates pending",
   "last_source_merge": "94b05330898f691f93cc8c4d8dbd3d3e95139237",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -2958,6 +2958,53 @@
         }
       ]
     },
-    "limitations": "No new release, physical acceptance or actual account actions. Focus export-only. GitHub DNS unavailable locally."
+    "limitations": "No new release, physical acceptance or actual account actions. Focus export-only. GitHub DNS unavailable locally.",
+    "followup": {
+      "runs": [
+        {
+          "id": 48354176712,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48354176244,
+          "name": "IG Cleaner release documentation contract",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48354176629,
+          "name": "IG Cleaner Pro CI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48354176529,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48354176334,
+          "name": "Profile Counts feature tests",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48354176721,
+          "name": "Android About rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "updater_tests_passed": 51,
+      "desktop_job": 148482667142,
+      "chromium_vault_step": "success",
+      "windows_job": 148482666209,
+      "master_pr": 175,
+      "master_merge": "a7eb33e3769c8021be3d2d45b5bc6cbc9ea6100e",
+      "master_governance_run": 48354644098
+    }
   }
 }

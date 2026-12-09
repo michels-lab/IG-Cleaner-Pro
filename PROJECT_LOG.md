@@ -6,6 +6,10 @@
 
 Límites: #458 requiere CI exacta antes de integración. Comparación de serialización no prueba semántica ni hace merge, no ACID entre stores, 32 MiB, Focus archivado no runnable. #448 abierto y cinco gates físicos pendientes. v120.83 estable (9 assets), v120.84 retenida. Nuevo intento git ls-remote local bloqueado por DNS github.com; connector/Actions sí funcionan. No acciones reales Instagram, borrado de datos, nuevo Android funcional o publicación. Reentrada: verificar #458 exacto, resolver fallos, integrar si todos los gates aplicables pasan; conservar evidencia y no duplicar almacenes.
 
+
+**Seguimiento exacto:** 5/6 workflows SUCCESS. [Desktop contract 148482667142](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48354176629/job/148482667142) SUCCESS, 51/51 updater tests incluidos los dos nuevos tests de detached export y la prueba de puente ampliada; Node Vault PASS. [Windows job 148482666209](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48354176712/job/148482666209) paso Vault recuperación real Chromium SUCCESS; instalador completo in_progress/pending (log completo aún no disponible, BlobNotFound). Android About [48354176721](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48354176721) completed/success. [Master PR #175](https://github.com/michels-lab/Michel-Software-Standards/pull/175) merge a7eb33e3769c8021be3d2d45b5bc6cbc9ea6100e, [governance 48354644098](https://github.com/michels-lab/Michel-Software-Standards/actions/runs/48354644098) SUCCESS; cambios concurrentes en claims conservados. #458 requiere CI exacta completa; no publicar ni atribuir aceptación física. Release hold intencional confirmado en .michelslab/release-request.json, no se detectó fallo repetido nuevo en este candidato que requiera revisor independiente al corte.
+
+
 ---
 
 ## Granada Windows-first — 9-dic-2026: integración #456 y reentrada segura #457
