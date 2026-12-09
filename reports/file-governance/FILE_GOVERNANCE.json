@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "f87003a9edb7b0c075a11c02a0051abf62110a8dc3aaac1c4bedd7992bb17628",
-  "evidence_fingerprint": "b2a559843304dc58370053fe968e8bbc4f97a66ddc9d4264d26ef0adc3780133",
+  "inventory_fingerprint": "defad1b373894c4157195f2a90619dad0e56e69487ff6c7b4f24925043f5928a",
+  "evidence_fingerprint": "94d9c8092e92b1c6fd7df80dc62eecbdedc749fd01a7d5b566991be237d04f9d",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "8786e7609bc30203b118903da13c6de2e27b2a10"
+      "blob": "aa28f408a5470f59008a29dd6e0f8d0747e3bdfb"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,14 +253,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "ad3d70369e22cb7c094c820c95f245bc2bec8ca9"
+      "blob": "69fb633917908344c7bf09487f389b09db946489"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "18177856690ed9e9fe8925602b5a0bbd3a84cace"
+      "blob": "684214b4c304eef35fdb700d371a7c62bfde02c2"
     },
     {
       "path": "README_SYNC.md",
@@ -911,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "45821b68729a65d5bd149ec009afa1f3d1fe492c"
+      "blob": "cd2b8be9c4b03947e32239b59dcb7aac81b295a4"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1590,7 +1590,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "dca5b2003b418813b02f0573f91f9e112376dbc4"
+      "blob": "d5e41c7c71d0c21336afcc949a14d73330a4d10f"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1639,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "883264b1d456e770bae4db825668ced43a787526"
+      "blob": "b0e42444cb5b2b237ec8a6880754bb33172f3fef"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2108,7 +2108,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "993e9fa601dc7c5f1c19b482c05efe1737001816"
+      "blob": "af4e4feaca36365fa0a12ccdac4486ee6b5be9fe"
     },
     {
       "path": "docs/chatgpt-sources/README.md",
@@ -3620,7 +3620,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "2b84b6bebaab217cc416c7ef12f69cc3edd5fc57"
+      "blob": "b3660712888f993705d1eac847d12fe0d0d036dd"
     },
     {
       "path": "tests/windows-automations-owner-contract.py",
@@ -3998,7 +3998,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "1de843a183c63c936604faaffee279f325fa3aec"
+      "blob": "c7526a5c53910b344456252346cfa2560718da57"
     },
     {
       "path": "tools/windows_workspace_picker.py",
@@ -4082,11 +4082,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "72c5da496724e675",
+      "id": "6bdb63ed7fdb25a7",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "11 implementation/config paths changed since this log's last commit; examples: .github/workflows/profile-counts-windows-preview.yml, desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/pending-double-check-backup.test.cjs, tests/test_windows_updater.py, tests/windows-installed-recovery-fixture.py, tests/windows-local-recovery-browser.py",
+      "observation": "2 implementation/config paths changed since this log's last commit; examples: tests/test_windows_updater.py, tools/windows_updater.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
