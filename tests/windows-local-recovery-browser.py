@@ -89,11 +89,50 @@ def main():
                     assert json.loads(saved["values"][RECOVERY_SNAPSHOTS]) == [SNAPSHOT]
                     assert json.loads(saved["values"][RECOVERY_COUNTS]) == COUNTS
                     old.close()
+                    # A conflicting durable record in a separate clean
+                    # context must be detected before intent or ordinary
+                    # ledger writes. Identity alone is not proof of content.
+                    conflict, page = open_page(browser, url, origin)
+                    try:
+                        foreign = {**COUNT, "source":"fixture-conflict"}
+                        page.evaluate("payload=>window.igcWindowsMergeCounts(payload)",
+                                      {"latest":[foreign],"history":[foreign]})
+                        page.locator("#igcWindowsRecoveryPanel [data-preview]").click()
+                        page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-restore]').disabled")
+                        page.locator("#igcWindowsRecoveryPanel [data-restore]").click()
+                        page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled",timeout=60000)
+                        outcome=page.locator("#igcWindowsRecoveryPanel [data-status]").inner_text()
+                        assert "conflicting durable evidence" in outcome, outcome
+                        assert page.evaluate("(key)=>localStorage.getItem(key)", PROTECTED) in (None,'[]')
+                        assert updater.recovery.preview(OWNER, ACCOUNT)["restore_pending"] is None
+                        assert page.evaluate("window.igcWindowsReadDurableCounts()") == {"latest":[foreign],"history":[foreign]}
+                    finally:
+                        conflict.close()
                     # A fresh browser context has no original browser storage,
                     # while the native LocalAppData fixture is unchanged.
                     fresh, page = open_page(browser, url, origin)
                     assert page.evaluate("(key)=>localStorage.getItem(key)", PROTECTED) in (None, '[]')
                     assert not page.evaluate("window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')")
+                    page.locator("#igcWindowsRecoveryPanel [data-preview]").click()
+                    page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-restore]').disabled")
+                    # Real audit IndexedDB commit, then a controlled one-time
+                    # failure before the next store. The intent must survive,
+                    # ordinary writes roll back, and retry must be idempotent.
+                    page.evaluate("""() => {
+                      const merge=window.igcWindowsMergeSnapshots;
+                      window.igcWindowsMergeSnapshots=async rows=>{
+                        window.igcWindowsMergeSnapshots=merge;
+                        throw Error('fixture interruption after audit commit');
+                      };
+                    }""")
+                    page.locator("#igcWindowsRecoveryPanel [data-restore]").click()
+                    page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled",timeout=60000)
+                    outcome=page.locator("#igcWindowsRecoveryPanel [data-status]").inner_text()
+                    assert "fixture interruption after audit commit" in outcome, outcome
+                    assert updater.recovery.preview(OWNER, ACCOUNT)["restore_pending"] == saved["digest"]
+                    assert page.evaluate("(key)=>localStorage.getItem(key)", PROTECTED) in (None,'[]')
+                    assert page.evaluate("window.igcWindowsReadDurableSnapshots()") == []
+                    assert len([row for row in page.evaluate("window.igcWindowsReadDurableAudit()") if row["id"] == EVENT["id"]]) == 1
                     page.locator("#igcWindowsRecoveryPanel [data-preview]").click()
                     page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-restore]').disabled")
                     try:
@@ -108,8 +147,9 @@ def main():
                     assert page.evaluate("window.igcWindowsReadDurableSnapshots()") == [SNAPSHOT]
                     assert page.evaluate("window.igcWindowsReadDurableCounts()") == COUNTS
                     assert updater.recovery.preview(OWNER, ACCOUNT)["restore_pending"] is None
+                    assert len([row for row in page.evaluate("window.igcWindowsReadDurableAudit()") if row["id"] == EVENT["id"]]) == 1
                     fresh.close()
-                    print("PASS: native Chromium recovery across fresh browser storage; real audit DB, archived Focus, verified restore intent completion.")
+                    print("PASS: native Chromium recovery across fresh browser storage; preflight conflict rejected, real audit DB interruption/retry without duplicate event, archived Focus, verified full restore receipt.")
                 finally:
                     browser.close()
         finally:

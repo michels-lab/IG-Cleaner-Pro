@@ -201,6 +201,8 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_historical_recheck.py' -v
       - name: Verify Windows-only updater dialog and required click-to-install
         run: node tests/windows-updater-ui.test.cjs
+      - name: Verify native Vault recovery UI durable readback and scope fences (offline)
+        run: node tests/windows-local-recovery-ui.test.cjs
       - name: Validate Chrome Companion least-privilege extension, parser and local CSV flow
         run: node tests/chrome-companion.test.cjs
       - name: Verify Windows Automations guidance and English controller errors
