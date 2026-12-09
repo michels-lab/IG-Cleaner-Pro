@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#442 scoped snapshot provenance and #443 Windows-compatible durable re-audit merged; #444 shared JSON evidence and isolated staging reconciled, exact combined CI pending",
-  "last_source_merge": "dcb665d8fa551d376acea1afb7229abbdb24f5c0",
+  "phase": "#444 shared robot JSON evidence and #445 focused installed Android visual QA integrated; #446 latest-count index stale-write fence and #447 encrypted account preservation in combined CI",
+  "last_source_merge": "fb1fedb7fc40ad145e77609e913f7735aba492c4",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify #444 exact combined head 77d1f0a9f0f7b940d6f1a02e9aeccc3dc33c4f61; #416 and five physical gates remain pending; v120.84 held.",
+  "next_step": "Verify #446 exact-head Android retry and Windows installer; #447 exact-head installed Android; no merge on missing/red checks. If second visual failure, isolate focus/frame/pixels with evidence rather than repeated retry. #416/five physical gates remain pending; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1645,5 +1645,128 @@
     "open_issues_before": 19,
     "open_issues_after": 19,
     "note": "No actual Instagram/account action, Supabase production operation, data deletion, new edition or release. File fingerprints and unique staging are not atomic interprocess CAS; Windows exact-head installer success is synthetic, not owner physical acceptance."
+  },
+  "granada_20261209_visual_csv_vault": {
+    "date": "2026-12-09",
+    "scope": "Convergence #444; actual Android visual evidence #445; latest-count CSV restore preservation #446; Android encrypted account preservation #447",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "source_prs_merged": [
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/444",
+        "head_sha": "77d1f0a9f0f7b940d6f1a02e9aeccc3dc33c4f61",
+        "merge_sha": "fe5c9196dd40bb3ebbe972403c79a615bb21bb6c",
+        "checks": "7/7 jobs, 5/5 workflows SUCCESS after exact-head Android retry; old duplicate frame failure",
+        "runs": [
+          48283080856,
+          48283080797,
+          48283080716,
+          48283080761,
+          48283080775
+        ]
+      },
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/445",
+        "head_sha": "a5175cbd7ffd314ea4ea048afbcea450f7d99b3c",
+        "merge_sha": "fb1fedb7fc40ad145e77609e913f7735aba492c4",
+        "checks": "7/7 jobs, 4/4 workflows SUCCESS; Android 17/17 both sizes, 4 distinct screenshots, new decoded-pixel regressions",
+        "runs": [
+          48285996227,
+          48285996070,
+          48285996074,
+          48285996019
+        ],
+        "previous_failure": "old static screenshot literal, corrected to require paired actual transition"
+      }
+    ],
+    "current_prs": [
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/446",
+        "head_sha": "829bd401933f731b93442c798199d44b2b1b91e8",
+        "local_python": "8/8 (2 old failure reproductions + 6 regression checks), reconstructed old 2663 chars FNV1a 43e4834b; new 4935 chars FNV1a 362e5d5b",
+        "exact_ci": "5 named new offline regressions PASS in Profile Counts combined workflow 48287018386 job 148244319718",
+        "runs": [
+          {
+            "id": 48287018386,
+            "name": "Profile Counts feature tests",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 48287018510,
+            "name": "IG Cleaner Pro CI",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 48287018667,
+            "name": "Desktop rendered UI",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 48287018513,
+            "name": "Insta Cleaner integrated Windows app preview",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 48287018339,
+            "name": "Android About rendered UI",
+            "status": "in_progress",
+            "conclusion": null
+          }
+        ],
+        "android_retry": {
+          "prior_job": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48287018339/job/148244320954",
+          "failure": "compact 17 tests, 1 failure: no valid focused Home compositor frame in 12 attempts; exact underlying focus/frame/pixel reason not isolated",
+          "retry_requested": true,
+          "run": 48287018339
+        }
+      },
+      {
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/447",
+        "head_sha": "3f7c370662d8a28d0b7b55cd56ed4af41070f414",
+        "scope": "strict owner/token vault admission, acknowledged encrypted save, retain active login on failed remember, test injected commit failure",
+        "runs": [
+          {
+            "id": 48287075460,
+            "name": "IG Cleaner Pro CI",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 48287075463,
+            "name": "Android Developer Edition runtime",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 48287075516,
+            "name": "Android About rendered UI",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    ],
+    "release_hold": true,
+    "latest_stable": "v120.83",
+    "owner_physical_acceptance": false,
+    "blocker_issues": [
+      371,
+      377,
+      360,
+      164,
+      172,
+      416
+    ],
+    "open_prs_before": 1,
+    "open_prs_after": 2,
+    "open_issues_before": 19,
+    "open_issues_after": 19,
+    "note": "No real Instagram actions, real Supabase mutation, data deletion or new Developer edition/release. CSV drift check is best-effort, not a multi-file CAS; vault rollback best-effort and existing sign-out/active preferences unchanged. Pre-existing legacy Android validation workflow ran; no new edition published."
   }
 }
