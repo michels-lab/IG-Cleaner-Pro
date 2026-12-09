@@ -588,6 +588,57 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertIsNone(reopened.preview("u_other_7", self.ACCOUNT)["generation"])
             self.assertTrue(reopened.capture(self.OWNER, self.ACCOUNT, self.values(), receipt["digest"])["unchanged"])
 
+    def test_historical_inventory_and_export_are_verified_scoped_and_read_only(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            store=wu.WorkspaceRecovery(root)
+            ids=[]
+            for n in range(1,4):
+                ids.append(store.capture(self.OWNER,self.ACCOUNT,self.values(n),ids[-1] if ids else None)["digest"])
+            scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            files=store._generations(scope)
+            before={p.name:p.read_bytes() for p in files}
+            entries=store.list_generations(self.OWNER,self.ACCOUNT)["entries"]
+            self.assertEqual([e["digest"] for e in entries],ids[::-1])
+            self.assertTrue(all(e["status"]=="verified" and "values" not in e for e in entries))
+            older=store.export_generation(self.OWNER,self.ACCOUNT,ids[0])["generation"]
+            self.assertEqual(older["values"],self.values(1))
+            # The actual Desktop download helper prefixes UTF-8 BOM.
+            other=wu.WorkspaceRecovery(root,"secondary")
+            raw="\ufeff"+json.dumps(older)
+            self.assertEqual(other.inspect_import(self.OWNER,self.ACCOUNT,raw)["generation"],older)
+            with self.assertRaises(ValueError):
+                other.inspect_import(self.OWNER,self.ACCOUNT,"\ufeff"+raw)
+            with self.assertRaises(ValueError):
+                store.inspect_import(self.OWNER,self.ACCOUNT,raw)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],ids[-1])
+            self.assertEqual(before,{p.name:p.read_bytes() for p in files})
+            for other,owner,account in ((store,self.OWNER,"ig_fixture_b"),
+                                        (store,"u_other_7",self.ACCOUNT),
+                                        (wu.WorkspaceRecovery(root,"secondary"),self.OWNER,self.ACCOUNT)):
+                self.assertEqual(other.list_generations(owner,account)["entries"],[])
+                with self.assertRaises(ValueError):
+                    other.export_generation(owner,account,ids[0])
+            for bad in ("../generation.json","a"*63,None):
+                with self.assertRaises(ValueError):
+                    store.export_generation(self.OWNER,self.ACCOUNT,bad)
+            # A historical export must not silently fall back when the
+            # selected file is corrupt, rotated away or in another scope.
+            files[0].write_text("{}")
+            entries=store.list_generations(self.OWNER,self.ACCOUNT)["entries"]
+            self.assertEqual(entries[0]["status"],"unreadable")
+            self.assertIsNone(entries[0]["digest"])
+            with self.assertRaises(ValueError):
+                store.export_generation(self.OWNER,self.ACCOUNT,ids[-1])
+            self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,ids[1])["generation"]["values"],self.values(2))
+            self.assertEqual(files[0].read_text(),"{}")
+            # The UI is read-only even with a pending restore.
+            store.begin_restore(self.OWNER,self.ACCOUNT,ids[1])
+            self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,ids[0])["generation"]["digest"],ids[0])
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],ids[1])
+            with self.assertRaises(ValueError):
+                store.begin_restore(self.OWNER,self.ACCOUNT,ids[0])
+
     def test_empty_partial_stale_and_credentials_cannot_replace_good_generation(self):
         with TemporaryDirectory() as tmp:
             store = wu.WorkspaceRecovery(Path(tmp))
@@ -685,6 +736,13 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 status, receipt = post("capture", {**scope, "values": self.values(), "expected": None, "workspace": "primary"})
                 self.assertEqual(status, 200)
                 self.assertEqual(post("preview", scope)[1]["generation"]["digest"], receipt["digest"])
+                inventory=post("generations",scope)
+                self.assertEqual(inventory[0],200)
+                self.assertEqual(inventory[1]["entries"][0]["digest"],receipt["digest"])
+                self.assertNotIn("values",inventory[1]["entries"][0])
+                self.assertEqual(post("export-generation",{**scope,"generation":receipt["digest"]})[1]["generation"]["values"],self.values())
+                self.assertEqual(post("export-generation",{**scope,"account":"ig_fixture_b","generation":receipt["digest"]})[0],400)
+                self.assertEqual(post("generations",scope,token="wrong")[0],403)
                 compact=post("capture-status",scope)
                 self.assertEqual(compact[0],200)
                 self.assertEqual(compact[1]["generation"]["digest"],receipt["digest"])
@@ -909,6 +967,61 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertIsNone(store.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
 
 
+    def test_first_action_log_rejects_malformed_evidence_without_rotating(self):
+        key="ig_v39_action_log"
+        def event(n):
+            return {"id":"fixture_"+str(n),"ts":n,"type":"verify","description":"Synthetic","mode":"main","data":{}}
+        invalid=([event(1),event(1)],[event(1),event(2)],[event(0)],
+                 [{**event(1),"id":" "}],[{**event(1),"ts":8640000000000001}],
+                 [event(n) for n in range(501,0,-1)])
+        for initial in (None, [], "absent"):
+            with self.subTest(initial=initial), TemporaryDirectory() as tmp:
+                store=wu.WorkspaceRecovery(Path(tmp))
+                digest=None
+                if initial is not None:
+                    base=self.values()
+                    if initial == []:
+                        base={**base,key:"[]"}
+                    digest=store.capture(self.OWNER,self.ACCOUNT,base,None)["digest"]
+                for rows in invalid:
+                    with self.assertRaisesRegex(ValueError,"rolling action history"):
+                        store.capture(self.OWNER,self.ACCOUNT,{**self.values(),key:json.dumps(rows)},digest)
+                    current=store.preview(self.OWNER,self.ACCOUNT)["generation"]
+                    self.assertEqual(current["digest"] if current else None,digest)
+                rows=[event(2),event(1)]
+                saved=store.capture(self.OWNER,self.ACCOUNT,{**self.values(),key:json.dumps(rows)},digest)
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],saved["digest"])
+
+    def test_action_log_cannot_rotate_stale_modified_or_partial_history(self):
+        with TemporaryDirectory() as tmp:
+            store=wu.WorkspaceRecovery(Path(tmp))
+            key="ig_v39_action_log"
+            def event(n):
+                return {"id":"fixture_"+str(n),"ts":n,"type":"verify","description":"Synthetic decision","mode":"main","data":{"count":1}}
+            def values(rows): return {**self.values(),key:json.dumps(rows)}
+            initial=[event(n) for n in range(500,0,-1)]
+            digest=store.capture(self.OWNER,self.ACCOUNT,values(initial),None)["digest"]
+            bad=[initial[1:],initial[:-1],list(reversed(initial)),
+                 [{**initial[0],"description":"changed"}]+initial[1:],
+                 [initial[0],initial[0]]+initial[2:], [event(501)]+initial[:100],
+                 [event(0)]+initial[:499]]
+            for rows in bad:
+                with self.subTest(length=len(rows),first=rows[0]),self.assertRaises(ValueError):
+                    store.capture(self.OWNER,self.ACCOUNT,values(rows),digest)
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
+            rollover=[event(501)]+initial[:499]
+            digest=store.capture(self.OWNER,self.ACCOUNT,values(rollover),digest)["digest"]
+            whole=[event(n) for n in range(1001,501,-1)]
+            receipt=store.capture(self.OWNER,self.ACCOUNT,values(whole),digest)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],receipt["digest"])
+            # A not-yet-full log may grow normally, with ties permitted
+            # when retained shared evidence proves the append.
+            small=wu.WorkspaceRecovery(Path(tmp),"secondary")
+            rows=[event(1)]
+            digest=small.capture(self.OWNER,self.ACCOUNT,values(rows),None)["digest"]
+            later=[{**event(2),"ts":1}]+rows
+            self.assertNotEqual(small.capture(self.OWNER,self.ACCOUNT,values(later),digest)["digest"],digest)
+
     def test_snapshot_rotation_preserves_original_date_and_reimport_progress(self):
         with TemporaryDirectory() as tmp:
             store=wu.WorkspaceRecovery(Path(tmp))
@@ -1031,6 +1144,9 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                    "checked_at":"2026-12-09T12:00:00Z","status":"ok",
                    "source":"fixture","approximate":False}
             first = {**self.values(),k:json.dumps({"latest":[row],"history":[row]})}
+            for mismatched in ({**row,"source":"different"},{**row,"approximate":True}):
+                with self.assertRaises(ValueError):
+                    store.capture(self.OWNER,self.ACCOUNT,{**first,k:json.dumps({"latest":[mismatched],"history":[row]})},None)
             digest = store.capture(self.OWNER,self.ACCOUNT,first,None)["digest"]
             later = {**row,"followers":"43","checked_at":"2026-12-09T13:00:00Z"}
             for latest, history in [([later],[later]), ([],[row]), ([row],[{**row,"source":"changed"}]),
@@ -1045,7 +1161,13 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             receipt={"latest":["fixture_a"],"history":[[r["username"],r["checked_at"],r["followers"],r["following"]] for r in (row,later)]}
             with self.assertRaisesRegex(ValueError,"Durable recovery readback"):
                 store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt)
-            for incorrect in [{"latest":[{**later,"source":"changed"}],"history":[row,later]},
+            inconsistent={"latest":[{**later,"source":"changed"}],"history":[row,later]}
+            with self.assertRaisesRegex(ValueError,"matching historical evidence and provenance"):
+                store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt,
+                                     durable_readback={k:inconsistent})
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
+            changed={**later,"source":"changed"}
+            for incorrect in [{"latest":[changed],"history":[row,changed]},
                               {"latest":[later],"history":[{**row,"approximate":True},later]}]:
                 with self.assertRaisesRegex(ValueError,"readback differs"):
                     store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt,

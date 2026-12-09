@@ -501,6 +501,55 @@ def _protect_profile_history(old, new):
         raise ValueError("Recovery would lose or change saved profile history events.")
 
 
+def _protect_action_log(before, after):
+    """The existing action log prepends events and caps them at 500.
+
+    Unlike immutable audit events, legitimate rolling history can drop the
+    oldest tail. Never let a stale or partially loaded list rotate recovery.
+    Validate only changed logs to keep existing legacy generations readable.
+    """
+    if before == after:
+        return
+    def records(rows):
+        if not isinstance(rows,list) or len(rows)>500:
+            raise ValueError("Invalid rolling action history.")
+        ids = set()
+        for row in rows:
+            if (not isinstance(row,dict) or not isinstance(row.get("id"),str)
+                    or not row["id"].strip() or row["id"] in ids
+                    or type(row.get("ts")) not in (int,float)
+                    or not 0 < row["ts"] <= 8640000000000000):
+                raise ValueError("Invalid or duplicate rolling action history.")
+            ids.add(row["id"])
+        return [_recovery_bytes(row) for row in rows], ids
+    incoming, incoming_ids = records(after)
+    if not before:
+        dates = [row["ts"] for row in after]
+        if dates != sorted(dates, reverse=True):
+            raise ValueError("Invalid rolling action history order.")
+        return
+    prior, prior_ids = records(before)
+    if not incoming:
+        raise ValueError("Recovery would lose rolling action history.")
+    # All shared IDs must keep their full evidence, including description,
+    # mode, timestamps and data; reject duplicates or reordered overlap.
+    known={row["id"]:_recovery_bytes(row) for row in before}
+    if any(known[row["id"]]!=_recovery_bytes(row) for row in after if row["id"] in known):
+        raise ValueError("Recovery would change rolling action history.")
+    overlap=next((n for n in range(min(len(prior),len(incoming)),0,-1)
+                  if incoming[-n:]==prior[:n]),0)
+    if overlap != len(prior_ids & incoming_ids):
+        raise ValueError("Recovery would reorder rolling action history.")
+    fresh=after[:len(after)-overlap]
+    if not fresh or (overlap!=len(before) and len(after)!=500):
+        raise ValueError("Recovery would truncate rolling action history.")
+    dates=[row["ts"] for row in fresh]
+    if dates!=sorted(dates,reverse=True) or min(dates)<max(row["ts"] for row in before):
+        raise ValueError("Recovery would regress rolling action history.")
+    if not overlap and min(dates)<=max(row["ts"] for row in before):
+        raise ValueError("Recovery cannot prove complete rolling action history replacement.")
+
+
 def _recovery_values(values):
     if not isinstance(values, dict) or not values or not set(values) <= set(RECOVERY_KEYS):
         raise ValueError("Unsupported recovery ledger keys.")
@@ -587,7 +636,9 @@ def _import_recovery(raw, scope):
     if not isinstance(raw, str) or len(raw.encode("utf-8")) > RECOVERY_DOCUMENT_LIMIT:
         raise ValueError("Invalid or oversized recovery document.")
     try:
-        doc = json.loads(raw, object_pairs_hook=_unique_json)
+        # Existing Desktop downloadFile emits UTF-8 BOM for compatibility.
+        # Strip only one leading marker, never change ledger/digest content.
+        doc = json.loads(raw.removeprefix("\ufeff"), object_pairs_hook=_unique_json)
         return _validate_recovery_doc(doc, scope)
     except (TypeError, KeyError, AttributeError, RecursionError, ValueError) as exc:
         raise ValueError("Recovery import failed schema, scope or checksum verification.") from exc
@@ -675,8 +726,10 @@ def _counts_records(value):
             raise ValueError("Duplicate historical Profile Counts identity.")
         history[ident] = _recovery_bytes(row)
     for row, _ in latest.values():
-        if row["status"] == "ok" and (row["username"],row["checked_at"],row["followers"],row["following"]) not in history:
-            raise ValueError("Latest successful count lacks historical evidence.")
+        if row["status"] == "ok":
+            ident=(row["username"],row["checked_at"],row["followers"],row["following"])
+            if history.get(ident)!=_recovery_bytes(row):
+                raise ValueError("Latest successful count lacks matching historical evidence and provenance.")
     return latest, history
 
 
@@ -924,6 +977,44 @@ class WorkspaceRecovery:
             return {"generation": None, "corrupt_newer": corrupt, "restore_pending": None}
 
 
+    def list_generations(self, owner, account):
+        """Read-only inventory of the existing scoped generations.
+        Do not trust filenames as evidence; each entry is checked again.
+        Corruption remains visible even when the latest valid preview works.
+        """
+        scope = _recovery_scope(owner, account)
+        with self.lock:
+            paths = self._generations(scope)
+            if len(paths) > 32:
+                raise ValueError("Unexpected recovery inventory size; originals preserved.")
+            entries = []
+            for path in paths:
+                try:
+                    doc = _read_recovery(path, scope)
+                    entries.append({"created":doc["created"], "digest":doc["digest"],
+                                    "status":"verified", "ledgers":len(doc["values"])})
+                except (OSError, ValueError):
+                    entries.append({"created":path.name.split("-")[1],
+                                    "digest":None, "status":"unreadable", "ledgers":None})
+            return {"entries":entries}
+
+    def export_generation(self, owner, account, generation):
+        """Export one verified historical generation, never adopt or restore it."""
+        scope = _recovery_scope(owner, account)
+        if not isinstance(generation, str) or not re.fullmatch(r"[0-9a-f]{64}", generation):
+            raise ValueError("Invalid historical recovery identifier.")
+        with self.lock:
+            paths = self._generations(scope)
+            if len(paths) > 32:
+                raise ValueError("Unexpected recovery inventory size; originals preserved.")
+            matches = [p for p in paths if p.name.endswith("-" + generation + ".json")]
+            if len(matches) != 1:
+                raise ValueError("Historical recovery no longer available; refresh inventory.")
+            doc = _read_recovery(matches[0], scope)
+            if doc["digest"] != generation:
+                raise ValueError("Historical recovery changed.")
+            return {"generation":doc}
+
     def capture_status(self, owner, account):
         """Compact, verified CAS input for automatic capture, not a restore."""
         result = self.preview(owner, account)
@@ -972,8 +1063,10 @@ class WorkspaceRecovery:
                 raise ValueError("Newer recovery is corrupt; inspect before saving.")
             if expected != (previous["digest"] if previous else None):
                 raise ValueError("Recovery changed; refresh before saving.")
+            old = _recovery_values(previous["values"]) if previous else {}
+            if "ig_v39_action_log" in parsed:
+                _protect_action_log(old.get("ig_v39_action_log"), parsed["ig_v39_action_log"])
             if previous:
-                old = _recovery_values(previous["values"])
                 if not set(old) <= set(parsed) or any(v and not parsed[k] for k,v in old.items()):
                     raise ValueError("Recovery would discard a populated ledger; inspect saved data first.")
                 # A non-empty partial reimport/cloud pull is not evidence

@@ -5,8 +5,8 @@ const script=source.split('WINDOWS_RECOVERY_PANEL = r"""')[1].split('"""')[0].sp
 const protectedKey='ig_v13_protected', reviewedKey='ig_v13_done';
 const scope={owner:'u_fixture_17',active:'ig_fixture_a',generation:0,verified:true,accounts:[{account_key:'ig_fixture_a'}]};
 function harness(initial={},generation=null){
- const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import','abandon'].map(x=>[x,{disabled:false,textContent:''}]));
- const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,failFinish:false,timers:[]};
+ const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import','abandon','history','generation','export-history','history-status'].map(x=>[x,{disabled:false,textContent:''}]));
+ const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,failFinish:false,timers:[],inventory:[],historical:null};
  const p=structuredClone(scope);
  const context={window:{IGC_INSTAGRAM_PROFILES:p,igcAutoSwitchGuard:()=>true},
    location:{hash:'#igc-robot=12345.fixture_capability_token_12345',reload:()=>state.reload++},
@@ -18,7 +18,7 @@ function harness(initial={},generation=null){
      const body=JSON.parse(opt.body);state.requests.push({url,body});
      if(state.pending){const callback=state.pending;state.pending=null;await callback();}
      if(url.endsWith('/finish-restore')&&state.failFinish){state.restorePending=null;throw Error('fixture lost response');}
-     return {ok:true,json:async()=>url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/begin-restore')?(state.restorePending=body.generation,{generation:body.generation,pending:true}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,{pending:false}):{digest:'saved',created:'20261209123456000000'}};
+     return {ok:true,json:async()=>url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/begin-restore')?(state.restorePending=body.generation,{generation:body.generation,pending:true}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,{pending:false}):{digest:'saved',created:'20261209123456000000'}};
    }
  };
  vm.runInNewContext(script,context);
@@ -173,6 +173,51 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  over.nodes.import.files=[{size:32*1024*1024+64*1024+1,text:async()=>{throw Error('must not read oversized file');}}];
  await over.nodes.import.onchange();assert.equal(over.state.requests.length,0);
  assert.match(over.nodes.status.textContent,/exceeds/);
+ const older={...doc,digest:'a'.repeat(64),created:'20261209110000000000'};
+ const archive=harness({},doc);
+ archive.state.inventory=[{digest:older.digest,created:older.created,status:'verified',ledgers:2},{digest:null,created:'20261209120000000000',status:'unreadable',ledgers:null}];
+ archive.state.historical=older;
+ await archive.nodes.preview.onclick();
+ await archive.nodes.history.onclick();
+ assert.match(archive.nodes['history-status'].textContent,/1 unreadable/);
+ archive.nodes.generation.value=older.digest;archive.nodes.generation.onchange();
+ assert.equal(archive.nodes['export-history'].disabled,false);
+ await archive.nodes['export-history'].onclick();
+ assert.deepEqual(archive.state.exported,older);
+ assert.equal(archive.data.size,0);
+ assert.equal(archive.nodes.restore.disabled,false);
+ assert.equal(archive.state.requests.some(x=>x.url.endsWith('/begin-restore')),false);
+ archive.nodes.export.onclick();assert.deepEqual(archive.state.exported,doc);
+ const drift=harness({},doc);
+ drift.state.inventory=archive.state.inventory;drift.state.historical=older;
+ await drift.nodes.history.onclick();drift.nodes.generation.value=older.digest;drift.nodes.generation.onchange();
+ drift.state.pending=async()=>{drift.p.generation+=2;};
+ await drift.nodes['export-history'].onclick();
+ assert.equal(drift.state.exported,null);
+ assert.equal(drift.nodes['export-history'].disabled,true);
+ const staleArchive=harness({},doc);
+ staleArchive.state.inventory=archive.state.inventory;staleArchive.state.historical={...older,digest:'b'.repeat(64)};
+ await staleArchive.nodes.history.onclick();staleArchive.nodes.generation.value=older.digest;staleArchive.nodes.generation.onchange();
+ await staleArchive.nodes['export-history'].onclick();
+ assert.equal(staleArchive.state.exported,null);
+ assert.match(staleArchive.nodes['history-status'].textContent,/changed/);
+ for(const bad of [{...older,schema:2},{...older,values:null},{...older,values:{[protectedKey]:'[]'}},{...older,values:{[protectedKey]:[],[reviewedKey]:'[]'}}]){
+    const malformed=harness({},doc);
+    malformed.state.inventory=archive.state.inventory;malformed.state.historical=bad;
+    await malformed.nodes.history.onclick();malformed.nodes.generation.value=older.digest;malformed.nodes.generation.onchange();
+    await malformed.nodes['export-history'].onclick();
+    assert.equal(malformed.state.exported,null);
+    assert.equal(malformed.nodes['export-history'].disabled,true);
+    assert.equal(malformed.state.requests.some(x=>x.url.endsWith('/begin-restore')),false);
+  }
+  const historicalWrongScope=harness({},doc);
+ historicalWrongScope.state.inventory=archive.state.inventory;
+ historicalWrongScope.state.historical={...older,scope:{owner:scope.owner,account:'ig_other'}};
+ await historicalWrongScope.nodes.history.onclick();
+ historicalWrongScope.nodes.generation.value=older.digest;
+ historicalWrongScope.nodes.generation.onchange();
+ await historicalWrongScope.nodes['export-history'].onclick();
+ assert.equal(historicalWrongScope.state.exported,null);
  const legacy=harness(doc.values);legacy.p.active='legacy';
  await legacy.nodes.save.onclick();assert.equal(legacy.state.requests.length,0);
  console.log('PASS: native recovery capture, verified export, explicit restore, conflict, quota rollback, stale A-B-A, legacy fence');
