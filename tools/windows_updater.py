@@ -382,6 +382,8 @@ def _recovery_values(values):
             inspect(parsed)
             if key == RECOVERY_AUDIT:
                 _audit_ids(parsed)
+            if key == RECOVERY_SNAPSHOTS:
+                _snapshot_records(parsed)
             if key == RECOVERY_FOCUS and (not isinstance(parsed.get("rows"), list) or not parsed["rows"]):
                 raise ValueError("Invalid archived Focus evidence.")
         except (RecursionError, TypeError, ValueError) as exc:
@@ -395,8 +397,10 @@ def _recovery_values(values):
 
 RECOVERY_FOCUS = "igc_recovery_focus_evidence_v1"
 RECOVERY_AUDIT = "igc_recovery_audit_events_v1"
+RECOVERY_SNAPSHOTS = "igc_recovery_relation_snapshots_v1"
 RECOVERY_KEYS[RECOVERY_FOCUS] = dict
 RECOVERY_KEYS[RECOVERY_AUDIT] = list
+RECOVERY_KEYS[RECOVERY_SNAPSHOTS] = list
 
 
 def _validate_recovery_doc(doc, scope):
@@ -437,6 +441,29 @@ def _audit_ids(rows):
         ids.add(row["id"])
     return ids
 
+
+
+def _snapshot_records(rows):
+    result = {}
+    for row in rows:
+        if (not isinstance(row, dict) or not isinstance(row.get("id"), str)
+                or not re.fullmatch(r"(?:rel_|legacy_)[a-z0-9]+", row["id"])
+                or row["id"] in result or not isinstance(row.get("savedAt"), str)):
+            raise ValueError("Invalid or duplicate relationship snapshot.")
+        try:
+            dt.datetime.fromisoformat(row["savedAt"].replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("Invalid snapshot date.") from exc
+        for kind in ("following", "followers", "pending"):
+            if not isinstance(row.get(kind), list):
+                raise ValueError("Invalid snapshot relationship list.")
+            for item in row[kind]:
+                if (not isinstance(item, list) or len(item) != 2
+                        or not isinstance(item[0], str) or not re.fullmatch(r"[A-Za-z0-9._]{1,30}", item[0])
+                        or (item[1] is not None and type(item[1]) not in (int, float))):
+                    raise ValueError("Invalid normalized snapshot relationship.")
+        result[row["id"]] = _recovery_bytes({k:row[k] for k in ("following","followers","pending")})
+    return result
 
 
 def _read_recovery(path, scope=None):
@@ -541,20 +568,24 @@ class WorkspaceRecovery:
                 temp.unlink(missing_ok=True)
             return {"generation": generation, "pending": True}
 
-    def finish_restore(self, owner, account, generation, values, audit_ids):
+    def finish_restore(self, owner, account, generation, values, audit_ids, snapshot_ids=None):
         scope = _recovery_scope(owner, account)
         with self.lock:
             intent = self._intent(scope)
             current = self.preview(owner, account)["generation"]
             if not intent or intent["generation"] != generation or not current or current["digest"] != generation:
                 raise ValueError("Restore intent changed; preview again.")
-            expected = {k:v for k,v in current["values"].items() if k not in (RECOVERY_FOCUS, RECOVERY_AUDIT)}
+            expected = {k:v for k,v in current["values"].items() if k not in (RECOVERY_FOCUS, RECOVERY_AUDIT, RECOVERY_SNAPSHOTS)}
             if not isinstance(values, dict) or any(values.get(k) != v for k,v in expected.items()):
                 raise ValueError("Browser recovery readback incomplete.")
             if RECOVERY_AUDIT in current["values"]:
                 ids = _audit_ids(json.loads(current["values"][RECOVERY_AUDIT]))
                 if not isinstance(audit_ids, list) or any(not isinstance(x, str) for x in audit_ids) or not ids <= set(audit_ids):
                     raise ValueError("Audit recovery readback incomplete.")
+            if RECOVERY_SNAPSHOTS in current["values"]:
+                ids = set(_snapshot_records(json.loads(current["values"][RECOVERY_SNAPSHOTS])))
+                if not isinstance(snapshot_ids, list) or any(not isinstance(x, str) for x in snapshot_ids) or not ids <= set(snapshot_ids):
+                    raise ValueError("Snapshot recovery readback incomplete.")
             # This is the UI's verified readback, not independent access to
             # Chrome storage. Keep every recovery generation unchanged.
             (self._directory(scope) / "restore-intent.json").unlink()
@@ -643,6 +674,11 @@ class WorkspaceRecovery:
                     current_audit = {r["id"]: _recovery_bytes(r) for r in parsed[RECOVERY_AUDIT]}
                     if any(current_audit.get(k) != v for k,v in prior_audit.items()):
                         raise ValueError("Recovery would discard or change audit evidence.")
+                if RECOVERY_SNAPSHOTS in old:
+                    prior_snapshots = _snapshot_records(old[RECOVERY_SNAPSHOTS])
+                    current_snapshots = _snapshot_records(parsed[RECOVERY_SNAPSHOTS])
+                    if any(current_snapshots.get(k) != v for k,v in prior_snapshots.items()):
+                        raise ValueError("Recovery would discard or change snapshot relationship evidence.")
                 if previous["values"] == values:
                     return {"digest": previous["digest"], "created": previous["created"], "unchanged": True}
             directory = self._directory(scope, create=True)

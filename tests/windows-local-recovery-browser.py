@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from profile_counts_bridge import Collector, build_server
-from windows_updater import WindowsUpdater, RECOVERY_FOCUS, RECOVERY_AUDIT
+from windows_updater import WindowsUpdater, RECOVERY_FOCUS, RECOVERY_AUDIT, RECOVERY_SNAPSHOTS
 
 TOKEN = "synthetic-recovery-capability-1234567890"
 OWNER = "signed_out"
@@ -23,6 +23,7 @@ FOCUS = "ig_v68_active_focus_batch"
 EVENT = {"id": "fixture_event_1", "action": "reviewed", "ts": 1700000000000,
          "username": "fixture_a", "deviceId": "fixture_desktop", "deviceType": "desktop",
          "deviceLabel": "Fixture", "module": "main", "decision": "keep"}
+SNAPSHOT = {"id":"rel_fixture", "savedAt":"2026-12-09T12:00:00Z", "following":[["fixture_a",1]], "followers":[], "pending":[]}
 COHORT = {"kind": "main", "openedAt": 1700000000000, "rows": [{"username": "fixture_b", "href": None}]}
 
 
@@ -63,31 +64,35 @@ def main():
                 browser = pw.chromium.launch(headless=True, args=["--no-sandbox"])
                 try:
                     old, page = open_page(browser, url, origin)
-                    page.evaluate("""async ({protectedKey, reviewedKey, focusKey, cohort, event})=>{
+                    page.evaluate("""async ({protectedKey, reviewedKey, focusKey, cohort, event, snapshot})=>{
                       localStorage.setItem(protectedKey, JSON.stringify(['fixture_a']));
                       localStorage.setItem(reviewedKey, JSON.stringify(['fixture_a']));
                       localStorage.setItem(focusKey, JSON.stringify(cohort));
                       const receipt=await window.igcAuditMergeRemoteEvents([event]);
                       if(receipt.ok!==true)throw Error('Fixture audit seed failed');
-                    }""", dict(protectedKey=PROTECTED, reviewedKey=REVIEWED, focusKey=FOCUS, cohort=COHORT, event=EVENT))
+                      await window.igcWindowsMergeSnapshots([snapshot]);
+                    }""", dict(protectedKey=PROTECTED, reviewedKey=REVIEWED, focusKey=FOCUS, cohort=COHORT, event=EVENT, snapshot=SNAPSHOT))
                     page.locator("[data-save]").click()
                     page.wait_for_function("document.querySelector('[data-status]').textContent.includes('Verified Windows recovery saved')", timeout=60000)
                     saved = updater.recovery.preview(OWNER, ACCOUNT)["generation"]
                     assert json.loads(saved["values"][PROTECTED]) == ["fixture_a"]
                     assert json.loads(saved["values"][RECOVERY_FOCUS]) == COHORT
                     assert any(row["id"] == EVENT["id"] for row in json.loads(saved["values"][RECOVERY_AUDIT]))
+                    assert json.loads(saved["values"][RECOVERY_SNAPSHOTS]) == [SNAPSHOT]
                     old.close()
                     # A fresh browser context has no original browser storage,
                     # while the native LocalAppData fixture is unchanged.
                     fresh, page = open_page(browser, url, origin)
-                    assert page.evaluate("(key)=>localStorage.getItem(key)", PROTECTED) is None
+                    assert page.evaluate("(key)=>localStorage.getItem(key)", PROTECTED) in (None, '[]')
                     assert not page.evaluate("window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')")
                     page.locator("[data-preview]").click()
                     page.wait_for_function("!document.querySelector('[data-restore]').disabled")
-                    page.locator("[data-restore]").click()
+                    with page.expect_navigation(wait_until="domcontentloaded", timeout=60000):
+                        page.locator("[data-restore]").click()
                     page.wait_for_function("""(key)=>localStorage.getItem(key)==='["fixture_a"]' && window.igcAuditHistoryReady?.()===true && window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')""", arg=PROTECTED, timeout=60000)
                     assert page.evaluate("(key)=>localStorage.getItem(key)", REVIEWED) == '["fixture_a"]'
                     assert page.evaluate("(key)=>localStorage.getItem(key)", FOCUS) is None
+                    assert page.evaluate("window.igcWindowsReadDurableSnapshots()") == [SNAPSHOT]
                     assert updater.recovery.preview(OWNER, ACCOUNT)["restore_pending"] is None
                     fresh.close()
                     print("PASS: native Chromium recovery across fresh browser storage; real audit DB, archived Focus, verified restore intent completion.")

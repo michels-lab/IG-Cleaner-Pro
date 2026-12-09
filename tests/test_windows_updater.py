@@ -778,3 +778,22 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             store.abandon_restore(self.OWNER, self.ACCOUNT, digest, "abandon_restore_intent")
             self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], values)
 
+
+    def test_snapshot_history_is_preserved_and_receipt_is_required(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            snapshot = {"id":"rel_fixture", "savedAt":"2026-12-09T12:00:00Z",
+                        "following":[["fixture_a",1]], "followers":[], "pending":[]}
+            values = {**self.values(), wu.RECOVERY_SNAPSHOTS: json.dumps([snapshot])}
+            digest = store.capture(self.OWNER, self.ACCOUNT, values, None)["digest"]
+            for bad in [[], [{**snapshot,"following":[["fixture_b",1]]}],
+                        [snapshot,snapshot], [{**snapshot,"following":[["invalid/target",1]]}]]:
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    store.capture(self.OWNER, self.ACCOUNT,
+                                  {**values,wu.RECOVERY_SNAPSHOTS:json.dumps(bad)}, digest)
+            store.begin_restore(self.OWNER, self.ACCOUNT, digest)
+            with self.assertRaises(ValueError):
+                store.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [], [])
+            store.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [], ["rel_fixture"])
+            self.assertIsNone(store.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
+

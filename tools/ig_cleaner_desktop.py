@@ -39,11 +39,11 @@ WINDOWS_RECOVERY_PANEL = r"""
  const match=/(?:^|[&#])igc-robot=(\d{2,5})\.([A-Za-z0-9_-]{20,})(?:&|$)/.exec(location.hash);
  if(!match||window.AndroidBridge||location.hash.includes('igc-developer=1'))return;
  const keys=["ig_v13_protected","ig_v13_done","ig_v39_action_log","ig_v47_pending_requests","ig_v47_pending_opened","igc_pending_double_check_seen_v1","ig_cleaner_v96_double_check_seen","ig_cleaner_v96_recheck_seen","ig_cleaner_v95_recheck_seen","ig_v15_review_meta","ig_v43_snooze_map","ig_v50_pending_review_meta","ig_v50_pending_snooze_map","ig_v69_profile_history"];
- const focusKey='igc_recovery_focus_evidence_v1',auditKey='igc_recovery_audit_events_v1',activeFocusKey='ig_v68_active_focus_batch';
+ const focusKey='igc_recovery_focus_evidence_v1',auditKey='igc_recovery_audit_events_v1',snapshotKey='igc_recovery_relation_snapshots_v1',activeFocusKey='ig_v68_active_focus_batch';
  const vault=document.querySelector('#page-backup .igc-page-flow');
  if(!vault)return;
  const panel=document.createElement('section');panel.className='panel';
- panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history and archived Focus evidence. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p>';
+ panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots and archived Focus evidence. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p>';
  vault.append(panel);
  const status=panel.querySelector('[data-status]'),save=panel.querySelector('[data-save]'),preview=panel.querySelector('[data-preview]'),exp=panel.querySelector('[data-export]'),restore=panel.querySelector('[data-restore]'),input=panel.querySelector('[data-import]'),abandon=panel.querySelector('[data-abandon]');
  let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null;
@@ -114,13 +114,17 @@ WINDOWS_RECOVERY_PANEL = r"""
     values[auditKey]=JSON.stringify(await window.igcWindowsReadDurableAudit());
     if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||localStorage.getItem(activeFocusKey)!==(live[focusKey]??null))throw Error('Local data changed during capture; retry.');
    }
+   if(typeof window.igcWindowsReadDurableSnapshots==='function'){
+    values[snapshotKey]=JSON.stringify(await window.igcWindowsReadDurableSnapshots());
+    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||localStorage.getItem(activeFocusKey)!==(live[focusKey]??null))throw Error('Workspace changed during snapshot capture; retry.');
+   }
    if(!Object.keys(values).length||Object.values(values).every(empty)){
     status.textContent=result.generation?'Browser ledgers are empty; saved recovery retained. Open Preview recovery.':'No saved decisions yet.';return;
    }
    if(!same(s))return;
    const receipt=await request('capture',s,{values,expected:result.generation?.digest||null});
    if(!same(s))return;
-   lastSaved=JSON.stringify([s,live]);status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
+   lastSaved=JSON.stringify([s,live,window.igcWindowsSnapshotFingerprint?.()??null]);status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
   }catch(e){if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);}
   finally{lock(false);}
  }
@@ -175,7 +179,9 @@ WINDOWS_RECOVERY_PANEL = r"""
     for(const row of audit)if(existing.has(row.id)&&existing.get(row.id)!==JSON.stringify(row))throw Error('Audit evidence conflicts; nothing restored.');
     if(typeof window.igcAuditMergeRemoteEvents!=='function')throw Error('Audit restore unavailable.');
    }
-   if(!confirm('Restore verified missing ledgers and merge audit evidence for this window/account? Focus evidence stays archived. No external actions will run.'))return;
+   const snapshots=doc.values[snapshotKey]===undefined?null:JSON.parse(doc.values[snapshotKey]);
+   if(snapshots&&typeof window.igcWindowsMergeSnapshots!=='function')throw Error('Snapshot restore unavailable.');
+   if(!confirm('Restore verified missing ledgers, audit and historical snapshots for this window/account? Focus evidence stays archived. No external actions will run.'))return;
    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; nothing restored.');
    // Adopt imported evidence on disk before touching the browser, so an
    // interrupted restore can be retried from the native generation.
@@ -192,7 +198,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    let finishing=false;
    try{
     for(const [key,raw] of Object.entries(doc.values)){
-     if(key===focusKey||key===auditKey)continue;
+     if(key===focusKey||key===auditKey||key===snapshotKey)continue;
      if(!keys.includes(key))throw Error('Unsupported recovery ledger.');
      if(before[key]===raw)continue;
      written.push(key);localStorage.setItem(key,raw);
@@ -205,9 +211,10 @@ WINDOWS_RECOVERY_PANEL = r"""
      ids=auditRows().map(row=>row.id);
      if(audit.some(row=>!ids.includes(row.id)))throw Error('Audit recovery readback failed.');
     }
+    const snapshotIds=snapshots?await window.igcWindowsMergeSnapshots(snapshots):[];
     if(!same(s))throw Error('Workspace changed; restore intent retained.');
     finishing=true;
-    await request('finish-restore',s,{generation:durableDigest,values:collect(),audit_ids:ids});
+    await request('finish-restore',s,{generation:durableDigest,values:collect(),audit_ids:ids,snapshot_ids:snapshotIds});
     if(!same(s))return;
    }catch(e){
     // A lost final response may mean the native intent was already completed.
@@ -237,7 +244,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    // Audit and Focus can change without modifying an ordinary ledger.
    // Avoid posting unchanged generations; preserve archived Focus evidence.
    const now=evidence(collect(),null);
-   if(JSON.stringify([s,now])!==lastSaved)run('save');
+   if(JSON.stringify([s,now,window.igcWindowsSnapshotFingerprint?.()??null])!==lastSaved)run('save');
   }catch(e){status.textContent='Recovery waiting: '+String(e.message||e);}
  }
  setTimeout(auto,1500);setInterval(auto,10000);
@@ -263,6 +270,97 @@ window.igcWindowsReadDurableAudit=async function(){
   requireAuditReady(scope);
   return [...known.values()].map(normalizeEvent).sort((a,b)=>Number(b.ts)-Number(a.ts)||a.id.localeCompare(b.id));
  });
+};
+"""
+
+WINDOWS_DURABLE_SNAPSHOT_HOOK = r"""
+
+// Reuse the actual scoped relationship snapshot database. Never restore an
+// import queue, current relationship state, or a raw Instagram archive.
+function windowsSnapshotScope(){
+ const p=window.IGC_INSTAGRAM_PROFILES;
+ if(!p||igcOwnerFingerprint()!==p.owner)throw Error('Snapshot recovery owner changed.');
+ return JSON.stringify([p.owner,p.active,p.generation]);
+}
+function windowsSnapshotCheck(scope){
+ if(windowsSnapshotScope()!==scope)throw Error('Snapshot recovery workspace changed.');
+}
+function windowsSnapshotCanonical(value){
+ if(Array.isArray(value))return '['+value.map(windowsSnapshotCanonical).join(',')+']';
+ if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+windowsSnapshotCanonical(value[k])).join(',')+'}';
+ return JSON.stringify(value);
+}
+function windowsSnapshotRows(rows){
+ if(!Array.isArray(rows))throw Error('Invalid snapshot recovery array.');
+ const ids=new Set();
+ for(const row of rows){
+  if(!row||typeof row!=='object'||Array.isArray(row)||typeof row.id!=='string'||!/^(rel_|legacy_)[a-z0-9]+$/.test(row.id)||ids.has(row.id)||typeof row.savedAt!=='string'||!Number.isFinite(Date.parse(row.savedAt)))throw Error('Invalid snapshot recovery identity.');
+  ids.add(row.id);
+  for(const kind of ['following','followers','pending']){
+   if(!Array.isArray(row[kind])||row[kind].some(x=>!Array.isArray(x)||x.length!==2||typeof x[0]!=='string'||!/^[a-z0-9._]{1,30}$/i.test(x[0])||(x[1]!==null&&!Number.isFinite(x[1]))))throw Error('Invalid snapshot relationship evidence.');
+  }
+ }
+ return rows;
+}
+window.igcWindowsSnapshotFingerprint=()=>JSON.stringify(H.snapshots);
+window.igcWindowsReadDurableSnapshots=async function(){
+ const scope=windowsSnapshotScope(),raw=localStorage.getItem(SNAP_FALLBACK);
+ const fallback=windowsSnapshotRows(JSON.parse(raw||'[]')),db=await openDb();
+ try{
+  windowsSnapshotCheck(scope);
+  const rows=await new Promise((resolve,reject)=>{
+   const tx=db.transaction(SNAP_STORE,'readonly'),q=tx.objectStore(SNAP_STORE).getAll();
+   let records;
+   q.onsuccess=()=>records=q.result;
+   tx.oncomplete=()=>resolve(records);
+   tx.onerror=()=>reject(tx.error||Error('Snapshot read failed.'));
+   tx.onabort=()=>reject(tx.error||Error('Snapshot read aborted.'));
+  });
+  windowsSnapshotCheck(scope);
+  if(localStorage.getItem(SNAP_FALLBACK)!==raw)throw Error('Snapshot fallback changed during recovery.');
+  const known=new Map(windowsSnapshotRows(rows).map(x=>[x.id,x]));
+  for(const row of fallback){
+   if(known.has(row.id)&&windowsSnapshotCanonical(known.get(row.id))!==windowsSnapshotCanonical(row))throw Error('Conflicting snapshot fallback; original preserved.');
+   if(!known.has(row.id))known.set(row.id,row);
+  }
+  return [...known.values()].sort((a,b)=>a.id.localeCompare(b.id));
+ }finally{db.close();}
+};
+window.igcWindowsMergeSnapshots=async function(rows){
+ rows=windowsSnapshotRows(rows);
+ const scope=windowsSnapshotScope(),existing=await window.igcWindowsReadDurableSnapshots();
+ windowsSnapshotCheck(scope);
+ const known=new Map(existing.map(x=>[x.id,x]));
+ for(const row of rows)if(known.has(row.id)&&windowsSnapshotCanonical(known.get(row.id))!==windowsSnapshotCanonical(row))throw Error('Conflicting snapshot identity; nothing replaced.');
+ const raw=localStorage.getItem(SNAP_FALLBACK),db=await openDb();
+ try{
+  windowsSnapshotCheck(scope);
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(SNAP_STORE,'readwrite'),store=tx.objectStore(SNAP_STORE);
+   const abort=e=>{try{tx.abort()}catch{}reject(e)};
+   tx.oncomplete=resolve;
+   tx.onerror=()=>reject(tx.error||Error('Snapshot restore failed.'));
+   tx.onabort=()=>reject(tx.error||Error('Snapshot restore aborted.'));
+   try{for(const row of rows){
+    const q=store.get(row.id);
+    q.onsuccess=()=>{try{
+     windowsSnapshotCheck(scope);
+     if(localStorage.getItem(SNAP_FALLBACK)!==raw)throw Error('Snapshot fallback changed.');
+     if(q.result!==undefined){
+      if(windowsSnapshotCanonical(q.result)!==windowsSnapshotCanonical(row))throw Error('Snapshot changed; original preserved.');
+     }else store.add(row);
+    }catch(e){abort(e)}};
+    q.onerror=()=>abort(q.error||Error('Snapshot identity read failed.'));
+   }}catch(e){abort(e)}
+  });
+ }finally{db.close();}
+ windowsSnapshotCheck(scope);
+ const after=await window.igcWindowsReadDurableSnapshots(),ids=new Map(after.map(x=>[x.id,windowsSnapshotCanonical(x)]));
+ if(rows.some(x=>ids.get(x.id)!==windowsSnapshotCanonical(x)))throw Error('Snapshot recovery readback failed.');
+ windowsSnapshotCheck(scope);
+ H.snapshots=after.sort((a,b)=>new Date(b.savedAt)-new Date(a.savedAt));
+ renderSnapshotPanel();
+ return rows.map(x=>x.id);
 };
 """
 
@@ -302,6 +400,9 @@ def prepare_html(source: Path, destination: Path, *, automation_activity=False) 
         raise ValueError("The bundled interface is incomplete.")
     if automation_activity:
         # One statistics/history disclosure for this window's account only.
+        snapshot_marker = b"async function migrate(){try{const all=await dbAll();"
+        if incoming.count(snapshot_marker) == 1:
+            incoming = incoming.replace(snapshot_marker, WINDOWS_DURABLE_SNAPSHOT_HOOK.encode("utf-8") + snapshot_marker, 1)
         audit_marker = b"window.igcAuditDebugState=A;"
         if incoming.count(audit_marker) == 1:
             incoming = incoming.replace(audit_marker, WINDOWS_DURABLE_AUDIT_HOOK.encode("utf-8") + audit_marker, 1)
