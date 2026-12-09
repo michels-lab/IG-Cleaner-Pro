@@ -486,9 +486,20 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(same(s)){pending=durableDigest;pendingMode=mode;selectedRevision=attemptRevision;refreshModes();}
    requireRestoreScope();
    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace changed; recovery intent retained. Preview again.');
+   // Recheck native identity after awaited responses and before touching
+   // another store. This is not a cross-store transaction: an in-flight
+   // IndexedDB commit may finish, but no stale callback advances the flow.
+   const assertActiveIntent=async()=>{
+    requireRestoreScope();
+    const active=await request('capture-status',s);
+    requireRestoreScope();
+    if(active.restore_blocked||active.generation?.digest!==durableDigest||active.restore_pending!==durableDigest||active.restore_mode!==mode||active.restore_revision!==attemptRevision)throw Error('Restore revision changed; preview again.');
+   };
    const written=[];
    let finishing=false;
    try{
+    await assertActiveIntent();
+    if(JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Local data changed; preview again.');
     for(const [key,raw] of Object.entries(target)){
      if(key===focusKey||key===auditKey||key===snapshotKey||key===countsKey)continue;
      if(!keys.includes(key))throw Error('Unsupported recovery ledger.');
@@ -497,6 +508,7 @@ WINDOWS_RECOVERY_PANEL = r"""
      if(localStorage.getItem(key)!==raw)throw Error('Recovery readback failed.');
     }
     if(audit!==null){
+     await assertActiveIntent();
      const result=await window.igcAuditMergeRemoteEvents(audit);
      requireRestoreScope();
      if(result?.ok!==true)throw Error('Audit recovery did not complete.');
@@ -504,12 +516,13 @@ WINDOWS_RECOVERY_PANEL = r"""
     // Each awaited store is a scope boundary. Then re-read the actual
     // target records, not the IDs echoed by a merge operation or RAM cache.
     requireRestoreScope();
-    if(snapshots!==null)await window.igcWindowsMergeSnapshots(snapshots);
+    if(snapshots!==null){await assertActiveIntent();await window.igcWindowsMergeSnapshots(snapshots);}
     requireRestoreScope();
-    if(counts!==null)await window.igcWindowsMergeCounts(counts);
+    if(counts!==null){await assertActiveIntent();await window.igcWindowsMergeCounts(counts);}
     requireRestoreScope();
+    await assertActiveIntent();
     const proof=await durableEvidence(audit,snapshots,counts,true,requireRestoreScope);
-    requireRestoreScope();
+    await assertActiveIntent();
     const values=collect();
     for(const key of keys)if(Object.hasOwn(target,key)&&values[key]!==target[key])throw Error('Ordinary ledger changed before completion.');
     const ids=(proof[auditKey]||[]).map(row=>row.id),snapshotIds=(proof[snapshotKey]||[]).map(row=>row.id);
@@ -526,6 +539,9 @@ WINDOWS_RECOVERY_PANEL = r"""
     // Never roll back into a changed account. A partial restore remains
     // retryable against the native generation; never resume automation.
     let rollback=same(s);
+    // A newer attempt may have reused these exact values. Never undo its
+    // data based on a stale or unavailable native revision.
+    if(rollback&&written.length){try{await assertActiveIntent();}catch(_){rollback=false;}}
     if(rollback)for(const key of written.reverse()){
      try{
       if(localStorage.getItem(key)!==doc.values[key]&&localStorage.getItem(key)!==(Object.hasOwn(before,key)?before[key]:null)){rollback=false;continue;}

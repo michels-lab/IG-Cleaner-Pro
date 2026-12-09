@@ -1094,7 +1094,7 @@ class WorkspaceRecovery:
             if (not intent or revision != self._revision(scope, intent)
                     or intent["generation"] != generation or intent.get("mode","full") != mode
                     or not current or current["digest"] != generation):
-                raise ValueError("Restore intent or mode changed; preview again.")
+                raise ValueError("Restore intent, mode or revision changed; preview again.")
             target = _restore_mode_values(current["values"], mode)
             expected = {k:v for k,v in target.items() if k not in (RECOVERY_FOCUS, RECOVERY_AUDIT, RECOVERY_SNAPSHOTS, RECOVERY_COUNTS)}
             if (not isinstance(values, dict) or (mode!="full" and values)
@@ -1130,7 +1130,7 @@ class WorkspaceRecovery:
             if (confirmation != "abandon_restore_intent" or not intent
                     or revision != self._revision(scope, intent) or intent["generation"] != generation
                     or intent.get("mode","full") != mode):
-                raise ValueError("Explicit confirmation of the current restore intent and mode required.")
+                raise ValueError("Explicit confirmation of the current restore intent, mode and revision required.")
             self._write_state(scope, None, None, intent)
             return {"generation": generation, "pending": False, "mode":mode, "revision":revision}
 
