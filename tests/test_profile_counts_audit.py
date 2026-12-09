@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from profile_counts_audit import (
     COLUMNS, audit_cycle_path, dated_history_path, ordered_audit_targets,
     new_cycle, resume_cycle, mark_attempt, append_dated_reading,
-    seed_latest_readings, read_dated_page,
+    seed_latest_readings, read_dated_page, assert_cycle_current,
 )
 from profile_counts_bridge import Collector
 from profile_counts_robot import save_results
@@ -59,6 +59,162 @@ class ProfileCountsReauditTests(unittest.TestCase):
             renewed = new_cycle(path, users, next_saved)
             self.assertEqual(renewed["targets"], ["new", "recent", "old"])
             self.assertEqual(renewed["done"], [])
+
+    def test_windows_descriptor_identity_differs_from_path_identity(self):
+        import os
+        from types import SimpleNamespace
+        real_fstat = os.fstat
+
+        def windows_fstat(fd):
+            stat = real_fstat(fd)
+            return SimpleNamespace(st_dev=0, st_ino=0, st_size=stat.st_size,
+                                   st_mtime_ns=stat.st_mtime_ns, st_ctime_ns=stat.st_ctime_ns)
+
+        with TemporaryDirectory() as temp, patch("profile_counts_audit._WINDOWS", True), \
+                patch("profile_counts_audit.os.fstat", side_effect=windows_fstat):
+            path = audit_cycle_path(Path(temp) / "a.csv")
+            active = new_cycle(path, ["one", "two"], {})
+            stale = resume_cycle(path, ["one", "two"])
+            mark_attempt(path, active, "one")
+            with self.assertRaisesRegex(ValueError, "changed on disk"):
+                mark_attempt(path, stale, "two")
+            mark_attempt(path, active, "two")
+            self.assertEqual(resume_cycle(path, ["one", "two"])["done"], ["one", "two"])
+
+    def test_manifest_write_owns_only_its_unique_staging_file(self):
+        with TemporaryDirectory() as temp:
+            path = audit_cycle_path(Path(temp) / "a.csv")
+            other = path.with_suffix(path.suffix + ".new")
+            other.write_bytes(b"another writer's staging bytes")
+            new_cycle(path, ["one"], {})
+            self.assertEqual(other.read_bytes(), b"another writer's staging bytes")
+            self.assertEqual(resume_cycle(path, ["one"])["targets"], ["one"])
+
+    def test_bare_cr_receipt_tail_is_not_a_complete_line(self):
+        with TemporaryDirectory() as temp:
+            path = audit_cycle_path(Path(temp) / "a.csv")
+            active = new_cycle(path, ["one"], {})
+            log = path.with_name(path.name + "." + active["cycle_id"] + ".done")
+            log.write_bytes(b"one\r")
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                resume_cycle(path, ["one"])
+            self.assertEqual(log.read_bytes(), b"one\r")
+
+    def test_stale_cycle_cannot_write_after_explicit_replacement(self):
+        with TemporaryDirectory() as temp:
+            path = audit_cycle_path(Path(temp) / "a.csv")
+            old = new_cycle(path, ["one", "two"], {})
+            mark_attempt(path, old, "one")
+            old_log = path.with_name(path.name+"."+old["cycle_id"]+".done")
+            current = new_cycle(path, ["one", "two"], {})
+            before = path.read_bytes(), old_log.read_bytes()
+            with self.assertRaisesRegex(ValueError, "changed on disk"):
+                mark_attempt(path, old, "two")
+            self.assertEqual((path.read_bytes(), old_log.read_bytes()), before)
+            self.assertEqual(old["done"], ["one"])
+            mark_attempt(path, current, "two")
+            self.assertEqual(resume_cycle(path, ["one", "two"])["done"], ["two"])
+
+    def test_two_loaded_cycles_cannot_append_duplicate_or_stale_receipts(self):
+        with TemporaryDirectory() as temp:
+            path = audit_cycle_path(Path(temp) / "a.csv")
+            first = new_cycle(path, ["one", "two"], {})
+            stale = resume_cycle(path, ["one", "two"])
+            mark_attempt(path, first, "one")
+            log = path.with_name(path.name+"."+first["cycle_id"]+".done")
+            before = log.read_bytes()
+            for user in ("one", "two"):
+                with self.assertRaisesRegex(ValueError, "changed on disk"):
+                    mark_attempt(path, stale, user)
+                self.assertEqual(log.read_bytes(), before)
+            self.assertEqual(stale["done"], [])
+            refreshed = resume_cycle(path, ["one", "two"])
+            mark_attempt(path, refreshed, "two")
+            self.assertEqual(resume_cycle(path, ["one", "two"])["done"], ["one", "two"])
+
+    def test_bound_cycle_cannot_be_copied_to_other_workspace_and_bad_start_is_nondestructive(self):
+        with TemporaryDirectory() as temp:
+            path = audit_cycle_path(Path(temp) / "a.csv")
+            new_cycle(path, ["one", "two"], {})
+            before = path.read_bytes()
+            for users in ([], ["one", "ONE"], ["bad/path"], [["one"]]):
+                with self.assertRaises(ValueError):
+                    new_cycle(path, users, {})
+                self.assertEqual(path.read_bytes(), before)
+            foreign = audit_cycle_path(Path(temp) / "b.csv")
+            foreign.write_bytes(before)
+            with self.assertRaisesRegex(ValueError, "different workspace"):
+                resume_cycle(foreign, ["one", "two"])
+            self.assertEqual(foreign.read_bytes(), before)
+
+    def test_torn_dated_archive_is_not_extended_or_published(self):
+        with TemporaryDirectory() as temp:
+            path = dated_history_path(Path(temp) / "a.csv")
+            good = row("one", 10, 20, "2026-01-01T00:00:00Z")
+            append_dated_reading(path, good)
+            raw = path.read_bytes() + b"two,1,"
+            path.write_bytes(raw)
+            for operation in (lambda: append_dated_reading(path, good),
+                              lambda: seed_latest_readings(path, {"one": good}),
+                              lambda: read_dated_page(path, 0, 10)):
+                with self.assertRaisesRegex(ValueError, "incomplete final record"):
+                    operation()
+                self.assertEqual(path.read_bytes(), raw)
+
+    def test_dated_archive_schema_and_row_shape_are_not_silently_accepted(self):
+        with TemporaryDirectory() as temp:
+            path = dated_history_path(Path(temp) / "a.csv")
+            good = row("one", 10, 20, "2026-01-01T00:00:00Z")
+            malformed = [b"", b"username,username,status\n",
+                         (",".join(COLUMNS)+"\none,10,20\n").encode(),
+                         (",".join(COLUMNS)+"\none,10,20,2026-01-01T00:00:00Z,visible,ok,false,extra\n").encode()]
+            for raw in malformed:
+                path.write_bytes(raw)
+                for operation in (lambda: seed_latest_readings(path, {"one": good}),
+                                  lambda: read_dated_page(path, 0, 10)):
+                    with self.assertRaises(ValueError):
+                        operation()
+                    self.assertEqual(path.read_bytes(), raw)
+            for offset,size in ((True,10),(0,True)):
+                with self.assertRaises(ValueError):
+                    read_dated_page(path,offset,size)
+
+    def test_continue_never_adopts_replaced_or_rolled_back_cycle(self):
+        with TemporaryDirectory() as temp:
+            collector = Collector(Path(temp), Path(temp) / "session")
+            scope = dict(owner="owner1", account="account1")
+            request = dict(**scope, usernames=["one", "two"], audit_mode="oldest_first")
+            with patch("profile_counts_bridge.threading.Thread") as thread:
+                thread.return_value.is_alive.return_value = False
+                collector.auto_start(request)
+                collector.status = "paused"
+                cycle_file = audit_cycle_path(collector.result_path())
+                frozen = collector.audit_cycle
+                mark_attempt(cycle_file, frozen, "one")
+                log = cycle_file.with_name(cycle_file.name+"."+frozen["cycle_id"]+".done")
+                original_manifest, original_log = cycle_file.read_bytes(), log.read_bytes()
+                log.write_bytes(b"")
+                with self.assertRaisesRegex(ValueError, "no longer matches"):
+                    collector.continue_collection(scope)
+                self.assertIs(collector.audit_cycle, frozen)
+                self.assertEqual(collector.status, "paused")
+                self.assertEqual(log.read_bytes(), b"")
+                log.write_bytes(original_log)
+                # Same cycle can recover newly durable receipts, but never
+                # silently adopt a different manifest with the same cohort.
+                recovered = collector.continue_collection(scope)
+                self.assertEqual(recovered["audit_completed"], 1)
+                collector.status = "paused"
+                retained = collector.audit_cycle
+                new_cycle(cycle_file, ["one", "two"], {})
+                replacement = cycle_file.read_bytes()
+                with self.assertRaisesRegex(ValueError, "no longer matches"):
+                    collector.continue_collection(scope)
+                self.assertIs(collector.audit_cycle, retained)
+                self.assertEqual(collector.status, "paused")
+                self.assertEqual(cycle_file.read_bytes(), replacement)
+                self.assertNotEqual(replacement, original_manifest)
+                self.assertEqual(log.read_bytes(), original_log)
 
     def test_append_only_progress_does_not_rewrite_large_queue(self):
         with TemporaryDirectory() as temp:
