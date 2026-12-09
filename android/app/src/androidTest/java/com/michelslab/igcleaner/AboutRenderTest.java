@@ -19,6 +19,8 @@ import org.junit.runner.RunWith;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -93,49 +95,95 @@ public class AboutRenderTest {
         return colors.size() >= 18 && varied >= samples / 20;
     }
 
-    private void screenshot(String surface, String label) throws Exception {
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-        // A cold emulator can return a compositor screenshot containing only
-        // status/navigation bars even after the Activity view hierarchy becomes
-        // VISIBLE. Never accept that frame as evidence of a rendered Home.
-        // Wait for an actual non-blank app content frame, rather than lowering
-        // the screenshot QA threshold in the downstream evidence validator.
+    private View focusedSurface(MainActivity activity, String surface) {
+        boolean about = "about".equals(surface);
+        boolean showing = activity.activeAboutDialog != null && activity.activeAboutDialog.isShowing();
+        if (about != showing) return null;
+        android.view.Window window = about ? activity.activeAboutDialog.getWindow() : activity.getWindow();
+        if (window == null) return null;
+        View root = window.getDecorView();
+        return root.isShown() && root.hasWindowFocus() ? root : null;
+    }
+
+    private boolean surfaceStillFocused(ActivityScenario<MainActivity> scenario, String surface) {
+        boolean[] focused = {false};
+        scenario.onActivity(activity -> focused[0] = focusedSurface(activity, surface) != null);
+        return focused[0];
+    }
+
+    private boolean awaitSurfaceFrame(ActivityScenario<MainActivity> scenario, String surface)
+            throws InterruptedException {
+        CountDownLatch committed = new CountDownLatch(1);
+        scenario.onActivity(activity -> {
+            View root = focusedSurface(activity, surface);
+            if (root == null || !root.isHardwareAccelerated()) return;
+            // The hierarchy being visible does not mean the compositor has
+            // presented that window. Require a newly committed frame from the
+            // expected focused window before asking UiAutomation for pixels.
+            root.getViewTreeObserver().registerFrameCommitCallback(committed::countDown);
+            root.invalidate();
+        });
+        if (!committed.await(1200, TimeUnit.MILLISECONDS)) return false;
+        Thread.sleep(150L);
+        return surfaceStillFocused(scenario, surface);
+    }
+
+    private boolean differentContent(Bitmap left, Bitmap right) {
+        if (left.getWidth() != right.getWidth() || left.getHeight() != right.getHeight())
+            return false;
+        int changed = 0;
+        int samples = 0;
+        for (int gy = 0; gy < 24; gy++) {
+            int y = (int) (left.getHeight() * (0.12 + 0.73 * (gy + 0.5) / 24.0));
+            for (int gx = 0; gx < 16; gx++) {
+                int x = (int) (left.getWidth() * (0.04 + 0.92 * (gx + 0.5) / 16.0));
+                int a = left.getPixel(x, y), b = right.getPixel(x, y);
+                int delta = Math.abs(android.graphics.Color.red(a) - android.graphics.Color.red(b))
+                        + Math.abs(android.graphics.Color.green(a) - android.graphics.Color.green(b))
+                        + Math.abs(android.graphics.Color.blue(a) - android.graphics.Color.blue(b));
+                if (delta >= 36) changed++;
+                samples++;
+            }
+        }
+        // Clock/status-bar changes or a handful of animated pixels do not
+        // constitute a second app surface.
+        return changed >= samples / 20;
+    }
+
+    private Bitmap screenshot(ActivityScenario<MainActivity> scenario, String surface,
+                              String label, Bitmap previousSurface) throws Exception {
         Bitmap frame = null;
         for (int attempt = 0; attempt < 12; attempt++) {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            if (!awaitSurfaceFrame(scenario, surface)) continue;
             Bitmap candidate = InstrumentationRegistry.getInstrumentation()
                     .getUiAutomation().takeScreenshot();
-            if (candidate != null && hasRealAppPixels(candidate)) {
+            if (candidate != null && hasRealAppPixels(candidate)
+                    && surfaceStillFocused(scenario, surface)
+                    && (previousSurface == null || differentContent(previousSurface, candidate))) {
                 frame = candidate;
                 break;
             }
             if (candidate != null) candidate.recycle();
             Thread.sleep(350L);
         }
-        assertNotNull("Emulator never rendered real " + surface +
-                " app pixels after 12 compositor captures", frame);
+        assertNotNull("Emulator never rendered distinct focused " + surface
+                + " app pixels after 12 compositor captures", frame);
         String viewport = InstrumentationRegistry.getArguments().getString("viewport", "unknown");
-        // Keep screenshots in the debug app's private files directory. API 35
-        // emulators can deny adb pull from /sdcard/Android/data even when the
-        // installed UI test and PNG write succeeded. The CI runner extracts
-        // these bytes via debug-only "adb exec-out run-as <package> cat".
-        // No production app data, credentials or public storage are involved.
         File dir = new File(InstrumentationRegistry.getInstrumentation().getTargetContext()
                 .getFilesDir(), "igc-ui-capture");
         assertTrue("Screenshot directory unavailable", dir.isDirectory() || dir.mkdirs());
         File target = new File(dir, surface + "-" + viewport + "-" + label + ".png");
         try(FileOutputStream out = new FileOutputStream(target)) {
-            assertTrue("PNG compression failed",frame.compress(Bitmap.CompressFormat.PNG,100,out));
+            assertTrue("PNG compression failed", frame.compress(Bitmap.CompressFormat.PNG,100,out));
         }
-        frame.recycle();
-        assertTrue("Screenshot contains no pixels",target.length()>3000);
+        assertTrue("Screenshot contains no pixels", target.length()>3000);
+        return frame;
     }
 
-    @Test
-    public void realHomeRendersNavigationAndWorkspace() throws Exception {
-        try(ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-            scenario.onActivity(activity -> {
+    private void assertHome(ActivityScenario<MainActivity> scenario) {
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scenario.onActivity(activity -> {
                 MaterialToolbar bar = activity.findViewById(R.id.toolbar);
                 requireVisibleView(bar,"Home toolbar",190,70);
                 requireVisibleView(activity.findViewById(R.id.bottomNav),"Home nav",190,75);
@@ -148,14 +196,33 @@ public class AboutRenderTest {
                 requireVisibleView(aboutButton,"About permanent top action",95,65);
                 assertTrue("About control must be clickable",aboutButton.isClickable());
                 requireVisibleView(activity.findViewById(R.id.headerSyncButton),"Sync global action",60,60);
-            });
-            screenshot("home","initial");
+        });
+    }
+
+    @Test
+    public void realHomeRendersNavigationAndWorkspace() throws Exception {
+        try(ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            assertHome(scenario);
+            // A status/navigation-bar change is not another surface.
+            Bitmap first = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+            Bitmap second = first.copy(Bitmap.Config.ARGB_8888, true);
+            second.setPixel(50, 3, android.graphics.Color.WHITE);
+            assertTrue("Status-only pixels must not count as a distinct surface", !differentContent(first, second));
+            second.eraseColor(android.graphics.Color.WHITE);
+            assertTrue("Different app content must be detected", differentContent(first, second));
+            first.recycle();
+            second.recycle();
         }
     }
 
     @Test
     public void realAboutHasVisibleAuthorStudioAndReachableSocials() throws Exception {
         try(ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            // Capture both surfaces in the SAME activity, in the actual
+            // Home -> About transition, independent of JUnit method order.
+            assertHome(scenario);
+            Bitmap homeFrame = screenshot(scenario,"home","initial",null);
+            try {
             scenario.onActivity(activity -> {
                 View aboutButton = activity.findViewById(R.id.headerAboutButton);
                 requireVisibleView(aboutButton,"About action before opening",95,65);
@@ -208,7 +275,11 @@ public class AboutRenderTest {
             // the same physical dialog. One real complete-dialog screenshot
             // captures the honest UI state; three consecutive duplicate
             // frames are not independent visual evidence.
-            screenshot("about","complete");
+            Bitmap aboutFrame = screenshot(scenario,"about","complete",homeFrame);
+            aboutFrame.recycle();
+            } finally {
+                homeFrame.recycle();
+            }
         }
     }
 }

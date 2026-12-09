@@ -49,11 +49,15 @@ class PrivateAndroidEvidenceTests(unittest.TestCase):
         Release visual gate continues to reject any duplicate actual bytes.
         """
         source = (ROOT / "android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java").read_text(encoding="utf-8")
-        self.assertEqual(source.count('screenshot("home","initial")'), 1)
-        self.assertEqual(source.count('screenshot("about","complete")'), 1)
-        for stale in ('screenshot("about","author")',
-                      'screenshot("about","studio")',
-                      'screenshot("about","socials")'):
+        home = 'screenshot(scenario,"home","initial",null)'
+        about = 'screenshot(scenario,"about","complete",homeFrame)'
+        self.assertEqual(source.count(home), 1)
+        self.assertEqual(source.count(about), 1)
+        self.assertLess(source.index(home), source.index(about))
+        self.assertIn("registerFrameCommitCallback", source)
+        self.assertIn("hasWindowFocus()", source)
+        self.assertIn("differentContent(previousSurface, candidate)", source)
+        for stale in ('"about","author"', '"about","studio"', '"about","socials"'):
             self.assertNotIn(stale, source)
         self.assertEqual(EXPECTED, (
             "home-compact-initial.png", "about-compact-complete.png",
