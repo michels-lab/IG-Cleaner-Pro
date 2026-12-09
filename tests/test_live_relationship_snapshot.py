@@ -50,6 +50,7 @@ class LiveRelationshipSnapshotTests(unittest.TestCase):
         self.assertEqual(a["totals"]["following"],4)
         self.assertFalse(a["complete"]) # historic snapshot is NOT guaranteed current
         self.assertTrue(a["last_verified"])
+        self.assertEqual(a["scope_provenance"],"historical_path_only")
         b=self.robot.results({**self.scope,"list":"not_following_back","offset":1,"limit":1})
         self.assertEqual(b["usernames"],["e"])
         self.assertFalse(b["has_next"])
@@ -94,6 +95,35 @@ class LiveRelationshipSnapshotTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(),raw)
         _atomic_json(path,original)
         self.assertEqual(self.robot.results(self.scope)["usernames"],["d","e"])
+
+    def test_bound_snapshot_copied_to_other_scope_is_not_published(self):
+        self._run_fake({"100":"a"},{"100":"a","200":"b"})
+        current=self.robot.results(self.scope)
+        self.assertEqual(current["scope_provenance"],"bound")
+        other={"owner":"other-app-owner","account":"ig-account"}
+        original=self.robot._file_for(**self.scope)
+        target=self.robot._file_for(**other)
+        target.write_bytes(original.read_bytes())
+        before=target.read_bytes()
+        with self.assertRaisesRegex(ValueError,"different workspace"):
+            self.robot.results(other)
+        self.assertEqual(target.read_bytes(),before)
+        self.assertEqual(original.read_bytes(),before)
+        self.assertTrue(self.robot.results(self.scope)["complete"])
+
+    def test_duplicate_json_keys_are_not_last_wins_evidence(self):
+        self.sample()
+        path=self.robot._file_for(**self.scope)
+        raw=path.read_text()
+        duplicate=raw.replace('"complete":true','"complete":false,"complete":true')
+        if duplicate==raw:
+            duplicate=raw.replace('"complete": true','"complete": false,"complete": true')
+        self.assertNotEqual(duplicate,raw)
+        path.write_text(duplicate,encoding="utf-8")
+        before=path.read_bytes()
+        with self.assertRaisesRegex(ValueError,"cannot be read"):
+            self.robot.results(self.scope)
+        self.assertEqual(path.read_bytes(),before)
 
     def test_replaced_snapshot_same_handle_remains_historical(self):
         self._run_fake({"100":"a"},{"100":"a","200":"b"})

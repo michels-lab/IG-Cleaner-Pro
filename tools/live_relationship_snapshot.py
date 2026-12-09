@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import json
 import re
 from pathlib import Path
 import sys
@@ -37,7 +38,7 @@ def _scope_digest(owner, account):
     return hashlib.sha256((owner + "\0" + account).encode("utf-8")).hexdigest()[:32]
 
 
-def _validate_snapshot(saved):
+def _validate_snapshot(saved, scope_digest):
     """Read-only admission: never derive actionable negatives from damaged bytes."""
     if (not isinstance(saved, dict) or saved.get("schema") != "igc-live-relationships-v1" or
             saved.get("complete") is not True or saved.get("read_only") is not True or
@@ -54,6 +55,8 @@ def _validate_snapshot(saved):
             raise ValueError("Missing timezone")
     except (ValueError, TypeError, OverflowError) as exc:
         raise ValueError("Stored live relationship evidence has an invalid capture date.") from exc
+    if "workspace_digest" in saved and saved["workspace_digest"] != scope_digest:
+        raise ValueError("Stored relationship snapshot belongs to a different workspace; original bytes preserved.")
     lists = saved["lists"]
     for key in _LIST_KEYS:
         rows = lists.get(key)
@@ -67,6 +70,25 @@ def _validate_snapshot(saved):
             not set(lists["fans"]).issubset(lists["followers"])):
         raise ValueError("Stored relationship differences contradict their source lists.")
     return saved
+
+
+def _unique_snapshot_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate key in saved relationship snapshot.")
+        result[key] = value
+    return result
+
+
+def _read_snapshot(path, scope_digest):
+    # Do not silently accept last-wins duplicate JSON keys in restored data.
+    try:
+        with path.open("r", encoding="utf-8") as source:
+            saved = json.load(source, object_pairs_hook=_unique_snapshot_object)
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ValueError("Stored relationship snapshot cannot be read; original bytes preserved.") from exc
+    return _validate_snapshot(saved, scope_digest)
 
 
 class LiveRelationships:
@@ -261,8 +283,9 @@ class LiveRelationships:
             if not path.exists():
                 return {**status,"complete":False,"captured_at":None,"verified_handle":None,
                         "totals":{},"list":kind,"offset":offset,"usernames":[],"returned":0,
-                        "has_next":False,"last_verified":False}
-            saved=_validate_snapshot(_read_json(path,{}))
+                        "has_next":False,"last_verified":False,"scope_provenance":"absent"}
+            scope_digest=_scope_digest(owner,account)
+            saved=_read_snapshot(path,scope_digest)
             lists=saved["lists"]
             usernames=lists[kind]
             totals={k:len(lists[k]) for k in _LIST_KEYS}
@@ -270,8 +293,9 @@ class LiveRelationships:
             # process completed that snapshot. Preserve it as historical.
             return {**status,"complete":bool(status["status"]=="complete" and
                         status.get("expected_handle")==saved.get("expected_handle") and
-                        self._completed_snapshot==saved),
+                        saved.get("workspace_digest")==scope_digest and self._completed_snapshot==saved),
                     "last_verified":True,"captured_at":saved["captured_at"],
+                    "scope_provenance":"bound" if "workspace_digest" in saved else "historical_path_only",
                     "verified_handle":saved["expected_handle"],"totals":totals,
                     "list":kind,"offset":offset,"usernames":usernames[offset:offset+limit],
                     "returned":len(usernames[offset:offset+limit]),
@@ -390,11 +414,13 @@ class LiveRelationships:
                     "fans":sorted(
                         followers[account_id] for account_id in followers.keys()-following.keys()),
                 }
+                scope_digest=_scope_digest(self.owner,self.account)
                 snapshot=_validate_snapshot({
                     "schema":"igc-live-relationships-v1","complete":True,
+                    "workspace_digest":scope_digest,
                     "matching_method":"stable_account_id_bulk_cursor",
                     "expected_handle":self.handle,"captured_at":time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
-                    "lists":lists,"read_only":True})
+                    "lists":lists,"read_only":True},scope_digest)
                 with self.lock:
                     if self.stop_event.is_set():
                         return
