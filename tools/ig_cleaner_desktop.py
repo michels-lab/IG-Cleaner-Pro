@@ -51,8 +51,13 @@ WINDOWS_RECOVERY_PANEL = r"""
  const compare=panel.querySelector('[data-compare]'),compareStatus=panel.querySelector('[data-compare-status]'),compareReport=panel.querySelector('[data-compare-report]');
  let historyScope=null,historyEntries=new Map(),liveScope=null,comparisonScope=null;
  const restoreMode=panel.querySelector('[data-restore-mode]'),closePreview=panel.querySelector('[data-close-preview]');
- const modeKeys={'audit-only':auditKey,'snapshots-only':snapshotKey,'counts-only':countsKey};
- const modeLabels={full:'All missing ledgers','audit-only':'Audit history only','snapshots-only':'Relationship snapshots only','counts-only':'Profile Counts only'};
+ const modeKeys={'audit-only':[auditKey],'snapshots-only':[snapshotKey],'counts-only':[countsKey],
+  'protected-only':['ig_v13_protected'],
+  'review-decisions-only':['ig_v13_protected','ig_v13_done','ig_v15_review_meta'],
+  'pending-review-only':['ig_v47_pending_opened','ig_v50_pending_review_meta'],
+  'profile-history-only':['ig_v69_profile_history']};
+ const modeLabels={full:'All missing ledgers','audit-only':'Audit history only','snapshots-only':'Relationship snapshots only','counts-only':'Profile Counts only',
+  'protected-only':'Protected profiles only','review-decisions-only':'Review decisions and protection','pending-review-only':'Pending review evidence only','profile-history-only':'Profile history only'};
  let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,pendingMode=null,selectedRevision=null,lastFullCapture=0,lastFailedAt=0,automaticScope=null;
  restoreMode.value='full';
  function scope(){
@@ -112,6 +117,20 @@ WINDOWS_RECOVERY_PANEL = r"""
   return proof;
  }
  function empty(raw){if(raw===null)return true;const v=JSON.parse(raw);return Array.isArray(v)?v.length===0:!!v&&typeof v==='object'&&Object.keys(v).length===0;}
+ // The ordinary selective modes accept only a genuinely empty ledger of
+ // the expected type. An empty compact history is not populated evidence.
+ // Malformed/wrong-type local data is a conflict, not permission to replace.
+ function emptyOrdinary(key,raw){
+  const value=JSON.parse(raw);
+  if(['ig_v13_protected','ig_v13_done','ig_v47_pending_opened'].includes(key))return Array.isArray(value)&&value.length===0;
+  if(!value||typeof value!=='object'||Array.isArray(value))return false;
+  if(key==='ig_v69_profile_history'&&Object.hasOwn(value,'__igcHistoryCompact')){
+   if(![2,3].includes(value.__igcHistoryCompact)||!Array.isArray(value.rows)||value.rows.length)return false;
+   return value.__igcHistoryCompact===2?Object.keys(value).every(k=>['__igcHistoryCompact','rows'].includes(k)):
+    Array.isArray(value.dictionary)&&value.dictionary.every(pair=>Array.isArray(pair)&&pair.length===2)&&Object.keys(value).every(k=>['__igcHistoryCompact','rows','dictionary'].includes(k));
+  }
+  return Object.keys(value).length===0;
+ }
  function auditRows(){
   if(window.igcAuditHistoryReady?.()!==true||typeof window.igcAuditGetEvents!=='function')throw Error('Audit history is not ready; previous recovery retained.');
   const rows=window.igcAuditGetEvents();
@@ -139,9 +158,14 @@ WINDOWS_RECOVERY_PANEL = r"""
  function clearComparison(){comparisonScope=null;compareReport.textContent='';compareStatus.textContent='Preview a saved recovery or select a verified historical generation. Comparison is read-only.';}
  function modeAvailable(doc,mode){
   if(mode==='full')return !!doc;
-  if(!doc||!Object.hasOwn(modeKeys,mode)||!Object.hasOwn(doc.values,modeKeys[mode]))return false;
-  const data=JSON.parse(doc.values[modeKeys[mode]]);
-  return mode==='counts-only'?Array.isArray(data.latest)&&Array.isArray(data.history)&&!!(data.latest.length||data.history.length):Array.isArray(data)&&!!data.length;
+  if(!doc||!Object.hasOwn(modeKeys,mode)||!modeKeys[mode].every(key=>Object.hasOwn(doc.values,key)))return false;
+  const chosen=modeKeys[mode].filter(key=>mode!=='review-decisions-only'||key!=='ig_v13_protected');
+  return chosen.some(key=>{
+   const data=JSON.parse(doc.values[key]);
+   if(key===countsKey)return Array.isArray(data.latest)&&Array.isArray(data.history)&&!!(data.latest.length||data.history.length);
+   if(key==='ig_v69_profile_history'&&Object.hasOwn(data,'__igcHistoryCompact'))return Array.isArray(data.rows)&&!!data.rows.length;
+   return !empty(doc.values[key]);
+  });
  }
  function refreshModes(){
   const modes=pendingMode?[pendingMode]:['full',...(!imported?Object.keys(modeKeys).filter(mode=>modeAvailable(selected,mode)):[])];
@@ -447,9 +471,12 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(current.restore_pending&&current.restore_mode!==mode)throw Error('Another restore scope is pending; preview again.');
    if(window.igcAutoSwitchGuard?.()!==true)throw Error('Confirm automations are stopped before restoring.');
    const before=collect(),focusBefore=localStorage.getItem(activeFocusKey);
-   const target=mode==='full'?doc.values:{[modeKeys[mode]]:doc.values[modeKeys[mode]]};
-   if(mode==='full')for(const key of keys){
-    if(Object.hasOwn(before,key)&&!empty(before[key])&&before[key]!==doc.values[key])throw Error('Different local data exists; export for manual reconciliation. Nothing changed.');
+   const target=mode==='full'?doc.values:Object.fromEntries(modeKeys[mode].map(key=>[key,doc.values[key]]));
+   const ordinaryTarget=keys.filter(key=>Object.hasOwn(target,key));
+   const expectedOrdinary={...before};
+   // All populated conflicting target bytes block before any intent.
+   for(const key of mode==='full'?keys:ordinaryTarget){
+    if(Object.hasOwn(before,key)&&before[key]!==target[key]&&!(mode==='full'?empty(before[key]):emptyOrdinary(key,before[key])))throw Error('Different local data exists; export for manual reconciliation. Nothing changed.');
    }
    const audit=target[auditKey]===undefined?null:JSON.parse(target[auditKey]);
    if(audit!==null&&typeof window.igcAuditMergeRemoteEvents!=='function')throw Error('Audit restore unavailable.');
@@ -461,13 +488,16 @@ WINDOWS_RECOVERY_PANEL = r"""
    // Each store still rechecks its own identity in its write transaction.
    const requireRestoreScope=()=>{
     if(!same(s)||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace or automation changed; restore paused.');
-    if(mode!=='full'&&(JSON.stringify(before)!==JSON.stringify(collect())||localStorage.getItem(activeFocusKey)!==focusBefore))throw Error('Ordinary ledgers or Focus changed; independent restore paused.');
+    if(mode!=='full'){
+     const live=collect();
+     if(keys.some(key=>expectedOrdinary[key]!==live[key])||localStorage.getItem(activeFocusKey)!==focusBefore)throw Error('Ordinary ledgers or Focus changed; independent restore paused.');
+    }
    };
    requireRestoreScope();
    await durableEvidence(audit,snapshots,counts,false,requireRestoreScope);
    requireRestoreScope();
    if(JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Local data changed during preflight; preview again.');
-   const question=mode==='full'?'Restore verified missing ledgers, audit, historical snapshots and Profile Counts for this window/account? Focus evidence stays archived. No external actions will run.':'Restore '+modeLabels[mode]+' for this window/account? Current Reviewed, Protected, Pending, Focus and other ordinary ledgers will not be written. Conflicting records in this store block restoration. No external actions will run.';
+   const question=mode==='full'?'Restore verified missing ledgers, audit, historical snapshots and Profile Counts for this window/account? Focus evidence stays archived. No external actions will run.':ordinaryTarget.length?'Restore '+modeLabels[mode]+' for this window/account? Only selected saved ledgers will be written, and non-empty conflicting values block restoration. Pending request lists, Seen cycles, snoozes and active Focus are not restored in this mode. Opened is not confirmed. No external actions will run.':'Restore '+modeLabels[mode]+' for this window/account? Current Reviewed, Protected, Pending, Focus and other ordinary ledgers will not be written. Conflicting records in this store block restoration. No external actions will run.';
    if(!confirm(question))return;
    requireRestoreScope();
    if(JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; nothing restored.');
@@ -504,8 +534,10 @@ WINDOWS_RECOVERY_PANEL = r"""
      if(key===focusKey||key===auditKey||key===snapshotKey||key===countsKey)continue;
      if(!keys.includes(key))throw Error('Unsupported recovery ledger.');
      if(before[key]===raw)continue;
+     requireRestoreScope();
      written.push(key);localStorage.setItem(key,raw);
      if(localStorage.getItem(key)!==raw)throw Error('Recovery readback failed.');
+     expectedOrdinary[key]=raw;
     }
     if(audit!==null){
      await assertActiveIntent();
@@ -528,7 +560,7 @@ WINDOWS_RECOVERY_PANEL = r"""
     const ids=(proof[auditKey]||[]).map(row=>row.id),snapshotIds=(proof[snapshotKey]||[]).map(row=>row.id);
     const measured=proof[countsKey],countsReceipt=measured?{latest:measured.latest.map(row=>row.username),history:measured.history.map(row=>[row.username,row.checked_at,row.followers,row.following])}:null;
     finishing=true;
-    const finished=await request('finish-restore',s,{generation:durableDigest,mode,revision:attemptRevision,values:mode==='full'?values:{},audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt,durable_readback:proof});
+    const finished=await request('finish-restore',s,{generation:durableDigest,mode,revision:attemptRevision,values:mode==='full'?values:Object.fromEntries(ordinaryTarget.map(key=>[key,values[key]])),audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt,durable_readback:proof});
     if(!same(s))return;
     if(finished.generation!==durableDigest||finished.pending!==false||finished.mode!==mode||finished.revision!==attemptRevision)throw Error('Invalid completion receipt.');
     requireRestoreScope();
