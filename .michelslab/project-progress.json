@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#437 transactional Profile Counts integrated; #438 reconciled with actual Chromium PASS; #439 scoped staged import and #440 Android authenticated request fencing in CI",
-  "last_source_merge": "1ed6335f57e304f0c4598d6380971b15295bb2b4",
+  "phase": "#437 and #438 integrated after exact combined CI; #439 scoped staged import and #440 Android request fencing reconciled and awaiting combined CI",
+  "last_source_merge": "b6b92a3eea86261d489c55135760c5b8cf394915",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish #438 combined installed Windows; integrate after exact-head checks, reconcile #439 then #440 preserving unique blobs and re-run combined CI. #416 and five physical milestones remain pending; v120.84 held.",
+  "next_step": "Verify exact combined #439/#440, converge #439 before #440, retain current scope and regression evidence; physical #416 and five P0 gates pending; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1384,34 +1384,44 @@
       "head": "84a19a5941d8aed959cd14d6438a05729725b373",
       "previous_head": "8662e16a68742c9624151a7117369dfd209463e8",
       "preserved_blobs": 6,
-      "checks": "5/6 combined workflows SUCCESS; Windows installed pending",
+      "checks": "9/9 jobs, 6/6 workflows SUCCESS, merged",
       "chromium_job": 147935351118,
       "windows_run": 48195862850
     },
     "candidates": [
       {
         "pr": 439,
-        "head": "1657c96f80e1baf222cefa0348a6f88c8a1ab11b",
+        "head": "35b13d63c97f1a9092ecc279c9cf200e54c2cd46",
         "effect": "Per-owner/account ephemeral import staging; malformed transfer tokens rejected; no cross-account eviction",
-        "checks": "122/122 Python bridge tests PASS, 4/5 workflows SUCCESS; Windows installed pending",
+        "checks": "previous 122/122 Python and 4/5 workflows SUCCESS; 3 blobs preserved on #438; combined CI pending",
         "job": 147936327308,
-        "windows_run": 48196142838
+        "windows_run": 48196142838,
+        "previous_head": "1657c96f80e1baf222cefa0348a6f88c8a1ab11b",
+        "combined_run": 48197185640
       },
       {
         "pr": 440,
-        "head": "9021b6e968ccbcaabe30eaf4839e2611f231135f",
+        "head": "2b6a1371ae999f0458388906c616fcb51ce6501d",
         "effect": "Native Android authenticated REST owner/profile/epoch fence, frozen token/path, stale 401/403 and late success rejection, detached upsert payload",
-        "checks": "structural inspection PASS, two offline Android instrumentation cases added; final exact-head CI pending",
-        "android_run": 48196784660
+        "checks": "previous Android build and RLS SUCCESS, structural contract failed old 15-test expected count (job 147938554560); corrected contract to 17, retain both new regression methods; exact combined CI pending",
+        "android_run": 48196784660,
+        "previous_head": "9021b6e968ccbcaabe30eaf4839e2611f231135f",
+        "reconciled_head": "c1a2667d0a1d42c830edeec1fb9fd54524a88f6b"
       }
     ],
     "open_prs_before": 2,
-    "open_prs_after": 3,
+    "open_prs_after": 2,
     "open_issues_before": 19,
     "open_issues_after": 19,
     "stable": "v120.83",
     "release_hold": true,
     "physical_acceptance": false,
-    "limitations": "Eight pending staged scopes, no implicit eviction; same-scope re-init replaces only ephemeral staging, process restart loses staging as before. Android fence per SyncApi instance/request, not an all-or-nothing multi-request transaction or cancellation of already dispatched server operations. No new Developer Edition; historical automatic CI workflow remains legacy governance debt. No real Instagram or production cloud operations."
+    "limitations": "Eight pending staged scopes, no implicit eviction; same-scope re-init replaces only ephemeral staging, process restart loses staging as before. Android fence per SyncApi instance/request, not an all-or-nothing multi-request transaction or cancellation of already dispatched server operations. No new Developer Edition; historical automatic CI workflow remains legacy governance debt. No real Instagram or production cloud operations.",
+    "second_source_pr_merged": {
+      "pr": 438,
+      "head": "84a19a5941d8aed959cd14d6438a05729725b373",
+      "merge": "b6b92a3eea86261d489c55135760c5b8cf394915",
+      "checks": "9/9 jobs, 6/6 workflows SUCCESS"
+    }
   }
 }
