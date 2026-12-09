@@ -48,7 +48,7 @@ WINDOWS_RECOVERY_PANEL = r"""
  const status=panel.querySelector('[data-status]'),save=panel.querySelector('[data-save]'),preview=panel.querySelector('[data-preview]'),exp=panel.querySelector('[data-export]'),restore=panel.querySelector('[data-restore]'),input=panel.querySelector('[data-import]'),abandon=panel.querySelector('[data-abandon]');
  const history=panel.querySelector('[data-history]'),generationSelect=panel.querySelector('[data-generation]'),exportHistory=panel.querySelector('[data-export-history]'),historyStatus=panel.querySelector('[data-history-status]');
  let historyScope=null,historyEntries=new Map();
- let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,lastFullCapture=0,lastFailedAt=0;
+ let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,lastFullCapture=0,lastFailedAt=0,automaticScope=null;
  function scope(){
   const p=window.IGC_INSTAGRAM_PROFILES;
   if(!p)return null;
@@ -149,7 +149,7 @@ WINDOWS_RECOVERY_PANEL = r"""
   generationSelect.disabled=busy||!valid||!historyEntries.size;
   exportHistory.disabled=busy||!valid||!historyEntries.has(generationSelect.value);
  }
- function lock(value){busy=value;save.disabled=value;preview.disabled=value;input.disabled=value;restore.disabled=value||!selected;exp.disabled=value||!selected;abandon.disabled=value||!pending;historyControls();}
+ function lock(value){busy=value;if(!value&&selectedScope&&!same(selectedScope)){reset();status.textContent='Workspace changed; preview this account again.';}if(!value&&historyScope&&!same(historyScope))clearHistory();save.disabled=value;preview.disabled=value;input.disabled=value;restore.disabled=value||!selected;exp.disabled=value||!selected;abandon.disabled=value||!pending;historyControls();}
  generationSelect.onchange=()=>historyControls();
  history.onclick=async()=>{
   if(busy)return;
@@ -190,14 +190,23 @@ WINDOWS_RECOVERY_PANEL = r"""
   }catch(e){if(same(s)){clearHistory();historyStatus.textContent='Historical export unavailable: '+String(e.message||e);}}
   finally{lock(false);}
  };
+ function bindCaptureScope(s){
+  if(automaticScope&&!same(automaticScope)){lastSaved=null;lastFullCapture=0;lastFailedAt=0;}
+  automaticScope=s;
+ }
  async function run(mode){
   if(busy)return;
-  const s=scope();reset();
+  const s=scope();reset();bindCaptureScope(s);
   if(!s){status.textContent='Select a verified named account or signed-out legacy data; reload after changing login.';return;}
   lock(true);
   try{
    const result=await request(mode==='preview'?'preview':'capture-status',s);
    if(!same(s))return;
+   if(result.restore_blocked===true){
+    if(result.generation!==null||typeof result.restore_pending!=='string'||!/^[0-9a-f]{64}$/.test(result.restore_pending))throw Error('Invalid interrupted restore status.');
+    display(null,s,'Interrupted restore is blocked: the exact generation is missing or no longer current. List saved generations to export evidence, or explicitly abandon this intent. No substitute will be restored.',result.restore_pending);
+    return;
+   }
    if(mode==='preview'){
     display(result.generation,s,result.restore_pending?'Interrupted restore: resume or explicitly abandon the intent.':result.corrupt_newer?'Newer corrupt generation preserved.':'Restore only missing/identical ledgers; conflicts block.',result.restore_pending||null);
     return;
@@ -206,7 +215,7 @@ WINDOWS_RECOVERY_PANEL = r"""
     // Compact capture status is deliberately not a restorable document.
     const full=await request('preview',s);
     if(!same(s))return;
-    if(full.generation?.digest!==result.generation?.digest||full.restore_pending!==result.restore_pending)throw Error('Recovery changed; preview again.');
+    if(full.restore_blocked||full.generation?.digest!==result.generation?.digest||full.restore_pending!==result.restore_pending)throw Error('Recovery changed; preview again.');
     display(full.generation,s,'Interrupted restore: resume or explicitly abandon the intent.',full.restore_pending);
     return;
    }
@@ -258,13 +267,15 @@ WINDOWS_RECOVERY_PANEL = r"""
  abandon.onclick=async()=>{
   const s=selectedScope, id=pending;
   if(busy||!s||!id||!same(s))return;
+  if(window.igcAutoSwitchGuard?.()!==true){status.textContent='Confirm automations are stopped before abandoning the restore intent.';return;}
   if(!confirm('Abandon this interrupted restore intent? No saved recovery or browser data will be deleted or reverted.'))return;
+  if(!same(s)||window.igcAutoSwitchGuard?.()!==true)return;
   lock(true);
   try{
    await request('abandon-restore',s,{generation:id,confirmation:'abandon_restore_intent'});
    if(!same(s))return;
    reset();status.textContent='Restore intent abandoned; all saved data retained. Inspect local data before continuing.';
-  }catch(e){status.textContent=String(e.message||e);}
+  }catch(e){if(same(s))status.textContent=String(e.message||e);}
   finally{lock(false);}
  };
  restore.onclick=async()=>{
@@ -362,14 +373,17 @@ WINDOWS_RECOVERY_PANEL = r"""
   finally{lock(false);}
  };
  function auto(){
+  if(busy)return;
   if(historyScope&&!same(historyScope)){clearHistory();historyControls();}
-  if(busy||selected||(lastFailedAt&&Date.now()-lastFailedAt<60000))return;
+  if(selectedScope&&!same(selectedScope)){reset();status.textContent='Workspace changed; preview this account again.';}
+  const s=scope();
+  bindCaptureScope(s);
+  if(!s||selected||pending||(lastFailedAt&&Date.now()-lastFailedAt<60000))return;
   try{
-   const s=scope();if(!s)return;
    // Audit and Focus can change without modifying an ordinary ledger.
    // Avoid posting unchanged generations; preserve archived Focus evidence.
    const now=evidence(collect(),null);
-   if(Date.now()-lastFullCapture>=60000||JSON.stringify([s,now,window.igcWindowsSnapshotFingerprint?.()??null,window.igcWindowsCountsFingerprint?.()??null])!==lastSaved)run('save');
+   if(Date.now()-lastFullCapture>=60000||JSON.stringify([s,now,window.igcWindowsSnapshotFingerprint?.()??null,window.igcWindowsCountsFingerprint?.()??null])!==lastSaved)return run('save');
   }catch(e){status.textContent='Recovery waiting: '+String(e.message||e);}
  }
  setTimeout(function igcRecoveryStartup(){run('save')},1500);setInterval(auto,10000);

@@ -6,19 +6,20 @@ const protectedKey='ig_v13_protected', reviewedKey='ig_v13_done';
 const scope={owner:'u_fixture_17',active:'ig_fixture_a',generation:0,verified:true,accounts:[{account_key:'ig_fixture_a'}]};
 function harness(initial={},generation=null){
  const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import','abandon','history','generation','export-history','history-status'].map(x=>[x,{disabled:false,textContent:''}]));
- const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,failFinish:false,timers:[],inventory:[],historical:null};
+ const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,failFinish:false,timers:[],intervals:[],blocked:false,failRequest:null,inventory:[],historical:null};
  const p=structuredClone(scope);
  const context={window:{IGC_INSTAGRAM_PROFILES:p,igcAutoSwitchGuard:()=>true},
    location:{hash:'#igc-robot=12345.fixture_capability_token_12345',reload:()=>state.reload++},
    document:{querySelector:()=>({append(){}}),createElement:()=>({querySelector:key=>nodes[key.slice(6,-1)]}),addEventListener(){}},
    localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>{if(k===state.failKey)throw Error('fixture quota');data.set(k,v)},removeItem:k=>data.delete(k)},
-   setTimeout(fn,ms){if(ms===1500)state.timers.push(fn)},setInterval(){},clearTimeout(){},AbortController:class{constructor(){this.signal={}}abort(){}},confirm:()=>{state.confirm++;return true;},
+   setTimeout(fn,ms){if(ms===1500)state.timers.push(fn)},setInterval(fn){state.intervals.push(fn)},clearTimeout(){},AbortController:class{constructor(){this.signal={}}abort(){}},confirm:()=>{state.confirm++;return true;},
    downloadFile:(name,body)=>state.exported=JSON.parse(body),
    fetch:async(url,opt)=>{
      const body=JSON.parse(opt.body);state.requests.push({url,body});
      if(state.pending){const callback=state.pending;state.pending=null;await callback();}
+     if(state.failRequest&&url.endsWith(state.failRequest))throw Error('fixture network failure');
      if(url.endsWith('/finish-restore')&&state.failFinish){state.restorePending=null;throw Error('fixture lost response');}
-     return {ok:true,json:async()=>url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/begin-restore')?(state.restorePending=body.generation,{generation:body.generation,pending:true}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,{pending:false}):{digest:'saved',created:'20261209123456000000'}};
+     return {ok:true,json:async()=>state.blocked&&(url.endsWith('/preview')||url.endsWith('/capture-status'))?{generation:null,corrupt_newer:1,restore_pending:state.restorePending,restore_blocked:true}:url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/begin-restore')?(state.restorePending=body.generation,{generation:body.generation,pending:true}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,{pending:false}):{digest:'saved',created:'20261209123456000000'}};
    }
  };
  vm.runInNewContext(script,context);
@@ -218,6 +219,53 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  historicalWrongScope.nodes.generation.onchange();
  await historicalWrongScope.nodes['export-history'].onclick();
  assert.equal(historicalWrongScope.state.exported,null);
+ const blocked=harness({},doc);
+ blocked.state.blocked=true;blocked.state.restorePending='b'.repeat(64);
+ await blocked.nodes.save.onclick();
+ assert.match(blocked.nodes.status.textContent,/Interrupted restore is blocked/);
+ assert.equal(blocked.nodes.restore.disabled,true);
+ assert.equal(blocked.nodes.export.disabled,true);
+ assert.equal(blocked.nodes.abandon.disabled,false);
+ assert.equal(blocked.state.requests.length,1);
+ await blocked.state.intervals[0]();
+ assert.equal(blocked.state.requests.length,1);
+ blocked.context.window.igcAutoSwitchGuard=()=>false;
+ await blocked.nodes.abandon.onclick();
+ assert.equal(blocked.state.confirm,0);
+ assert.equal(blocked.state.restorePending,'b'.repeat(64));
+ blocked.context.window.igcAutoSwitchGuard=()=>true;
+ await blocked.nodes.abandon.onclick();
+ assert.equal(blocked.state.restorePending,null);
+ assert.equal(blocked.data.size,0);
+ const switched=harness(doc.values,doc);
+ await switched.nodes.preview.onclick();
+ switched.p.accounts.push({account_key:'ig_fixture_b'});
+ switched.p.active='ig_fixture_b';switched.p.generation++;
+ await switched.state.intervals[0]();
+ assert.equal(switched.nodes.restore.disabled,true);
+ assert.equal(switched.nodes.export.disabled,true);
+ assert.equal(switched.state.requests.at(-1).body.account,'ig_fixture_b');
+ assert.equal(switched.state.requests.at(-1).url.endsWith('/capture'),true);
+ const failedA=harness(doc.values);
+ failedA.state.failRequest='/capture-status';
+ await failedA.nodes.save.onclick();
+ assert.match(failedA.nodes.status.textContent,/fixture network failure/);
+ await failedA.state.intervals[0]();
+ assert.equal(failedA.state.requests.length,1);
+ failedA.p.accounts.push({account_key:'ig_fixture_b'});
+ failedA.p.active='ig_fixture_b';failedA.p.generation++;
+ failedA.state.failRequest=null;
+ await failedA.state.intervals[0]();
+ assert.equal(failedA.state.requests.length,3);
+ assert.equal(failedA.state.requests.at(-1).body.account,'ig_fixture_b');
+ assert.match(failedA.nodes.status.textContent,/Verified Windows recovery saved/);
+ const stalePending=harness({},doc);
+ stalePending.state.blocked=true;stalePending.state.restorePending='c'.repeat(64);
+ await stalePending.nodes.preview.onclick();
+ stalePending.p.generation+=2;
+ await stalePending.nodes.abandon.onclick();
+ assert.equal(stalePending.state.confirm,0);
+ assert.equal(stalePending.state.restorePending,'c'.repeat(64));
  const legacy=harness(doc.values);legacy.p.active='legacy';
  await legacy.nodes.save.onclick();assert.equal(legacy.state.requests.length,0);
  console.log('PASS: native recovery capture, verified export, explicit restore, conflict, quota rollback, stale A-B-A, legacy fence');

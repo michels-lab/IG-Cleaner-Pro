@@ -939,6 +939,94 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], values)
 
 
+    def test_missing_or_corrupt_pending_generation_never_substitutes_another(self):
+        for mode in ("missing", "corrupt", "newer"):
+            with self.subTest(mode=mode), TemporaryDirectory() as tmp:
+                root=Path(tmp)
+                store=wu.WorkspaceRecovery(root/"app")
+                first=store.capture(self.OWNER,self.ACCOUNT,self.values(),None)["digest"]
+                pending=store.capture(self.OWNER,self.ACCOUNT,self.values(2),first)["digest"]
+                store.begin_restore(self.OWNER,self.ACCOUNT,pending)
+                scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+                original=store._generations(scope)[0]
+                if mode=="missing":
+                    original.rename(root/"fixture-displaced.json")
+                elif mode=="corrupt":
+                    original.write_text("{}")
+                else:
+                    donor=wu.WorkspaceRecovery(root/"donor")
+                    donor.capture(self.OWNER,self.ACCOUNT,self.values(3),None)
+                    newer=donor._generations(scope)[0]
+                    self.assertGreater(newer.name, original.name)
+                    (original.parent/newer.name).write_bytes(newer.read_bytes())
+                before={p.name:p.read_bytes() for p in store._generations(scope)}
+                for reader in (store.preview,store.capture_status):
+                    status=reader(self.OWNER,self.ACCOUNT)
+                    self.assertTrue(status["restore_blocked"])
+                    self.assertIsNone(status["generation"])
+                    self.assertEqual(status["restore_pending"],pending)
+                for operation in (
+                    lambda:store.begin_restore(self.OWNER,self.ACCOUNT,first),
+                    lambda:store.finish_restore(self.OWNER,self.ACCOUNT,pending,self.values(2),[]),
+                    lambda:store.capture(self.OWNER,self.ACCOUNT,self.values(3),None),
+                    lambda:store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(store.export_generation(self.OWNER,self.ACCOUNT,first)["generation"])),
+                    lambda:wu.create_restore_point(root/"backup",root/"app",root/"robot","120.83"),
+                    lambda:store.abandon_restore(self.OWNER,self.ACCOUNT,first,"abandon_restore_intent"),
+                    lambda:store.abandon_restore(self.OWNER,"ig_fixture_b",pending,"abandon_restore_intent")):
+                    with self.assertRaises(ValueError):
+                        operation()
+                self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,first)["generation"]["digest"],first)
+                self.assertIsNone(store.preview(self.OWNER,"ig_fixture_b")["restore_pending"])
+                store.abandon_restore(self.OWNER,self.ACCOUNT,pending,"abandon_restore_intent")
+                self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
+                self.assertEqual(before,{p.name:p.read_bytes() for p in store._generations(scope)})
+
+    def test_restore_intent_actual_read_is_bounded_and_invalid_bytes_preserved(self):
+        with TemporaryDirectory() as tmp:
+            store=wu.WorkspaceRecovery(Path(tmp))
+            digest=store.capture(self.OWNER,self.ACCOUNT,self.values(),None)["digest"]
+            store.begin_restore(self.OWNER,self.ACCOUNT,digest)
+            scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            target=store._directory(scope)/"restore-intent.json"
+            saved=target.read_bytes()
+            class Oversized(io.BytesIO):
+                def read(self, size=-1):
+                    if size != 4097:
+                        raise AssertionError("Restore intent read must be bounded")
+                    return super().read(size)
+            with patch.object(Path,"open",return_value=Oversized(b"x"*5000)):
+                with self.assertRaisesRegex(ValueError,"Invalid restore intent"):
+                    store._intent(scope)
+            self.assertEqual(target.read_bytes(),saved)
+            for raw in (b"\xff",b"{"*2000, saved.replace(digest.encode(),digest.upper().encode())):
+                target.write_bytes(raw)
+                with self.assertRaises(ValueError):
+                    store.preview(self.OWNER,self.ACCOUNT)
+                with self.assertRaises(ValueError):
+                    store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent")
+                self.assertEqual(target.read_bytes(),raw)
+            target.write_bytes(saved)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
+
+    def test_recovery_inventory_bound_applies_to_all_generation_operations(self):
+        with TemporaryDirectory() as tmp:
+            store=wu.WorkspaceRecovery(Path(tmp))
+            digest=store.capture(self.OWNER,self.ACCOUNT,self.values(),None)["digest"]
+            scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            directory=store._directory(scope)
+            for n in range(wu.RECOVERY_SCAN_LIMIT):
+                (directory/f"generation-{n:020d}-{'a'*64}.json").write_text("{}")
+            before={p.name:p.read_bytes() for p in directory.iterdir()}
+            for operation in (
+                lambda:store.preview(self.OWNER,self.ACCOUNT),
+                lambda:store.capture_status(self.OWNER,self.ACCOUNT),
+                lambda:store.list_generations(self.OWNER,self.ACCOUNT),
+                lambda:store.export_generation(self.OWNER,self.ACCOUNT,digest),
+                lambda:store.capture(self.OWNER,self.ACCOUNT,self.values(2),digest)):
+                with self.assertRaisesRegex(ValueError,"inventory size"):
+                    operation()
+            self.assertEqual(before,{p.name:p.read_bytes() for p in directory.iterdir()})
+
     def test_snapshot_history_is_preserved_and_receipt_is_required(self):
         with TemporaryDirectory() as tmp:
             store = wu.WorkspaceRecovery(Path(tmp))

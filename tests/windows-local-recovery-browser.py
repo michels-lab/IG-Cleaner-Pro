@@ -181,6 +181,46 @@ def main():
                     assert updater.recovery.preview(OWNER, ACCOUNT)["restore_pending"] is None
                     assert len([row for row in page.evaluate("window.igcWindowsReadDurableAudit()") if row["id"] == EVENT["id"]]) == 1
                     fresh.close()
+                    # Displace only the synthetic current generation while
+                    # its exact restore intent exists. Vault may inspect/export
+                    # other verified evidence but must never restore it instead.
+                    store=updater.recovery
+                    from windows_updater import _recovery_scope
+                    scope=_recovery_scope(OWNER,ACCOUNT)
+                    store.begin_restore(OWNER,ACCOUNT,saved["digest"])
+                    original=store._generations(scope)[0]
+                    displaced=root/"fixture-displaced-generation.json"
+                    original.rename(displaced)
+                    blocked=None
+                    try:
+                        blocked,page=open_page(browser,url,origin)
+                        panel=page.locator("#igcWindowsRecoveryPanel")
+                        panel.locator("[data-preview]").click()
+                        page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-abandon]').disabled",timeout=60000)
+                        assert "Interrupted restore is blocked" in panel.locator("[data-status]").inner_text()
+                        assert panel.locator("[data-restore]").is_disabled()
+                        assert panel.locator("[data-export]").is_disabled()
+                        assert store.preview(OWNER,ACCOUNT)["restore_pending"]==saved["digest"]
+                        older=store.list_generations(OWNER,ACCOUNT)["entries"][0]["digest"]
+                        panel.locator("[data-history]").click()
+                        panel.locator("[data-generation]").select_option(older,timeout=60000)
+                        with page.expect_download(timeout=60000) as download:
+                            panel.locator("[data-export-history]").click()
+                        exported=json.loads(Path(download.value.path()).read_text(encoding="utf-8-sig"))
+                        assert exported["digest"]==older
+                        assert store.preview(OWNER,ACCOUNT)["restore_pending"]==saved["digest"]
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED) in (None,"[]")
+                        panel.locator("[data-abandon]").click()
+                        page.wait_for_function("document.querySelector('#igcWindowsRecoveryPanel [data-status]').textContent.includes('Restore intent abandoned')",timeout=60000)
+                        assert store.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                        assert store.preview(OWNER,ACCOUNT)["generation"]["digest"]==older
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED) in (None,"[]")
+                    finally:
+                        if blocked is not None:
+                            blocked.close()
+                        displaced.rename(original)
+                    assert store.preview(OWNER,ACCOUNT)["generation"]["digest"]==saved["digest"]
+                    print("PASS: blocked interrupted restore visible, historical export only, explicit abandon, original fixture generation preserved.")
                     print("PASS: native Chromium recovery across fresh browser storage; preflight conflict rejected, real audit DB interruption/retry without duplicate event, archived Focus, verified full restore receipt.")
                 finally:
                     browser.close()
