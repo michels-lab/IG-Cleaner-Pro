@@ -25,7 +25,7 @@ function setup(){
    scopeRest(path,opt){calls.push({type:'scope',account:this.active,path});
      return {path:'instagram_'+path,opt};},
    setCloudStatus(){}};
- const window={IGC_INSTAGRAM_PROFILES:reg,igcAuditGetEvents:()=>[]};
+ const window={IGC_INSTAGRAM_PROFILES:reg,igcAuditHistoryReady:()=>true,igcAuditGetEvents:()=>[]};
  const ctx={window,S,Date,Math,Number,String,Map,Set,JSON,Error,
    sessionOwner(session){return String(session?.user?.email||session?.user?.id||'').toLowerCase()},
    jfetch:async(path,opt)=>{calls.push({type:'http',account:reg.active,path,body:opt?.body});return []},
@@ -81,6 +81,24 @@ async function testEventChunkFence(){
  fresh.ctx.eventToDb=e=>e;fresh.ctx.rest=async()=>{uploads++;return []};
  const fn=fresh.load(productionPushEvents,'({pushEvents})').pushEvents;
  assert.equal(await fn(),501);assert.equal(uploads,2);
+
+ const denied=setup();let deniedCalls=0;
+ denied.window.igcAuditHistoryReady=()=>false;
+ denied.window.igcAuditGetEvents=()=>Array.from({length:501},(_,i)=>({id:i}));
+ denied.ctx.eventToDb=e=>e;denied.ctx.rest=async()=>{deniedCalls++;return []};
+ await assert.rejects(denied.load(productionPushEvents,'({pushEvents})').pushEvents(),/Audit history unavailable/);
+ assert.equal(deniedCalls,0);assert.equal(denied.S.stats.eventsUp,undefined);
+
+ const lost=setup(),firstChunk=gate();let ready=true,started=0;
+ lost.window.igcAuditHistoryReady=()=>ready;
+ lost.window.igcAuditGetEvents=()=>Array.from({length:501},(_,i)=>({id:i}));
+ lost.ctx.eventToDb=e=>e;lost.ctx.rest=async()=>{started++;await firstChunk.promise;return []};
+ const inflight=lost.load(productionPushEvents,'({pushEvents})').pushEvents();
+ assert.equal(started,1);
+ ready=false;firstChunk.resolve([]);
+ await assert.rejects(inflight,/Audit history unavailable/);
+ assert.equal(started,1,'Do not publish second chunk when history becomes unavailable');
+ assert.equal(lost.S.stats.eventsUp,undefined,'Never claim a complete push after partial admission');
 }
 async function testFocusBatchChunksFence(){
  const t=setup(),pending=gate();let calls=0;

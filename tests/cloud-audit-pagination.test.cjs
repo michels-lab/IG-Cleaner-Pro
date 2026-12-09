@@ -41,10 +41,18 @@ function makeHarness(broken=false,duplicate=false,serverCap=1000,{switchDuringPa
   return p;
  };
  vm.createContext(ctx);
- vm.runInContext(cut("function eventFromDb(r){","function rowContext(username,kind){"),ctx);
+ vm.runInContext(cut("function eventToDb(e){","function rowContext(username,kind){"),ctx);
  return {ctx,merged,pages:()=>pages};
 }
 (async()=>{
+ // Unknown history must not be reported as a successful empty push.
+ const unknown=makeHarness();
+ unknown.ctx.window.igcAuditHistoryReady=()=>false;
+ unknown.ctx.window.igcAuditGetEvents=()=>[];
+ await assert.rejects(unknown.ctx.pushEvents(),/Audit history unavailable/);
+ assert.equal(unknown.pages(),0);assert.equal(unknown.ctx.S.stats.eventsUp,undefined);
+ unknown.ctx.window.igcAuditHistoryReady=()=>true;
+ assert.equal(await unknown.ctx.pushEvents(),0);assert.equal(unknown.pages(),0);
  const full=makeHarness();
  assert.equal(await full.ctx.pullEvents(),4017);
  assert.equal(full.ctx.S.stats.eventsDown,4017);

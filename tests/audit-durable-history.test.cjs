@@ -7,7 +7,7 @@ const fallback="igc_v12026_audit_events_fallback",session="igc_v12027_supabase_s
 const row=(id,extra={})=>({id,ts:1000,action:"reviewed",username:id,module:"main",deviceId:"fixture",decision:"old",...extra});
 function fixture({initial=[],saved=null}={}){
  const registry={owner:"owner-a",active:"legacy",generation:0},raw=new Map(),disk=new Map(initial.map(x=>[x.id,x]));
- const control={failWrite:false,denyFallback:false,ignoreFallback:false,failAt:Infinity,beforeCommit:null},errors=[],renders=[];
+ const control={failRead:false,failGet:false,failWrite:false,denyFallback:false,ignoreFallback:false,failAt:Infinity,beforeCommit:null},errors=[],renders=[];
  raw.set(session,JSON.stringify({user:{email:"a@example.test"}}));
  raw.set("igc_v12026_device_identity",JSON.stringify({id:"fixture",type:"desktop",label:"Fixture"}));
  if(saved!==null)raw.set(fallback,saved);
@@ -20,8 +20,8 @@ function fixture({initial=[],saved=null}={}){
   const pending=[],tx={error:null,aborted:false,abort(){this.aborted=true}};
   tx.objectStore=()=>({
    put(x){if(pending.length>=control.failAt)throw Error("write interrupted");pending.push(x)},
-   get(id){const q={result:disk.get(id)};Promise.resolve().then(()=>q.onsuccess?.());return q},
-   getAll(){const q={result:[...disk.values()]};Promise.resolve().then(()=>{q.onsuccess?.();tx.oncomplete?.()});return q}
+   get(id){const q={result:disk.get(id)};Promise.resolve().then(()=>{if(control.failGet){q.error=Error("fixture ID read denied");q.onerror?.();return}q.onsuccess?.()});return q},
+   getAll(){const q={result:[...disk.values()]};Promise.resolve().then(()=>{if(control.failRead){q.error=Error("fixture history read denied");q.onerror?.();return}q.onsuccess?.();tx.oncomplete?.()});return q}
   });
   if(mode==="readwrite")Promise.resolve().then(()=>Promise.resolve().then(()=>{
    if(control.beforeCommit){const fn=control.beforeCommit;control.beforeCommit=null;fn()}
@@ -43,6 +43,37 @@ function fixture({initial=[],saved=null}={}){
  return {...api,control,raw,disk,registry,errors,renders,window};
 }
 (async()=>{
+ // Unreadable primary storage must never become a ready empty/partial log.
+ for(const saved of [null,JSON.stringify([row("fallback-only")])]){
+  const inaccessible=fixture({initial:[row("durable-only")],saved});
+  inaccessible.control.failRead=true;
+  assert.equal(await inaccessible.load(),false);
+  assert.equal(inaccessible.A.ready,false);
+  assert.equal(inaccessible.disk.size,1);
+  assert.equal(inaccessible.raw.get(fallback)??null,saved);
+  await assert.rejects(inaccessible.add(row("unsafe")),/not ready/);
+  inaccessible.control.failRead=false;
+  assert.equal(await inaccessible.load(),true);
+  assert.equal(inaccessible.A.ready,true);
+  assert.equal(inaccessible.A.events.length,saved===null?1:2);
+ }
+ // After a good load, an unreadable durable ID must not permit fallback
+ // publication or a false completion; a later successful reload recovers.
+ const lost=fixture({initial:[row("durable-only")]});
+ await lost.load();lost.control.failGet=true;lost.control.failRead=true;
+ await assert.rejects(lost.add(row("unsafe")),/history read denied/);
+ assert.equal(lost.A.ready,false);assert.equal(lost.disk.size,1);
+ assert.equal(lost.raw.has(fallback),false);
+ lost.control.failGet=false;lost.control.failRead=false;
+ assert.equal(await lost.load(),true);assert.equal(lost.A.events.length,1);
+ // Failed transactional ID lookup followed by readable durable collision:
+ // the independent read still vetoes fallback, even if RAM lacks that ID.
+ const lateUnread=fixture();await lateUnread.load();
+ lateUnread.disk.set("late",row("late",{decision:"other"}));
+ lateUnread.control.failGet=true;
+ await assert.rejects(lateUnread.mergeAuditRows([row("new"),row("late")]),/Conflicting audit event identity/);
+ assert.equal(lateUnread.raw.has(fallback),false);assert.equal(lateUnread.disk.size,1);
+ assert.equal(lateUnread.A.events.length,0);
  const f=fixture({initial:[row("original")]});
  await f.load();assert.equal(f.A.ready,true);assert.equal(f.A.events.length,1);
  f.control.failWrite=true;f.control.denyFallback=true;
