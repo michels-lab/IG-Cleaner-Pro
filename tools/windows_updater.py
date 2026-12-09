@@ -1076,14 +1076,15 @@ class WorkspaceRecovery:
             (self._directory(scope) / "restore-intent.json").unlink()
             return {"generation": generation, "pending": False, "mode":mode}
 
-    def abandon_restore(self, owner, account, generation, confirmation):
+    def abandon_restore(self, owner, account, generation, confirmation, mode="full"):
         scope = _recovery_scope(owner, account)
         with self.lock:
             intent = self._intent(scope)
-            if confirmation != "abandon_restore_intent" or not intent or intent["generation"] != generation:
-                raise ValueError("Explicit confirmation of the current restore intent required.")
+            if (confirmation != "abandon_restore_intent" or not intent or intent["generation"] != generation
+                    or intent.get("mode","full") != mode):
+                raise ValueError("Explicit confirmation of the current restore intent and mode required.")
             (self._directory(scope) / "restore-intent.json").unlink()
-            return {"generation": generation, "pending": False}
+            return {"generation": generation, "pending": False, "mode":mode}
 
 
     def preview(self, owner, account):

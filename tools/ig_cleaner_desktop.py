@@ -418,15 +418,16 @@ WINDOWS_RECOVERY_PANEL = r"""
   downloadFile('igc-windows-recovery-'+selected.created+'.json',JSON.stringify(selected),'application/json');
  };
  abandon.onclick=async()=>{
-  const s=selectedScope, id=pending;
-  if(busy||!s||!id||!same(s))return;
+  const s=selectedScope,id=pending,mode=pendingMode;
+  if(busy||!s||!id||!same(s)||!Object.hasOwn(modeLabels,mode))return;
   if(window.igcAutoSwitchGuard?.()!==true){status.textContent='Confirm automations are stopped before abandoning the restore intent.';return;}
-  if(!confirm('Abandon this interrupted restore intent? No saved recovery or browser data will be deleted or reverted.'))return;
+  if(!confirm('Abandon this interrupted restore intent ('+modeLabels[mode]+')? No saved recovery or browser data will be deleted or reverted.'))return;
   if(!same(s)||window.igcAutoSwitchGuard?.()!==true)return;
   lock(true);
   try{
-   await request('abandon-restore',s,{generation:id,confirmation:'abandon_restore_intent'});
+   const abandoned=await request('abandon-restore',s,{generation:id,mode,confirmation:'abandon_restore_intent'});
    if(!same(s))return;
+   if(abandoned.generation!==id||abandoned.pending!==false||abandoned.mode!==mode)throw Error('Abandon receipt differs; preview again.');
    reset();status.textContent='Restore intent abandoned; all saved data retained. Inspect local data before continuing.';
   }catch(e){if(same(s))status.textContent=String(e.message||e);}
   finally{lock(false);}

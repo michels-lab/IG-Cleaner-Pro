@@ -179,6 +179,31 @@ def main():
                         panel=page.locator("#igcWindowsRecoveryPanel")
                         panel.locator("[data-preview]").click()
                         panel.locator("[data-restore-mode]").select_option("audit-only",timeout=60000)
+                        # Commit real audit IndexedDB rows, then lose the
+                        # completion path once. Resume the exact persisted mode.
+                        page.evaluate("""() => {
+                          const merge=window.igcAuditMergeRemoteEvents;
+                          window.igcAuditMergeRemoteEvents=async rows=>{
+                            window.igcAuditMergeRemoteEvents=merge;
+                            const result=await merge(rows);
+                            if(result?.ok!==true)throw Error('fixture audit merge failed');
+                            throw Error('fixture independent audit interruption');
+                          };
+                        }""")
+                        panel.locator("[data-restore]").click()
+                        page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled",timeout=60000)
+                        assert "fixture independent audit interruption" in panel.locator("[data-status]").inner_text()
+                        pending=updater.recovery.preview(OWNER,ACCOUNT)
+                        assert pending["restore_pending"]==saved["digest"] and pending["restore_mode"]=="audit-only"
+                        assert panel.locator("[data-restore-mode]").is_disabled()
+                        assert panel.locator("[data-close-preview]").is_disabled()
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED)=='["fixture_local"]'
+                        assert page.evaluate("window.igcWindowsReadDurableCounts()")=={"latest":[foreign],"history":[foreign]}
+                        assert len([row for row in page.evaluate("window.igcWindowsReadDurableAudit()") if row["id"]==EVENT["id"]])==1
+                        panel.locator("[data-preview]").click()
+                        page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-restore]').disabled",timeout=60000)
+                        assert panel.locator("[data-restore-mode]").input_value()=="audit-only"
+                        assert panel.locator("[data-restore-mode]").is_disabled()
                         with page.expect_navigation(wait_until="domcontentloaded",timeout=60000):
                             panel.locator("[data-restore]").click()
                         page.wait_for_function("window.igcAuditHistoryReady?.()===true && window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')",timeout=60000)
@@ -188,7 +213,8 @@ def main():
                         assert page.evaluate("(key)=>localStorage.getItem(key)",FOCUS) is None
                         assert updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is None
                         assert updater.recovery.preview(OWNER,ACCOUNT)["generation"]==saved
-                        print("PASS: independent audit restore in real Chromium, conflicting ordinary and Counts ledgers preserved.")
+                        assert len([row for row in page.evaluate("window.igcWindowsReadDurableAudit()") if row["id"]==EVENT["id"]])==1
+                        print("PASS: independent audit restore and interruption/retry in real Chromium, exact mode and conflicting ordinary/Counts preserved, no duplicate event.")
                         # Restore reloads the app, whose default page is
                         # Home. Navigate back to Vault before the next click.
                         # Do not force-click a hidden panel.

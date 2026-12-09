@@ -1115,7 +1115,7 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                         elif self.path == "/api/recovery/finish-restore":
                             result = recovery.finish_restore(data.get("owner"), data.get("account"), data.get("generation"), data.get("values"), data.get("audit_ids"), data.get("snapshot_ids"), data.get("counts_receipt"), data.get("durable_readback"), data.get("mode","full"))
                         elif self.path == "/api/recovery/abandon-restore":
-                            result = recovery.abandon_restore(data.get("owner"), data.get("account"), data.get("generation"), data.get("confirmation"))
+                            result = recovery.abandon_restore(data.get("owner"), data.get("account"), data.get("generation"), data.get("confirmation"), data.get("mode","full"))
                         else:
                             result = recovery.capture(data.get("owner"), data.get("account"),
                                                       data.get("values"), data.get("expected"))

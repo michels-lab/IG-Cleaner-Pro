@@ -1074,6 +1074,11 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                     self.assertEqual(intent["schema"],2)
                     self.assertEqual(intent["mode"],mode)
                     with self.assertRaises(ValueError):
+                        store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent")
+                    with self.assertRaises(ValueError):
+                        store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent","different-mode")
+                    self.assertEqual(store._intent(scope),intent)
+                    with self.assertRaises(ValueError):
                         store.begin_restore(self.OWNER,self.ACCOUNT,digest,"full")
                     with self.assertRaises(ValueError):
                         store.begin_restore(self.OWNER,self.ACCOUNT,digest,"bogus")
@@ -1116,7 +1121,10 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertTrue(result["restore_blocked"])
             self.assertEqual(result["restore_mode"],"audit-only")
             self.assertIsNone(result["generation"])
-            store.abandon_restore(self.OWNER,self.ACCOUNT,newest,"abandon_restore_intent")
+            with self.assertRaises(ValueError):
+                store.abandon_restore(self.OWNER,self.ACCOUNT,newest,"abandon_restore_intent","counts-only")
+            self.assertEqual(store.abandon_restore(self.OWNER,self.ACCOUNT,newest,"abandon_restore_intent","audit-only"),
+                             {"generation":newest,"pending":False,"mode":"audit-only"})
             self.assertEqual(target.read_text(),"{}")
 
     def test_live_record_comparison_uses_identities_not_order_or_codec(self):
