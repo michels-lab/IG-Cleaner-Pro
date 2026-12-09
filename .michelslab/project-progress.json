@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact combined heads #446 829bd401933f731b93442c798199d44b2b1b91e8 and #447 3f7c370662d8a28d0b7b55cd56ed4af41070f414; converge in that order, keep #416 and five physical gates pending, v120.84 held.",
+  "next_step": "Verify #446 exact-head Android retry and Windows installer; #447 exact-head installed Android; no merge on missing/red checks. If second visual failure, isolate focus/frame/pixels with evidence rather than repeated retry. #416/five physical gates remain pending; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1689,18 +1689,6 @@
         "exact_ci": "5 named new offline regressions PASS in Profile Counts combined workflow 48287018386 job 148244319718",
         "runs": [
           {
-            "id": 48287018339,
-            "name": "Android About rendered UI",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "id": 48287018513,
-            "name": "Insta Cleaner integrated Windows app preview",
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
             "id": 48287018386,
             "name": "Profile Counts feature tests",
             "status": "completed",
@@ -1717,20 +1705,32 @@
             "name": "Desktop rendered UI",
             "status": "completed",
             "conclusion": "success"
+          },
+          {
+            "id": 48287018513,
+            "name": "Insta Cleaner integrated Windows app preview",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 48287018339,
+            "name": "Android About rendered UI",
+            "status": "in_progress",
+            "conclusion": null
           }
-        ]
+        ],
+        "android_retry": {
+          "prior_job": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48287018339/job/148244320954",
+          "failure": "compact 17 tests, 1 failure: no valid focused Home compositor frame in 12 attempts; exact underlying focus/frame/pixel reason not isolated",
+          "retry_requested": true,
+          "run": 48287018339
+        }
       },
       {
         "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/447",
         "head_sha": "3f7c370662d8a28d0b7b55cd56ed4af41070f414",
         "scope": "strict owner/token vault admission, acknowledged encrypted save, retain active login on failed remember, test injected commit failure",
         "runs": [
-          {
-            "id": 48287075516,
-            "name": "Android About rendered UI",
-            "status": "in_progress",
-            "conclusion": null
-          },
           {
             "id": 48287075460,
             "name": "IG Cleaner Pro CI",
@@ -1740,8 +1740,14 @@
           {
             "id": 48287075463,
             "name": "Android Developer Edition runtime",
-            "status": "in_progress",
-            "conclusion": null
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 48287075516,
+            "name": "Android About rendered UI",
+            "status": "completed",
+            "conclusion": "success"
           }
         ]
       }
