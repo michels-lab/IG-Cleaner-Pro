@@ -48,7 +48,7 @@ WINDOWS_RECOVERY_PANEL = r"""
  const status=panel.querySelector('[data-status]'),save=panel.querySelector('[data-save]'),preview=panel.querySelector('[data-preview]'),exp=panel.querySelector('[data-export]'),restore=panel.querySelector('[data-restore]'),input=panel.querySelector('[data-import]'),abandon=panel.querySelector('[data-abandon]');
  const history=panel.querySelector('[data-history]'),generationSelect=panel.querySelector('[data-generation]'),exportHistory=panel.querySelector('[data-export-history]'),historyStatus=panel.querySelector('[data-history-status]');
  let historyScope=null,historyEntries=new Map();
- let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,lastFullCapture=0,lastFailedAt=0;
+ let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,lastFullCapture=0,lastFailedAt=0,automaticScope=null;
  function scope(){
   const p=window.IGC_INSTAGRAM_PROFILES;
   if(!p)return null;
@@ -190,9 +190,13 @@ WINDOWS_RECOVERY_PANEL = r"""
   }catch(e){if(same(s)){clearHistory();historyStatus.textContent='Historical export unavailable: '+String(e.message||e);}}
   finally{lock(false);}
  };
+ function bindCaptureScope(s){
+  if(automaticScope&&!same(automaticScope)){lastSaved=null;lastFullCapture=0;lastFailedAt=0;}
+  automaticScope=s;
+ }
  async function run(mode){
   if(busy)return;
-  const s=scope();reset();
+  const s=scope();reset();bindCaptureScope(s);
   if(!s){status.textContent='Select a verified named account or signed-out legacy data; reload after changing login.';return;}
   lock(true);
   try{
@@ -368,14 +372,12 @@ WINDOWS_RECOVERY_PANEL = r"""
   }
   finally{lock(false);}
  };
- let automaticScope=null;
  function auto(){
   if(busy)return;
   if(historyScope&&!same(historyScope)){clearHistory();historyControls();}
   if(selectedScope&&!same(selectedScope)){reset();status.textContent='Workspace changed; preview this account again.';}
   const s=scope();
-  if(automaticScope&&!same(automaticScope)){lastSaved=null;lastFullCapture=0;lastFailedAt=0;}
-  automaticScope=s;
+  bindCaptureScope(s);
   if(!s||selected||pending||(lastFailedAt&&Date.now()-lastFailedAt<60000))return;
   try{
    // Audit and Focus can change without modifying an ordinary ledger.
