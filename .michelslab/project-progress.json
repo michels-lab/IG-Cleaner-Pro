@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#459 integrated; #460 dcb6e08a exact mode abandon and independent audit retry; 209 V8 mock assertions PASS, exact CI 0/6 pending; predecessor real three-mode Vault step PASS",
+  "phase": "#459 integrated; #460 4aecc15f persistent lifecycle revision, stale begin/finish/abandon/import and renderer write/rollback fences; exact CI 4/6 SUCCESS, Desktop contract and new native replay fixtures PASS",
   "last_source_merge": "8b6e628ea425659d56c41cdc4996104e95cd660e",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify #460 exact native, Chromium, installer and Android compatibility; converge then finish #448; five physical acceptance gates pending.",
+  "next_step": "Verify #460 exact remaining Windows real Chromium/installed migration and Android compatibility, merge only green; then continue #448 selective ordinary ledger recovery. Five physical P0 gates pending.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -3321,5 +3321,83 @@
       "master_governance_failure": "48362481588: new master #179 link in ShiftMe primary evidence",
       "review_recommended": "master progress generation: repeated cross-project evidence classification"
     }
+  },
+  "granada_20261209_restore_revision_fence": {
+    "date": "2026-12-09",
+    "progress_percent": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "scope": "Windows-first #448: resume #460 after authorized reservation release; eliminate same-generation/mode restore lifecycle replay and stale renderer callbacks",
+    "candidate": {
+      "pr": 460,
+      "head": "4aecc15f24e413781a940638ad660786a69101b7",
+      "commits_this_granada": [
+        "282e8dc8a642be8f98e4e05df7dac235fd9b59e0",
+        "9aa02b29281dfe6a136c5bce26526bd4631d463c",
+        "4aecc15f24e413781a940638ad660786a69101b7"
+      ],
+      "files": 8,
+      "additions": 796,
+      "deletions": 164,
+      "runs": [
+        {
+          "id": 48409966615,
+          "name": "IG Cleaner release documentation contract",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48409966517,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48409966484,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48409966492,
+          "name": "Profile Counts feature tests",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48409966498,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48409966516,
+          "name": "IG Cleaner Pro CI",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "checks": "4/6 SUCCESS at checkpoint",
+      "desktop_contract_job": 148682785253,
+      "v8_mock_assertions": 221
+    },
+    "prior_failure": {
+      "head": "282e8dc8a642be8f98e4e05df7dac235fd9b59e0",
+      "run": 48409476092,
+      "job": 148680789153,
+      "cause": "three existing durable-readback tests failed because test adapter did not forward keyword arguments; new native replay regression passed; corrected without weakening proof"
+    },
+    "features": [
+      "Persistent schema-3 idle and active revisions; fail closed on stale begin/finish/abandon and import adoption",
+      "Legacy schema-1/2 explicit revision-bound resume and slot/account binding",
+      "Keep verified idle marker in updater backup; corrupt/active state blocks update; terminal write failure preserves pending",
+      "Renderer checks active native state before writes and between stores; stale rollback suppressed",
+      "Native test matrix for 4 modes/12 replay combinations; renderer mock and real Chromium stale-client test"
+    ],
+    "latest_stable": "v120.83",
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "open_issues": 20,
+    "limitations": "Exact Windows installed and Android gates pending at checkpoint; no cross-store ACID or filesystem rollback/power-loss proof, no account actions, no release. Git clone DNS unavailable. Previous CI is not evidence for new head."
   }
 }
