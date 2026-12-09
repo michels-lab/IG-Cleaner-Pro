@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#452 merged with 8/8 workflows and 11/11 jobs exact; #454 same-identity recovery protection candidate, CI pending",
-  "last_source_merge": "b60347af93419b58699266f2ad3fab98efcbb1d6",
+  "phase": "#454 merged exact 4/4 workflows, 6/6 jobs; #455 bounded recovery and published-artifact migration candidate, CI pending",
+  "last_source_merge": "59812036217f1f69a213f2bf81af34660fea4c22",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Validate #454 exact CI, then converge; address large-account recovery, previous-version migration and five physical Windows acceptance gates before Android features.",
+  "next_step": "Validate #455 exact CI, especially >8 MiB bridge and actual published-Setup migration; review errors, converge, keep #448 open and preserve five physical Windows gates before Android.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -2421,5 +2421,94 @@
     "open_prs_before": 1,
     "open_prs_after": 1,
     "limitations": "No full local clone: DNS unavailable in container. Analyst BITACORA_CLAUDE_ES.md absent (404), no analyst path in recursive tree. #454 exact CI pending at observation; no merge without gates. Native guard conservative on equal timestamps/ambiguous rollover, not cloud/manual reconciliation. #448 open; 8 MiB cap, no full cross-store transaction, Focus export-only, previous-version migration and owner physical acceptance remain. No actual account operation, Android feature work or release."
+  },
+  "granada_20261209_windows_recovery_capacity": {
+    "date": "2026-12-09",
+    "scope": "Windows-first #448: exact #454 integration, bounded recovery capacity/transport and published-artifact migration",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "merged": {
+      "pr": 454,
+      "tested_head": "be226f21060acc5c12e15c47b14f2d27bdfd1856",
+      "merge": "59812036217f1f69a213f2bf81af34660fea4c22",
+      "checks": "4/4 workflows, 6/6 jobs SUCCESS; actual Windows job 148370012053 39 updater tests PASS incl. both new same-identity regressions and native Chromium round trip; postmerge delta docs/reports only",
+      "runs": [
+        48322899495,
+        48322899529,
+        48322899635,
+        48322899515
+      ]
+    },
+    "candidate": {
+      "pr": 455,
+      "head": "bee414472b222cc09d62b17147a5edff79ccd582",
+      "commits": [
+        "feb639ec81bf102cfbe724a004bb6c792084db77",
+        "bee414472b222cc09d62b17147a5edff79ccd582"
+      ],
+      "files": 10,
+      "additions": 380,
+      "deletions": 38,
+      "runs": [
+        {
+          "id": 48327411247,
+          "name": "IG Cleaner release documentation contract",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48327411148,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48327411259,
+          "name": "Android About rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48327411293,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48327411352,
+          "name": "Desktop rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48327411130,
+          "name": "Profile Counts feature tests",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48327411169,
+          "name": "File Steward - tracked-tree audit",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "scope": [
+        "32 MiB canonical recovery budget with bounded document/escaped transport",
+        "compact verified capture-status and export",
+        "serialized bounded loopback body/response, strict framing",
+        "scope and automation fences between awaited restore stores",
+        "large >8 MiB real loopback import/adopt and negative regression fixtures",
+        "pinned published v120.83 Setup -> candidate in-place migration fixture, real persistent Chrome profiles and audit evidence"
+      ]
+    },
+    "latest_stable": "v120.83",
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "open_prs_before": 1,
+    "open_prs_after": 1,
+    "limitations": "Candidate code and fixtures committed, no local execution of full tests: container DNS cannot resolve github.com; exact CI pending at observation. 32 MiB is bounded not unlimited, still whole-document memory/parsing; no chunked transfer, browser quota increase or cross-store ACID. Compact status returns archived Focus only plus counts presence; Focus remains export-only. Installer migration fixture uses published v120.83 artifact SHA256 12647b29a8d9f44e6233e661d919916f04df57b5016e15704f463b132353f5a2; candidate still has same metadata version, not promotion. No real Instagram/account data, cleanup, Android feature development or release. #448 remains open. Independent read-only review recommended of memory bounds/restore interruption and migration fixture."
   }
 }
