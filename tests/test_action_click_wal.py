@@ -12,7 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from profile_actions import (
     ActionRobot, _preclick_no_action, _invalid_saved_action_record,
-    _benign_preclick_issue, perform_visible_action, _atomic_json)
+    _benign_preclick_issue, perform_visible_action, _atomic_json, _read_json)
 from profile_counts_bridge import Collector
 from test_profile_counts_actions import FakePage
 
@@ -73,6 +73,62 @@ class DurableClickIntentTests(unittest.TestCase):
             self.assertIsNone(robot.worker)
             self.assertEqual(journal_before, robot._base().read_bytes())
             self.assertEqual(batch_before, batch_file.read_bytes())
+
+    def test_duplicate_action_journal_keys_block_history_and_admission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            robot = self.make_robot(directory)
+            path = robot._base()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            request = {"owner": robot.owner, "account": robot.account, "task": robot.task,
+                       "expected_handle": robot.handle, "targets": ["chosen.user"],
+                       "batch_size": 1, "confirmation": "unfollow:1", "protected": [],
+                       "followers_evidence": True, "gap_seconds": 10, "rest_minutes": 0}
+            for raw in (
+                b'{"chosen.user":{"click_intent":{"possible_click":true}},"chosen.user":{"status":"blocked"}}',
+                b'{"chosen.user":{"click_intent":{"possible_click":true},"click_intent":null}}',
+            ):
+                path.write_bytes(raw)
+                with self.assertRaisesRegex(ValueError, "Corrupted robot activity journal"):
+                    robot.attempted_history(request)
+                with patch("profile_actions.threading.Thread") as worker:
+                    with self.assertRaisesRegex(ValueError, "Corrupted robot activity journal"):
+                        robot.start(request)
+                    worker.assert_not_called()
+                self.assertIsNone(robot.worker)
+                self.assertEqual(path.read_bytes(), raw)
+
+    def test_shared_json_reader_rejects_nonfinite_or_unreadable_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "journal.json"
+            self.assertEqual(_read_json(path, {}), {})
+            for raw in (b'{"value":NaN}', b'{"value":Infinity}', b'{"value":1e999}',
+                        b'{"nested":{"a":1,"a":2}}'):
+                path.write_bytes(raw)
+                with self.assertRaisesRegex(ValueError, "Corrupted robot activity journal"):
+                    _read_json(path, {})
+                self.assertEqual(path.read_bytes(), raw)
+            with patch.object(Path, "read_text", side_effect=PermissionError("fixture denied")):
+                with self.assertRaisesRegex(ValueError, "Corrupted robot activity journal"):
+                    _read_json(path, {})
+            _atomic_json(path, ["one", {"duration": 0.5}])
+            self.assertEqual(_read_json(path, []), ["one", {"duration": 0.5}])
+
+    def test_shared_json_staging_preserves_other_writer_and_prior_commit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "journal.json"
+            other = path.with_suffix(path.suffix + ".tmp")
+            other.write_bytes(b"other writer")
+            _atomic_json(path, {"prior": True})
+            before = path.read_bytes()
+            self.assertEqual(other.read_bytes(), b"other writer")
+            with patch("profile_actions.os.replace", side_effect=OSError("fixture disk failure")):
+                with self.assertRaises(OSError):
+                    _atomic_json(path, {"replacement": True})
+            with self.assertRaises(ValueError):
+                _atomic_json(path, {"invalid": float("nan")})
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(other.read_bytes(), b"other writer")
+            self.assertEqual(set(path.parent.iterdir()), {path, other})
 
     def test_familiar_no_click_issue_never_overrides_a_saved_click_intent(self):
         safe = {"status": "review", "issue": "missing_profile_info",
