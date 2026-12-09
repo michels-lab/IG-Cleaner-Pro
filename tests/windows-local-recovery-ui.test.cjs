@@ -94,9 +94,9 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  const counts={latest:[countRow],history:[countRow]};
  const withCounts={...doc,values:{...doc.values,[countsKey]:JSON.stringify(counts)}};
  const recovered=harness({},withCounts);
- recovered.context.window.igcWindowsMergeCounts=async(payload)=>{assert.deepEqual(payload,counts);return {latest:['fixture_a'],history:[['fixture_a',countRow.checked_at,'42','3']]}};
+ recovered.context.window.igcWindowsMergeCounts=async(payload)=>{assert.deepEqual(JSON.parse(JSON.stringify(payload)),counts);return {latest:['fixture_a'],history:[['fixture_a',countRow.checked_at,'42','3']]}};
  await recovered.nodes.preview.onclick();await recovered.nodes.restore.onclick();
- assert.equal(recovered.state.reload,1);
+ assert.equal(recovered.state.reload,1,recovered.nodes.status.textContent);
  assert.equal(recovered.data.has(countsKey),false);
  assert.deepEqual(recovered.state.requests.find(x=>x.url.endsWith('/finish-restore')).body.counts_receipt,{latest:['fixture_a'],history:[['fixture_a',countRow.checked_at,'42','3']]});
  const failedCounts=harness({},withCounts);

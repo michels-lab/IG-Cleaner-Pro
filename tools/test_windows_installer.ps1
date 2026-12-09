@@ -20,7 +20,16 @@ $legacyWasPresent = Test-Path $legacy
 function RunBounded($path, [string[]]$arguments, $label, [int]$timeout = 150) {
   Invoke-IgcBoundedProcess -Path $path -Arguments $arguments -Label $label -TimeoutSeconds $timeout
 }
+$recoveryFixture = $env:GITHUB_ACTIONS -eq 'true'
+$recoveryManifest = Join-Path $env:RUNNER_TEMP ("igc-recovery-fixture-" + [guid]::NewGuid().ToString('N') + ".json")
+function CheckRecoveryFixture($mode) {
+  if ($recoveryFixture) {
+    python (Join-Path $PSScriptRoot '..\tests\windows-installed-recovery-fixture.py') $mode --home $state --manifest $recoveryManifest
+    if ($LASTEXITCODE -ne 0) { throw "Native recovery fixture $mode failed." }
+  }
+}
 try {
+  CheckRecoveryFixture 'seed'
   RunBounded $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('/DIR="'+$prefix+'"'),('/LOG="'+$log+'"')) 'Setup'
   $exe = Join-Path $prefix "InstaCleanerPro.exe"
   $uninstaller = Join-Path $prefix "unins000.exe"
@@ -69,6 +78,7 @@ try {
   $secondUiDigest = (Get-FileHash -LiteralPath $secondUi -Algorithm SHA256).Hash
   if ($firstUiDigest -ne $secondUiDigest) { throw 'Different window slots received mismatched versioned interface bytes.' }
   if (!(Test-Path $marker)) { throw "Setup erased existing user data" }
+  CheckRecoveryFixture 'check'
   # Exercise the upgrade/reinstall path with the SAME stable AppId and folder.
   RunBounded $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('/DIR="'+$prefix+'"')) 'In-place upgrade'
   if (!(Test-Path $exe) -or !(Test-Path $marker) -or !(Test-Path $ui) -or
@@ -79,6 +89,7 @@ try {
       (Get-FileHash -LiteralPath $secondUi -Algorithm SHA256).Hash -ne $secondUiDigest) {
     throw 'In-place upgrade altered the saved UI origin or source bytes.'
   }
+  CheckRecoveryFixture 'check'
   RunBounded $uninstaller @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') 'Uninstall' 120
   if (Test-Path $exe) { throw "Installed executable remained after uninstall" }
   if (!(Test-Path $marker)) { throw "Uninstall deleted local review/import data" }
@@ -87,6 +98,7 @@ try {
     throw 'Uninstall must not erase either account or its Chrome data.'
   }
   if ($legacyWasPresent -and !(Test-Path $legacy)) { throw "Uninstall deleted legacy robot data" }
+  CheckRecoveryFixture 'check'
   Write-Host "PASS: installed public app, BOTH account slots, unchanged profile data across upgrade/uninstall and isolated UI origins. Physical two-window Instagram acceptance is still open."
 }
 finally {
