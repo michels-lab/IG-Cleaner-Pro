@@ -18,7 +18,7 @@ function harness(initial={},generation=null){
      const body=JSON.parse(opt.body);state.requests.push({url,body});
      if(state.pending){const callback=state.pending;state.pending=null;await callback();}
      if(url.endsWith('/finish-restore')&&state.failFinish){state.restorePending=null;throw Error('fixture lost response');}
-     return {ok:true,json:async()=>url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/begin-restore')?(state.restorePending=body.generation,{generation:body.generation,pending:true}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,{pending:false}):{digest:'saved',created:'20261209123456000000'}};
+     return {ok:true,json:async()=>url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/begin-restore')?(state.restorePending=body.generation,{generation:body.generation,pending:true}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,{pending:false}):{digest:'saved',created:'20261209123456000000'}};
    }
  };
  vm.runInNewContext(script,context);
@@ -29,6 +29,7 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  const h=harness(doc.values);
  await h.nodes.save.onclick();
  assert.equal(h.state.requests.length,2);
+ assert.equal(h.state.requests[0].url.endsWith('/capture-status'),true);
  assert.equal(h.state.requests[1].body.expected,null);
  assert.deepEqual(h.state.requests[1].body.values,doc.values);
  const empty=harness({},doc);
@@ -72,7 +73,9 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  const interrupted=harness({},doc);
  interrupted.state.restorePending=doc.digest;
  await interrupted.nodes.save.onclick();
- assert.equal(interrupted.state.requests.length,1);
+ assert.equal(interrupted.state.requests.length,2);
+ assert.equal(interrupted.state.requests[0].url.endsWith('/capture-status'),true);
+ assert.equal(interrupted.state.requests[1].url.endsWith('/preview'),true);
  assert.equal(interrupted.nodes.abandon.disabled,false);
  await interrupted.nodes.abandon.onclick();
  assert.equal(interrupted.state.restorePending,null);
@@ -87,7 +90,7 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  startup.state.restorePending=doc.digest;
  await startup.state.timers[0]();
  await Promise.resolve();await Promise.resolve();await Promise.resolve();await Promise.resolve();
- assert.equal(startup.state.requests[0].url.endsWith('/preview'),true);
+ assert.equal(startup.state.requests[0].url.endsWith('/capture-status'),true);
 
  const countsKey='igc_recovery_profile_counts_v1';
  const countRow={username:'fixture_a',followers:'42',following:'3',checked_at:'2026-12-09T12:00:00Z',status:'ok',source:'fixture',approximate:false};
@@ -110,6 +113,35 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await captureCounts.nodes.save.onclick();
  assert.deepEqual(JSON.parse(captureCounts.state.requests.find(x=>x.url.endsWith('/capture')).body.values[countsKey]),counts);
 
+ const snapshotKey='igc_recovery_relation_snapshots_v1';
+ const combined={...withCounts,values:{...withCounts.values,[snapshotKey]:'[]'}};
+ const crossed=harness({},combined);
+ let calledCounts=0;
+ crossed.context.window.igcWindowsMergeSnapshots=async()=>{crossed.p.generation+=2;return [];};
+ crossed.context.window.igcWindowsMergeCounts=async()=>{calledCounts++;return null;};
+ await crossed.nodes.preview.onclick();await crossed.nodes.restore.onclick();
+ assert.equal(calledCounts,0);
+ assert.equal(crossed.state.reload,0);
+ assert.equal(crossed.state.restorePending,doc.digest);
+ assert.equal(crossed.state.requests.some(x=>x.url.endsWith('/finish-restore')),false);
+ const stopped=harness({},combined);
+ stopped.context.window.igcWindowsMergeSnapshots=async()=>{stopped.context.window.igcAutoSwitchGuard=()=>false;return [];};
+ stopped.context.window.igcWindowsMergeCounts=async()=>{calledCounts++;return null;};
+ await stopped.nodes.preview.onclick();await stopped.nodes.restore.onclick();
+ assert.equal(calledCounts,0);
+ assert.equal(stopped.state.restorePending,doc.digest);
+ assert.equal(stopped.state.requests.some(x=>x.url.endsWith('/finish-restore')),false);
+ const carry=harness(doc.values,archived);
+ await carry.nodes.save.onclick();
+ assert.equal(carry.state.requests.find(x=>x.url.endsWith('/capture')).body.values.igc_recovery_focus_evidence_v1,archived.values.igc_recovery_focus_evidence_v1);
+ const emptyCounts=harness(doc.values,withCounts);
+ emptyCounts.context.window.igcWindowsReadDurableCounts=async()=>({latest:[],history:[]});
+ await emptyCounts.nodes.save.onclick();
+ assert.deepEqual(JSON.parse(emptyCounts.state.requests.find(x=>x.url.endsWith('/capture')).body.values[countsKey]),{latest:[],history:[]});
+ const over=harness({});
+ over.nodes.import.files=[{size:32*1024*1024+64*1024+1,text:async()=>{throw Error('must not read oversized file');}}];
+ await over.nodes.import.onchange();assert.equal(over.state.requests.length,0);
+ assert.match(over.nodes.status.textContent,/exceeds/);
  const legacy=harness(doc.values);legacy.p.active='legacy';
  await legacy.nodes.save.onclick();assert.equal(legacy.state.requests.length,0);
  console.log('PASS: native recovery capture, verified export, explicit restore, conflict, quota rollback, stale A-B-A, legacy fence');

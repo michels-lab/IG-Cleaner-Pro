@@ -43,10 +43,10 @@ WINDOWS_RECOVERY_PANEL = r"""
  const vault=document.querySelector('#page-backup .igc-page-flow');
  if(!vault)return;
  const panel=document.createElement('section');panel.id='igcWindowsRecoveryPanel';panel.className='panel';
- panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots, Profile Counts and archived Focus evidence. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p>';
+ panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots, Profile Counts and archived Focus evidence. Up to 32 MiB of normalized data per generation. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p>';
  vault.append(panel);
  const status=panel.querySelector('[data-status]'),save=panel.querySelector('[data-save]'),preview=panel.querySelector('[data-preview]'),exp=panel.querySelector('[data-export]'),restore=panel.querySelector('[data-restore]'),input=panel.querySelector('[data-import]'),abandon=panel.querySelector('[data-abandon]');
- let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,lastFullCapture=0;
+ let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,lastFullCapture=0,lastFailedAt=0;
  function scope(){
   const p=window.IGC_INSTAGRAM_PROFILES;
   if(!p)return null;
@@ -77,7 +77,7 @@ WINDOWS_RECOVERY_PANEL = r"""
   return result;
  }
  async function request(action,s,extra={}){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),90000);
   try{
    const r=await fetch('http://127.0.0.1:'+match[1]+'/api/recovery/'+action,{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json','X-IGC-Bridge-Token':match[2]},body:JSON.stringify({owner:s.owner,account:s.account,...extra})});
    const body=await r.json();if(!r.ok)throw Error(body.error||'Recovery request failed');return body;
@@ -97,14 +97,18 @@ WINDOWS_RECOVERY_PANEL = r"""
   if(!s){status.textContent='Select a verified named account or signed-out legacy data; reload after changing login.';return;}
   lock(true);
   try{
-   const result=await request('preview',s);
+   const result=await request(mode==='preview'?'preview':'capture-status',s);
    if(!same(s))return;
    if(mode==='preview'){
     display(result.generation,s,result.restore_pending?'Interrupted restore: resume or explicitly abandon the intent.':result.corrupt_newer?'Newer corrupt generation preserved.':'Restore only missing/identical ledgers; conflicts block.',result.restore_pending||null);
     return;
    }
    if(result.restore_pending){
-    display(result.generation,s,'Interrupted restore: resume or explicitly abandon the intent.',result.restore_pending);
+    // Compact capture status is deliberately not a restorable document.
+    const full=await request('preview',s);
+    if(!same(s))return;
+    if(full.generation?.digest!==result.generation?.digest||full.restore_pending!==result.restore_pending)throw Error('Recovery changed; preview again.');
+    display(full.generation,s,'Interrupted restore: resume or explicitly abandon the intent.',full.restore_pending);
     return;
    }
    if(result.corrupt_newer)throw Error('Corrupt recovery requires inspection; no automatic replacement.');
@@ -120,7 +124,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    }
    if(typeof window.igcWindowsReadDurableCounts==='function'){
     const counts=await window.igcWindowsReadDurableCounts();
-    if(counts.latest.length||counts.history.length||result.generation?.values?.[countsKey])values[countsKey]=JSON.stringify(counts);
+    if(counts.latest.length||counts.history.length||result.generation?.has_counts)values[countsKey]=JSON.stringify(counts);
     if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||localStorage.getItem(activeFocusKey)!==(live[focusKey]??null))throw Error('Workspace changed during Profile Counts capture; retry.');
    }
    if(!Object.keys(values).length||Object.values(values).every(empty)){
@@ -129,8 +133,8 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(!same(s))return;
    const receipt=await request('capture',s,{values,expected:result.generation?.digest||null});
    if(!same(s))return;
-   lastSaved=JSON.stringify([s,live,snapshotFingerprint,countsFingerprint]);lastFullCapture=Date.now();status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
-  }catch(e){if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);else status.textContent='Workspace changed during recovery; original retained.';}
+   lastSaved=JSON.stringify([s,live,snapshotFingerprint,countsFingerprint]);lastFullCapture=Date.now();lastFailedAt=0;status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
+  }catch(e){lastFailedAt=Date.now();if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);else status.textContent='Workspace changed during recovery; original retained.';}
   finally{lock(false);}
  }
  save.onclick=()=>run('save');preview.onclick=()=>run('preview');
@@ -140,7 +144,7 @@ WINDOWS_RECOVERY_PANEL = r"""
   if(!s||!file)return;
   lock(true);
   try{
-   if(file.size>8*1024*1024+16*1024)throw Error('Recovery file exceeds the supported size.');
+   if(file.size>32*1024*1024+64*1024)throw Error('Recovery file exceeds the supported size.');
    const raw=await file.text();if(!same(s))return;
    const result=await request('inspect-import',s,{raw});if(!same(s))return;
    imported={raw,expected:result.local_digest};
@@ -150,7 +154,7 @@ WINDOWS_RECOVERY_PANEL = r"""
  };
  exp.onclick=()=>{
   if(busy||!selected||!selectedScope||!same(selectedScope)){reset();return;}
-  downloadFile('igc-windows-recovery-'+selected.created+'.json',JSON.stringify(selected,null,2),'application/json');
+  downloadFile('igc-windows-recovery-'+selected.created+'.json',JSON.stringify(selected),'application/json');
  };
  abandon.onclick=async()=>{
   const s=selectedScope, id=pending;
@@ -218,9 +222,14 @@ WINDOWS_RECOVERY_PANEL = r"""
      ids=auditRows().map(row=>row.id);
      if(audit.some(row=>!ids.includes(row.id)))throw Error('Audit recovery readback failed.');
     }
+    // Each awaited store is a scope boundary: never start a different
+    // store's restore in the new account after an A-B-A or new automation.
+    const requireRestoreScope=()=>{if(!same(s)||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace or automation changed; restore intent retained.');};
+    requireRestoreScope();
     const snapshotIds=snapshots?await window.igcWindowsMergeSnapshots(snapshots):[];
+    requireRestoreScope();
     const countsReceipt=counts?await window.igcWindowsMergeCounts(counts):null;
-    if(!same(s))throw Error('Workspace changed; restore intent retained.');
+    requireRestoreScope();
     finishing=true;
     await request('finish-restore',s,{generation:durableDigest,values:collect(),audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt});
     if(!same(s))return;
@@ -246,7 +255,7 @@ WINDOWS_RECOVERY_PANEL = r"""
   finally{lock(false);}
  };
  function auto(){
-  if(busy||selected)return;
+  if(busy||selected||(lastFailedAt&&Date.now()-lastFailedAt<60000))return;
   try{
    const s=scope();if(!s)return;
    // Audit and Focus can change without modifying an ordinary ledger.

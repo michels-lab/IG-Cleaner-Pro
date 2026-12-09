@@ -685,6 +685,12 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 status, receipt = post("capture", {**scope, "values": self.values(), "expected": None, "workspace": "primary"})
                 self.assertEqual(status, 200)
                 self.assertEqual(post("preview", scope)[1]["generation"]["digest"], receipt["digest"])
+                compact=post("capture-status",scope)
+                self.assertEqual(compact[0],200)
+                self.assertEqual(compact[1]["generation"]["digest"],receipt["digest"])
+                self.assertEqual(compact[1]["generation"]["values"],{})
+                self.assertEqual(post("capture-status",{**scope,"oversized":"x"*(64*1024)})[0],400)
+                self.assertEqual(post("capture-status",scope)[0],200)
                 self.assertIsNone(wu.WorkspaceRecovery(root / "app", "primary").preview(self.OWNER, self.ACCOUNT)["generation"])
                 self.assertIsNone(post("preview", {**scope, "account": "ig_fixture_b"})[1]["generation"])
                 self.assertEqual(post("capture", {**scope, "values": self.values(2), "expected": None})[0], 400)
@@ -763,6 +769,58 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertIsNone(reopened.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
             self.assertEqual(reopened.preview(self.OWNER, self.ACCOUNT)["generation"]["digest"], digest)
             wu.verify_restore_point(wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83"))
+
+    def test_large_recovery_preserves_existing_schema_and_roundtrips_compact_document(self):
+        # Synthetic audit data > old 8 MiB aggregate cap. No user data,
+        # no browser quota claim: these are normalized native ledger bytes.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = wu.WorkspaceRecovery(root / "source")
+            values = self.values()
+            first = source.capture(self.OWNER, self.ACCOUNT, values, None)
+            # Unicode and escaping exercise the document/transport budgets.
+            rows = [{"id": f"large-{i}", "action": "reviewed", "ts": i+1,
+                     "details": {"label": ("fixture \" \\ é " * 1100)}}
+                    for i in range(520)]
+            values = {**values, wu.RECOVERY_AUDIT: json.dumps(rows, ensure_ascii=False)}
+            self.assertGreater(len(wu._recovery_bytes(values)), 8 * 1024 * 1024)
+            self.assertLess(len(wu._recovery_bytes(values)), wu.RECOVERY_LIMIT)
+            receipt = source.capture(self.OWNER, self.ACCOUNT, values, first["digest"])
+            doc = source.preview(self.OWNER, self.ACCOUNT)["generation"]
+            self.assertEqual(doc["schema"], 1)
+            raw = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
+            self.assertLessEqual(len(raw.encode("utf-8")), wu.RECOVERY_DOCUMENT_LIMIT)
+            self.assertLessEqual(len(json.dumps({"owner":self.OWNER,"account":self.ACCOUNT,
+                                                  "raw":raw}, ensure_ascii=True).encode()),
+                                 wu.RECOVERY_TRANSPORT_LIMIT)
+            target = wu.WorkspaceRecovery(root / "target")
+            self.assertEqual(target.inspect_import(self.OWNER,self.ACCOUNT,raw)["generation"]["digest"], receipt["digest"])
+            target.adopt_import(self.OWNER,self.ACCOUNT,raw,None)
+            self.assertEqual(target.preview(self.OWNER,self.ACCOUNT)["generation"]["values"], values)
+            # Both original generations remain readable; no migration rewrite.
+            self.assertEqual(len(source._generations(wu._recovery_scope(self.OWNER,self.ACCOUNT))),2)
+            compact = source.capture_status(self.OWNER,self.ACCOUNT)
+            self.assertEqual(compact["generation"]["digest"],receipt["digest"])
+            self.assertNotIn(wu.RECOVERY_AUDIT,compact["generation"]["values"])
+            self.assertLess(len(json.dumps(compact)),1024)
+            self.assertIsNone(source.capture_status(self.OWNER,"ig_fixture_b")["generation"])
+            with patch.object(wu,"RECOVERY_LIMIT",1024):
+                with self.assertRaisesRegex(ValueError,"normalized-data limit"):
+                    source.capture(self.OWNER,self.ACCOUNT,values,receipt["digest"])
+            self.assertEqual(source.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],receipt["digest"])
+
+    def test_compact_capture_status_preserves_archived_focus_and_pending_intent(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            values = {**self.values(), wu.RECOVERY_FOCUS:'{"rows":[["fixture_a"]]}',
+                      wu.RECOVERY_COUNTS:'{"latest":[],"history":[]}'}
+            receipt=store.capture(self.OWNER,self.ACCOUNT,values,None)
+            status=store.capture_status(self.OWNER,self.ACCOUNT)
+            self.assertEqual(status["generation"]["values"],{wu.RECOVERY_FOCUS:values[wu.RECOVERY_FOCUS]})
+            self.assertTrue(status["generation"]["has_counts"])
+            self.assertNotIn(self.PROTECTED,status["generation"]["values"])
+            store.begin_restore(self.OWNER,self.ACCOUNT,receipt["digest"])
+            self.assertEqual(store.capture_status(self.OWNER,self.ACCOUNT)["restore_pending"],receipt["digest"])
 
     def test_restore_intent_is_scope_bound_and_explicit_abandon_preserves_data(self):
         with TemporaryDirectory() as tmp:
