@@ -343,6 +343,7 @@ RECOVERY_DOCUMENT_LIMIT = RECOVERY_LIMIT + 64 * 1024
 RECOVERY_TRANSPORT_LIMIT = 2 * RECOVERY_DOCUMENT_LIMIT + 64 * 1024
 RECOVERY_SMALL_REQUEST_LIMIT = 64 * 1024
 RECOVERY_RETAIN = 3
+RECOVERY_SCAN_LIMIT = 32
 RECOVERY_FILE = re.compile(r"^generation-[0-9]{20}-[0-9a-f]{64}\.json$")
 RECOVERY_SCOPE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -862,7 +863,13 @@ class WorkspaceRecovery:
         directory = self._directory(scope)
         if directory is None:
             return []
-        return sorted((p for p in directory.iterdir() if RECOVERY_FILE.fullmatch(p.name)), reverse=True)
+        paths = []
+        for path in directory.iterdir():
+            if RECOVERY_FILE.fullmatch(path.name):
+                paths.append(path)
+                if len(paths) > RECOVERY_SCAN_LIMIT:
+                    raise ValueError("Unexpected recovery inventory size; originals preserved.")
+        return sorted(paths, reverse=True)
 
 
     def _intent(self, scope):
@@ -876,11 +883,19 @@ class WorkspaceRecovery:
             return None
         if path.stat().st_nlink != 1 or path.stat().st_size > 4096:
             raise ValueError("Invalid restore intent; preserve it for inspection.")
-        doc = json.loads(path.read_bytes(), object_pairs_hook=_unique_json)
+        # Bound the actual read too: a file can grow after the stat check.
+        try:
+            with path.open("rb") as stream:
+                raw = stream.read(4097)
+            if len(raw) > 4096:
+                raise ValueError("Oversized restore intent.")
+            doc = json.loads(raw, object_pairs_hook=_unique_json)
+        except (UnicodeError, ValueError, RecursionError) as exc:
+            raise ValueError("Invalid restore intent; preserve it for inspection.") from exc
         if (not isinstance(doc, dict) or set(doc) != {"schema", "scope", "generation"}
                 or type(doc["schema"]) is not int or doc["schema"] != 1
                 or doc["scope"] != scope or not isinstance(doc["generation"], str)
-                or not SHA.fullmatch(doc["generation"]) or _source_fingerprint(path) != fingerprint):
+                or not re.fullmatch(r"[0-9a-f]{64}", doc["generation"]) or _source_fingerprint(path) != fingerprint):
             raise ValueError("Invalid restore intent; preserve it for inspection.")
         return doc
 
@@ -970,10 +985,15 @@ class WorkspaceRecovery:
                     corrupt += 1
                     continue
                 if pending and pending != doc["digest"]:
-                    raise ValueError("Pending restore generation is missing or changed; original preserved.")
+                    # Never substitute another generation for an interrupted
+                    # restore. Return the verified intent identity so the UI
+                    # can offer its existing explicit abandon action.
+                    return {"generation": None, "corrupt_newer": corrupt,
+                            "restore_pending": pending, "restore_blocked": True}
                 return {"generation": doc, "corrupt_newer": corrupt, "restore_pending": pending}
             if pending:
-                raise ValueError("Pending restore generation is missing; original preserved.")
+                return {"generation": None, "corrupt_newer": corrupt,
+                        "restore_pending": pending, "restore_blocked": True}
             return {"generation": None, "corrupt_newer": corrupt, "restore_pending": None}
 
 
@@ -985,8 +1005,6 @@ class WorkspaceRecovery:
         scope = _recovery_scope(owner, account)
         with self.lock:
             paths = self._generations(scope)
-            if len(paths) > 32:
-                raise ValueError("Unexpected recovery inventory size; originals preserved.")
             entries = []
             for path in paths:
                 try:
@@ -1005,8 +1023,6 @@ class WorkspaceRecovery:
             raise ValueError("Invalid historical recovery identifier.")
         with self.lock:
             paths = self._generations(scope)
-            if len(paths) > 32:
-                raise ValueError("Unexpected recovery inventory size; originals preserved.")
             matches = [p for p in paths if p.name.endswith("-" + generation + ".json")]
             if len(matches) != 1:
                 raise ValueError("Historical recovery no longer available; refresh inventory.")
