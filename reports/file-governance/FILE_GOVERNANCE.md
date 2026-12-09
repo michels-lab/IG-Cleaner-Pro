@@ -5,7 +5,7 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 554; classified: 550; readable documents: 188; above read cap: 2; findings: 8.
+Tracked: 556; classified: 552; readable documents: 189; above read cap: 2; findings: 8.
 
 ## File roles
 
@@ -18,11 +18,11 @@ Tracked: 554; classified: 550; readable documents: 188; above read cap: 2; findi
 | config | 74 |
 | database_migration | 7 |
 | database_schema | 1 |
-| document | 183 |
+| document | 184 |
 | index | 6 |
 | installer_metadata | 1 |
 | source | 59 |
-| test | 162 |
+| test | 163 |
 | text_metadata | 2 |
 | web_ui | 7 |
 | workflow | 12 |

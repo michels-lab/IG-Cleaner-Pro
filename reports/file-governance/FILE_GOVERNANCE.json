@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 554,
-  "classified_files_total": 550,
-  "docs_content_inspected": 188,
+  "tracked_files_total": 556,
+  "classified_files_total": 552,
+  "docs_content_inspected": 189,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,11 +14,11 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 183,
+    "document": 184,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
-    "test": 162,
+    "test": 163,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 12
@@ -27,7 +27,7 @@
     "BROKEN_RELATIVE_LINK": 8
   },
   "finding_total": 8,
-  "inventory_fingerprint": "3b74c266570096c8e5868f8f1a17e89816bc2f73c9b95443b158cb4fd129a085",
+  "inventory_fingerprint": "e8725f5505f032c0d49a616e96e32ae00778ed3c08964fb6c268608771b4e205",
   "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
   "files": [
     {
@@ -105,7 +105,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "6dbd6fc3ef1baf4a663e6e373323c3b52fec0664"
+      "blob": "1ab027a9d295e8421dd3f068c6c079ef66acfbf3"
     },
     {
       "path": ".github/workflows/file-governance-audit.yml",
@@ -210,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "826d0bd005fbda108f3953ac5170da22d7c5893c"
+      "blob": "c3cd6120cefac3a738d7050672a68d2ee74ca0a5"
     },
     {
       "path": ".michelslab/project.yml",
@@ -252,14 +252,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "4c08c0714174ff8c945e53514819f4cef22712f5"
+      "blob": "90088c4d745995eaa90d9ee78c7f06ebff40c7b2"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "5e1247ed71bc37dc43989293b42ab1bade2a2c9f"
+      "blob": "48a58d5614ee3d7ab85b14fdeb8c7643a4931cfe"
     },
     {
       "path": "README_SYNC.md",
@@ -882,7 +882,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "25f180de612db03a189fbd5788a44d6f9a5d7828"
+      "blob": "a363a1e7749197617579e12f67787e41a01178a8"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -910,7 +910,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "b6229909680d3a5bc51b2c0ac24f87f80da955f9"
+      "blob": "d1d19da43d92f511a88c1477d39e8dc434d9308f"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1638,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "48179a269229e9d6689f36d8594ee591b1165599"
+      "blob": "29c0eb1387ac9fb6f3715765f251ea8add92a515"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -1912,6 +1912,13 @@
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
       "blob": "ac98c9db7f67c5bfc2cfe0e4ae364ef965a99411"
+    },
+    {
+      "path": "docs/audits/2026-12-08-audit-durable-identity-conflicts.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "441a64c5fd46b8411b785a401c0b796143682dd4"
     },
     {
       "path": "docs/audits/2026-12-08-audit-session-recovery.md",
@@ -2380,14 +2387,21 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "eb05e1050191c57111d8b2a50c6e9b5b1f0e3294"
+      "blob": "e27a652f595bc81ec8062a3052ea2bb8cb1944b2"
+    },
+    {
+      "path": "tests/audit-durable-idb-browser.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "8cbe4eb5ccfdd4b3eb42a81389a7dd0d85fe6a1e"
     },
     {
       "path": "tests/audit-session-recovery.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0d4b8c873b2cb726d961177b5eb842d4bcec8c91"
+      "blob": "068669fbca6cd2498d03b8f8b1000b71b85b5981"
     },
     {
       "path": "tests/auth-account-switch-browser.test.cjs",
