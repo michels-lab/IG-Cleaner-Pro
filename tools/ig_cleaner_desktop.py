@@ -43,11 +43,12 @@ WINDOWS_RECOVERY_PANEL = r"""
  const vault=document.querySelector('#page-backup .igc-page-flow');
  if(!vault)return;
  const panel=document.createElement('section');panel.id='igcWindowsRecoveryPanel';panel.className='panel';
- panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots, Profile Counts and archived Focus evidence. Up to 32 MiB of normalized data per generation. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p><div class="btnrow"><button type="button" class="btn" data-history>List saved generations</button><select aria-label="Verified historical generation" data-generation disabled><option value="">Select verified generation</option></select><button type="button" class="btn" data-export-history disabled>Export selected generation</button></div><p class="note" role="status" aria-live="polite" data-history-status>Historical generations are export-only; the latest restore selection is unchanged.</p>';
+ panel.innerHTML='<div class="title">Windows local recovery</div><p class="note">Three verified generations per window/account, outside Chrome storage. Reviews, protections, audit history, relationship snapshots, Profile Counts and archived Focus evidence. Up to 32 MiB of normalized data per generation. No login secrets, raw imports or automatic robot restart.</p><div class="btnrow"><button type="button" class="btn primary" data-save>Save recovery now</button><button type="button" class="btn" data-preview>Preview recovery</button><button type="button" class="btn" data-export disabled>Export verified JSON</button><label class="btn">Inspect recovery JSON <input type="file" accept=".json,application/json" data-import></label><button type="button" class="btn purple" data-restore disabled>Restore missing ledgers</button><button type="button" class="btn" data-abandon disabled>Abandon interrupted restore</button></div><p role="status" aria-live="polite" data-status>Checking local recovery…</p><div class="btnrow"><button type="button" class="btn" data-history>List saved generations</button><select aria-label="Verified historical generation" data-generation disabled><option value="">Select verified generation</option></select><button type="button" class="btn" data-export-history disabled>Export selected generation</button></div><p class="note" role="status" aria-live="polite" data-history-status>Historical generations are export-only; the latest restore selection is unchanged.</p><div class="btnrow"><button type="button" class="btn" data-export-live>Export current evidence</button></div><p class="note" role="status" aria-live="polite" data-live-status>Keep a separate verified copy of current browser evidence before reconciling a conflict. This does not replace any saved generation or activate a batch.</p>';
  vault.append(panel);
  const status=panel.querySelector('[data-status]'),save=panel.querySelector('[data-save]'),preview=panel.querySelector('[data-preview]'),exp=panel.querySelector('[data-export]'),restore=panel.querySelector('[data-restore]'),input=panel.querySelector('[data-import]'),abandon=panel.querySelector('[data-abandon]');
  const history=panel.querySelector('[data-history]'),generationSelect=panel.querySelector('[data-generation]'),exportHistory=panel.querySelector('[data-export-history]'),historyStatus=panel.querySelector('[data-history-status]');
- let historyScope=null,historyEntries=new Map();
+ const exportLive=panel.querySelector('[data-export-live]'),liveStatus=panel.querySelector('[data-live-status]');
+ let historyScope=null,historyEntries=new Map(),liveScope=null;
  let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,lastFullCapture=0,lastFailedAt=0,automaticScope=null;
  function scope(){
   const p=window.IGC_INSTAGRAM_PROFILES;
@@ -149,7 +150,8 @@ WINDOWS_RECOVERY_PANEL = r"""
   generationSelect.disabled=busy||!valid||!historyEntries.size;
   exportHistory.disabled=busy||!valid||!historyEntries.has(generationSelect.value);
  }
- function lock(value){busy=value;if(!value&&selectedScope&&!same(selectedScope)){reset();status.textContent='Workspace changed; preview this account again.';}if(!value&&historyScope&&!same(historyScope))clearHistory();save.disabled=value;preview.disabled=value;input.disabled=value;restore.disabled=value||!selected;exp.disabled=value||!selected;abandon.disabled=value||!pending;historyControls();}
+ function clearLive(){liveScope=null;liveStatus.textContent='Export current evidence for this account; no saved generation is replaced.';}
+ function lock(value){busy=value;exportLive.disabled=value;if(!value&&liveScope&&!same(liveScope))clearLive();if(!value&&selectedScope&&!same(selectedScope)){reset();status.textContent='Workspace changed; preview this account again.';}if(!value&&historyScope&&!same(historyScope))clearHistory();save.disabled=value;preview.disabled=value;input.disabled=value;restore.disabled=value||!selected;exp.disabled=value||!selected;abandon.disabled=value||!pending;historyControls();}
  generationSelect.onchange=()=>historyControls();
  history.onclick=async()=>{
   if(busy)return;
@@ -190,6 +192,76 @@ WINDOWS_RECOVERY_PANEL = r"""
   }catch(e){if(same(s)){clearHistory();historyStatus.textContent='Historical export unavailable: '+String(e.message||e);}}
   finally{lock(false);}
  };
+ // Capture ordinary ledgers and actual durable stores using one scope fence.
+ // Fingerprints are change detectors, not cross-store transactions.
+ async function collectDurable(s,prior){
+  const before=collect(),live=evidence(before,null),values={...live};
+  if(!Object.hasOwn(values,focusKey)&&prior?.values?.[focusKey])values[focusKey]=prior.values[focusKey];
+  const snapshotFingerprint=window.igcWindowsSnapshotFingerprint?.()??null,countsFingerprint=window.igcWindowsCountsFingerprint?.()??null;
+  const check=()=>{
+   if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||
+      localStorage.getItem(activeFocusKey)!==(live[focusKey]??null)||
+      (window.igcWindowsSnapshotFingerprint?.()??null)!==snapshotFingerprint||
+      (window.igcWindowsCountsFingerprint?.()??null)!==countsFingerprint||
+      (Object.hasOwn(live,auditKey)&&JSON.stringify(auditRows())!==live[auditKey]))
+     throw Error('Workspace or evidence changed during capture; retry.');
+  };
+  check();
+  if(typeof window.igcAuditGetEvents==='function'){
+   if(typeof window.igcWindowsReadDurableAudit!=='function')throw Error('Native durable audit reader unavailable.');
+   values[auditKey]=JSON.stringify(await window.igcWindowsReadDurableAudit());check();
+  }
+  if(typeof window.igcWindowsReadDurableSnapshots==='function'){
+   values[snapshotKey]=JSON.stringify(await window.igcWindowsReadDurableSnapshots());check();
+  }
+  if(typeof window.igcWindowsReadDurableCounts==='function'){
+   const counts=await window.igcWindowsReadDurableCounts();
+   if(counts.latest.length||counts.history.length||prior?.has_counts)values[countsKey]=JSON.stringify(counts);
+   check();
+  }
+  return {values,live,snapshotFingerprint,countsFingerprint,check};
+ }
+ function compareLedgerBytes(current,saved){
+  const result={matching:0,currentOnly:0,savedOnly:0,different:0};
+  for(const key of new Set([...Object.keys(current),...Object.keys(saved)])){
+   if(!Object.hasOwn(saved,key))result.currentOnly++;
+   else if(!Object.hasOwn(current,key))result.savedOnly++;
+   else if(current[key]===saved[key])result.matching++;
+   else result.different++;
+  }
+  return result;
+ }
+ exportLive.onclick=async()=>{
+  if(busy)return;
+  clearLive();
+  const s=scope();if(!s){liveStatus.textContent='Select a verified account first.';return;}
+  // Preserve the selected restore document and any interrupted intent.
+  // The live export never inherits archived Focus from a native generation.
+  const comparison=selected&&selectedScope&&same(selectedScope)?selected:null;
+  liveScope=s;lock(true);
+  try{
+   const capture=await collectDurable(s,null);capture.check();
+   const result=await request('export-live',s,{values:capture.values});
+   capture.check();
+   const doc=result.generation;
+   if(!doc||doc.schema!==1||typeof doc.digest!=='string'||!/^[0-9a-f]{64}$/.test(doc.digest)||
+      typeof doc.created!=='string'||!/^[0-9]{20}$/.test(doc.created)||
+      doc.scope?.owner!==s.owner||doc.scope?.account!==s.account||
+      !doc.values||typeof doc.values!=='object'||Array.isArray(doc.values)||
+      canonical(doc.values)!==canonical(capture.values))
+     throw Error('Current evidence receipt differs; no file exported.');
+   // A detached envelope may be inspected/imported under the existing
+   // explicit rules, but this button does not capture, adopt or restore it.
+   downloadFile('igc-windows-current-evidence-'+doc.created+'.json',JSON.stringify(doc),'application/json');
+   let message='Verified current evidence exported. No saved or browser data changed.';
+   if(comparison){
+    const c=compareLedgerBytes(doc.values,comparison.values);
+    message+=' Selected recovery comparison (serialized ledgers): '+c.matching+' matching, '+c.currentOnly+' current-only, '+c.savedOnly+' saved-only, '+c.different+' different. This is not a merge or restore recommendation.';
+   }
+   liveStatus.textContent=message;
+  }catch(e){if(same(s))liveStatus.textContent='Current evidence export unavailable: '+String(e.message||e);else clearLive();}
+  finally{lock(false);}
+ };
  function bindCaptureScope(s){
   if(automaticScope&&!same(automaticScope)){lastSaved=null;lastFullCapture=0;lastFailedAt=0;}
   automaticScope=s;
@@ -220,25 +292,12 @@ WINDOWS_RECOVERY_PANEL = r"""
     return;
    }
    if(result.corrupt_newer)throw Error('Corrupt recovery requires inspection; no automatic replacement.');
-   const before=collect(), live=evidence(before,null), values=evidence(before,result.generation), snapshotFingerprint=window.igcWindowsSnapshotFingerprint?.()??null,countsFingerprint=window.igcWindowsCountsFingerprint?.()??null;
-   if(typeof window.igcAuditGetEvents==='function'){
-    if(typeof window.igcWindowsReadDurableAudit!=='function')throw Error('Native durable audit reader unavailable.');
-    values[auditKey]=JSON.stringify(await window.igcWindowsReadDurableAudit());
-    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||localStorage.getItem(activeFocusKey)!==(live[focusKey]??null))throw Error('Local data changed during capture; retry.');
-   }
-   if(typeof window.igcWindowsReadDurableSnapshots==='function'){
-    values[snapshotKey]=JSON.stringify(await window.igcWindowsReadDurableSnapshots());
-    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||localStorage.getItem(activeFocusKey)!==(live[focusKey]??null))throw Error('Workspace changed during snapshot capture; retry.');
-   }
-   if(typeof window.igcWindowsReadDurableCounts==='function'){
-    const counts=await window.igcWindowsReadDurableCounts();
-    if(counts.latest.length||counts.history.length||result.generation?.has_counts)values[countsKey]=JSON.stringify(counts);
-    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||localStorage.getItem(activeFocusKey)!==(live[focusKey]??null))throw Error('Workspace changed during Profile Counts capture; retry.');
-   }
+   const {values,live,snapshotFingerprint,countsFingerprint,check}=await collectDurable(s,result.generation);
+   check();
    if(!Object.keys(values).length||Object.values(values).every(empty)){
     status.textContent=result.generation?'Browser ledgers are empty; saved recovery retained. Open Preview recovery.':'No saved decisions yet.';lastFullCapture=Date.now();return;
    }
-   if(!same(s))return;
+   check();
    const receipt=await request('capture',s,{values,expected:result.generation?.digest||null});
    if(!same(s))return;
    lastSaved=JSON.stringify([s,live,snapshotFingerprint,countsFingerprint]);lastFullCapture=Date.now();lastFailedAt=0;status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
@@ -375,6 +434,7 @@ WINDOWS_RECOVERY_PANEL = r"""
  function auto(){
   if(busy)return;
   if(historyScope&&!same(historyScope)){clearHistory();historyControls();}
+  if(liveScope&&!same(liveScope))clearLive();
   if(selectedScope&&!same(selectedScope)){reset();status.textContent='Workspace changed; preview this account again.';}
   const s=scope();
   bindCaptureScope(s);

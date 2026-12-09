@@ -138,6 +138,22 @@ def main():
                         assert page.evaluate("(key)=>localStorage.getItem(key)", PROTECTED) in (None,'[]')
                         assert updater.recovery.preview(OWNER, ACCOUNT)["restore_pending"] is None
                         assert page.evaluate("window.igcWindowsReadDurableCounts()") == {"latest":[foreign],"history":[foreign]}
+                        # Preserve both sides using the exact native schema.
+                        # Current export is detached, not capture or adoption.
+                        current_before=updater.recovery.preview(OWNER,ACCOUNT)["generation"]
+                        with page.expect_download(timeout=60000) as live_download:
+                            page.locator("#igcWindowsRecoveryPanel [data-export-live]").click()
+                        live_raw=Path(live_download.value.path()).read_text(encoding="utf-8-sig")
+                        live_doc=json.loads(live_raw)
+                        assert json.loads(live_doc["values"][RECOVERY_COUNTS])=={"latest":[foreign],"history":[foreign]}
+                        assert RECOVERY_FOCUS not in live_doc["values"]
+                        assert "different." in page.locator("#igcWindowsRecoveryPanel [data-live-status]").inner_text()
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["generation"]==current_before
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                        assert empty_slot.inspect_import(OWNER,ACCOUNT,live_raw)["generation"]==live_doc
+                        assert page.locator("#igcWindowsRecoveryPanel [data-restore]").is_enabled()
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED) in (None,"[]")
+                        print("PASS: conflicting live evidence exported via Chromium, saved generation unchanged, inspectable portable copy.")
                     finally:
                         conflict.close()
                     # A fresh browser context has no original browser storage,

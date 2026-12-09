@@ -743,6 +743,16 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 self.assertEqual(post("export-generation",{**scope,"generation":receipt["digest"]})[1]["generation"]["values"],self.values())
                 self.assertEqual(post("export-generation",{**scope,"account":"ig_fixture_b","generation":receipt["digest"]})[0],400)
                 self.assertEqual(post("generations",scope,token="wrong")[0],403)
+                # Detached export shares the token/origin/slot boundary and
+                # cannot rotate an existing recovery even if live differs.
+                live={**scope,"values":self.values(2)}
+                self.assertEqual(post("export-live",live,token="wrong")[0],403)
+                self.assertEqual(post("export-live",live,origin="https://example.invalid")[0],403)
+                code, detached=post("export-live",live)
+                self.assertEqual(code,200)
+                self.assertEqual(detached["generation"]["values"],live["values"])
+                self.assertEqual(post("preview",scope)[1]["generation"]["digest"],receipt["digest"])
+                self.assertEqual(post("export-live",{**scope,"values":{"cookies":"[]"}})[0],400)
                 compact=post("capture-status",scope)
                 self.assertEqual(compact[0],200)
                 self.assertEqual(compact[1]["generation"]["digest"],receipt["digest"])
@@ -1026,6 +1036,57 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"inventory size"):
                     operation()
             self.assertEqual(before,{p.name:p.read_bytes() for p in directory.iterdir()})
+
+    def test_detached_live_evidence_export_never_replaces_saved_or_pending(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            store=wu.WorkspaceRecovery(root/"app")
+            live={**self.values(2),wu.RECOVERY_AUDIT:'[{"id":"live","action":"reviewed","ts":1}]'}
+            doc=store.export_live(self.OWNER,self.ACCOUNT,live)["generation"]
+            self.assertFalse((root/"app").exists())
+            self.assertEqual(doc["values"],live)
+            self.assertEqual(wu._import_recovery(json.dumps(doc),wu._recovery_scope(self.OWNER,self.ACCOUNT)),doc)
+            with self.assertRaises(ValueError):
+                wu._import_recovery(json.dumps(doc),wu._recovery_scope(self.OWNER,"ig_fixture_b"))
+            prior=store.capture(self.OWNER,self.ACCOUNT,self.values(),None)["digest"]
+            store.begin_restore(self.OWNER,self.ACCOUNT,prior)
+            scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            directory=store._directory(scope)
+            target=store._generations(scope)[0]
+            for corrupt in (False, True):
+                if corrupt:
+                    target.write_text("{}")
+                original={p.name:p.read_bytes() for p in directory.iterdir()}
+                detached=store.export_live(self.OWNER,self.ACCOUNT,live)["generation"]
+                self.assertEqual(detached["values"],live)
+                self.assertEqual(original,{p.name:p.read_bytes() for p in directory.iterdir()})
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],prior)
+                with self.assertRaises(ValueError):
+                    store.adopt_import(self.OWNER,self.ACCOUNT,json.dumps(detached),prior)
+                self.assertEqual(original,{p.name:p.read_bytes() for p in directory.iterdir()})
+            secondary=wu.WorkspaceRecovery(root/"app","secondary")
+            checked=secondary.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(doc))
+            self.assertEqual(checked["generation"],doc)
+            self.assertIsNone(checked["local_digest"])
+            self.assertIsNone(secondary.preview(self.OWNER,self.ACCOUNT)["generation"])
+
+    def test_detached_live_export_rejects_empty_invalid_credentials_and_nonfinite(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)/"app"
+            store=wu.WorkspaceRecovery(root)
+            for values in ({}, {self.PROTECTED:"[]"}, {"igc_auth":"{}"},
+                           {self.REVIEW:'{"fixture_a":{"password":"secret"}}'},
+                           {self.REVIEW:'{"fixture_a":{"reviewedAt":1e999}}'},
+                           {self.REVIEW:'{"fixture_a":{"reviewedAt":NaN}}'},
+                           {self.PROTECTED:["fixture_a"]}):
+                with self.subTest(values=values), self.assertRaises(ValueError):
+                    store.export_live(self.OWNER,self.ACCOUNT,values)
+                self.assertFalse(root.exists())
+            with self.assertRaises(ValueError):
+                store.export_live("signed_out",self.ACCOUNT,self.values())
+            with patch.object(wu,"RECOVERY_LIMIT",16),self.assertRaises(ValueError):
+                store.export_live(self.OWNER,self.ACCOUNT,self.values())
+            self.assertFalse(root.exists())
 
     def test_snapshot_history_is_preserved_and_receipt_is_required(self):
         with TemporaryDirectory() as tmp:
