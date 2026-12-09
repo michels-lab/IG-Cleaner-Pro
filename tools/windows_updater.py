@@ -423,6 +423,76 @@ def _history_records(value):
 
 
 
+def _protect_review_metadata(old, new):
+    # Identity alone is insufficient: stale sync can retain every username
+    # while replacing a later confirmed review with older metadata.
+    for user, previous in old.items():
+        if not isinstance(previous, dict):
+            if new[user] != previous:
+                raise ValueError("Recovery would change unrecognized review evidence.")
+            continue
+        stamp = previous.get("reviewedAt")
+        if type(stamp) not in (int, float) or stamp <= 0:
+            continue
+        current = new[user]
+        now = current.get("reviewedAt") if isinstance(current, dict) else None
+        if type(now) not in (int, float) or now < stamp:
+            raise ValueError("Recovery would downgrade saved review timestamp.")
+        if now == stamp and previous != current:
+            raise ValueError("Recovery would change review evidence at the same timestamp.")
+
+
+def _protect_profile_history(old, new):
+    # The canonical workspace appends history events and retains the last 25.
+    # Allow that exact rolling suffix, never accept a partial/stale history
+    # solely because all the profile identities survived.
+    for user, previous in old.items():
+        current = new[user]
+        if previous == current:
+            continue
+        if not isinstance(previous, dict) or not isinstance(current, dict):
+            raise ValueError("Recovery would change unrecognized profile history.")
+        for field in ("opened", "reopened", "reviewed", "unconfirmed",
+                      "snoozed", "lastOpened", "lastReviewed"):
+            value = previous.get(field)
+            if type(value) in (int, float) and value > 0:
+                next_value = current.get(field)
+                if type(next_value) not in (int, float) or next_value < value:
+                    raise ValueError("Recovery would downgrade saved profile history.")
+        if (previous.get("lastReviewed", 0) == current.get("lastReviewed", 0)
+                and previous.get("lastDecision") and
+                previous.get("lastDecision") != current.get("lastDecision")):
+            raise ValueError("Recovery would change the last confirmed decision.")
+        before = previous.get("events", [])
+        after = current.get("events", [])
+        if before == after or not before:
+            continue
+        if not isinstance(before, list) or not isinstance(after, list) or not after:
+            raise ValueError("Recovery would lose saved profile history events.")
+        # Compare event bytes rather than timestamps alone: duplicate events
+        # at the same millisecond still carry independent evidence.
+        prior = [_recovery_bytes(event) for event in before]
+        incoming = [_recovery_bytes(event) for event in after]
+        if len(incoming) >= len(prior) and incoming[:len(prior)] == prior:
+            continue
+        if len(incoming) == 25:
+            overlap = next((n for n in range(min(len(prior), len(incoming)), 0, -1)
+                            if prior[-n:] == incoming[:n]), 0)
+            if overlap and overlap < len(incoming):
+                continue
+            # A full newer window can legitimately contain no old events.
+            # Unknown or tied timestamps cannot prove a complete rollover.
+            def timestamp(event):
+                value = event.get("ts") if isinstance(event, dict) else None
+                return value if type(value) in (int, float) and value > 0 else None
+            prior_times = [timestamp(event) for event in before]
+            next_times = [timestamp(event) for event in after]
+            if (all(t is not None for t in prior_times + next_times)
+                    and min(next_times) > max(prior_times)):
+                continue
+        raise ValueError("Recovery would lose or change saved profile history events.")
+
+
 def _recovery_values(values):
     if not isinstance(values, dict) or not values or not set(values) <= set(RECOVERY_KEYS):
         raise ValueError("Unsupported recovery ledger keys.")
@@ -829,6 +899,10 @@ class WorkspaceRecovery:
                         new_keys = set(parsed[key]) if isinstance(parsed[key], dict) else {_recovery_bytes(v) for v in parsed[key]}
                     if not old_keys <= new_keys:
                         raise ValueError("Recovery would remove saved decision identities; export and reconcile first.")
+                    if key == "ig_v69_profile_history":
+                        _protect_profile_history(_history_records(old[key]), _history_records(parsed[key]))
+                    elif key in ("ig_v15_review_meta", "ig_v50_pending_review_meta"):
+                        _protect_review_metadata(old[key], parsed[key])
                 if RECOVERY_AUDIT in old:
                     prior_audit = {r["id"]: _recovery_bytes(r) for r in old[RECOVERY_AUDIT]}
                     current_audit = {r["id"]: _recovery_bytes(r) for r in parsed[RECOVERY_AUDIT]}

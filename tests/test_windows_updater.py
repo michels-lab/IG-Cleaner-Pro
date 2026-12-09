@@ -831,6 +831,50 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 self.assertEqual(set(wu._history_records(json.loads(values[key]))), {"fixture_a","fixture_b"})
 
 
+    def test_same_identity_stale_review_metadata_cannot_rotate_recovery(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            pending = "ig_v50_pending_review_meta"
+            first = {**self.values(), self.REVIEW: '{"fixture_1":{"reviewedAt":100,"relation":"friend"}}',
+                     pending: '{"fixture_1":{"reviewedAt":200,"decision":"reviewed"}}'}
+            digest = store.capture(self.OWNER, self.ACCOUNT, first, None)["digest"]
+            for key, raw in ((self.REVIEW, '{"fixture_1":{"reviewedAt":99}}'),
+                             (self.REVIEW, '{"fixture_1":{"reviewedAt":100,"relation":"unknown"}}'),
+                             (pending, '{"fixture_1":{"reviewedAt":199}}'),
+                             (pending, '{"fixture_1":{}}')):
+                with self.subTest(key=key, raw=raw), self.assertRaises(ValueError):
+                    store.capture(self.OWNER, self.ACCOUNT, {**first, key:raw}, digest)
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"], digest)
+            later = {**first, self.REVIEW: '{"fixture_1":{"reviewedAt":101,"relation":"unknown"}}'}
+            receipt = store.capture(self.OWNER,self.ACCOUNT,later,digest)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],receipt["digest"])
+
+    def test_history_same_identity_preserves_counters_dates_and_rolling_events(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            key = "ig_v69_profile_history"
+            events = [{"ts":i,"event":"review","details":{"decision":"keep"}} for i in range(1,26)]
+            initial = {"reviewed":25,"lastReviewed":25,"lastDecision":"keep","events":events}
+            def values(entry):
+                return {**self.values(),key:json.dumps({"fixture_1":entry})}
+            digest = store.capture(self.OWNER,self.ACCOUNT,values(initial),None)["digest"]
+            changed = [dict(events[0],event="open")] + events[1:]
+            for stale in ({**initial,"reviewed":24}, {**initial,"lastReviewed":24},
+                          {**initial,"lastDecision":"different"},
+                          {**initial,"events":events[1:]}, {**initial,"events":changed},
+                          {**initial,"events":events[::-1]}, {**initial,"events":[]}):
+                with self.subTest(stale=stale), self.assertRaises(ValueError):
+                    store.capture(self.OWNER,self.ACCOUNT,values(stale),digest)
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
+            new_event = {"ts":26,"event":"review","details":{"decision":"keep"}}
+            rolled = {**initial,"reviewed":26,"lastReviewed":26,"events":events[1:]+[new_event]}
+            digest = store.capture(self.OWNER,self.ACCOUNT,values(rolled),digest)["digest"]
+            newer = {**rolled,"reviewed":51,"lastReviewed":51,
+                     "events":[{**new_event,"ts":i} for i in range(27,52)]}
+            digest = store.capture(self.OWNER,self.ACCOUNT,values(newer),digest)["digest"]
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
+
+
     def test_profile_counts_recovery_preserves_dated_evidence_and_latest(self):
         with TemporaryDirectory() as tmp:
             store = wu.WorkspaceRecovery(Path(tmp))
