@@ -57,9 +57,7 @@ class PrivateAndroidEvidenceTests(unittest.TestCase):
         self.assertIn("registerFrameCommitCallback", source)
         self.assertIn("hasWindowFocus()", source)
         self.assertIn("differentContent(previousSurface, candidate)", source)
-        for stale in ('screenshot("about","author")',
-                      'screenshot("about","studio")',
-                      'screenshot("about","socials")'):
+        for stale in ('"about","author"', '"about","studio"', '"about","socials"'):
             self.assertNotIn(stale, source)
         self.assertEqual(EXPECTED, (
             "home-compact-initial.png", "about-compact-complete.png",
