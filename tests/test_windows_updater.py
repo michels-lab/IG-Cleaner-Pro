@@ -797,3 +797,36 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             store.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [], ["rel_fixture"])
             self.assertIsNone(store.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
 
+
+    def test_history_codec_rotation_uses_actual_profiles_not_envelope_keys(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            key = "ig_v69_profile_history"
+            def packed(users, version):
+                if version == 1:
+                    return {u: {"reviewed": 1, "events": [{"ts": 1, "event": "review", "details": {}}]} for u in users}
+                rows = [[u, (1 << 3) | (1 << 10), None, None, None, 1,
+                         None, None, None, None, None, None,
+                         [[0, 1, 0]] if version == 3 else [[0, 1, "review", {}]], {}] for u in users]
+                value = {"__igcHistoryCompact": version, "rows": rows}
+                if version == 3:
+                    value["dictionary"] = [["review", {}]]
+                return value
+            full = {**self.values(), key: json.dumps(packed(["fixture_a", "fixture_b"], 3))}
+            digest = store.capture(self.OWNER, self.ACCOUNT, full, None)["digest"]
+            for codec in (1, 2, 3):
+                reduced = {**full, key: json.dumps(packed(["fixture_a"], codec))}
+                with self.subTest(codec=codec), self.assertRaisesRegex(ValueError, "would remove saved"):
+                    store.capture(self.OWNER, self.ACCOUNT, reduced, digest)
+            for malformed in (packed(["fixture_a","FIXTURE_A"],3),
+                              {"__igcHistoryCompact": 4, "rows": []},
+                              {**packed(["fixture_a"],3), "dictionary": []}):
+                with self.subTest(malformed=malformed), self.assertRaises(ValueError):
+                    store.capture(self.OWNER, self.ACCOUNT, {**full,key:json.dumps(malformed)}, digest)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"], digest)
+            # A valid lossless migration across all three codecs is allowed.
+            for codec in (2,1,3):
+                values = {**full,key:json.dumps(packed(["fixture_a","fixture_b"],codec))}
+                digest = store.capture(self.OWNER,self.ACCOUNT,values,digest)["digest"]
+                self.assertEqual(set(wu._history_records(json.loads(values[key]))), {"fixture_a","fixture_b"})
+

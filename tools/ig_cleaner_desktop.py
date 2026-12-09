@@ -125,7 +125,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    const receipt=await request('capture',s,{values,expected:result.generation?.digest||null});
    if(!same(s))return;
    lastSaved=JSON.stringify([s,live,snapshotFingerprint]);status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
-  }catch(e){if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);}
+  }catch(e){if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);else status.textContent='Workspace changed during recovery; original retained.';}
   finally{lock(false);}
  }
  save.onclick=()=>run('save');preview.onclick=()=>run('preview');

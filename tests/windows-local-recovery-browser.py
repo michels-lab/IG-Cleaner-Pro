@@ -73,7 +73,9 @@ def main():
                       await window.igcWindowsMergeSnapshots([snapshot]);
                     }""", dict(protectedKey=PROTECTED, reviewedKey=REVIEWED, focusKey=FOCUS, cohort=COHORT, event=EVENT, snapshot=SNAPSHOT))
                     page.locator("[data-save]").click()
-                    page.wait_for_function("document.querySelector('[data-status]').textContent.includes('Verified Windows recovery saved')", timeout=60000)
+                    page.wait_for_function("!document.querySelector('[data-save]').disabled", timeout=60000)
+                    outcome = page.locator("[data-status]").inner_text()
+                    assert "Verified Windows recovery saved" in outcome, "Native capture rejected: " + outcome
                     saved = updater.recovery.preview(OWNER, ACCOUNT)["generation"]
                     assert json.loads(saved["values"][PROTECTED]) == ["fixture_a"]
                     assert json.loads(saved["values"][RECOVERY_FOCUS]) == COHORT
