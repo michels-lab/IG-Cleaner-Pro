@@ -337,7 +337,9 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  assert.equal(cmp.nodes['compare-report'].textContent,'');
  for(const bad of [{...comparison,saved_digest:'f'.repeat(64)},{...comparison,scope:{owner:scope.owner,account:'ig_other'}},
    {...comparison,rows:[{...comparison.rows[0],changed:-1}]},{...comparison,rows:[{...comparison.rows[0],examples:{changed:['<script>']}}]},
-   {...comparison,rows:[comparison.rows[0],comparison.rows[0]]}]){
+   {...comparison,rows:[comparison.rows[0],comparison.rows[0]]},
+   {...comparison,rows:[{...comparison.rows[1],ledger:reviewedKey}]},
+   {...comparison,rows:[{...comparison.rows[0],ledger:'igc_recovery_audit_events_v1'}]}]){
    const c=harness(doc.values,compareDoc);c.state.comparison=bad;
    await c.nodes.preview.onclick();await c.nodes.compare.onclick();
    assert.equal(c.nodes['compare-report'].textContent,'');

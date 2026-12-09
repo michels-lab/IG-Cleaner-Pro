@@ -1059,8 +1059,17 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             store.begin_restore(self.OWNER,self.ACCOUNT,digest)
             directory=store._directory(wu._recovery_scope(self.OWNER,self.ACCOUNT))
             before={p.name:p.read_bytes() for p in directory.iterdir()}
-            # v2 compact row with only opened present (HISTORY_FIELDS index 1).
-            compact={"__igcHistoryCompact":2,"rows":[["alpha",2,None,1,None,None,None,None,None,None,None,None,{}]]}
+            # Build the exact field-mask layout from the existing codec.
+            # The historical fixture must include ALL slots, even absent ones.
+            opened_index=wu.HISTORY_FIELDS.index("opened")
+            fields=[None]*len(wu.HISTORY_FIELDS)
+            fields[opened_index]=1
+            row=["alpha",1<<opened_index,*fields,{}]
+            compact={"__igcHistoryCompact":2,"rows":[row]}
+            malformed={"__igcHistoryCompact":2,"rows":[row[:-2]+[{}]]}
+            with self.assertRaisesRegex(ValueError,"Invalid or unsupported recovery ledger"):
+                store.compare_live(self.OWNER,self.ACCOUNT,{history:json.dumps(malformed)},digest)
+            self.assertEqual(wu._history_records(compact),{"alpha":{"opened":1}})
             live={self.PROTECTED:'["ALPHA","gamma"]',self.REVIEW:'{"gamma":{"reviewedAt":3},"alpha":{"reviewedAt":9}}',
                   history:json.dumps(compact),pending:'[{"username":"alpha","timestamp":2}]',
                   audit:'[{"id":"b","action":"opened","ts":2},{"id":"a","action":"reviewed","ts":1}]'}

@@ -291,6 +291,7 @@ WINDOWS_RECOVERY_PANEL = r"""
      throw Error('Invalid comparison row.');
    const parts=row.ledger===countsKey?['latest','history']:['records'];
    if(row.mode==='indexed'?!parts.includes(row.part):row.part!=='opaque')throw Error('Invalid comparison collection.');
+   if((row.mode==='archive-only')!==(row.ledger===focusKey))throw Error('Invalid archive comparison classification.');
    const identity=row.ledger+':'+row.part;
    if(seen.has(identity))throw Error('Duplicate comparison collection.');
    seen.add(identity);
@@ -304,6 +305,8 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(fields.some(k=>!Number.isSafeInteger(row[k])||row[k]<0)||!row.examples||typeof row.examples!=='object'||Array.isArray(row.examples))throw Error('Invalid comparison counts.');
    if((!row.current_present&&(row.same||row.current_only||row.changed))||(!row.saved_present&&(row.same||row.saved_only||row.changed)))throw Error('Inconsistent comparison counts.');
    lines.push(label+presence+': '+row.same+' matching · '+row.current_only+' current only · '+row.saved_only+' saved only · '+row.changed+' different');
+   const profileExamples=['ig_v13_protected','ig_v13_done','ig_v47_pending_requests','ig_v47_pending_opened','igc_pending_double_check_seen_v1','ig_cleaner_v96_double_check_seen','ig_cleaner_v96_recheck_seen','ig_cleaner_v95_recheck_seen','ig_v15_review_meta','ig_v43_snooze_map','ig_v50_pending_review_meta','ig_v50_pending_snooze_map','ig_v69_profile_history'].includes(row.ledger)||(row.ledger===countsKey&&row.part==='latest');
+   if(!profileExamples&&Object.keys(row.examples).length)throw Error('Unexpected comparison examples.');
    for(const [key,examples] of Object.entries(row.examples)){
     if(!['current_only','saved_only','changed'].includes(key)||!Array.isArray(examples)||examples.length>8||examples.length>row[key]||
        new Set(examples).size!==examples.length||examples.some(name=>typeof name!=='string'||!/^[a-z0-9._]{1,30}$/.test(name)))throw Error('Invalid comparison examples.');
