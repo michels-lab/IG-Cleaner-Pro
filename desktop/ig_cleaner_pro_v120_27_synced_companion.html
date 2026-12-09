@@ -4532,7 +4532,7 @@ function igcDecodeActiveFocusBatch(saved){
 // Never overwrite or delete a newer cohort after another window restored it.
 function igcFocusStorageScope(){
   const profiles=typeof window==='undefined'?null:window.IGC_INSTAGRAM_PROFILES;
-  return JSON.stringify([profiles?.owner??null,profiles?.active??null,profiles?.generation??null]);
+  return JSON.stringify([LS_ACTIVE_FOCUS_BATCH,profiles?.owner??null,profiles?.active??null,profiles?.generation??null]);
 }
 function igcObserveFocusStorage(raw){
   globalThis.igcFocusStorageBaseline={raw,scope:igcFocusStorageScope()};

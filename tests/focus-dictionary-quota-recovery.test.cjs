@@ -67,7 +67,12 @@ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","inde
     assert.equal(persisted.get("A::"+key),val,entry+": must preserve "+key);
   // A->B->A cannot make one account reopen or overwrite another cohort.
   ctx.LS_ACTIVE_FOCUS_BATCH="B::focus";ctx.activeFocusBatch={...batch,label:"B cohort"};
-  cap=Infinity;ctx.saveActiveFocusBatch();
+  cap=Infinity;
+  assert.throws(()=>ctx.saveActiveFocusBatch(),/changed in another window/);
+  assert.equal(persisted.has("B::focus"),false,"A's observed cohort does not authorize B");
+  ctx.loadActiveFocusBatch();
+  assert.equal(ctx.activeFocusBatch,null);
+  ctx.activeFocusBatch={...batch,label:"B cohort"};ctx.saveActiveFocusBatch();
   assert.equal(JSON.parse(persisted.get("B::focus")).label,"B cohort");
   assert.equal(persisted.get("A::focus"),savedA);
   ctx.LS_ACTIVE_FOCUS_BATCH="A::focus";ctx.activeFocusBatch=null;

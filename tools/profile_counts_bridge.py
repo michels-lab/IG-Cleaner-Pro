@@ -30,7 +30,8 @@ from dual_robot_lanes import DualRobotLanes
 from dual_action_preflight import DualActionPreflight
 from dual_action_workspaces import DualActionWorkspaces
 
-from profile_counts_robot import collect_visible_counts, iso_now, read_results, save_results, valid_username, valid_saved_measurement
+from profile_counts_robot import (collect_visible_counts, iso_now, read_results, save_results,
+                                  valid_username, valid_saved_measurement, assert_results_unchanged)
 from profile_counts_audit import (audit_cycle_path, dated_history_path, new_cycle,
                                   resume_cycle, mark_attempt, append_dated_reading,
                                   seed_latest_readings, read_dated_page, assert_cycle_current)
@@ -603,11 +604,16 @@ class Collector:
                                 # A later blocked/failed recheck never erases the last
                                 # successful observation from the latest-results index.
                                 previous = saved.get(username, {})
+                                # Reject observed index replacement even if
+                                # this attempt is a failed recheck that would not
+                                # otherwise update the last successful row.
+                                assert_results_unchanged(self.result_path(), saved)
                                 if not valid_saved_measurement(previous) or status == "ok":
                                     if status == "ok":
                                         append_dated_reading(dated_history_path(self.result_path()), row)
-                                    saved[username] = row
-                                    save_results(self.result_path(), saved)
+                                    updated = {**saved, username: row}
+                                    save_results(self.result_path(), updated, expected=saved)
+                                    saved = updated
                                 if self.audit_mode == "oldest_first":
                                     # Journal completion AFTER all durable per-profile writes.
                                     self.audit_cycle = mark_attempt(audit_cycle_path(self.result_path()),
@@ -621,6 +627,7 @@ class Collector:
                             if self.stop_signal.is_set():
                                 self._update("paused", "Paused; progress was saved.")
                                 return
+                            assert_results_unchanged(self.result_path(), saved)
                             unresolved = any(not valid_saved_measurement(saved.get(u)) for u in self.usernames)
                             if self.audit_mode == "oldest_first":
                                 assert_cycle_current(audit_cycle_path(self.result_path()), self.audit_cycle)
