@@ -864,12 +864,28 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
             self.end_headers()
 
         def _send(self, code, data):
-            payload = json.dumps(data, ensure_ascii=self.path.startswith("/api/recovery/"),
-                                 separators=(",", ":")).encode("utf-8")
+            recovery = self.path.startswith("/api/recovery/")
+            if recovery:
+                payload = json.dumps(data, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
+            else:
+                payload = json.dumps(data, ensure_ascii=False).encode("utf-8")
             # Explicit framing avoids treating a denied loopback POST as a
             # missing/retryable action response when the socket closes.
-            self._header(code, content_length=len(payload))
-            self.wfile.write(payload)
+            if not recovery:
+                self._header(code, content_length=len(payload))
+                self.wfile.write(payload)
+                return
+            previous = self.connection.gettimeout()
+            try:
+                # A client which stopped reading must not hold the per-slot
+                # recovery gate forever. The native generation is authoritative.
+                self.connection.settimeout(30)
+                self._header(code, content_length=len(payload))
+                self.wfile.write(payload)
+            except OSError:
+                self.close_connection = True
+            finally:
+                self.connection.settimeout(previous)
 
         def _drain_rejected_post_body(self):
             """Finish a SMALL denied POST before replying with JSON 403.
@@ -881,7 +897,7 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
             if self.command != "POST":
                 return
             declared = self.headers.get("Content-Length", "")
-            if not declared.isascii() or not declared.isdecimal():
+            if not declared.isascii() or not declared.isdecimal() or len(declared) > 10:
                 return
             size = int(declared)
             if not 0 < size <= 65536:
@@ -971,6 +987,9 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                                   "/api/recovery/adopt-import", "/api/recovery/finish-restore")
             limit = RECOVERY_TRANSPORT_LIMIT if large else RECOVERY_SMALL_REQUEST_LIMIT
             if not 0 < length <= limit:
+                # Only drain small well-framed denied bodies; never allocate
+                # or consume an unbounded rejected transfer.
+                self._drain_rejected_post_body()
                 raise ValueError("Recovery request exceeds the supported transport size.")
             prior_timeout = self.connection.gettimeout()
             deadline = time.monotonic() + 45

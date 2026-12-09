@@ -19,9 +19,64 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def browser_fixture(home, manifest, mode):
+    """Actual isolated Chrome profiles and file origins from installed binaries.
+    No login, no live account actions, no browser/profile reset.
+    """
+    from playwright.sync_api import sync_playwright
+    if mode == "browser-seed":
+        if manifest.exists():
+            raise RuntimeError("Browser fixture manifest already exists.")
+        nonce = uuid.uuid4().hex[:12]
+        record = {"scopes": {
+            slot: {"username":f"fixture_{slot}_{nonce}", "id":f"migration_{slot}_{nonce}"}
+            for slot in ("primary","secondary")}}
+    else:
+        record = json.loads(manifest.read_text(encoding="utf-8"))
+    with sync_playwright() as pw:
+        for slot, data in record["scopes"].items():
+            origin = home / ("IG-Cleaner-Pro.html" if slot=="primary" else "second-window/IG-Cleaner-Pro.html")
+            profile = home / ("workspace-browser" if slot=="primary" else "workspace-browser-secondary")
+            assert origin.is_file() and profile.is_dir()
+            assert not origin.is_symlink() and not profile.is_symlink()
+            ctx = pw.chromium.launch_persistent_context(str(profile),channel="chrome",headless=True,
+                    args=["--disable-background-networking","--no-first-run","--no-default-browser-check"],
+                    service_workers="block")
+            try:
+                ctx.route("**/*",lambda route: route.continue_() if route.request.url.startswith(("file:","data:","blob:")) else route.abort())
+                page=ctx.pages[0] if ctx.pages else ctx.new_page()
+                page.goto(origin.as_uri(),wait_until="domcontentloaded",timeout=60000)
+                page.wait_for_function("typeof window.igcAuditGetEvents==='function' && typeof window.igcAuditMergeRemoteEvents==='function'",timeout=30000)
+                if mode=="browser-seed":
+                    page.evaluate("""async ({username,id})=>{
+                      for(const k of ['ig_v13_protected','ig_v13_done']){
+                        const raw=localStorage.getItem(k);
+                        if(raw!==null&&JSON.stringify(JSON.parse(raw))!=='[]')throw Error('Unexpected prior browser fixture evidence');
+                      }
+                      localStorage.setItem('ig_v13_protected',JSON.stringify([username]));
+                      localStorage.setItem('ig_v13_done',JSON.stringify([username]));
+                      const result=await window.igcAuditMergeRemoteEvents([{id,action:'reviewed',ts:1700000000000,username,
+                        deviceId:'fixture_desktop',deviceType:'desktop',deviceLabel:'Fixture',module:'main',decision:'keep'}]);
+                      if(result?.ok!==true)throw Error('Published browser audit seed failed');
+                    }""",data)
+                else:
+                    page.wait_for_function("""({username,id})=>
+                      JSON.stringify(JSON.parse(localStorage.getItem('ig_v13_protected')||'[]'))===JSON.stringify([username]) &&
+                      JSON.stringify(JSON.parse(localStorage.getItem('ig_v13_done')||'[]'))===JSON.stringify([username]) &&
+                      window.igcAuditGetEvents().some(row=>row.id===id&&row.username===username)""",arg=data,timeout=30000)
+                    other=next(v for k,v in record["scopes"].items() if k!=slot)
+                    assert not page.evaluate("(id)=>window.igcAuditGetEvents().some(row=>row.id===id)",other["id"])
+            finally:
+                ctx.close()
+    if mode=="browser-seed":
+        manifest.write_text(json.dumps(record),encoding="utf-8")
+    else:
+        print("PASS: published-artifact browser review/protection and durable audit evidence preserved in both actual Chrome origins.")
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=("seed", "check"))
+    parser.add_argument("mode", choices=("seed", "check", "browser-seed", "browser-check"))
     parser.add_argument("--home", required=True, type=Path)
     parser.add_argument("--manifest", required=True, type=Path)
     args = parser.parse_args()
@@ -33,6 +88,9 @@ def main():
     manifest = args.manifest.resolve()
     if not manifest.is_relative_to(Path(os.environ["RUNNER_TEMP"]).resolve()):
         raise RuntimeError("Fixture manifest must remain in runner temporary storage.")
+    if args.mode.startswith("browser-"):
+        browser_fixture(home,manifest,args.mode)
+        return
     if args.mode == "seed":
         if manifest.exists():
             raise RuntimeError("Fixture manifest already exists.")

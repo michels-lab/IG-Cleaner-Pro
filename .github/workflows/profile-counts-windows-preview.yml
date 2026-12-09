@@ -503,10 +503,16 @@ jobs:
             '-NoProfile','-NonInteractive','-File','tools/test_windows_installer_wizard.ps1',
             '-Installer',$installer,'-Screenshot','artifacts/IG-Cleaner-Pro-Installer-EULA.png'
           ) -Label 'Windows installer license-wizard UI acceptance' -TimeoutSeconds 240
+          # Pin the real last published artifact, not the mutable latest feed.
+          # The candidate still carries the reserved current version label;
+          # this verifies published binary -> new source, not version promotion.
+          $previous = Join-Path $env:RUNNER_TEMP 'IG-Cleaner-Pro-Windows-Setup-v120.83-published.exe'
+          Invoke-WebRequest -Uri 'https://github.com/michels-lab/IG-Cleaner-Pro/releases/download/v120.83/IG-Cleaner-Pro-Windows-Setup-v120.83.exe' -OutFile $previous -TimeoutSec 120
+          if ((Get-FileHash -LiteralPath $previous -Algorithm SHA256).Hash.ToLowerInvariant() -ne '12647b29a8d9f44e6233e661d919916f04df57b5016e15704f463b132353f5a2') { throw 'Published Setup digest mismatch.' }
           Invoke-IgcBoundedProcess -Path $pwsh -Arguments @(
             '-NoProfile','-NonInteractive','-File','tools/test_windows_installer.ps1',
-            '-Installer',$installer,'-Version',$version
-          ) -Label 'Installed Windows runtime, upgrade, uninstall and data preservation' -TimeoutSeconds 900
+            '-Installer',$installer,'-Version',$version,'-PreviousInstaller',$previous
+          ) -Label 'Published Windows artifact migration, installed runtime, reinstall and uninstall' -TimeoutSeconds 1200
       - name: Build and smoke independent Developer Windows Setup
         shell: pwsh
         run: |

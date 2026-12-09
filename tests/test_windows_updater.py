@@ -689,7 +689,27 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 self.assertEqual(compact[0],200)
                 self.assertEqual(compact[1]["generation"]["digest"],receipt["digest"])
                 self.assertEqual(compact[1]["generation"]["values"],{})
-                self.assertEqual(post("capture-status",{**scope,"oversized":"x"*(64*1024)})[0],400)
+                with patch.object(wu,"RECOVERY_SMALL_REQUEST_LIMIT",1024):
+                    self.assertEqual(post("capture-status",{**scope,"oversized":"x"*2048})[0],400)
+                self.assertEqual(post("capture-status",scope)[0],200)
+                entered, release = threading.Event(), threading.Event()
+                original = updater.recovery.capture_status
+                def hold(*args):
+                    entered.set()
+                    if not release.wait(4):
+                        raise ValueError("Fixture timed out")
+                    return original(*args)
+                results=[]
+                with patch.object(updater.recovery,"capture_status",side_effect=hold):
+                    inflight=threading.Thread(target=lambda:results.append(post("capture-status",scope)),daemon=True)
+                    inflight.start()
+                    try:
+                        self.assertTrue(entered.wait(3))
+                        self.assertEqual(post("capture-status",scope)[0],409)
+                    finally:
+                        release.set()
+                        inflight.join(timeout=5)
+                self.assertEqual(results[0][0],200)
                 self.assertEqual(post("capture-status",scope)[0],200)
                 self.assertIsNone(wu.WorkspaceRecovery(root / "app", "primary").preview(self.OWNER, self.ACCOUNT)["generation"])
                 self.assertIsNone(post("preview", {**scope, "account": "ig_fixture_b"})[1]["generation"])
@@ -793,10 +813,34 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertLessEqual(len(json.dumps({"owner":self.OWNER,"account":self.ACCOUNT,
                                                   "raw":raw}, ensure_ascii=True).encode()),
                                  wu.RECOVERY_TRANSPORT_LIMIT)
-            target = wu.WorkspaceRecovery(root / "target")
-            self.assertEqual(target.inspect_import(self.OWNER,self.ACCOUNT,raw)["generation"]["digest"], receipt["digest"])
-            target.adopt_import(self.OWNER,self.ACCOUNT,raw,None)
-            self.assertEqual(target.preview(self.OWNER,self.ACCOUNT)["generation"]["values"], values)
+            # Exercise the real bounded loopback import/adopt transport, not
+            # merely the Python document codec with an oversized fixture.
+            import http.client
+            import threading
+            updater = wu.WindowsUpdater("120.83",root / "target",root / "robot")
+            server=build_server(Collector(root / "robot",root / "chrome"),"fixture-capability",0,updater=updater)
+            thread=threading.Thread(target=server.serve_forever,daemon=True)
+            thread.start()
+            def post(action, data):
+                con=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=90)
+                try:
+                    con.request("POST","/api/recovery/"+action,json.dumps(data,ensure_ascii=False).encode("utf-8"),
+                                {"X-IGC-Bridge-Token":"fixture-capability","Origin":"null","Content-Type":"application/json"})
+                    response=con.getresponse()
+                    payload=json.loads(response.read())
+                    self.assertEqual(response.status,200,payload.get("error"))
+                    return payload
+                finally:
+                    con.close()
+            scope={"owner":self.OWNER,"account":self.ACCOUNT}
+            try:
+                self.assertEqual(post("inspect-import",{**scope,"raw":raw})["generation"]["digest"],receipt["digest"])
+                post("adopt-import",{**scope,"raw":raw,"expected":None})
+                self.assertEqual(post("preview",scope)["generation"]["values"],values)
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=5)
             # Both original generations remain readable; no migration rewrite.
             self.assertEqual(len(source._generations(wu._recovery_scope(self.OWNER,self.ACCOUNT))),2)
             compact = source.capture_status(self.OWNER,self.ACCOUNT)
