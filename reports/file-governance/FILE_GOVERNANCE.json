@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 554,
-  "classified_files_total": 550,
-  "docs_content_inspected": 188,
+  "tracked_files_total": 556,
+  "classified_files_total": 552,
+  "docs_content_inspected": 189,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,21 +14,22 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 183,
+    "document": 184,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
-    "test": 162,
+    "test": 163,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8
+    "BROKEN_RELATIVE_LINK": 8,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "3b74c266570096c8e5868f8f1a17e89816bc2f73c9b95443b158cb4fd129a085",
-  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
+  "finding_total": 9,
+  "inventory_fingerprint": "e07a2fc9581a10f76f0eda2751585eb91aa444cbd699daf3430f59d423c65a12",
+  "evidence_fingerprint": "6bcf3c2b92a8abaf8191d8d7170609a132365beb9ce41552407047aa7ad5068f",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -105,7 +106,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "6dbd6fc3ef1baf4a663e6e373323c3b52fec0664"
+      "blob": "1ab027a9d295e8421dd3f068c6c079ef66acfbf3"
     },
     {
       "path": ".github/workflows/file-governance-audit.yml",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "25f180de612db03a189fbd5788a44d6f9a5d7828"
+      "blob": "a363a1e7749197617579e12f67787e41a01178a8"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -1914,6 +1915,13 @@
       "blob": "ac98c9db7f67c5bfc2cfe0e4ae364ef965a99411"
     },
     {
+      "path": "docs/audits/2026-12-08-audit-durable-identity-conflicts.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "441a64c5fd46b8411b785a401c0b796143682dd4"
+    },
+    {
       "path": "docs/audits/2026-12-08-audit-session-recovery.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -2380,14 +2388,21 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "eb05e1050191c57111d8b2a50c6e9b5b1f0e3294"
+      "blob": "e27a652f595bc81ec8062a3052ea2bb8cb1944b2"
+    },
+    {
+      "path": "tests/audit-durable-idb-browser.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "8cbe4eb5ccfdd4b3eb42a81389a7dd0d85fe6a1e"
     },
     {
       "path": "tests/audit-session-recovery.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0d4b8c873b2cb726d961177b5eb842d4bcec8c91"
+      "blob": "068669fbca6cd2498d03b8f8b1000b71b85b5981"
     },
     {
       "path": "tests/auth-account-switch-browser.test.cjs",
@@ -3952,6 +3967,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "df56ee7e703d9ba7",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "5 implementation/config paths changed since this log's last commit; examples: .github/workflows/desktop-rendered-ui.yml, desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/audit-durable-history.test.cjs, tests/audit-durable-idb-browser.test.cjs, tests/audit-session-recovery.test.cjs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
