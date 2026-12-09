@@ -336,6 +336,7 @@ def create_restore_point(destination: Path, local_app_home: Path, robot_results:
 RECOVERY_KEYS = {**dict.fromkeys(["ig_v13_protected","ig_v13_done","ig_v39_action_log","ig_v47_pending_requests","ig_v47_pending_opened","igc_pending_double_check_seen_v1","ig_cleaner_v96_double_check_seen","ig_cleaner_v96_recheck_seen","ig_cleaner_v95_recheck_seen"], list),
                  **dict.fromkeys(["ig_v15_review_meta","ig_v43_snooze_map","ig_v50_pending_review_meta","ig_v50_pending_snooze_map","ig_v69_profile_history"], dict)}
 RECOVERY_LIMIT = 8 * 1024 * 1024
+RECOVERY_DOCUMENT_LIMIT = RECOVERY_LIMIT + 16 * 1024
 RECOVERY_RETAIN = 3
 RECOVERY_FILE = re.compile(r"^generation-[0-9]{20}-[0-9a-f]{64}\.json$")
 RECOVERY_SCOPE = re.compile(r"^[0-9a-f]{64}$")
@@ -415,7 +416,7 @@ def _validate_recovery_doc(doc, scope):
 
 
 def _import_recovery(raw, scope):
-    if not isinstance(raw, str) or len(raw.encode("utf-8")) > RECOVERY_LIMIT:
+    if not isinstance(raw, str) or len(raw.encode("utf-8")) > RECOVERY_DOCUMENT_LIMIT:
         raise ValueError("Invalid or oversized recovery document.")
     try:
         doc = json.loads(raw, object_pairs_hook=_unique_json)

@@ -77,8 +77,11 @@ WINDOWS_RECOVERY_PANEL = r"""
   return result;
  }
  async function request(action,s,extra={}){
-  const r=await fetch('http://127.0.0.1:'+match[1]+'/api/recovery/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-IGC-Bridge-Token':match[2]},body:JSON.stringify({owner:s.owner,account:s.account,...extra})});
-  const body=await r.json();if(!r.ok)throw Error(body.error||'Recovery request failed');return body;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  try{
+   const r=await fetch('http://127.0.0.1:'+match[1]+'/api/recovery/'+action,{method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json','X-IGC-Bridge-Token':match[2]},body:JSON.stringify({owner:s.owner,account:s.account,...extra})});
+   const body=await r.json();if(!r.ok)throw Error(body.error||'Recovery request failed');return body;
+  }finally{clearTimeout(timer);}
  }
  function reset(){selected=null;selectedScope=null;imported=null;pending=null;exp.disabled=true;restore.disabled=true;abandon.disabled=true;}
  function display(doc,s,detail,restorePending=null){
@@ -128,7 +131,7 @@ WINDOWS_RECOVERY_PANEL = r"""
   if(!s||!file)return;
   lock(true);
   try{
-   if(file.size>8*1024*1024)throw Error('Recovery file exceeds the supported size.');
+   if(file.size>8*1024*1024+16*1024)throw Error('Recovery file exceeds the supported size.');
    const raw=await file.text();if(!same(s))return;
    const result=await request('inspect-import',s,{raw});if(!same(s))return;
    imported={raw,expected:result.local_digest};
@@ -186,6 +189,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace changed; recovery intent retained. Preview again.');
    pending=durableDigest;
    const written=[];
+   let finishing=false;
    try{
     for(const [key,raw] of Object.entries(doc.values)){
      if(key===focusKey||key===auditKey)continue;
@@ -202,9 +206,13 @@ WINDOWS_RECOVERY_PANEL = r"""
      if(audit.some(row=>!ids.includes(row.id)))throw Error('Audit recovery readback failed.');
     }
     if(!same(s))throw Error('Workspace changed; restore intent retained.');
+    finishing=true;
     await request('finish-restore',s,{generation:durableDigest,values:collect(),audit_ids:ids});
     if(!same(s))return;
    }catch(e){
+    // A lost final response may mean the native intent was already completed.
+    // Keep verified local writes; never undo a possibly successful restore.
+    if(finishing)throw Error('Restore readback was written, but completion is uncertain. Preview again; no automatic rollback.');
     // Never roll back into a changed account. A partial restore remains
     // retryable against the native generation; never resume automation.
     let rollback=same(s);

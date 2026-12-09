@@ -962,10 +962,14 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if length < 0 or length > (16 * 1024 * 1024 if self.path in ("/api/recovery/inspect-import", "/api/recovery/adopt-import") else 8 * 1024 * 1024 if self.path.startswith("/api/recovery/") else MAX_REQUEST):
+                if length < 0 or length > (20 * 1024 * 1024 if self.path.startswith("/api/recovery/") else MAX_REQUEST):
                     raise ValueError("The list exceeds the maximum size.")
                 body = self.rfile.read(length)
-                data = json.loads(body or b"{}")
+                if self.path.startswith("/api/recovery/"):
+                    from windows_updater import _unique_json
+                    data = json.loads(body or b"{}", object_pairs_hook=_unique_json)
+                else:
+                    data = json.loads(body or b"{}")
                 if not isinstance(data, dict):
                     raise ValueError("Invalid request.")
                 if developer_mode and self.path not in (
