@@ -1092,9 +1092,10 @@ class WorkspaceRecovery:
             if state and state["generation"] is not None:
                 if state["generation"] != generation or state.get("mode","full") != mode:
                     raise ValueError("Another restore mode is pending; resume that mode or explicitly abandon.")
-                if state["schema"] == 3:
-                    return {"generation":generation, "pending":True, "mode":mode, "revision":revision}
-            # New intent or explicit, revision-bound resumption of a legacy intent.
+            # Every explicitly confirmed resume takes a fresh revision.
+            # Two renderers observing the same active intent cannot share
+            # ownership of the next write/rollback/terminal receipt. This
+            # does not cancel an IndexedDB transaction already in flight.
             active = self._write_state(scope, generation, mode, state)
             return {"generation":generation, "pending":True, "mode":mode, "revision":active["revision"]}
 

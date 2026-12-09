@@ -1140,7 +1140,15 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                     begun=store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode,revision=idle)
                     store=wu.WorkspaceRecovery(root)
                     self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_mode"],mode)
-                    self.assertEqual(store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode,revision=begun["revision"]),begun)
+                    prior_revision=begun["revision"]
+                    begun=store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode,revision=prior_revision)
+                    self.assertNotEqual(begun["revision"],prior_revision)
+                    with self.assertRaises(ValueError):
+                        store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode,revision=prior_revision)
+                    with self.assertRaises(ValueError):
+                        store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent",mode,revision=prior_revision)
+                    with self.assertRaises(ValueError):
+                        store.finish_restore(self.OWNER,self.ACCOUNT,digest,target,[],[],None,{},mode,revision=prior_revision)
                     for bad in ({}, {**target,"ig_v47_pending_requests":values["ig_v47_pending_requests"]},
                                 {**target,next(iter(keys)):"[]"}):
                         with self.assertRaises(ValueError):
@@ -1209,9 +1217,13 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                     first=begin(idle)["revision"]
                     self.assertNotEqual(first,idle)
                     store=wu.WorkspaceRecovery(root)
-                    self.assertEqual(begin(first)["revision"],first)
+                    resumed=begin(first)["revision"]
+                    self.assertNotEqual(resumed,first)
+                    for replay in (lambda:abandon(first),lambda:finish(first),lambda:begin(first)):
+                        with self.assertRaises(ValueError):replay()
+                    self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_revision"],resumed)
                     with self.assertRaises(ValueError):begin(idle)
-                    abandon(first)
+                    abandon(resumed)
                     next_idle=store.preview(self.OWNER,self.ACCOUNT)["restore_revision"]
                     self.assertNotEqual(next_idle,idle)
                     with self.assertRaises(ValueError):begin(idle)

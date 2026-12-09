@@ -509,7 +509,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    }
    requireRestoreScope();
    const begun=await request('begin-restore',s,{generation:durableDigest,mode,revision});
-   if(begun.generation!==durableDigest||begun.pending!==true||begun.mode!==mode||!validRevision(begun.revision)||(!pending&&begun.revision===revision))throw Error('Restore intent receipt differs; preview again.');
+   if(begun.generation!==durableDigest||begun.pending!==true||begun.mode!==mode||!validRevision(begun.revision)||begun.revision===revision)throw Error('Restore intent receipt differs; preview again.');
    const attemptRevision=begun.revision;
    if(same(s)){pending=durableDigest;pendingMode=mode;selectedRevision=attemptRevision;refreshModes();}
    requireRestoreScope();

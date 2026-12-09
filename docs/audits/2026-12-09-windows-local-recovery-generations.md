@@ -70,3 +70,5 @@ New native/renderer modes for protection, review decision/protection bundle, pen
 ## 2026-12-09 — full recovery guard parity
 
 #461 integrated after five successful workflows/seven checks. Review of the merged source found full restore still used generic empty array/object equivalence and bypassed the ordinary/Focus drift fence. Candidate unifies typed empty preflight and scope/byte guard across all restore modes, with six wrong-type cases, valid empty compact history, and three full-mode drift cases during audit merge. No actual account operations or release; exact CI pending.
+
+Follow-up review of same-mode explicit resume found that schema-3 begin returned the old active revision, allowing a second renderer to share it. Every explicit begin/resume now rotates the scoped revision; stale begin/finish/abandon rejected across all eight modes, renderer requires new revision, and Chromium tests a stale active client without abandonment. Added real Chromium wrong-type full preflight and concurrent ledger drift after audit commit, preserving evidence and preventing subsequent stores. Exact CI pending.
