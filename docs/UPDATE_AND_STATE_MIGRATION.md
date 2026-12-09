@@ -111,3 +111,7 @@ Before the first restore write, read every targeted durable ledger and reject sa
 ### Historical generation inventory and export
 
 The existing three-generation Windows recovery directory now exposes an explicit, read-only per-account/slot inventory. Every named generation is revalidated for checksum, identity and bounded schema before it is listed as verified or exported. Unreadable entries remain visible and untouched; a selected corrupt/rotated generation never falls back silently. Historical export cannot adopt, replace, or restore browser state and does not change the latest restore selection. Existing interrupted intent is preserved. UI checks workspace generation before and after awaiting inventory/export; no automatic download, external upload or history rotation is triggered by listing/export. Exact CI pending.
+
+### Rolling action history and measurement provenance
+
+Rotation now checks changed rolling action logs against the actual 500-event newest-first codec: retained identities and complete row evidence must match, truncation is allowed only for a full canonical newer window, and stale or reordered histories cannot displace the previous native generation. Legacy unchanged logs remain readable. Latest successful Profile Counts recovery rows must agree with their dated history on source and approximation as well as identity/counts. No external actions or replay are enabled. Real Chromium fixture exports an older native generation while preserving latest browser data; exact CI required.

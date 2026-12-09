@@ -501,6 +501,49 @@ def _protect_profile_history(old, new):
         raise ValueError("Recovery would lose or change saved profile history events.")
 
 
+def _protect_action_log(before, after):
+    """The existing action log prepends events and caps them at 500.
+
+    Unlike immutable audit events, legitimate rolling history can drop the
+    oldest tail. Never let a stale or partially loaded list rotate recovery.
+    Validate only changed logs to keep existing legacy generations readable.
+    """
+    if before == after or not before:
+        return
+    def records(rows):
+        if not isinstance(rows,list) or len(rows)>500:
+            raise ValueError("Invalid rolling action history.")
+        ids = set()
+        for row in rows:
+            if (not isinstance(row,dict) or not isinstance(row.get("id"),str)
+                    or not row["id"] or row["id"] in ids
+                    or type(row.get("ts")) not in (int,float) or row["ts"]<=0):
+                raise ValueError("Invalid or duplicate rolling action history.")
+            ids.add(row["id"])
+        return [_recovery_bytes(row) for row in rows], ids
+    prior, prior_ids = records(before)
+    incoming, incoming_ids = records(after)
+    if not incoming:
+        raise ValueError("Recovery would lose rolling action history.")
+    # All shared IDs must keep their full evidence, including description,
+    # mode, timestamps and data; reject duplicates or reordered overlap.
+    known={row["id"]:_recovery_bytes(row) for row in before}
+    if any(known[row["id"]]!=_recovery_bytes(row) for row in after if row["id"] in known):
+        raise ValueError("Recovery would change rolling action history.")
+    overlap=next((n for n in range(min(len(prior),len(incoming)),0,-1)
+                  if incoming[-n:]==prior[:n]),0)
+    if overlap != len(prior_ids & incoming_ids):
+        raise ValueError("Recovery would reorder rolling action history.")
+    fresh=after[:len(after)-overlap]
+    if not fresh or (overlap!=len(before) and len(after)!=500):
+        raise ValueError("Recovery would truncate rolling action history.")
+    dates=[row["ts"] for row in fresh]
+    if dates!=sorted(dates,reverse=True) or min(dates)<max(row["ts"] for row in before):
+        raise ValueError("Recovery would regress rolling action history.")
+    if not overlap and min(dates)<=max(row["ts"] for row in before):
+        raise ValueError("Recovery cannot prove complete rolling action history replacement.")
+
+
 def _recovery_values(values):
     if not isinstance(values, dict) or not values or not set(values) <= set(RECOVERY_KEYS):
         raise ValueError("Unsupported recovery ledger keys.")
@@ -675,8 +718,10 @@ def _counts_records(value):
             raise ValueError("Duplicate historical Profile Counts identity.")
         history[ident] = _recovery_bytes(row)
     for row, _ in latest.values():
-        if row["status"] == "ok" and (row["username"],row["checked_at"],row["followers"],row["following"]) not in history:
-            raise ValueError("Latest successful count lacks historical evidence.")
+        if row["status"] == "ok":
+            ident=(row["username"],row["checked_at"],row["followers"],row["following"])
+            if history.get(ident)!=_recovery_bytes(row):
+                raise ValueError("Latest successful count lacks matching historical evidence and provenance.")
     return latest, history
 
 
@@ -1033,6 +1078,8 @@ class WorkspaceRecovery:
                         _protect_profile_history(_history_records(old[key]), _history_records(parsed[key]))
                     elif key in ("ig_v15_review_meta", "ig_v50_pending_review_meta"):
                         _protect_review_metadata(old[key], parsed[key])
+                if "ig_v39_action_log" in old:
+                    _protect_action_log(old["ig_v39_action_log"],parsed["ig_v39_action_log"])
                 if RECOVERY_AUDIT in old:
                     prior_audit = {r["id"]: _recovery_bytes(r) for r in old[RECOVERY_AUDIT]}
                     current_audit = {r["id"]: _recovery_bytes(r) for r in parsed[RECOVERY_AUDIT]}

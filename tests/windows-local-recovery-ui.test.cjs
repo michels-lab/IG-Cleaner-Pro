@@ -201,6 +201,14 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await staleArchive.nodes['export-history'].onclick();
  assert.equal(staleArchive.state.exported,null);
  assert.match(staleArchive.nodes['history-status'].textContent,/changed/);
+ const historicalWrongScope=harness({},doc);
+ historicalWrongScope.state.inventory=archive.state.inventory;
+ historicalWrongScope.state.historical={...older,scope:{owner:scope.owner,account:'ig_other'}};
+ await historicalWrongScope.nodes.history.onclick();
+ historicalWrongScope.nodes.generation.value=older.digest;
+ historicalWrongScope.nodes.generation.onchange();
+ await historicalWrongScope.nodes['export-history'].onclick();
+ assert.equal(historicalWrongScope.state.exported,null);
  const legacy=harness(doc.values);legacy.p.active='legacy';
  await legacy.nodes.save.onclick();assert.equal(legacy.state.requests.length,0);
  console.log('PASS: native recovery capture, verified export, explicit restore, conflict, quota rollback, stale A-B-A, legacy fence');

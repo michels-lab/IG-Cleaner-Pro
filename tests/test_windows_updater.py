@@ -958,6 +958,36 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertIsNone(store.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
 
 
+    def test_action_log_cannot_rotate_stale_modified_or_partial_history(self):
+        with TemporaryDirectory() as tmp:
+            store=wu.WorkspaceRecovery(Path(tmp))
+            key="ig_v39_action_log"
+            def event(n):
+                return {"id":"fixture_"+str(n),"ts":n,"type":"verify","description":"Synthetic decision","mode":"main","data":{"count":1}}
+            def values(rows): return {**self.values(),key:json.dumps(rows)}
+            initial=[event(n) for n in range(500,0,-1)]
+            digest=store.capture(self.OWNER,self.ACCOUNT,values(initial),None)["digest"]
+            bad=[initial[1:],initial[:-1],list(reversed(initial)),
+                 [{**initial[0],"description":"changed"}]+initial[1:],
+                 [initial[0],initial[0]]+initial[2:], [event(501)]+initial[:100],
+                 [event(0)]+initial[:499]]
+            for rows in bad:
+                with self.subTest(length=len(rows),first=rows[0]),self.assertRaises(ValueError):
+                    store.capture(self.OWNER,self.ACCOUNT,values(rows),digest)
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
+            rollover=[event(501)]+initial[:499]
+            digest=store.capture(self.OWNER,self.ACCOUNT,values(rollover),digest)["digest"]
+            whole=[event(n) for n in range(1001,501,-1)]
+            receipt=store.capture(self.OWNER,self.ACCOUNT,values(whole),digest)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],receipt["digest"])
+            # A not-yet-full log may grow normally, with ties permitted
+            # when retained shared evidence proves the append.
+            small=wu.WorkspaceRecovery(Path(tmp),"secondary")
+            rows=[event(1)]
+            digest=small.capture(self.OWNER,self.ACCOUNT,values(rows),None)["digest"]
+            later=[{**event(2),"ts":1}]+rows
+            self.assertNotEqual(small.capture(self.OWNER,self.ACCOUNT,values(later),digest)["digest"],digest)
+
     def test_snapshot_rotation_preserves_original_date_and_reimport_progress(self):
         with TemporaryDirectory() as tmp:
             store=wu.WorkspaceRecovery(Path(tmp))
@@ -1080,6 +1110,9 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                    "checked_at":"2026-12-09T12:00:00Z","status":"ok",
                    "source":"fixture","approximate":False}
             first = {**self.values(),k:json.dumps({"latest":[row],"history":[row]})}
+            for mismatched in ({**row,"source":"different"},{**row,"approximate":True}):
+                with self.assertRaises(ValueError):
+                    store.capture(self.OWNER,self.ACCOUNT,{**first,k:json.dumps({"latest":[mismatched],"history":[row]})},None)
             digest = store.capture(self.OWNER,self.ACCOUNT,first,None)["digest"]
             later = {**row,"followers":"43","checked_at":"2026-12-09T13:00:00Z"}
             for latest, history in [([later],[later]), ([],[row]), ([row],[{**row,"source":"changed"}]),

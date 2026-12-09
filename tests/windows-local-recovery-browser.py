@@ -88,6 +88,27 @@ def main():
                     assert any(row["id"] == EVENT["id"] for row in json.loads(saved["values"][RECOVERY_AUDIT]))
                     assert json.loads(saved["values"][RECOVERY_SNAPSHOTS]) == [SNAPSHOT]
                     assert json.loads(saved["values"][RECOVERY_COUNTS]) == COUNTS
+                    # Create a second generation from real browser data.
+                    # Export the prior one through the actual native UI.
+                    page.evaluate("(key)=>localStorage.setItem(key,JSON.stringify(['fixture_a','fixture_b']))",PROTECTED)
+                    page.locator("#igcWindowsRecoveryPanel [data-save]").click()
+                    page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled",timeout=60000)
+                    newest=updater.recovery.preview(OWNER,ACCOUNT)["generation"]
+                    assert newest["digest"]!=saved["digest"]
+                    assert json.loads(newest["values"][PROTECTED])==["fixture_a","fixture_b"]
+                    page.locator("#igcWindowsRecoveryPanel [data-history]").click()
+                    select=page.locator("#igcWindowsRecoveryPanel [data-generation]")
+                    select.select_option(saved["digest"],timeout=60000)
+                    with page.expect_download(timeout=60000) as download:
+                        page.locator("#igcWindowsRecoveryPanel [data-export-history]").click()
+                    exported=json.loads(Path(download.value.path()).read_text(encoding="utf-8"))
+                    assert exported==saved
+                    assert json.loads(page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED))==["fixture_a","fixture_b"]
+                    assert updater.recovery.preview(OWNER,ACCOUNT)["generation"]["digest"]==newest["digest"]
+                    # Continue existing interruption/restore fixture against
+                    # the newest generation; historical export never selects it.
+                    saved=newest
+                    print("PASS: historical export of actual native generation; latest unchanged, no browser mutation.")
                     old.close()
                     # A conflicting durable record in a separate clean
                     # context must be detected before intent or ordinary

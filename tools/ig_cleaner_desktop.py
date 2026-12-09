@@ -515,7 +515,10 @@ function windowsCountsPayload(data){
  const latest=new Map(),history=new Map();
  for(const r of data.latest){const row=windowsCountRecord(r);if(latest.has(row.username))throw Error('Duplicate latest count.');latest.set(row.username,row);}
  for(const r of data.history){const row=windowsCountRecord(r,true),id=windowsCountId(row);if(history.has(id))throw Error('Duplicate dated measurement.');history.set(id,row);}
- for(const row of latest.values())if(row.status==='ok'&&!history.has(windowsCountId(row)))throw Error('Latest successful count lacks dated evidence.');
+ for(const row of latest.values())if(row.status==='ok'){
+  const prior=history.get(windowsCountId(row));
+  if(!prior||windowsCountsCanonical(prior)!==windowsCountsCanonical(row))throw Error('Latest successful count lacks matching dated evidence and provenance.');
+ }
  return {latest,history};
 }
 async function windowsCountsRead(s){
