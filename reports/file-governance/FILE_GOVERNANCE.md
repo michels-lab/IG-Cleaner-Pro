@@ -5,7 +5,7 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 558; classified: 554; readable documents: 191; above read cap: 2; findings: 9.
+Tracked: 558; classified: 554; readable documents: 191; above read cap: 2; findings: 8.
 
 ## File roles
 
@@ -37,7 +37,6 @@ Tracked: 558; classified: 554; readable documents: 191; above read cap: 2; findi
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12083_FINAL_RECEIPT_2026-11-25.md. Next: Fix link or restore target (ID 96fe7f5aa7855aed)
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md. Next: Fix link or restore target (ID d34dbdedaafa4d6f)
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md. Next: Fix link or restore target (ID 5c362704fd56e07f)
-- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** PROJECT_LOG.md: 4 implementation/config paths changed since this log's last commit; examples: android/app/src/androidTest/java/com/michelslab/igcleaner/RememberedAccountSwitchTest.java, android/app/src/main/java/com/michelslab/igcleaner/SyncApi.java, tests/android-contract.py, tools/run_android_about_ui.sh. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID 6894e1966d9a2c74)
 
 Complete path → purpose/role/certainty list lives in FILE_GOVERNANCE.json. SUMMARY.json has counts only for master polling.
 A dated file, duplicate, or suspicious name is an **investigation candidate**, not unwanted material.
