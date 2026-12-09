@@ -512,7 +512,7 @@ jobs:
           Invoke-IgcBoundedProcess -Path $pwsh -Arguments @(
             '-NoProfile','-NonInteractive','-File','tools/test_windows_installer.ps1',
             '-Installer',$installer,'-Version',$version,'-PreviousInstaller',$previous
-          ) -Label 'Published Windows artifact migration, installed runtime, reinstall and uninstall' -TimeoutSeconds 1200
+          ) -Label 'Published Windows artifact migration, installed runtime, reinstall and uninstall' -TimeoutSeconds 900
       - name: Build and smoke independent Developer Windows Setup
         shell: pwsh
         run: |
