@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#450/#451 integrated 6/6 exact workflows; Windows #448 recovery PR #452 5/7 workflows SUCCESS at checkpoint",
+  "phase": "Windows #452 recovery expanded (JSON, audit/snapshots, restore intent); 2/7 exact final workflows SUCCESS at checkpoint; no merge",
   "last_source_merge": "c944f6e5575f9bc1ccaa9723b2e40d676bfa38d9",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact #452 CI and complete Windows #448 recovery gates before Android; preserve release hold and pending physical acceptance.",
+  "next_step": "Verify exact #452 final CI, including real Chromium recovery, and repair mandatory compatibility gate; finish Windows #448/physical gates before Android features.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -2138,5 +2138,103 @@
       172
     ],
     "limitations": "Polling 10s not synchronous durability; signed-in legacy intentionally blocked; known allowlist/credential-key guards, not independent auth or encrypted backup; refuses intentional reduction pending reconciliation; restore best-effort rollback, no full transaction or import of exported recovery, no active Focus/IndexedDB backup or installed cleanup/reinstall acceptance. No Android feature work, release, owner data cleanup or live Instagram actions."
+  },
+  "granada_20261209_windows_recovery_continuation": {
+    "date": "2026-12-09",
+    "scope": "Windows-first #448/#452 recovery continuation: verified external JSON, durable restore intent, audit and relationship snapshots, actual Chromium acceptance fixture",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "previous_candidate": {
+      "head": "18489e49501d5f31f522751705c5c3a85a5f2e07",
+      "checks": "6/7 workflows SUCCESS; Windows 29/29 updater tests and UI Node PASS; Android compact 17 tests 1 failure, identical compositor failure on retry",
+      "windows_run": 48299944357,
+      "windows_job": 148289241828,
+      "android_run": 48299944701,
+      "android_retry_job": 148307116842
+    },
+    "intermediate": {
+      "head": "c8a4fc1bfd93db9a777adb7fa8eb88c1bf0ebe17",
+      "windows_run": 48305710868,
+      "windows_job": 148309460646,
+      "checks": "Windows workflow SUCCESS; 31 updater tests and Node recovery fixture PASS incl. external import and archived Focus/audit guard; not final SHA"
+    },
+    "candidate": {
+      "pr": 452,
+      "head": "0f49ea67077b2c7f62f7256378e178f3d710432a",
+      "commits": [
+        "c8a4fc1bfd93db9a777adb7fa8eb88c1bf0ebe17",
+        "b24d99c0b6e1017fc5a12062fb0be6d29923c73b",
+        "2918099444d9fffcacf1e3c9431bd4c35096dabd",
+        "15ed85055c26c7f1ec00e768ad945cca2f6b8972",
+        "0f49ea67077b2c7f62f7256378e178f3d710432a"
+      ],
+      "files": 9,
+      "additions": 756,
+      "deletions": 46,
+      "runs": [
+        {
+          "id": 48307310920,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48307310793,
+          "name": "IG Cleaner release documentation contract",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48307310834,
+          "name": "File Steward - tracked-tree audit",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48307310878,
+          "name": "IG Cleaner Pro CI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48307310812,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48307310753,
+          "name": "Profile Counts feature tests",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48307310717,
+          "name": "Desktop rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "checks": "2/7 workflows SUCCESS at checkpoint",
+      "ui_fixture": "34 assertions PASS on exact extracted native script in adapted V8 fixture; audit/snapshot hook syntax PASS; not full Node/Chromium",
+      "new_tests": "5 additional Python test methods and real Chromium fixture, expanded Node tests; final execution pending"
+    },
+    "open_prs_before": 1,
+    "open_prs_after": 1,
+    "stable": "v120.83",
+    "release_hold": true,
+    "physical_acceptance": false,
+    "blockers": [
+      448,
+      416,
+      371,
+      377,
+      360,
+      164,
+      172
+    ],
+    "limitations": "No cross-store ACID transaction: durable restore intent supports explicit retry; browser readback is client-reported, not native independent attestation. Focus evidence export-only (not runnable cohort restore). Audit and relationship snapshot IndexedDB covered in candidate, counts/measurement DB and complete workspace coverage pending. 8 MiB payload cap can block very large histories; no partial silent capture. Signed-in legacy restricted, existing local identity not independent authentication; no actual cache cleaner/reinstall or physical owner evidence. Repeated Android compositor compatibility failure not waived; no Android feature work, real account actions, release or actual data cleanup."
   }
 }
