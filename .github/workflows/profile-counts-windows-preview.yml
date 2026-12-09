@@ -241,6 +241,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup dependency install failed." }
           python tests/windows-installer-contract.py
           if ($LASTEXITCODE -ne 0) { throw "Installer/brand/EULA contract failed." }
+      - name: Verify native Vault recovery in real Chromium (offline)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "artifacts\profile-counts-preview" | Out-Null
+          python tools/build_standalone_desktop_html.py --source desktop/ig_cleaner_pro_v120_27_synced_companion.html --assets-root desktop --output artifacts/profile-counts-preview/IG-Cleaner-Pro.html --version ((Get-Content release/android-signing.json -Raw | ConvertFrom-Json).versionName)
+          if ($LASTEXITCODE -ne 0) { throw 'Recovery fixture standalone build failed.' }
+          python -c "import sys; from pathlib import Path; sys.path.insert(0,'tools'); from ig_cleaner_desktop import prepare_html; prepare_html(Path('artifacts/profile-counts-preview/IG-Cleaner-Pro.html'), Path('artifacts/profile-counts-preview/IG-Cleaner-Pro-Native.html'), automation_activity=True)"
+          if ($LASTEXITCODE -ne 0) { throw 'Native recovery fixture preparation failed.' }
+          python tests/windows-local-recovery-browser.py "artifacts/profile-counts-preview/IG-Cleaner-Pro-Native.html"
+          if ($LASTEXITCODE -ne 0) { throw 'Native Vault Chromium recovery acceptance failed.' }
       - name: Verify bounded installer process guard (success, failure, hang)
         shell: pwsh
         run: |
@@ -432,8 +442,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Native single-account History artifact preparation failed.' }
           node tests/automation-center-browser.test.cjs "artifacts/profile-counts-preview/IG-Cleaner-Pro-Native.html"
           if ($LASTEXITCODE -ne 0) { throw 'Native four-section Automations and History rendered QA failed.' }
-          python tests/windows-local-recovery-browser.py "artifacts/profile-counts-preview/IG-Cleaner-Pro-Native.html"
-          if ($LASTEXITCODE -ne 0) { throw 'Native Vault Chromium recovery acceptance failed.' }
           node tests/automation-activity-aba-browser.test.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Windows History A-B-A stale journal or owner scope regression failed.' }
           node tests/live-relationships-browser.test.cjs "artifacts/profile-counts-preview/IG-Cleaner-Pro.html"

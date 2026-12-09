@@ -46,7 +46,10 @@ def open_page(browser, url, origin):
     page.goto(url, wait_until="domcontentloaded", timeout=60000)
     page.wait_for_function("window.igcAuditHistoryReady?.()===true && window.igcAutoSwitchGuard?.()===true", timeout=60000)
     page.evaluate("window.showPage('backup')")
-    page.locator("[data-save]").wait_for(state="visible")
+    panel = page.locator("#igcWindowsRecoveryPanel")
+    assert panel.count() == 1 and panel.locator("[data-status]").count() == 1
+    assert page.locator("#igcInstagramCloudStatus").count() == 1, "Keep unrelated cloud status in the fixture"
+    panel.locator("[data-save]").wait_for(state="visible")
     return ctx, page
 
 
@@ -75,9 +78,9 @@ def main():
                       await window.igcWindowsMergeSnapshots([snapshot]);
                       await window.igcWindowsMergeCounts(counts);
                     }""", dict(protectedKey=PROTECTED, reviewedKey=REVIEWED, focusKey=FOCUS, cohort=COHORT, event=EVENT, snapshot=SNAPSHOT, counts=COUNTS))
-                    page.locator("[data-save]").click()
-                    page.wait_for_function("!document.querySelector('[data-save]').disabled", timeout=60000)
-                    outcome = page.locator("[data-status]").inner_text()
+                    page.locator("#igcWindowsRecoveryPanel [data-save]").click()
+                    page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled", timeout=60000)
+                    outcome = page.locator("#igcWindowsRecoveryPanel [data-status]").inner_text()
                     assert "Verified Windows recovery saved" in outcome, "Native capture rejected: " + outcome
                     saved = updater.recovery.preview(OWNER, ACCOUNT)["generation"]
                     assert json.loads(saved["values"][PROTECTED]) == ["fixture_a"]
@@ -91,10 +94,21 @@ def main():
                     fresh, page = open_page(browser, url, origin)
                     assert page.evaluate("(key)=>localStorage.getItem(key)", PROTECTED) in (None, '[]')
                     assert not page.evaluate("window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')")
-                    page.locator("[data-preview]").click()
-                    page.wait_for_function("!document.querySelector('[data-restore]').disabled")
-                    with page.expect_navigation(wait_until="domcontentloaded", timeout=60000):
-                        page.locator("[data-restore]").click()
+                    page.locator("#igcWindowsRecoveryPanel [data-preview]").click()
+                    page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-restore]').disabled")
+                    page.locator("#igcWindowsRecoveryPanel [data-restore]").click()
+                    page.wait_for_function("""(key)=>localStorage.getItem(key)==='["fixture_a"]' ||
+                      /Restore interrupted|Nothing changed|conflicts|different|failed|unavailable|incomplete|uncertain/i.test(document.querySelector('#igcWindowsRecoveryPanel [data-status]')?.textContent||'')""",arg=PROTECTED,timeout=60000)
+                    pending=updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"]
+                    if pending is not None:
+                        page.wait_for_function("document.querySelector('#igcWindowsRecoveryPanel [data-restore]')?.disabled===false || window.igcAuditHistoryReady?.()===true && !document.querySelector('#igcWindowsRecoveryPanel [data-status]')?.textContent.includes('Verified recovery:')",timeout=60000)
+                    # Wait for the explicit native receipt rather than using a generic
+                    # UI status selector or treating a browser write as success.
+                    import time
+                    deadline=time.monotonic()+60
+                    while updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is not None and time.monotonic()<deadline:
+                        page.wait_for_timeout(100)
+                    assert updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is None, page.locator("#igcWindowsRecoveryPanel [data-status]").inner_text()
                     page.wait_for_function("""(key)=>localStorage.getItem(key)==='["fixture_a"]' && window.igcAuditHistoryReady?.()===true && window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')""", arg=PROTECTED, timeout=60000)
                     assert page.evaluate("(key)=>localStorage.getItem(key)", REVIEWED) == '["fixture_a"]'
                     assert page.evaluate("(key)=>localStorage.getItem(key)", FOCUS) is None
