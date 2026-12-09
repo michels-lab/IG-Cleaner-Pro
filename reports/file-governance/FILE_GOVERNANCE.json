@@ -27,7 +27,7 @@
     "BROKEN_RELATIVE_LINK": 8
   },
   "finding_total": 8,
-  "inventory_fingerprint": "190b6a66ae2dc722723d483921c1c749137ccb4d6130aa49303566b66d579443",
+  "inventory_fingerprint": "fac94560e8bfc029e579569df376b48f503be02c81156866991070d28a5c4840",
   "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
   "files": [
     {
@@ -210,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "ff251ab1ca853cd7af1a691b704bd2634310df05"
+      "blob": "a38f6f40c52b577410693e35f5f0c155dfc6282e"
     },
     {
       "path": ".michelslab/project.yml",
@@ -252,14 +252,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "b239e15e67c7f0f66cc09227161833121dab10b1"
+      "blob": "bad7a9594fc49fdab2b0eea55982a57348be9133"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "0fb95a071c47ff1c9563f54cd502772a2b024c58"
+      "blob": "28a8b28d68abfab2b3d71589a5f3024b11163755"
     },
     {
       "path": "README_SYNC.md",
@@ -910,7 +910,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "71de34b3b9466a12495e0b78cece3bf284e3d05e"
+      "blob": "a235e660d87961401d1d6bddae8cc29c3760069b"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1589,7 +1589,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "1aa55bac758a0899efeb4af803d9a6a08522f8dc"
+      "blob": "78e27d6fc70ada987e20f09d39d3a7116659552e"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1638,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "289b78fb7c61d5ffe2a497fa9893aef714b33fe0"
+      "blob": "ad9f777cff4d21d96fc2896b40ca3e98692f50ce"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
