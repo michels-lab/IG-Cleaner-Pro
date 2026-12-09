@@ -261,7 +261,7 @@ public class RememberedAccountSwitchTest {
             assertEquals("Bearer access-old",requests.get(0).headers.get("Authorization"));
             assertNull(requests.get(1).headers.get("Authorization"));
             assertEquals("Bearer access-new",requests.get(2).headers.get("Authorization"));
-            assertEquals(requests.get(0).getURL(),requests.get(2).getURL());
+            assertEquals(requests.get(0).getURL().toExternalForm(),requests.get(2).getURL().toExternalForm());
             org.json.JSONArray rows=new org.json.JSONArray().put(new JSONObject().put("username","fixture"));
             api.upsert("profile_state","user_id,username",rows);
             assertFalse(rows.getJSONObject(0).has("account_key"));
