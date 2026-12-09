@@ -65,6 +65,12 @@ for token in ("private long expiresAt;", "tokenExpiry(JSONObject result)",
               "nativeSessionIsNewer()", "incomingExpiry <= expiresAt"):
     assert token in sync_api, f"Native JWT refresh contract missing: {token}"
 
+for token in ("requestScopeEpoch", "captureRequestScope(tableQuery)", "scopeQuery(tableQuery, scope.profile)",
+              "tokenForRequest(scope, allowRefresh)", "ensureRequestScope(scope)",
+              "refreshForRequest(scope)", "Bearer \" + requestToken",
+              "raw(method, path, body, true, headers, scope, false)"):
+    assert token in sync_api, f"Native request scope fence missing: {token}"
+
 assert 'public void delete(String tableQuery)' in sync_api
 assert '"DELETE"' in sync_api
 for token in ("scopeQuery(String query, String profile)", '"instagram_" + table',

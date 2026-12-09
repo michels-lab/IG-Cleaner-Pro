@@ -165,6 +165,116 @@ public class RememberedAccountSwitchTest {
         }
     }
 
+    private static JSONObject fixtureSession(String email, String token) throws Exception {
+        return new JSONObject().put("access_token", "access-" + token)
+                .put("refresh_token", "refresh-" + token)
+                .put("expires_at", System.currentTimeMillis()/1000L + 3600)
+                .put("user", new JSONObject().put("email", email));
+    }
+
+    private static final class OfflineConnection extends java.net.HttpURLConnection {
+        final java.util.Map<String, String> headers = new java.util.HashMap<>();
+        final java.io.ByteArrayOutputStream sent = new java.io.ByteArrayOutputStream();
+        final int code;
+        final String response;
+        Runnable beforeResponse;
+        OfflineConnection(java.net.URL url, int code, String response) {
+            super(url); this.code=code; this.response=response;
+        }
+        @Override public void setRequestProperty(String key, String value) { headers.put(key,value); }
+        @Override public java.io.OutputStream getOutputStream() { return sent; }
+        @Override public int getResponseCode() { if (beforeResponse!=null) beforeResponse.run(); return code; }
+        @Override public java.io.InputStream getInputStream() {
+            return new java.io.ByteArrayInputStream(response.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        @Override public java.io.InputStream getErrorStream() { return getInputStream(); }
+        @Override public void connect() {}
+        @Override public void disconnect() {}
+        @Override public boolean usingProxy() { return false; }
+    }
+
+    @Test public void scopedTransportDiscardsLateSuccessAndNeverRefreshesDifferentOwner() throws Exception {
+        Context context=ApplicationProvider.getApplicationContext();
+        AccountSessionVault vault=new AccountSessionVault(context);
+        String suffix=UUID.randomUUID()+"@example.test";
+        String a="request-a."+suffix,b="request-b."+suffix;
+        JSONObject sa=fixtureSession(a,"a"),sb=fixtureSession(b,"b");
+        java.util.ArrayList<OfflineConnection> requests=new java.util.ArrayList<>();
+        SyncApi[] holder=new SyncApi[1];
+        int[] mode={0};
+        SyncApi api=new SyncApi(context,url->{
+            OfflineConnection c=new OfflineConnection(url,mode[0]==0?401:200,mode[0]==0?"{}":"[]");
+            requests.add(c);
+            c.beforeResponse=()->{
+                try {
+                    if(mode[0]==0) holder[0].saveSession(sb,b,true);
+                    else {
+                        holder[0].setInstagramProfile("ig_fixture_two");
+                        holder[0].setInstagramProfile("ig_fixture_one");
+                    }
+                }catch(Exception e){throw new RuntimeException(e);}
+            };
+            return c;
+        });
+        holder[0]=api;
+        api.prepareAnotherAccount();
+        try {
+            api.saveSession(sa,a,true);
+            api.setInstagramProfile("ig_fixture_one");
+            assertThrows(java.io.IOException.class,()->api.get("list_snapshots?select=*"));
+            assertEquals(1,requests.size()); // Never refresh/retry with B's token.
+            assertEquals("Bearer access-a",requests.get(0).headers.get("Authorization"));
+            assertTrue(requests.get(0).getURL().toString().contains("account_key=eq.ig_fixture_one"));
+            assertEquals(b,api.getEmail());assertEquals("access-b",api.getAccessToken());
+            api.saveSession(sa,a,true);
+            api.setInstagramProfile("ig_fixture_one");
+            mode[0]=1;
+            assertThrows(java.io.IOException.class,()->api.get("list_snapshots?select=*"));
+            assertEquals(2,requests.size()); // A-profile1 -> profile2 -> profile1, not accepted.
+            assertEquals("ig_fixture_one",api.getInstagramProfile());
+            assertEquals(a,api.getEmail());
+        } finally {
+            api.prepareAnotherAccount(); vault.remove(a); vault.remove(b);
+            android.content.SharedPreferences prefs=context.getSharedPreferences("igc_sync",Context.MODE_PRIVATE);
+            prefs.edit().remove("instagram_profile_"+NativeAccountScope.storageOwnerKey(a))
+                .remove("instagram_profile_label_"+NativeAccountScope.storageOwnerKey(a)).commit();
+        }
+    }
+
+    @Test public void sameScopeRefreshRetainsFrozenPathAndUpsertDoesNotMutateInput() throws Exception {
+        Context context=ApplicationProvider.getApplicationContext();
+        AccountSessionVault vault=new AccountSessionVault(context);
+        String owner="request-refresh."+UUID.randomUUID()+"@example.test";
+        JSONObject first=fixtureSession(owner,"old"),renewed=fixtureSession(owner,"new");
+        java.util.ArrayList<OfflineConnection> requests=new java.util.ArrayList<>();
+        SyncApi api=new SyncApi(context,url->{
+            int n=requests.size();
+            OfflineConnection c=new OfflineConnection(url,n==0?401:200,n==1?renewed.toString():"[]");
+            requests.add(c);return c;
+        });
+        api.prepareAnotherAccount();
+        try {
+            api.saveSession(first,owner,true);
+            api.setInstagramProfile("ig_fixture_one");
+            assertEquals(0,api.get("profile_state?select=*").length());
+            assertEquals(3,requests.size());
+            assertEquals("Bearer access-old",requests.get(0).headers.get("Authorization"));
+            assertNull(requests.get(1).headers.get("Authorization"));
+            assertEquals("Bearer access-new",requests.get(2).headers.get("Authorization"));
+            assertEquals(requests.get(0).getURL(),requests.get(2).getURL());
+            org.json.JSONArray rows=new org.json.JSONArray().put(new JSONObject().put("username","fixture"));
+            api.upsert("profile_state","user_id,username",rows);
+            assertFalse(rows.getJSONObject(0).has("account_key"));
+            assertTrue(requests.get(3).sent.toString("UTF-8").contains("ig_fixture_one"));
+            assertEquals("Bearer access-new",requests.get(3).headers.get("Authorization"));
+        } finally {
+            api.prepareAnotherAccount(); vault.remove(owner);
+            android.content.SharedPreferences prefs=context.getSharedPreferences("igc_sync",Context.MODE_PRIVATE);
+            prefs.edit().remove("instagram_profile_"+NativeAccountScope.storageOwnerKey(owner))
+                .remove("instagram_profile_label_"+NativeAccountScope.storageOwnerKey(owner)).commit();
+        }
+    }
+
     @Test public void mismatchCannotActivateDifferentAccount() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         AccountSessionVault vault = new AccountSessionVault(context);
