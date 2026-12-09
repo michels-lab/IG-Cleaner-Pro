@@ -89,3 +89,43 @@ assert.equal(ctx.pendingReviewedMeta["pending.one"].previousReviews.length,1);
 assert.match(html,/localStorage\.removeItem\(IGC_PENDING_DOUBLE_SEEN\);\s*igcPendingDoubleSelected\.clear\(\);\s*applyFilters\(\)/,
  "Explicit user-confirmed clear-all must also clear the independent review cycle");
 console.log("PASS: Pending Double Check full backup 45 marks, monotonic same-account restore, old/malformed backups and cross-account isolation");
+
+// Deferred FileReader: capture account owner/generation before any await,
+// including an A -> B -> A transition with identical final account key.
+ctx.IGC_INSTAGRAM_PROFILES.owner="u_fixture_17";
+ctx.IGC_INSTAGRAM_PROFILES.generation=0;
+ctx.exportFullBackup();
+const bound=structuredClone(savedBackup);
+assert.equal(bound.instagramOwnerFingerprint,"u_fixture_17");
+let deferred;
+ctx.FileReader=class{readAsText(file){this.result=file.text;deferred=this}};
+const beforeRaw=JSON.stringify([...rawStore]);
+const beforeReviews=JSON.stringify([...ctx.doneSet]);
+importObj({...bound,reviewed:["foreign.replacement"]});
+ctx.IGC_INSTAGRAM_PROFILES.active="ig_account_b";
+ctx.IGC_INSTAGRAM_PROFILES.generation++;
+ctx.IGC_INSTAGRAM_PROFILES.active="ig_account_a";
+ctx.IGC_INSTAGRAM_PROFILES.generation++;
+deferred.onload();
+assert.equal(JSON.stringify([...rawStore]),beforeRaw);
+assert.equal(JSON.stringify([...ctx.doneSet]),beforeReviews);
+assert(notices.some(x=>x.level==="e"&&x.message.includes("workspace changed")));
+importObj({...bound,reviewed:["foreign.replacement"]});
+ctx.IGC_INSTAGRAM_PROFILES.owner="u_other_7";
+deferred.onload();
+assert.equal(JSON.stringify([...rawStore]),beforeRaw);
+assert.equal(JSON.stringify([...ctx.doneSet]),beforeReviews);
+importObj({...bound,reviewed:["foreign.replacement"]});
+deferred.onload();
+assert(notices.some(x=>x.level==="e"&&x.message.includes("otro propietario")));
+assert.equal(JSON.stringify([...ctx.doneSet]),beforeReviews);
+ctx.IGC_INSTAGRAM_PROFILES.owner="u_fixture_17";
+importObj({...bound,reviewed:["foreign.replacement"]});
+ctx.localStorage.setItem("ig_v13_done",'["newer.review"]');
+deferred.onload();
+assert.equal(ctx.localStorage.getItem("ig_v13_done"),'["newer.review"]');
+assert.equal(JSON.stringify([...ctx.doneSet]),beforeReviews);
+importObj({...bound,reviewed:["foreign.replacement"]});
+deferred.onload();
+assert(notices.some(x=>x.level==="e"&&x.message.includes("would remove saved")));
+assert.equal(JSON.stringify([...ctx.doneSet]),beforeReviews);

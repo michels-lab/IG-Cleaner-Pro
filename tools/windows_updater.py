@@ -457,7 +457,7 @@ def _recovery_values(values):
             if key == RECOVERY_FOCUS and (not isinstance(parsed.get("rows"), list) or not parsed["rows"]):
                 raise ValueError("Invalid archived Focus evidence.")
         except (RecursionError, TypeError, ValueError) as exc:
-            raise ValueError("Invalid or unsupported recovery ledger.") from exc
+            raise ValueError("Invalid or unsupported recovery ledger: " + key) from exc
         result[key] = parsed
     if len(_recovery_bytes(values)) > RECOVERY_LIMIT:
         raise ValueError("Recovery exceeds the local size limit; export manually.")
