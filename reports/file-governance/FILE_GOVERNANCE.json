@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 562,
-  "classified_files_total": 558,
-  "docs_content_inspected": 195,
+  "tracked_files_total": 563,
+  "classified_files_total": 559,
+  "docs_content_inspected": 196,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 190,
+    "document": 191,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "2936404a2841b2b4625f940a0c1c20aaf906ce51c493f1d2bc639eae01ff8551",
-  "evidence_fingerprint": "9a0b77683c169e487865adf4ebbdba09b07242b3b4a57f95d99367420cc445aa",
+  "inventory_fingerprint": "b9fc6e7ab208a5ca6f714df148b5a7e7b2ae12b0c9ed9bda87b8625d4aff3b7f",
+  "evidence_fingerprint": "fc6ffa009e5a721850111215e0bf0480851d47af6b1409999d124c69d02314e1",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -281,7 +281,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "cf15e8872706a61db5999f4b41c3dcdc279c492e"
+      "blob": "52ed1570d08c4dedbc00b4d1cb13baad6415e7f9"
     },
     {
       "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/DeveloperEditionTest.java",
@@ -2062,6 +2062,13 @@
       "blob": "2c723442d3fe45a95fe51100a6aef82e1fc07277"
     },
     {
+      "path": "docs/audits/2026-12-09-android-focused-frame-evidence.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "6bfbf2d3015d5236fca5e5fa4e7fedbbb2178f56"
+    },
+    {
       "path": "docs/chatgpt-sources/README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
@@ -2409,7 +2416,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "cb4c107455a06e59673c04fbe0fc3e20d4b9cf10"
+      "blob": "53dbf7047fb5b866806d4ef2f9afa49a9f0b6e9c"
     },
     {
       "path": "tests/android-native-english-contract.py",
@@ -3193,7 +3200,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4a73840e27e083a393cbf0322d0501fa4eeada46"
+      "blob": "74557014ce426ee411c7fff0a03ad4312cdc75d5"
     },
     {
       "path": "tests/test_android_signed_coinstall_runtime.py",
@@ -3207,7 +3214,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3fda4920737f28770d72e6bfcc15cb03101edeef"
+      "blob": "37a4c7f7d0d09621fd78d0ee56121d2832b975b6"
     },
     {
       "path": "tests/test_android_workspace_sync_races.py",
@@ -3620,7 +3627,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "14bdfc847fcf43873266b3d4ae2e488acd903a74"
+      "blob": "11cdd6e983fa1844b69885071918b46d4e456e9d"
     },
     {
       "path": "tools/automation_activity_ui.py",
@@ -3900,7 +3907,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6ee5ed1baa5dd919a970f2d56edc4a08afc5a68f"
+      "blob": "c5734543b5ac117ee51024ad9165b237e9df10bb"
     },
     {
       "path": "tools/verify_desktop_visual_release_evidence.py",
@@ -4012,11 +4019,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "e1acdb5906b2782e",
+      "id": "576ccabd1f3a76fe",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "2 implementation/config paths changed since this log's last commit; examples: tests/test_action_click_wal.py, tools/profile_actions.py",
+      "observation": "8 implementation/config paths changed since this log's last commit; examples: android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java, tests/android-contract.py, tests/test_action_click_wal.py, tests/test_android_release_visual_evidence.py, tests/test_android_visual_transfer.py, tools/android_about_visual_evidence.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
