@@ -753,6 +753,14 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 self.assertEqual(detached["generation"]["values"],live["values"])
                 self.assertEqual(post("preview",scope)[1]["generation"]["digest"],receipt["digest"])
                 self.assertEqual(post("export-live",{**scope,"values":{"cookies":"[]"}})[0],400)
+                compare={**live,"generation":receipt["digest"]}
+                self.assertEqual(post("compare-live",compare,token="wrong")[0],403)
+                self.assertEqual(post("compare-live",compare,origin="https://example.invalid")[0],403)
+                code,report=post("compare-live",compare)
+                self.assertEqual(code,200)
+                self.assertEqual(report["saved_digest"],receipt["digest"])
+                self.assertEqual(post("compare-live",{**compare,"account":"ig_fixture_b"})[0],400)
+                self.assertEqual(post("preview",scope)[1]["generation"]["digest"],receipt["digest"])
                 compact=post("capture-status",scope)
                 self.assertEqual(compact[0],200)
                 self.assertEqual(compact[1]["generation"]["digest"],receipt["digest"])
@@ -1036,6 +1044,86 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,"inventory size"):
                     operation()
             self.assertEqual(before,{p.name:p.read_bytes() for p in directory.iterdir()})
+
+    def test_live_record_comparison_uses_identities_not_order_or_codec(self):
+        with TemporaryDirectory() as tmp:
+            store=wu.WorkspaceRecovery(Path(tmp))
+            history="ig_v69_profile_history"
+            pending="ig_v47_pending_requests"
+            audit=wu.RECOVERY_AUDIT
+            old={self.PROTECTED:'["alpha","beta"]', self.REVIEW:'{"alpha":{"reviewedAt":1},"beta":{"reviewedAt":2}}',
+                 history:'{"alpha":{"opened":1}}',pending:'[{"username":"alpha","timestamp":1}]',
+                 audit:'[{"id":"a","action":"reviewed","ts":1},{"id":"b","action":"opened","ts":2}]',
+                 wu.RECOVERY_FOCUS:'{"rows":[["alpha"]]}'}
+            digest=store.capture(self.OWNER,self.ACCOUNT,old,None)["digest"]
+            store.begin_restore(self.OWNER,self.ACCOUNT,digest)
+            directory=store._directory(wu._recovery_scope(self.OWNER,self.ACCOUNT))
+            before={p.name:p.read_bytes() for p in directory.iterdir()}
+            # v2 compact row with only opened present (HISTORY_FIELDS index 1).
+            compact={"__igcHistoryCompact":2,"rows":[["alpha",2,None,1,None,None,None,None,None,None,None,None,{}]]}
+            live={self.PROTECTED:'["ALPHA","gamma"]',self.REVIEW:'{"gamma":{"reviewedAt":3},"alpha":{"reviewedAt":9}}',
+                  history:json.dumps(compact),pending:'[{"username":"alpha","timestamp":2}]',
+                  audit:'[{"id":"b","action":"opened","ts":2},{"id":"a","action":"reviewed","ts":1}]'}
+            report=store.compare_live(self.OWNER,self.ACCOUNT,live,digest)
+            rows={(row["ledger"],row["part"]):row for row in report["rows"]}
+            def counts(key,part="records"):
+                row=rows[(key,part)]
+                return tuple(row[k] for k in ("same","current_only","saved_only","changed"))
+            self.assertEqual(counts(self.PROTECTED),(1,1,1,0))
+            self.assertEqual(counts(self.REVIEW),(0,1,1,1))
+            self.assertEqual(counts(history),(1,0,0,0))
+            self.assertEqual(counts(pending),(0,0,0,1))
+            self.assertEqual(counts(audit),(2,0,0,0))
+            self.assertEqual(rows[(audit,"records")]["examples"],{})
+            self.assertEqual(rows[(self.REVIEW,"records")]["examples"]["changed"],["alpha"])
+            self.assertEqual(rows[(wu.RECOVERY_FOCUS,"opaque")]["mode"],"archive-only")
+            self.assertEqual(report["saved_digest"],digest)
+            self.assertEqual(before,{p.name:p.read_bytes() for p in directory.iterdir()})
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
+            empty=store.compare_live(self.OWNER,self.ACCOUNT,{},digest)
+            item=next(x for x in empty["rows"] if x["ledger"]==self.PROTECTED)
+            self.assertFalse(item["current_present"])
+            self.assertEqual(item["saved_only"],2)
+
+    def test_live_comparison_marks_ambiguous_legacy_and_caps_examples(self):
+        with TemporaryDirectory() as tmp:
+            store=wu.WorkspaceRecovery(Path(tmp))
+            old=self.values()
+            digest=store.capture(self.OWNER,self.ACCOUNT,old,None)["digest"]
+            live={self.PROTECTED:'["fixture_1","FIXTURE_1"]',self.REVIEW:json.dumps({f"user_{i}":{"reviewedAt":i} for i in range(30)})}
+            result=store.compare_live(self.OWNER,self.ACCOUNT,live,digest)
+            rows={x["ledger"]:x for x in result["rows"]}
+            self.assertEqual(rows[self.PROTECTED]["mode"],"unrecognized")
+            self.assertNotIn("same",rows[self.PROTECTED])
+            self.assertEqual(rows[self.REVIEW]["current_only"],30)
+            self.assertEqual(len(rows[self.REVIEW]["examples"]["current_only"]),8)
+            with self.assertRaises(ValueError):
+                store.compare_live(self.OWNER,"ig_fixture_b",live,digest)
+            with self.assertRaises(ValueError):
+                wu.WorkspaceRecovery(Path(tmp),"secondary").compare_live(self.OWNER,self.ACCOUNT,live,digest)
+            with self.assertRaises(ValueError):
+                store.compare_live(self.OWNER,self.ACCOUNT,{"cookies":"[]"},digest)
+            target=store._generations(wu._recovery_scope(self.OWNER,self.ACCOUNT))[0]
+            target.write_text("{}")
+            with self.assertRaises(ValueError):
+                store.compare_live(self.OWNER,self.ACCOUNT,live,digest)
+            self.assertEqual(target.read_text(),"{}")
+
+    def test_live_comparison_separates_latest_and_historical_counts(self):
+        with TemporaryDirectory() as tmp:
+            store=wu.WorkspaceRecovery(Path(tmp))
+            row={"username":"alpha","followers":"42","following":"3","checked_at":"2026-12-09T12:00:00Z","status":"ok","source":"fixture","approximate":False}
+            changed={**row,"checked_at":"2026-12-09T13:00:00Z","followers":"43"}
+            old={wu.RECOVERY_COUNTS:json.dumps({"latest":[row],"history":[row]})}
+            digest=store.capture(self.OWNER,self.ACCOUNT,old,None)["digest"]
+            current={wu.RECOVERY_COUNTS:json.dumps({"latest":[changed],"history":[changed,row]})}
+            report=store.compare_live(self.OWNER,self.ACCOUNT,current,digest)
+            rows={x["part"]:x for x in report["rows"]}
+            self.assertEqual(rows["latest"]["changed"],1)
+            self.assertEqual(rows["latest"]["examples"]["changed"],["alpha"])
+            self.assertEqual(rows["history"]["same"],1)
+            self.assertEqual(rows["history"]["current_only"],1)
+            self.assertEqual(rows["history"]["examples"],{})
 
     def test_detached_live_evidence_export_never_replaces_saved_or_pending(self):
         with TemporaryDirectory() as tmp:

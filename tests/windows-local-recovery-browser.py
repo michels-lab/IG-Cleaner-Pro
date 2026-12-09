@@ -153,6 +153,18 @@ def main():
                         assert empty_slot.inspect_import(OWNER,ACCOUNT,live_raw)["generation"]==live_doc
                         assert page.locator("#igcWindowsRecoveryPanel [data-restore]").is_enabled()
                         assert page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED) in (None,"[]")
+                        panel=page.locator("#igcWindowsRecoveryPanel")
+                        panel.locator("[data-compare]").click()
+                        page.wait_for_function("document.querySelector('#igcWindowsRecoveryPanel [data-compare-status]').textContent.includes('Read-only comparison against saved')",timeout=60000)
+                        report=panel.locator("[data-compare-report]").inner_text()
+                        assert "Profile Counts · latest: 0 matching · 0 current only · 0 saved only · 1 different" in report,report
+                        assert "fixture_a" in report
+                        assert "Archived Focus" in report and "archive only" in report
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["generation"]==current_before
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                        assert panel.locator("[data-restore]").is_enabled()
+                        assert page.evaluate("window.igcWindowsReadDurableCounts()") == {"latest":[foreign],"history":[foreign]}
+                        print("PASS: scoped record comparison in Chromium, differing Profile Counts provenance visible, no writes or Focus replay.")
                         print("PASS: conflicting live evidence exported via Chromium, saved generation unchanged, inspectable portable copy.")
                     finally:
                         conflict.close()
