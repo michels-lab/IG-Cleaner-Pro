@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 558,
-  "classified_files_total": 554,
-  "docs_content_inspected": 191,
+  "tracked_files_total": 560,
+  "classified_files_total": 556,
+  "docs_content_inspected": 193,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 186,
+    "document": 188,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8
+    "BROKEN_RELATIVE_LINK": 8,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "154263a3d9afddaaeb848ae02aac728d0ebd92b2b575463e99e84e75005515a0",
-  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
+  "finding_total": 9,
+  "inventory_fingerprint": "fd17359acd30d34ad83907a26525408fe5f3469e9da5eb832d3ce62f532e0d7a",
+  "evidence_fingerprint": "15d2d5e332b429d33eb950593d154431ca26310d89a9fda84ab416a46c5bc5f3",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -210,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "e285737c7863c144d29558f0e1d055b5a2750e12"
+      "blob": "82f3ff9e9a4961cd18acd25f56ea59ded033f79b"
     },
     {
       "path": ".michelslab/project.yml",
@@ -252,14 +253,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "439bc1443f9691e54c21dd683e7413b58cde01ac"
+      "blob": "31f596166c561035d25861826a4935fdf59e00b0"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "b6e4c24e7cb1f2ff70cc17642b00ea547856deb2"
+      "blob": "50375f344d1eb70d1277302201a42dcfd9c7435b"
     },
     {
       "path": "README_SYNC.md",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "a363a1e7749197617579e12f67787e41a01178a8"
+      "blob": "630453b4e2692fe8ec653a816d007215e2770f0a"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -910,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "13e2c298c42c40c873416bfa935207737aaf1e84"
+      "blob": "23b91861c989c6eb668ae9e5158bc27dc32ee8d2"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1638,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "a12fcba873a9a126e7a82d22b1bbd7e7bfbed8e6"
+      "blob": "1d5e91aa71ec46c631545293c09bded5725c2805"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -1928,6 +1929,13 @@
       "blob": "441a64c5fd46b8411b785a401c0b796143682dd4"
     },
     {
+      "path": "docs/audits/2026-12-08-audit-primary-read-admission.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "ec8857e55a9dd1a57cb16976c3bc7d87aeb44520"
+    },
+    {
       "path": "docs/audits/2026-12-08-audit-session-recovery.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -1961,6 +1969,13 @@
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
       "blob": "41e7fcb88ab03b77dc85eba457273011b98acb4f"
+    },
+    {
+      "path": "docs/audits/2026-12-08-live-snapshot-provenance.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "e5098cfeb032c3c231cbf0a911b56a57a2ac6dbc"
     },
     {
       "path": "docs/audits/2026-12-08-manual-activity-integrity.md",
@@ -2401,21 +2416,21 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e27a652f595bc81ec8062a3052ea2bb8cb1944b2"
+      "blob": "03442407390c3685595f72f68ee6a15a8b29df7d"
     },
     {
       "path": "tests/audit-durable-idb-browser.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "8cbe4eb5ccfdd4b3eb42a81389a7dd0d85fe6a1e"
+      "blob": "c1606f8e20aebd196bc109cda2c17910ceb95bdf"
     },
     {
       "path": "tests/audit-session-recovery.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "068669fbca6cd2498d03b8f8b1000b71b85b5981"
+      "blob": "0ad8427859181baa93ae67927d0f58f773f7c1bc"
     },
     {
       "path": "tests/auth-account-switch-browser.test.cjs",
@@ -2520,7 +2535,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "06b7245ea490d7153efe99130019f8dfa48478ac"
+      "blob": "f797d1126481acc35af0f46a031dfab75945123e"
     },
     {
       "path": "tests/cloud-list-snapshot-freshness.test.cjs",
@@ -2583,7 +2598,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "9368a69c2fee0e2850c5cba3ae5ae219fb084200"
+      "blob": "6e2f80156f64fd314b236232c33793a8f8fb2f1c"
     },
     {
       "path": "tests/desktop-contract.test.cjs",
@@ -3395,14 +3410,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "541b5db689626dd2971a52f83d14dc80dd1cadd7"
+      "blob": "64d814001ffed33f96cd0f07eb8d4850334b7c50"
     },
     {
       "path": "tests/test_live_relationship_snapshot.py",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "b3e5d514f0e2a117419d1679a96083753bdadc58"
+      "blob": "7f08260b2430d7859055d16e4a5662a15dc0641b"
     },
     {
       "path": "tests/test_live_scan_settings.py",
@@ -3731,7 +3746,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6d4bcda38294b109dcae2fde6c78eb199f9ad571"
+      "blob": "522cd307af4d061558794905f3ff8a25140d5460"
     },
     {
       "path": "tools/live_scan_settings.py",
@@ -3980,6 +3995,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "37da85d2eb233134",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "3 implementation/config paths changed since this log's last commit; examples: tests/test_live_relationship_bridge.py, tests/test_live_relationship_snapshot.py, tools/live_relationship_snapshot.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],

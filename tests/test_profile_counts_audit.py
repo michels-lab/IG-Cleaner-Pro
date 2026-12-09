@@ -60,6 +60,46 @@ class ProfileCountsReauditTests(unittest.TestCase):
             self.assertEqual(renewed["targets"], ["new", "recent", "old"])
             self.assertEqual(renewed["done"], [])
 
+    def test_windows_descriptor_identity_differs_from_path_identity(self):
+        import os
+        from types import SimpleNamespace
+        real_fstat = os.fstat
+
+        def windows_fstat(fd):
+            stat = real_fstat(fd)
+            return SimpleNamespace(st_dev=0, st_ino=0, st_size=stat.st_size,
+                                   st_mtime_ns=stat.st_mtime_ns, st_ctime_ns=stat.st_ctime_ns)
+
+        with TemporaryDirectory() as temp, patch("profile_counts_audit._WINDOWS", True), \
+                patch("profile_counts_audit.os.fstat", side_effect=windows_fstat):
+            path = audit_cycle_path(Path(temp) / "a.csv")
+            active = new_cycle(path, ["one", "two"], {})
+            stale = resume_cycle(path, ["one", "two"])
+            mark_attempt(path, active, "one")
+            with self.assertRaisesRegex(ValueError, "changed on disk"):
+                mark_attempt(path, stale, "two")
+            mark_attempt(path, active, "two")
+            self.assertEqual(resume_cycle(path, ["one", "two"])["done"], ["one", "two"])
+
+    def test_manifest_write_owns_only_its_unique_staging_file(self):
+        with TemporaryDirectory() as temp:
+            path = audit_cycle_path(Path(temp) / "a.csv")
+            other = path.with_suffix(path.suffix + ".new")
+            other.write_bytes(b"another writer's staging bytes")
+            new_cycle(path, ["one"], {})
+            self.assertEqual(other.read_bytes(), b"another writer's staging bytes")
+            self.assertEqual(resume_cycle(path, ["one"])["targets"], ["one"])
+
+    def test_bare_cr_receipt_tail_is_not_a_complete_line(self):
+        with TemporaryDirectory() as temp:
+            path = audit_cycle_path(Path(temp) / "a.csv")
+            active = new_cycle(path, ["one"], {})
+            log = path.with_name(path.name + "." + active["cycle_id"] + ".done")
+            log.write_bytes(b"one\r")
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                resume_cycle(path, ["one"])
+            self.assertEqual(log.read_bytes(), b"one\r")
+
     def test_stale_cycle_cannot_write_after_explicit_replacement(self):
         with TemporaryDirectory() as temp:
             path = audit_cycle_path(Path(temp) / "a.csv")

@@ -12,6 +12,7 @@ import json
 import os
 import re
 import secrets
+import tempfile
 from pathlib import Path
 
 COLUMNS = ("username", "followers", "following", "checked_at", "source", "status", "approximate")
@@ -71,15 +72,20 @@ def ordered_audit_targets(usernames: list[str], saved: dict) -> list[str]:
 
 def _atomic_json(path: Path, value: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(path.suffix + ".new")
+    # Never truncate or unlink another writer's staging file.
+    temp = None
     try:
-        with temp.open("w", encoding="utf-8") as file:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                         dir=path.parent, prefix=path.name + ".",
+                                         suffix=".new", delete=False) as file:
+            temp = Path(file.name)
             json.dump(value, file, ensure_ascii=False, separators=(",", ":"))
             file.flush()
             os.fsync(file.fileno())
         os.replace(temp, path)
     finally:
-        temp.unlink(missing_ok=True)
+        if temp is not None:
+            temp.unlink(missing_ok=True)
 
 
 def _done_path(path: Path, cycle: dict) -> Path:
@@ -99,6 +105,18 @@ def _file_token(path):
         return _stat_token(path.stat())
     except FileNotFoundError:
         return None
+
+
+_WINDOWS = os.name == "nt"
+
+
+def _assert_open_file(path, file, expected):
+    # Windows fstat may report zero device/inode and different timestamps.
+    # Keep full path-to-path fingerprints, not mixed descriptor/path tokens.
+    stat = os.fstat(file.fileno())
+    if (expected is None or _file_token(path) != expected or
+            (stat.st_size != expected[2] if _WINDOWS else _stat_token(stat) != expected)):
+        raise ValueError("Saved re-audit evidence changed during read or admission.")
 
 
 def assert_cycle_current(path: Path, cycle: dict) -> None:
@@ -158,11 +176,14 @@ def resume_cycle(path: Path, usernames: list[str]) -> dict:
     if not path.is_file():
         raise ValueError("The saved re-audit cycle was not found. Start a new cycle explicitly.")
     try:
+        manifest_token = _file_token(path)
         with path.open("r", encoding="utf-8") as file:
-            manifest_token = _stat_token(os.fstat(file.fileno()))
+            _assert_open_file(path, file, manifest_token)
+            descriptor_before = _stat_token(os.fstat(file.fileno()))
             cycle = json.load(file, object_pairs_hook=_unique_cycle_object)
-            if _stat_token(os.fstat(file.fileno())) != manifest_token:
+            if _stat_token(os.fstat(file.fileno())) != descriptor_before:
                 raise ValueError("Saved re-audit manifest changed during read.")
+            _assert_open_file(path, file, manifest_token)
     except (ValueError, RecursionError) as exc:
         raise ValueError("The saved re-audit cycle is invalid; no history was overwritten.") from exc
     if not isinstance(cycle, dict):
@@ -179,12 +200,13 @@ def resume_cycle(path: Path, usernames: list[str]) -> dict:
     done_file = _done_path(path, cycle)
     done_token = _file_token(done_file)
     if done_token is not None:
-        with done_file.open("r", encoding="utf-8") as saved:
-            if _stat_token(os.fstat(saved.fileno())) != done_token:
-                raise ValueError("Saved re-audit progress changed during read.")
+        with done_file.open("r", encoding="utf-8", newline="") as saved:
+            _assert_open_file(done_file, saved, done_token)
+            descriptor_before = _stat_token(os.fstat(saved.fileno()))
             content = saved.read()
-            if _stat_token(os.fstat(saved.fileno())) != done_token:
+            if _stat_token(os.fstat(saved.fileno())) != descriptor_before:
                 raise ValueError("Saved re-audit progress changed during read.")
+            _assert_open_file(done_file, saved, done_token)
         if content and not content.endswith("\n"):
             raise ValueError("The saved re-audit progress log is incomplete. No counts were deleted.")
         done = content.splitlines()
@@ -206,20 +228,30 @@ def mark_attempt(path: Path, cycle: dict, username: str) -> dict:
     done_file.parent.mkdir(parents=True, exist_ok=True)
     # Exclusive create for the first receipt; never recreate a missing old
     # journal or append to a file replaced since the admission read.
-    flags = os.O_WRONLY | os.O_APPEND
+    flags = os.O_WRONLY | os.O_APPEND | getattr(os, "O_BINARY", 0)
     if cycle["_done_token"] is None:
         flags |= os.O_CREAT | os.O_EXCL
     fd = os.open(done_file, flags, 0o600)
     with os.fdopen(fd, "a", encoding="utf-8", newline="\n") as output:
-        if cycle["_done_token"] is not None and _stat_token(os.fstat(output.fileno())) != cycle["_done_token"]:
-            raise ValueError("Saved re-audit progress changed before append.")
+        admitted = cycle["_done_token"]
+        if admitted is None:
+            admitted = _file_token(done_file)
+            if admitted is None or admitted[2] != 0:
+                raise ValueError("New re-audit receipt changed before append.")
+        _assert_open_file(done_file, output, admitted)
         if _file_token(path) != cycle["_manifest_token"]:
             raise ValueError("Saved re-audit manifest changed before append.")
         output.write(username + "\n")
         output.flush()
         os.fsync(output.fileno())
-        token = _stat_token(os.fstat(output.fileno()))
-    if (_file_token(done_file) != token or
+        written = os.fstat(output.fileno())
+        expected_size = admitted[2] + len(username.encode("utf-8")) + 1
+        if written.st_size != expected_size:
+            raise ValueError("Saved re-audit receipt size changed during append.")
+    # Windows may finalize last-write timestamps on close.
+    token = _file_token(done_file)
+    if (token is None or token[:2] != admitted[:2] or token[2] != expected_size or
+            (not _WINDOWS and token != _stat_token(written)) or
             _file_token(path) != cycle["_manifest_token"]):
         raise ValueError("Saved re-audit evidence changed during append; reload before continuing.")
     cycle["_done_token"] = token
