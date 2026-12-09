@@ -62,3 +62,7 @@ Follow-up #448 from exact #459 corrected 23fd2c7f: independent durable history r
 ## 2026-12-09 — same-mode lifecycle replay correction candidate
 
 Independent review of dcb6e08a (#460) reproduced 12 replay combinations: stale begin, finish and abandon across full, audit-only, snapshots-only and counts-only. The candidate binds every restore mutation to a persistent scoped revision and atomically retains an idle state instead of deleting the intent. Fresh observation is required after an uncertain result; legacy intents migrate only on explicit revision-bound resume. Existing durable proof checks remain. New native, renderer mock and real Chromium stale-client regressions; current exact-head CI required before integration. No physical account actions or release authorization inferred.
+
+## 2026-12-09 — fixed ordinary recovery projections
+
+New native/renderer modes for protection, review decision/protection bundle, pending opened/review bundle and profile history reuse the existing Vault. Exact companion availability and selected ordinary readback, preflight conflicts, no raw pending/snooze/Seen/Focus activation. Fixtures cover missing companions, empty compact history, extra receipt, stale revision, selective conflict, quota/retry and real Chromium. Exact CI required; no physical account evidence or release implied.

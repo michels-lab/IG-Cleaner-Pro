@@ -476,6 +476,48 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await staleTerminal.nodes.abandon.onclick();
  assert.equal(staleTerminal.state.restorePending,doc.digest);
  assert.match(staleTerminal.nodes.status.textContent,/revision changed/);
+ const reviewMeta='ig_v15_review_meta',pendingOpened='ig_v47_pending_opened',pendingMeta='ig_v50_pending_review_meta',profileHistory='ig_v69_profile_history',pendingRaw='ig_v47_pending_requests';
+ const ordinaryDoc={...independent,values:{...independent.values,[reviewMeta]:'{"fixture_b":{"reviewedAt":1}}',[pendingOpened]:'["fixture_pending","fixture_unconfirmed"]',[pendingMeta]:'{"fixture_pending":{"reviewedAt":2}}',[profileHistory]:'{"fixture_b":{"opened":2}}',[pendingRaw]:'["stale_pending"]'}};
+ const ordinaryCases={
+  'protected-only':[protectedKey],
+  'review-decisions-only':[protectedKey,reviewedKey,reviewMeta],
+  'pending-review-only':[pendingOpened,pendingMeta],
+  'profile-history-only':[profileHistory]
+ };
+ for(const [mode,selectedKeys] of Object.entries(ordinaryCases)){
+  const unrelated={[pendingRaw]:'["current_pending"]','ig_v68_active_focus_batch':'{"live":true}'};
+  if(!selectedKeys.includes(protectedKey))unrelated[protectedKey]='["live_protection"]';
+  if(!selectedKeys.includes(reviewedKey))unrelated[reviewedKey]='["live_review"]';
+  const test=harness(unrelated,ordinaryDoc);
+  test.context.window.igcWindowsMergeCounts=async()=>{throw Error('unexpected durable store write');};
+  test.context.window.igcAuditMergeRemoteEvents=async()=>{throw Error('unexpected durable store write');};
+  test.context.window.igcWindowsMergeSnapshots=async()=>{throw Error('unexpected durable store write');};
+  await test.nodes.preview.onclick();test.nodes['restore-mode'].value=mode;
+  await test.nodes.restore.onclick();
+  assert.equal(test.state.reload,1,test.nodes.status.textContent);
+  const selected=Object.fromEntries(selectedKeys.map(key=>[key,ordinaryDoc.values[key]]));
+  assert.deepEqual(Object.fromEntries(test.data),{...unrelated,...selected});
+  const result=test.state.requests.find(x=>x.url.endsWith('/finish-restore')).body;
+  assert.deepEqual(result.values,selected);assert.deepEqual(result.durable_readback,{});
+  assert.equal(result.mode,mode);
+  const conflict=harness({...unrelated,[selectedKeys.at(-1)]:'["conflicting"]'},ordinaryDoc);
+  await conflict.nodes.preview.onclick();conflict.nodes['restore-mode'].value=mode;await conflict.nodes.restore.onclick();
+  assert.equal(conflict.state.confirm,0);assert.equal(conflict.state.restorePending,null);
+  assert.equal(conflict.data.get(selectedKeys.at(-1)),'["conflicting"]');
+ }
+ const missingGroup=harness({},doc);
+ await missingGroup.nodes.preview.onclick();missingGroup.nodes['restore-mode'].value='review-decisions-only';
+ await missingGroup.nodes.restore.onclick();assert.equal(missingGroup.state.confirm,0);
+ const groupQuota=harness({},ordinaryDoc);
+ await groupQuota.nodes.preview.onclick();groupQuota.nodes['restore-mode'].value='review-decisions-only';groupQuota.state.failKey=reviewMeta;
+ await groupQuota.nodes.restore.onclick();
+ assert.equal(groupQuota.data.size,0);assert.equal(groupQuota.state.restoreMode,'review-decisions-only');
+ await groupQuota.nodes.preview.onclick();groupQuota.state.failKey=null;await groupQuota.nodes.restore.onclick();
+ assert.equal(groupQuota.state.reload,1);
+ assert.equal(groupQuota.data.get(reviewMeta),ordinaryDoc.values[reviewMeta]);
+ const compactEmpty=harness({}, {...doc,values:{...doc.values,[profileHistory]:'{"__igcHistoryCompact":3,"rows":[],"dictionary":[]}' }});
+ await compactEmpty.nodes.preview.onclick();compactEmpty.nodes['restore-mode'].value='profile-history-only';await compactEmpty.nodes.restore.onclick();
+ assert.equal(compactEmpty.state.confirm,0);
  const close=harness(doc.values,doc);
  await close.nodes.preview.onclick();assert.equal(close.nodes['close-preview'].disabled,false);
  const requestsAtPreview=close.state.requests.length;

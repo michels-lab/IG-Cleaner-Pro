@@ -925,11 +925,17 @@ def _read_recovery(path, scope=None):
         raise ValueError("Recovery is unreadable or corrupt; original preserved.") from exc
 
 
-# Independent durable evidence recovery never writes ordinary review,
-# relationship, protection, pending or active Focus ledgers.
-RESTORE_MODES = {"audit-only": RECOVERY_AUDIT,
-                 "snapshots-only": RECOVERY_SNAPSHOTS,
-                 "counts-only": RECOVERY_COUNTS}
+# Fixed recovery projections, never arbitrary client keys.
+# Review metadata and companion sets stay together. Selective restore
+# excludes old pending lists, Seen cycles, snoozes and active Focus.
+RESTORE_MODES = {"audit-only": (RECOVERY_AUDIT,),
+                 "snapshots-only": (RECOVERY_SNAPSHOTS,),
+                 "counts-only": (RECOVERY_COUNTS,),
+                 "protected-only": ("ig_v13_protected",),
+                 "review-decisions-only": ("ig_v13_protected", "ig_v13_done", "ig_v15_review_meta"),
+                 "pending-review-only": ("ig_v47_pending_opened", "ig_v50_pending_review_meta"),
+                 "profile-history-only": ("ig_v69_profile_history",)}
+ORDINARY_RESTORE_MODES = {"protected-only", "review-decisions-only", "pending-review-only", "profile-history-only"}
 
 
 def _restore_mode_values(values, mode):
@@ -937,10 +943,16 @@ def _restore_mode_values(values, mode):
         return values
     if not isinstance(mode, str) or mode not in RESTORE_MODES:
         raise ValueError("Unsupported recovery restore mode.")
-    key = RESTORE_MODES[mode]
-    if key not in values or not _recovery_has_evidence(_recovery_values({key:values[key]})):
-        raise ValueError("Selected durable recovery has no saved evidence.")
-    return {key:values[key]}
+    keys = RESTORE_MODES[mode]
+    if not all(key in values for key in keys):
+        raise ValueError("Selected recovery scope has incomplete saved ledgers.")
+    target = {key:values[key] for key in keys}
+    parsed = _recovery_values(target)
+    evidence = ({key:parsed[key] for key in keys if key != "ig_v13_protected"}
+                if mode == "review-decisions-only" else parsed)
+    if not _recovery_has_evidence(evidence):
+        raise ValueError("Selected recovery scope has no saved evidence.")
+    return target
 
 
 def _read_restore_state(path, workspace, scope=None):
@@ -1097,9 +1109,13 @@ class WorkspaceRecovery:
                 raise ValueError("Restore intent, mode or revision changed; preview again.")
             target = _restore_mode_values(current["values"], mode)
             expected = {k:v for k,v in target.items() if k not in (RECOVERY_FOCUS, RECOVERY_AUDIT, RECOVERY_SNAPSHOTS, RECOVERY_COUNTS)}
-            if (not isinstance(values, dict) or (mode!="full" and values)
+            if (not isinstance(values, dict)
+                    or (mode != "full" and set(values) != set(expected))
                     or any(values.get(k) != v for k,v in expected.items())):
-                raise ValueError("Browser recovery readback incomplete.")
+                raise ValueError("Browser recovery readback incomplete or outside selected scope.")
+            if mode in ORDINARY_RESTORE_MODES and (audit_ids != [] or snapshot_ids not in (None, [])
+                    or counts_receipt is not None):
+                raise ValueError("Unexpected durable receipt for ordinary recovery scope.")
             if RECOVERY_AUDIT in target:
                 ids = _audit_ids(json.loads(target[RECOVERY_AUDIT]))
                 if not isinstance(audit_ids, list) or any(not isinstance(x, str) for x in audit_ids) or not ids <= set(audit_ids):

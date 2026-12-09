@@ -365,6 +365,53 @@ def main():
                     assert store.preview(OWNER,ACCOUNT)["generation"]["digest"]==saved["digest"]
                     print("PASS: blocked interrupted restore visible, historical export only, explicit abandon, original fixture generation preserved.")
                     print("PASS: native Chromium recovery across fresh browser storage; preflight conflict rejected, real audit DB interruption/retry without duplicate event, archived Focus, verified full restore receipt.")
+                    # Isolate every real renderer test in a fresh context.
+                    review_meta="ig_v15_review_meta"
+                    pending_opened="ig_v47_pending_opened"
+                    pending_meta="ig_v50_pending_review_meta"
+                    history_key="ig_v69_profile_history"
+                    pending_raw="ig_v47_pending_requests"
+                    extra={review_meta:'{"fixture_a":{"reviewedAt":1700000000000,"decision":"keep"}}',
+                           pending_opened:'["fixture_pending","fixture_unconfirmed"]',
+                           pending_meta:'{"fixture_pending":{"reviewedAt":1700000000000,"decision":"keep"}}',
+                           history_key:'{"fixture_a":{"opened":2,"reviewed":1}}',
+                           pending_raw:'[["fixture_old",1700000000000]]'}
+                    store.capture(OWNER,ACCOUNT,{**saved["values"],**extra},saved["digest"])
+                    selective=store.preview(OWNER,ACCOUNT)["generation"]
+                    cases={"protected-only":[PROTECTED],
+                           "review-decisions-only":[PROTECTED,REVIEWED,review_meta],
+                           "pending-review-only":[pending_opened,pending_meta],
+                           "profile-history-only":[history_key]}
+                    for mode,keys in cases.items():
+                        ctx,page=open_page(browser,url,origin)
+                        try:
+                            panel=page.locator("#igcWindowsRecoveryPanel")
+                            other={pending_raw:'[["fixture_current",1700000000000]]'}
+                            if PROTECTED not in keys:other[PROTECTED]='["fixture_local"]'
+                            if REVIEWED not in keys:other[REVIEWED]='["fixture_local"]'
+                            page.evaluate("values=>Object.entries(values).forEach(([k,v])=>localStorage.setItem(k,v))",other)
+                            panel.locator("[data-preview]").click()
+                            panel.locator("[data-restore-mode]").select_option(mode,timeout=60000)
+                            with page.expect_navigation(wait_until="domcontentloaded",timeout=60000):
+                                panel.locator("[data-restore]").click()
+                            page.wait_for_function("window.igcAuditHistoryReady?.()===true",timeout=60000)
+                            for key in keys:
+                                if key==history_key:
+                                    assert page.evaluate("(k)=>igcUnpackProfileHistory(JSON.parse(localStorage.getItem(k)))",key)==json.loads(selective["values"][key])
+                                else:
+                                    assert page.evaluate("(k)=>JSON.parse(localStorage.getItem(k))",key)==json.loads(selective["values"][key])
+                            for key,raw in other.items():
+                                assert page.evaluate("(k)=>JSON.parse(localStorage.getItem(k))",key)==json.loads(raw)
+                            assert page.evaluate("(k)=>localStorage.getItem(k)",FOCUS) is None
+                            assert page.evaluate("window.igcWindowsReadDurableAudit()")==[]
+                            assert page.evaluate("window.igcWindowsReadDurableSnapshots()")==[]
+                            assert page.evaluate("window.igcWindowsReadDurableCounts()")=={"latest":[],"history":[]}
+                            assert store.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                            assert store.preview(OWNER,ACCOUNT)["generation"]==selective
+                        finally:
+                            ctx.close()
+                    print("PASS: four selective ordinary recovery modes in real Chromium; no old Pending list, Focus or unrelated durable history restored.")
+
                 finally:
                     browser.close()
         finally:

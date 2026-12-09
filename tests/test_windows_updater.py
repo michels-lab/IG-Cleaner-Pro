@@ -1110,6 +1110,68 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertTrue((directory/"restore-intent.json").exists())
             self.assertIsNone(store._intent(scope))
 
+    def test_selective_ordinary_recovery_receipts_are_exact_and_groups_complete(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            store=wu.WorkspaceRecovery(root)
+            opened="ig_v47_pending_opened"
+            pending_meta="ig_v50_pending_review_meta"
+            history="ig_v69_profile_history"
+            values={**self.values(),"ig_v13_done":'["fixture_1"]',
+                    opened:'["fixture_pending","fixture_unconfirmed"]',
+                    pending_meta:'{"fixture_pending":{"reviewedAt":1,"decision":"keep"}}',
+                    history:'{"fixture_1":{"opened":2,"reviewed":1}}',
+                    "ig_v47_pending_requests":'[["fixture_old",1]]',
+                    "ig_cleaner_v96_double_check_seen":'["fixture_old"]',
+                    "ig_v50_pending_snooze_map":'{"fixture_old":1}',
+                    wu.RECOVERY_AUDIT:'[{"id":"audit1","action":"reviewed","ts":1}]'}
+            digest=store.capture(self.OWNER,self.ACCOUNT,values,None)["digest"]
+            scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            original={p.name:p.read_bytes() for p in store._generations(scope)}
+            cases={"protected-only":{self.PROTECTED},
+                   "review-decisions-only":{self.PROTECTED,"ig_v13_done",self.REVIEW},
+                   "pending-review-only":{opened,pending_meta},
+                   "profile-history-only":{history}}
+            for mode,keys in cases.items():
+                with self.subTest(mode=mode):
+                    target={key:values[key] for key in keys}
+                    self.assertEqual(wu._restore_mode_values(values,mode),target)
+                    idle=store.preview(self.OWNER,self.ACCOUNT)["restore_revision"]
+                    begun=store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode,revision=idle)
+                    store=wu.WorkspaceRecovery(root)
+                    self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_mode"],mode)
+                    self.assertEqual(store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode,revision=begun["revision"]),begun)
+                    for bad in ({}, {**target,"ig_v47_pending_requests":values["ig_v47_pending_requests"]},
+                                {**target,next(iter(keys)):"[]"}):
+                        with self.assertRaises(ValueError):
+                            store.finish_restore(self.OWNER,self.ACCOUNT,digest,bad,[],[],None,{},mode,revision=begun["revision"])
+                    with self.assertRaises(ValueError):
+                        store.finish_restore(self.OWNER,self.ACCOUNT,digest,target,["foreign"],[],None,{},mode,revision=begun["revision"])
+                    with self.assertRaises(ValueError):
+                        store.finish_restore(self.OWNER,self.ACCOUNT,digest,target,[],[],None,{wu.RECOVERY_AUDIT:[]},mode,revision=begun["revision"])
+                    self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_revision"],begun["revision"])
+                    with self.assertRaises(ValueError):
+                        store.capture(self.OWNER,self.ACCOUNT,values,digest)
+                    store.finish_restore(self.OWNER,self.ACCOUNT,digest,target,[],[],None,{},mode,revision=begun["revision"])
+                    self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
+                    self.assertEqual(original,{p.name:p.read_bytes() for p in store._generations(scope)})
+                    with self.assertRaises(ValueError):
+                        store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode,revision=idle)
+
+    def test_selective_ordinary_missing_companions_and_empty_evidence(self):
+        for mode,values in (
+            ("review-decisions-only",{self.PROTECTED:'["fixture_1"]',"ig_v13_done":'["fixture_1"]'}),
+            ("review-decisions-only",{self.PROTECTED:'["fixture_1"]',"ig_v13_done":"[]",self.REVIEW:"{}"}),
+            ("pending-review-only",{"ig_v47_pending_opened":'["fixture_1"]'}),
+            ("pending-review-only",{"ig_v47_pending_opened":"[]","ig_v50_pending_review_meta":"{}"}),
+            ("profile-history-only",{"ig_v69_profile_history":'{"__igcHistoryCompact":3,"rows":[],"dictionary":[]}' }),
+            ("protected-only",{self.PROTECTED:"[]"})):
+            with self.subTest(mode=mode),self.assertRaises(ValueError):
+                wu._restore_mode_values(values,mode)
+        self.assertEqual(wu._restore_mode_values({"ig_v47_pending_opened":'["fixture_1"]',
+            "ig_v50_pending_review_meta":"{}","ig_v47_pending_requests":'["old"]'},"pending-review-only"),
+            {"ig_v47_pending_opened":'["fixture_1"]',"ig_v50_pending_review_meta":"{}"})
+
     def test_restore_revision_rejects_all_stale_lifecycle_requests(self):
         with TemporaryDirectory() as tmp:
             root=Path(tmp)
