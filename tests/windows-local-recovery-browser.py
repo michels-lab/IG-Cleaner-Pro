@@ -168,6 +168,92 @@ def main():
                         print("PASS: conflicting live evidence exported via Chromium, saved generation unchanged, inspectable portable copy.")
                     finally:
                         conflict.close()
+                    # An independent audit restore must work despite both
+                    # a conflicting ordinary ledger and conflicting Counts.
+                    independent,page=open_page(browser,url,origin)
+                    try:
+                        page.evaluate("""async ({key,foreign})=>{
+                          localStorage.setItem(key,JSON.stringify(['fixture_local']));
+                          await window.igcWindowsMergeCounts({latest:[foreign],history:[foreign]});
+                        }""",{"key":PROTECTED,"foreign":foreign})
+                        panel=page.locator("#igcWindowsRecoveryPanel")
+                        panel.locator("[data-preview]").click()
+                        panel.locator("[data-restore-mode]").select_option("audit-only",timeout=60000)
+                        # Commit real audit IndexedDB rows, then lose the
+                        # completion path once. Resume the exact persisted mode.
+                        page.evaluate("""() => {
+                          const merge=window.igcAuditMergeRemoteEvents;
+                          window.igcAuditMergeRemoteEvents=async rows=>{
+                            window.igcAuditMergeRemoteEvents=merge;
+                            const result=await merge(rows);
+                            if(result?.ok!==true)throw Error('fixture audit merge failed');
+                            throw Error('fixture independent audit interruption');
+                          };
+                        }""")
+                        panel.locator("[data-restore]").click()
+                        page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled",timeout=60000)
+                        assert "fixture independent audit interruption" in panel.locator("[data-status]").inner_text()
+                        pending=updater.recovery.preview(OWNER,ACCOUNT)
+                        assert pending["restore_pending"]==saved["digest"] and pending["restore_mode"]=="audit-only"
+                        assert panel.locator("[data-restore-mode]").is_disabled()
+                        assert panel.locator("[data-close-preview]").is_disabled()
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED)=='["fixture_local"]'
+                        assert page.evaluate("window.igcWindowsReadDurableCounts()")=={"latest":[foreign],"history":[foreign]}
+                        assert len([row for row in page.evaluate("window.igcWindowsReadDurableAudit()") if row["id"]==EVENT["id"]])==1
+                        panel.locator("[data-preview]").click()
+                        page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-restore]').disabled",timeout=60000)
+                        assert panel.locator("[data-restore-mode]").input_value()=="audit-only"
+                        assert panel.locator("[data-restore-mode]").is_disabled()
+                        with page.expect_navigation(wait_until="domcontentloaded",timeout=60000):
+                            panel.locator("[data-restore]").click()
+                        page.wait_for_function("window.igcAuditHistoryReady?.()===true && window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')",timeout=60000)
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED)=='["fixture_local"]'
+                        assert page.evaluate("window.igcWindowsReadDurableCounts()")=={"latest":[foreign],"history":[foreign]}
+                        assert page.evaluate("window.igcWindowsReadDurableSnapshots()")==[]
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",FOCUS) is None
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["generation"]==saved
+                        assert len([row for row in page.evaluate("window.igcWindowsReadDurableAudit()") if row["id"]==EVENT["id"]])==1
+                        print("PASS: independent audit restore and interruption/retry in real Chromium, exact mode and conflicting ordinary/Counts preserved, no duplicate event.")
+                        # Restore reloads the app, whose default page is
+                        # Home. Navigate back to Vault before the next click.
+                        # Do not force-click a hidden panel.
+                        page.wait_for_function("window.igcAutoSwitchGuard?.()===true",timeout=60000)
+                        page.evaluate("window.showPage('backup')")
+                        panel=page.locator("#igcWindowsRecoveryPanel")
+                        panel.locator("[data-preview]").wait_for(state="visible",timeout=60000)
+                        panel.locator("[data-preview]").click()
+                        panel.locator("[data-restore-mode]").select_option("snapshots-only",timeout=60000)
+                        with page.expect_navigation(wait_until="domcontentloaded",timeout=60000):
+                            panel.locator("[data-restore]").click()
+                        page.wait_for_function("window.igcWindowsReadDurableSnapshots && window.igcAuditHistoryReady?.()===true",timeout=60000)
+                        assert page.evaluate("window.igcWindowsReadDurableSnapshots()")==[SNAPSHOT]
+                        assert page.evaluate("window.igcWindowsReadDurableCounts()")=={"latest":[foreign],"history":[foreign]}
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED)=='["fixture_local"]'
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["generation"]==saved
+                        print("PASS: independent snapshot restore in real Chromium, other evidence preserved.")
+                    finally:
+                        independent.close()
+                    # Counts-only must leave ordinary data, audit and snapshots alone.
+                    measurements,page=open_page(browser,url,origin)
+                    try:
+                        page.evaluate("(key)=>localStorage.setItem(key,JSON.stringify(['fixture_local']))",PROTECTED)
+                        panel=page.locator("#igcWindowsRecoveryPanel")
+                        panel.locator("[data-preview]").click()
+                        panel.locator("[data-restore-mode]").select_option("counts-only",timeout=60000)
+                        with page.expect_navigation(wait_until="domcontentloaded",timeout=60000):
+                            panel.locator("[data-restore]").click()
+                        page.wait_for_function("window.igcWindowsReadDurableCounts && window.igcAuditHistoryReady?.()===true",timeout=60000)
+                        assert page.evaluate("window.igcWindowsReadDurableCounts()")==COUNTS
+                        assert page.evaluate("window.igcWindowsReadDurableSnapshots()")==[]
+                        assert not page.evaluate("window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')")
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED)=='["fixture_local"]'
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["generation"]==saved
+                        print("PASS: independent Counts restore in real Chromium without importing ordinary decisions, audit or snapshots.")
+                    finally:
+                        measurements.close()
                     # A fresh browser context has no original browser storage,
                     # while the native LocalAppData fixture is unchanged.
                     fresh, page = open_page(browser, url, origin)
@@ -209,13 +295,42 @@ def main():
                     assert updater.recovery.preview(OWNER, ACCOUNT)["restore_pending"] is None
                     assert len([row for row in page.evaluate("window.igcWindowsReadDurableAudit()") if row["id"] == EVENT["id"]]) == 1
                     fresh.close()
+                    # Two real renderer clients observe the same intent. A
+                    # new lifecycle with the same digest/mode must not accept
+                    # the first client's delayed abandon or restore selection.
+                    store=updater.recovery
+                    revision=store.preview(OWNER,ACCOUNT)["restore_revision"]
+                    first=store.begin_restore(OWNER,ACCOUNT,saved["digest"],"audit-only",revision=revision)["revision"]
+                    stale_ctx,stale_page=open_page(browser,url,origin)
+                    try:
+                        stale_panel=stale_page.locator("#igcWindowsRecoveryPanel")
+                        stale_panel.locator("[data-preview]").click()
+                        stale_page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-abandon]').disabled",timeout=60000)
+                        store.abandon_restore(OWNER,ACCOUNT,saved["digest"],"abandon_restore_intent","audit-only",revision=first)
+                        second=store.begin_restore(OWNER,ACCOUNT,saved["digest"],"audit-only",revision=store.preview(OWNER,ACCOUNT)["restore_revision"])["revision"]
+                        stale_panel.locator("[data-abandon]").click()
+                        stale_page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled",timeout=60000)
+                        assert "revision" in stale_panel.locator("[data-status]").inner_text().lower()
+                        assert store.preview(OWNER,ACCOUNT)["restore_revision"]==second
+                        stale_panel.locator("[data-restore]").click()
+                        stale_page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled",timeout=60000)
+                        assert store.preview(OWNER,ACCOUNT)["restore_revision"]==second
+                        assert stale_page.evaluate("window.igcWindowsReadDurableAudit()")==[]
+                        stale_panel.locator("[data-preview]").click()
+                        stale_page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-abandon]').disabled",timeout=60000)
+                        stale_panel.locator("[data-abandon]").click()
+                        stale_page.wait_for_function("document.querySelector('#igcWindowsRecoveryPanel [data-status]').textContent.includes('Restore intent abandoned')",timeout=60000)
+                        assert store.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                    finally:
+                        stale_ctx.close()
+                    print("PASS: real stale renderer cannot abandon or restore a replacement same-generation/mode intent.")
                     # Displace only the synthetic current generation while
                     # its exact restore intent exists. Vault may inspect/export
                     # other verified evidence but must never restore it instead.
                     store=updater.recovery
                     from windows_updater import _recovery_scope
                     scope=_recovery_scope(OWNER,ACCOUNT)
-                    store.begin_restore(OWNER,ACCOUNT,saved["digest"])
+                    store.begin_restore(OWNER,ACCOUNT,saved["digest"],revision=store.preview(OWNER,ACCOUNT)["restore_revision"])
                     original=store._generations(scope)[0]
                     displaced=root/"fixture-displaced-generation.json"
                     original.rename(displaced)

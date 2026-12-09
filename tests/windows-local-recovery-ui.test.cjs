@@ -5,8 +5,8 @@ const script=source.split('WINDOWS_RECOVERY_PANEL = r"""')[1].split('"""')[0].sp
 const protectedKey='ig_v13_protected', reviewedKey='ig_v13_done';
 const scope={owner:'u_fixture_17',active:'ig_fixture_a',generation:0,verified:true,accounts:[{account_key:'ig_fixture_a'}]};
 function harness(initial={},generation=null){
- const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import','abandon','history','generation','export-history','history-status','export-live','live-status','compare','compare-status','compare-report'].map(x=>[x,{disabled:false,textContent:''}]));
- const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,failFinish:false,timers:[],intervals:[],blocked:false,failRequest:null,liveReceipt:null,comparison:null,inventory:[],historical:null};
+ const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import','abandon','history','generation','export-history','history-status','export-live','live-status','compare','compare-status','compare-report','restore-mode','close-preview'].map(x=>[x,{disabled:false,textContent:''}]));
+ const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,restoreMode:null,revision:'a'.repeat(64),badBegin:false,badFinish:false,failFinish:false,timers:[],intervals:[],blocked:false,failRequest:null,liveReceipt:null,comparison:null,inventory:[],historical:null};
  const p=structuredClone(scope);
  const context={window:{IGC_INSTAGRAM_PROFILES:p,igcAutoSwitchGuard:()=>true},
    location:{hash:'#igc-robot=12345.fixture_capability_token_12345',reload:()=>state.reload++},
@@ -17,9 +17,12 @@ function harness(initial={},generation=null){
    fetch:async(url,opt)=>{
      const body=JSON.parse(opt.body);state.requests.push({url,body});
      if(state.pending){const callback=state.pending;state.pending=null;await callback();}
+     if(/\/(begin-restore|finish-restore|abandon-restore|adopt-import)$/.test(url)&&body.revision!==state.revision)return {ok:false,json:async()=>({error:'Restore revision changed; preview again.'})};
+     if(url.endsWith('/adopt-import')){generation={...JSON.parse(body.raw),digest:'adopted'};return {ok:true,json:async()=>({digest:generation.digest})};}
+     if(url.endsWith('/capture-status')&&state.beforeActiveCheck){const callback=state.beforeActiveCheck;state.beforeActiveCheck=null;callback();}
      if(state.failRequest&&url.endsWith(state.failRequest))throw Error('fixture network failure');
-     if(url.endsWith('/finish-restore')&&state.failFinish){state.restorePending=null;throw Error('fixture lost response');}
-     return {ok:true,json:async()=>state.blocked&&(url.endsWith('/preview')||url.endsWith('/capture-status'))?{generation:null,corrupt_newer:1,restore_pending:state.restorePending,restore_blocked:true}:url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/compare-live')?state.comparison:url.endsWith('/export-live')?{generation:state.liveReceipt||{schema:1,scope:{owner:body.owner,account:body.account},created:'20261209123456000000',digest:'d'.repeat(64),values:body.values}}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending}:url.endsWith('/begin-restore')?(state.restorePending=body.generation,{generation:body.generation,pending:true}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,{pending:false}):{digest:'saved',created:'20261209123456000000'}};
+     if(url.endsWith('/finish-restore')&&state.failFinish){state.restorePending=null;state.revision='d'.repeat(64);throw Error('fixture lost response');}
+     return {ok:true,json:async()=>state.blocked&&(url.endsWith('/preview')||url.endsWith('/capture-status'))?{generation:null,corrupt_newer:1,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null,restore_blocked:true}:url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/compare-live')?state.comparison:url.endsWith('/export-live')?{generation:state.liveReceipt||{schema:1,scope:{owner:body.owner,account:body.account},created:'20261209123456000000',digest:'d'.repeat(64),values:body.values}}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null,restore_revision:state.revision}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/begin-restore')?(state.revision=state.restorePending?state.revision:(state.revision==='b'.repeat(64)?'c':'b').repeat(64),state.restorePending=body.generation,state.restoreMode=body.mode,{generation:body.generation,pending:true,mode:state.badBegin?'wrong':body.mode,revision:state.revision}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,state.restoreMode=null,state.revision='d'.repeat(64),{generation:body.generation,pending:false,mode:state.badFinish?'wrong':body.mode,revision:body.revision}):{digest:'saved',created:'20261209123456000000'}};
    }
  };
  vm.runInNewContext(script,context);
@@ -357,6 +360,131 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await staleCmp.nodes.preview.onclick();staleCmp.state.pending=async()=>{staleCmp.p.generation+=2;};
  await staleCmp.nodes.compare.onclick();
  assert.equal(staleCmp.nodes['compare-report'].textContent,'');
+ // Independent evidence modes never touch current conflicting ordinary
+ // ledgers and never activate Focus. Exact mode persists through a retry.
+ const auditRow={id:'manual_1',action:'reviewed',ts:1};
+ const independent={...withCounts,values:{...withCounts.values,[auditKey]:JSON.stringify([auditRow]),[snapshotKey]:'[{"id":"rel_a"}]'}};
+ const local={[protectedKey]:'["different"]',[reviewedKey]:'["live"]','ig_v68_active_focus_batch':'{"live":true}'};
+ const isolated=harness(local,independent);
+ let auditStored=[],auditWrites=0,snapshotWrites=0,countWrites=0;
+ isolated.context.window.igcWindowsReadDurableAudit=async()=>auditStored;
+ isolated.context.window.igcAuditMergeRemoteEvents=async rows=>{auditWrites++;auditStored=rows;return {ok:true};};
+ isolated.context.window.igcWindowsMergeSnapshots=async()=>{snapshotWrites++;};
+ isolated.context.window.igcWindowsMergeCounts=async()=>{countWrites++;};
+ await isolated.nodes.preview.onclick();
+ isolated.nodes['restore-mode'].value='audit-only';
+ await isolated.nodes.restore.onclick();
+ assert.equal(isolated.state.reload,1,isolated.nodes.status.textContent);
+ assert.equal(auditWrites,1);assert.equal(snapshotWrites,0);assert.equal(countWrites,0);
+ assert.deepEqual(Object.fromEntries(isolated.data),local);
+ const proof=isolated.state.requests.find(x=>x.url.endsWith('/finish-restore')).body;
+ assert.equal(proof.mode,'audit-only');assert.deepEqual(proof.values,{});
+ assert.deepEqual(proof.durable_readback,{[auditKey]:[auditRow]});
+ const retryMode=harness(local,independent);
+ let stored=[],failOnce=true;
+ retryMode.context.window.igcWindowsReadDurableAudit=async()=>stored;
+ retryMode.context.window.igcAuditMergeRemoteEvents=async rows=>{stored=rows;if(failOnce){failOnce=false;throw Error('fixture audit interruption');}return {ok:true};};
+ await retryMode.nodes.preview.onclick();retryMode.nodes['restore-mode'].value='audit-only';
+ await retryMode.nodes.restore.onclick();
+ assert.equal(retryMode.state.restorePending,doc.digest);assert.equal(retryMode.state.restoreMode,'audit-only');
+ assert.equal(retryMode.nodes['restore-mode'].disabled,true);assert.equal(retryMode.nodes['close-preview'].disabled,true);
+ await retryMode.nodes.preview.onclick();assert.equal(retryMode.nodes['restore-mode'].value,'audit-only');
+ await retryMode.nodes.restore.onclick();assert.equal(retryMode.state.reload,1);
+ assert.deepEqual(Object.fromEntries(retryMode.data),local);
+ const isolatedSnapshots=harness(local,independent);
+ let snapshotsStored=[];
+ isolatedSnapshots.context.window.igcWindowsReadDurableSnapshots=async()=>snapshotsStored;
+ isolatedSnapshots.context.window.igcWindowsMergeSnapshots=async rows=>{snapshotsStored=rows;};
+ isolatedSnapshots.context.window.igcAuditMergeRemoteEvents=async()=>{throw Error('must not touch audit');};
+ isolatedSnapshots.context.window.igcWindowsMergeCounts=async()=>{throw Error('must not touch counts');};
+ await isolatedSnapshots.nodes.preview.onclick();isolatedSnapshots.nodes['restore-mode'].value='snapshots-only';
+ await isolatedSnapshots.nodes.restore.onclick();
+ assert.equal(isolatedSnapshots.state.reload,1,isolatedSnapshots.nodes.status.textContent);
+ assert.deepEqual(Object.fromEntries(isolatedSnapshots.data),local);
+ assert.deepEqual(isolatedSnapshots.state.requests.find(x=>x.url.endsWith('/finish-restore')).body.durable_readback,{[snapshotKey]:[{id:'rel_a'}]});
+ const isolatedCounts=harness(local,independent);
+ let isolatedCountRows={latest:[],history:[]};
+ isolatedCounts.context.window.igcWindowsReadDurableCounts=async()=>isolatedCountRows;
+ isolatedCounts.context.window.igcWindowsMergeCounts=async rows=>{isolatedCountRows=rows;};
+ isolatedCounts.context.window.igcWindowsMergeSnapshots=async()=>{throw Error('must not touch snapshots');};
+ isolatedCounts.context.window.igcAuditMergeRemoteEvents=async()=>{throw Error('must not touch audit');};
+ await isolatedCounts.nodes.preview.onclick();isolatedCounts.nodes['restore-mode'].value='counts-only';
+ await isolatedCounts.nodes.restore.onclick();
+ assert.equal(isolatedCounts.state.reload,1,isolatedCounts.nodes.status.textContent);
+ assert.deepEqual(Object.fromEntries(isolatedCounts.data),local);
+ assert.deepEqual(isolatedCounts.state.requests.find(x=>x.url.endsWith('/finish-restore')).body.durable_readback,{[countsKey]:counts});
+ const abandonMode=harness(local,independent);
+ abandonMode.state.restorePending=doc.digest;abandonMode.state.restoreMode='audit-only';
+ await abandonMode.nodes.preview.onclick();
+ assert.equal(abandonMode.nodes['restore-mode'].value,'audit-only');
+ await abandonMode.nodes.abandon.onclick();
+ assert.equal(abandonMode.state.requests.at(-1).body.mode,'audit-only');
+ assert.equal(abandonMode.state.restorePending,null);
+ assert.deepEqual(Object.fromEntries(abandonMode.data),local);
+ const staleAbandon=harness(local,independent);
+ staleAbandon.state.restorePending=doc.digest;staleAbandon.state.restoreMode='audit-only';staleAbandon.state.badFinish=true;
+ await staleAbandon.nodes.preview.onclick();await staleAbandon.nodes.abandon.onclick();
+ assert.match(staleAbandon.nodes.status.textContent,/Abandon receipt differs/);
+ assert.equal(staleAbandon.nodes['close-preview'].disabled,true);
+ assert.deepEqual(Object.fromEntries(staleAbandon.data),local);
+ const conflictIndependent=harness(local,independent);
+ conflictIndependent.context.window.igcWindowsReadDurableAudit=async()=>[{...auditRow,action:'different'}];
+ conflictIndependent.context.window.igcAuditMergeRemoteEvents=async()=>{throw Error('unexpected audit write');};
+ await conflictIndependent.nodes.preview.onclick();conflictIndependent.nodes['restore-mode'].value='audit-only';
+ await conflictIndependent.nodes.restore.onclick();
+ assert.equal(conflictIndependent.state.confirm,0);assert.equal(conflictIndependent.state.restorePending,null);
+ assert.match(conflictIndependent.nodes.status.textContent,/conflicting durable evidence/);
+ assert.deepEqual(Object.fromEntries(conflictIndependent.data),local);
+ const changedOrdinary=harness(local,independent);
+ changedOrdinary.context.window.igcWindowsReadDurableAudit=async()=>[];
+ changedOrdinary.context.window.igcAuditMergeRemoteEvents=async()=>{changedOrdinary.data.set(protectedKey,'["later"]');return {ok:true};};
+ await changedOrdinary.nodes.preview.onclick();changedOrdinary.nodes['restore-mode'].value='audit-only';
+ await changedOrdinary.nodes.restore.onclick();
+ assert.equal(changedOrdinary.data.get(protectedKey),'["later"]');assert.equal(changedOrdinary.state.reload,0);
+ assert.equal(changedOrdinary.state.restoreMode,'audit-only');
+ assert.equal(changedOrdinary.state.requests.some(x=>x.url.endsWith('/finish-restore')),false);
+ const badBegin=harness({},doc);badBegin.state.badBegin=true;
+ await badBegin.nodes.preview.onclick();await badBegin.nodes.restore.onclick();
+ assert.equal(badBegin.data.size,0);assert.equal(badBegin.state.reload,0);assert.match(badBegin.nodes.status.textContent,/intent receipt differs/);
+ const badFinish=harness({},doc);badFinish.state.badFinish=true;
+ await badFinish.nodes.preview.onclick();await badFinish.nodes.restore.onclick();
+ assert.equal(badFinish.data.get(protectedKey),doc.values[protectedKey]);assert.equal(badFinish.state.reload,0);
+ assert.match(badFinish.nodes.status.textContent,/completion is uncertain/);
+ const lateBegin=harness({},doc);
+ await lateBegin.nodes.preview.onclick();
+ lateBegin.state.beforeActiveCheck=()=>{lateBegin.state.revision='e'.repeat(64);};
+ await lateBegin.nodes.restore.onclick();
+ assert.equal(lateBegin.data.size,0);assert.equal(lateBegin.state.reload,0);
+ assert.match(lateBegin.nodes.status.textContent,/revision changed/);
+ const lateAudit=harness({},withAudit);
+ let lateAuditRows=[];
+ lateAudit.context.window.igcWindowsReadDurableAudit=async()=>lateAuditRows;
+ lateAudit.context.window.igcAuditMergeRemoteEvents=async rows=>{lateAuditRows=rows;lateAudit.state.revision='e'.repeat(64);throw Error('fixture stale audit callback');};
+ await lateAudit.nodes.preview.onclick();await lateAudit.nodes.restore.onclick();
+ assert.equal(lateAudit.data.get(protectedKey),doc.values[protectedKey]);
+ assert.equal(lateAudit.state.reload,0);
+ assert.equal(lateAudit.state.requests.some(x=>x.url.endsWith('/finish-restore')),false);
+ assert.match(lateAudit.nodes.status.textContent,/Restore interrupted/);
+ const staleSelection=harness({},doc);
+ await staleSelection.nodes.preview.onclick();staleSelection.state.revision='e'.repeat(64);
+ await staleSelection.nodes.restore.onclick();
+ assert.equal(staleSelection.data.size,0);assert.equal(staleSelection.state.confirm,0);
+ assert.equal(staleSelection.state.requests.some(x=>x.url.endsWith('/begin-restore')),false);
+ const staleTerminal=harness({},doc);
+ staleTerminal.state.restorePending=doc.digest;staleTerminal.state.restoreMode='full';
+ await staleTerminal.nodes.preview.onclick();staleTerminal.state.revision='f'.repeat(64);
+ await staleTerminal.nodes.abandon.onclick();
+ assert.equal(staleTerminal.state.restorePending,doc.digest);
+ assert.match(staleTerminal.nodes.status.textContent,/revision changed/);
+ const close=harness(doc.values,doc);
+ await close.nodes.preview.onclick();assert.equal(close.nodes['close-preview'].disabled,false);
+ const requestsAtPreview=close.state.requests.length;
+ await close.state.timers[0]();
+ assert.equal(close.state.requests.length,requestsAtPreview);
+ assert.equal(close.nodes.restore.disabled,false);
+ assert.equal(close.nodes['close-preview'].disabled,false);
+ close.nodes['close-preview'].onclick();assert.equal(close.nodes.restore.disabled,true);
+ await close.state.intervals[0]();assert.equal(close.state.requests.at(-1).url.endsWith('/capture'),true);
  const legacy=harness(doc.values);legacy.p.active='legacy';
  await legacy.nodes.save.onclick();assert.equal(legacy.state.requests.length,0);
  console.log('PASS: native recovery capture, verified export, explicit restore, conflict, quota rollback, stale A-B-A, legacy fence');
