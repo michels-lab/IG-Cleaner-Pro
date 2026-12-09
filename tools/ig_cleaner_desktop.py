@@ -53,7 +53,7 @@ WINDOWS_RECOVERY_PANEL = r"""
  const restoreMode=panel.querySelector('[data-restore-mode]'),closePreview=panel.querySelector('[data-close-preview]');
  const modeKeys={'audit-only':auditKey,'snapshots-only':snapshotKey,'counts-only':countsKey};
  const modeLabels={full:'All missing ledgers','audit-only':'Audit history only','snapshots-only':'Relationship snapshots only','counts-only':'Profile Counts only'};
- let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,pendingMode=null,lastFullCapture=0,lastFailedAt=0,automaticScope=null;
+ let busy=false,selected=null,selectedScope=null,imported=null,lastSaved=null,pending=null,pendingMode=null,selectedRevision=null,lastFullCapture=0,lastFailedAt=0,automaticScope=null;
  restoreMode.value='full';
  function scope(){
   const p=window.IGC_INSTAGRAM_PROFILES;
@@ -150,8 +150,11 @@ WINDOWS_RECOVERY_PANEL = r"""
   restore.textContent=restoreMode.value==='full'?'Restore missing ledgers':'Restore '+modeLabels[restoreMode.value];
  }
  restoreMode.onchange=()=>{restore.textContent=restoreMode.value==='full'?'Restore missing ledgers':'Restore '+modeLabels[restoreMode.value];};
- function reset(){clearComparison();selected=null;selectedScope=null;imported=null;pending=null;pendingMode=null;refreshModes();restoreMode.disabled=true;closePreview.disabled=true;exp.disabled=true;restore.disabled=true;abandon.disabled=true;}
- function display(doc,s,detail,restorePending=null,restorePendingMode=null){
+ function reset(){clearComparison();selected=null;selectedScope=null;imported=null;pending=null;pendingMode=null;selectedRevision=null;refreshModes();restoreMode.disabled=true;closePreview.disabled=true;exp.disabled=true;restore.disabled=true;abandon.disabled=true;}
+ function validRevision(value){return typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);}
+ function display(doc,s,detail,restorePending=null,restorePendingMode=null,revision=null){
+  if(!validRevision(revision))throw Error('Invalid recovery revision; preview again.');
+  selectedRevision=revision;
   if(restorePending&&(!Object.hasOwn(modeLabels,restorePendingMode)||(doc&&!modeAvailable(doc,restorePendingMode))))throw Error('Invalid pending restore scope.');
   pending=restorePending;pendingMode=restorePending?restorePendingMode:null;abandon.disabled=!pending;
   selected=doc;selectedScope=s;
@@ -370,19 +373,19 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(!same(s))return;
    if(result.restore_blocked===true){
     if(result.generation!==null||typeof result.restore_pending!=='string'||!/^[0-9a-f]{64}$/.test(result.restore_pending))throw Error('Invalid interrupted restore status.');
-    display(null,s,'Interrupted restore is blocked: the exact generation is missing or no longer current. List saved generations to export evidence, or explicitly abandon this intent. No substitute will be restored.',result.restore_pending,result.restore_mode);
+    display(null,s,'Interrupted restore is blocked: the exact generation is missing or no longer current. List saved generations to export evidence, or explicitly abandon this intent. No substitute will be restored.',result.restore_pending,result.restore_mode,result.restore_revision);
     return;
    }
    if(mode==='preview'){
-    display(result.generation,s,result.restore_pending?'Interrupted restore: resume or explicitly abandon the intent.':result.corrupt_newer?'Newer corrupt generation preserved.':'Restore only missing/identical ledgers; conflicts block.',result.restore_pending||null,result.restore_mode||null);
+    display(result.generation,s,result.restore_pending?'Interrupted restore: resume or explicitly abandon the intent.':result.corrupt_newer?'Newer corrupt generation preserved.':'Restore only missing/identical ledgers; conflicts block.',result.restore_pending||null,result.restore_mode||null,result.restore_revision);
     return;
    }
    if(result.restore_pending){
     // Compact capture status is deliberately not a restorable document.
     const full=await request('preview',s);
     if(!same(s))return;
-    if(full.restore_blocked||full.generation?.digest!==result.generation?.digest||full.restore_pending!==result.restore_pending||full.restore_mode!==result.restore_mode)throw Error('Recovery changed; preview again.');
-    display(full.generation,s,'Interrupted restore: resume or explicitly abandon the intent.',full.restore_pending,full.restore_mode);
+    if(full.restore_blocked||full.generation?.digest!==result.generation?.digest||full.restore_pending!==result.restore_pending||full.restore_mode!==result.restore_mode||full.restore_revision!==result.restore_revision)throw Error('Recovery changed; preview again.');
+    display(full.generation,s,'Interrupted restore: resume or explicitly abandon the intent.',full.restore_pending,full.restore_mode,full.restore_revision);
     return;
    }
    if(result.corrupt_newer)throw Error('Corrupt recovery requires inspection; no automatic replacement.');
@@ -409,7 +412,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    const raw=await file.text();if(!same(s))return;
    const result=await request('inspect-import',s,{raw});if(!same(s))return;
    imported={raw,expected:result.local_digest};
-   display(result.generation,s,'Imported file verified, not applied. Confirm restore to adopt it.');
+   display(result.generation,s,'Imported file verified, not applied. Confirm restore to adopt it.',null,null,result.restore_revision);
   }catch(e){if(same(s))status.textContent='Import rejected: '+String(e.message||e);}
   finally{input.value='';lock(false);}
  };
@@ -418,29 +421,29 @@ WINDOWS_RECOVERY_PANEL = r"""
   downloadFile('igc-windows-recovery-'+selected.created+'.json',JSON.stringify(selected),'application/json');
  };
  abandon.onclick=async()=>{
-  const s=selectedScope,id=pending,mode=pendingMode;
+  const s=selectedScope,id=pending,mode=pendingMode,revision=selectedRevision;
   if(busy||!s||!id||!same(s)||!Object.hasOwn(modeLabels,mode))return;
   if(window.igcAutoSwitchGuard?.()!==true){status.textContent='Confirm automations are stopped before abandoning the restore intent.';return;}
   if(!confirm('Abandon this interrupted restore intent ('+modeLabels[mode]+')? No saved recovery or browser data will be deleted or reverted.'))return;
   if(!same(s)||window.igcAutoSwitchGuard?.()!==true)return;
   lock(true);
   try{
-   const abandoned=await request('abandon-restore',s,{generation:id,mode,confirmation:'abandon_restore_intent'});
+   const abandoned=await request('abandon-restore',s,{generation:id,mode,revision,confirmation:'abandon_restore_intent'});
    if(!same(s))return;
-   if(abandoned.generation!==id||abandoned.pending!==false||abandoned.mode!==mode)throw Error('Abandon receipt differs; preview again.');
+   if(abandoned.generation!==id||abandoned.pending!==false||abandoned.mode!==mode||abandoned.revision!==revision)throw Error('Abandon receipt differs; preview again.');
    reset();status.textContent='Restore intent abandoned; all saved data retained. Inspect local data before continuing.';
   }catch(e){if(same(s))status.textContent=String(e.message||e);}
   finally{lock(false);}
  };
  restore.onclick=async()=>{
-  const s=selectedScope,doc=selected,external=imported,mode=restoreMode.value;
+  const s=selectedScope,doc=selected,external=imported,mode=restoreMode.value,revision=selectedRevision;
   if(busy||!s||!doc||!same(s)){reset();return;}
   if(!Object.hasOwn(modeLabels,mode)||!modeAvailable(doc,mode)||(external&&mode!=='full')||(pending&&pendingMode!==mode)){status.textContent='Select an available restore scope or resume the exact pending scope.';return;}
   if(window.igcAutoSwitchGuard?.()!==true){status.textContent='Confirm automations are stopped before restoring.';return;}
   lock(true);
   try{
    const current=external?await request('inspect-import',s,{raw:external.raw}):await request('preview',s);
-   if(!same(s)||current.generation?.digest!==doc.digest||(external&&current.local_digest!==external.expected))throw Error('Recovery changed; preview again. Nothing restored.');
+   if(!same(s)||!validRevision(revision)||current.restore_revision!==revision||current.generation?.digest!==doc.digest||(external&&current.local_digest!==external.expected))throw Error('Recovery changed; preview again. Nothing restored.');
    if(current.restore_pending&&current.restore_mode!==mode)throw Error('Another restore scope is pending; preview again.');
    if(window.igcAutoSwitchGuard?.()!==true)throw Error('Confirm automations are stopped before restoring.');
    const before=collect(),focusBefore=localStorage.getItem(activeFocusKey);
@@ -472,14 +475,15 @@ WINDOWS_RECOVERY_PANEL = r"""
    // interrupted restore can be retried from the native generation.
    let durableDigest=doc.digest;
    if(external){
-    const adopted=await request('adopt-import',s,{raw:external.raw,expected:external.expected});
+    const adopted=await request('adopt-import',s,{raw:external.raw,expected:external.expected,revision});
     durableDigest=adopted.digest;
     if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect()))throw Error('Workspace changed; native recovery retained. Preview again.');
    }
    requireRestoreScope();
-   const begun=await request('begin-restore',s,{generation:durableDigest,mode});
-   if(same(s)){pending=durableDigest;pendingMode=mode;refreshModes();}
-   if(begun.generation!==durableDigest||begun.pending!==true||begun.mode!==mode)throw Error('Restore intent receipt differs; preview again.');
+   const begun=await request('begin-restore',s,{generation:durableDigest,mode,revision});
+   if(begun.generation!==durableDigest||begun.pending!==true||begun.mode!==mode||!validRevision(begun.revision)||(!pending&&begun.revision===revision))throw Error('Restore intent receipt differs; preview again.');
+   const attemptRevision=begun.revision;
+   if(same(s)){pending=durableDigest;pendingMode=mode;selectedRevision=attemptRevision;refreshModes();}
    requireRestoreScope();
    if(!same(s)||JSON.stringify(before)!==JSON.stringify(collect())||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace changed; recovery intent retained. Preview again.');
    const written=[];
@@ -511,9 +515,9 @@ WINDOWS_RECOVERY_PANEL = r"""
     const ids=(proof[auditKey]||[]).map(row=>row.id),snapshotIds=(proof[snapshotKey]||[]).map(row=>row.id);
     const measured=proof[countsKey],countsReceipt=measured?{latest:measured.latest.map(row=>row.username),history:measured.history.map(row=>[row.username,row.checked_at,row.followers,row.following])}:null;
     finishing=true;
-    const finished=await request('finish-restore',s,{generation:durableDigest,mode,values:mode==='full'?values:{},audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt,durable_readback:proof});
+    const finished=await request('finish-restore',s,{generation:durableDigest,mode,revision:attemptRevision,values:mode==='full'?values:{},audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt,durable_readback:proof});
     if(!same(s))return;
-    if(finished.generation!==durableDigest||finished.pending!==false||finished.mode!==mode)throw Error('Invalid completion receipt.');
+    if(finished.generation!==durableDigest||finished.pending!==false||finished.mode!==mode||finished.revision!==attemptRevision)throw Error('Invalid completion receipt.');
     requireRestoreScope();
    }catch(e){
     // A lost final response may mean the native intent was already completed.

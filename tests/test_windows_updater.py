@@ -566,6 +566,12 @@ class WorkspaceRecoveryTests(unittest.TestCase):
     PROTECTED = "ig_v13_protected"
     REVIEW = "ig_v15_review_meta"
 
+    @staticmethod
+    def _observed(store, operation, owner, account, *args):
+        # Existing tests exercise normal, freshly observed UI requests.
+        revision=store.preview(owner,account)["restore_revision"]
+        return getattr(store,operation)(owner,account,*args,revision=revision)
+
     def values(self, n=1):
         return {self.PROTECTED: json.dumps(["fixture_" + str(i) for i in range(1,n+1)]),
                 self.REVIEW: json.dumps({"fixture_" + str(i): {"reviewedAt": i} for i in range(1,n+1)})}
@@ -633,11 +639,11 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,ids[1])["generation"]["values"],self.values(2))
             self.assertEqual(files[0].read_text(),"{}")
             # The UI is read-only even with a pending restore.
-            store.begin_restore(self.OWNER,self.ACCOUNT,ids[1])
+            self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,ids[1])
             self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,ids[0])["generation"]["digest"],ids[0])
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],ids[1])
             with self.assertRaises(ValueError):
-                store.begin_restore(self.OWNER,self.ACCOUNT,ids[0])
+                self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,ids[0])
 
     def test_empty_partial_stale_and_credentials_cannot_replace_good_generation(self):
         with TemporaryDirectory() as tmp:
@@ -814,10 +820,10 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                         raw.replace('"schema": 1', '"schema": true')]:
                 with self.subTest(bad=bad[:50]), self.assertRaises(ValueError):
                     target.inspect_import(self.OWNER, self.ACCOUNT, bad)
-            result = target.adopt_import(self.OWNER, self.ACCOUNT, raw, None)
+            result = self._observed(target,"adopt_import",self.OWNER, self.ACCOUNT, raw, None)
             self.assertEqual(target.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], doc["values"])
             with self.assertRaises(ValueError):
-                target.adopt_import(self.OWNER, self.ACCOUNT, raw, None)
+                self._observed(target,"adopt_import",self.OWNER, self.ACCOUNT, raw, None)
             self.assertEqual(target.inspect_import(self.OWNER, self.ACCOUNT, raw)["local_digest"], result["digest"])
             target.capture(self.OWNER, self.ACCOUNT, self.values(2), result["digest"])
             with self.assertRaises(ValueError):
@@ -847,21 +853,21 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             digest = receipt["digest"]
             with patch.object(wu.os, "replace", side_effect=OSError("fixture disk failure")):
                 with self.assertRaises(OSError):
-                    store.begin_restore(self.OWNER, self.ACCOUNT, digest)
+                    self._observed(store,"begin_restore",self.OWNER, self.ACCOUNT, digest)
             self.assertIsNone(store.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
-            store.begin_restore(self.OWNER, self.ACCOUNT, digest)
+            self._observed(store,"begin_restore",self.OWNER, self.ACCOUNT, digest)
             reopened = wu.WorkspaceRecovery(home)
             self.assertEqual(reopened.preview(self.OWNER, self.ACCOUNT)["restore_pending"], digest)
-            self.assertEqual(reopened.begin_restore(self.OWNER, self.ACCOUNT, digest)["generation"], digest)
+            self.assertEqual(self._observed(reopened,"begin_restore",self.OWNER, self.ACCOUNT, digest)["generation"], digest)
             with self.assertRaises(ValueError):
                 reopened.capture(self.OWNER, self.ACCOUNT, self.values(2), digest)
             with self.assertRaises(ValueError):
-                reopened.finish_restore(self.OWNER, self.ACCOUNT, digest, {}, [])
+                self._observed(reopened,"finish_restore",self.OWNER, self.ACCOUNT, digest, {}, [])
             with self.assertRaises(ValueError):
                 wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83")
             with self.assertRaises(ValueError):
-                reopened.abandon_restore(self.OWNER, self.ACCOUNT, digest, "no")
-            reopened.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [])
+                self._observed(reopened,"abandon_restore",self.OWNER, self.ACCOUNT, digest, "no")
+            self._observed(reopened,"finish_restore",self.OWNER, self.ACCOUNT, digest, self.values(), [])
             self.assertIsNone(reopened.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
             self.assertEqual(reopened.preview(self.OWNER, self.ACCOUNT)["generation"]["digest"], digest)
             wu.verify_restore_point(wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83"))
@@ -911,7 +917,7 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             scope={"owner":self.OWNER,"account":self.ACCOUNT}
             try:
                 self.assertEqual(post("inspect-import",{**scope,"raw":raw})["generation"]["digest"],receipt["digest"])
-                post("adopt-import",{**scope,"raw":raw,"expected":None})
+                post("adopt-import",{**scope,"raw":raw,"expected":None,"revision":post("preview",scope)["restore_revision"]})
                 self.assertEqual(post("preview",scope)["generation"]["values"],values)
             finally:
                 server.shutdown()
@@ -939,7 +945,7 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertEqual(status["generation"]["values"],{wu.RECOVERY_FOCUS:values[wu.RECOVERY_FOCUS]})
             self.assertTrue(status["generation"]["has_counts"])
             self.assertNotIn(self.PROTECTED,status["generation"]["values"])
-            store.begin_restore(self.OWNER,self.ACCOUNT,receipt["digest"])
+            self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,receipt["digest"])
             self.assertEqual(store.capture_status(self.OWNER,self.ACCOUNT)["restore_pending"],receipt["digest"])
 
     def test_restore_intent_is_scope_bound_and_explicit_abandon_preserves_data(self):
@@ -947,13 +953,13 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             store = wu.WorkspaceRecovery(Path(tmp))
             values = {**self.values(), wu.RECOVERY_AUDIT: '[{"id":"a","action":"reviewed","ts":1}]'}
             digest = store.capture(self.OWNER, self.ACCOUNT, values, None)["digest"]
-            store.begin_restore(self.OWNER, self.ACCOUNT, digest)
+            self._observed(store,"begin_restore",self.OWNER, self.ACCOUNT, digest)
             self.assertIsNone(store.preview(self.OWNER, "ig_fixture_b")["restore_pending"])
             with self.assertRaises(ValueError):
-                store.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [])
+                self._observed(store,"finish_restore",self.OWNER, self.ACCOUNT, digest, self.values(), [])
             with self.assertRaises(ValueError):
-                store.abandon_restore(self.OWNER, "ig_fixture_b", digest, "abandon_restore_intent")
-            store.abandon_restore(self.OWNER, self.ACCOUNT, digest, "abandon_restore_intent")
+                self._observed(store,"abandon_restore",self.OWNER, "ig_fixture_b", digest, "abandon_restore_intent")
+            self._observed(store,"abandon_restore",self.OWNER, self.ACCOUNT, digest, "abandon_restore_intent")
             self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], values)
 
 
@@ -964,7 +970,7 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 store=wu.WorkspaceRecovery(root/"app")
                 first=store.capture(self.OWNER,self.ACCOUNT,self.values(),None)["digest"]
                 pending=store.capture(self.OWNER,self.ACCOUNT,self.values(2),first)["digest"]
-                store.begin_restore(self.OWNER,self.ACCOUNT,pending)
+                self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,pending)
                 scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
                 original=store._generations(scope)[0]
                 if mode=="missing":
@@ -984,18 +990,18 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                     self.assertIsNone(status["generation"])
                     self.assertEqual(status["restore_pending"],pending)
                 for operation in (
-                    lambda:store.begin_restore(self.OWNER,self.ACCOUNT,first),
-                    lambda:store.finish_restore(self.OWNER,self.ACCOUNT,pending,self.values(2),[]),
+                    lambda:self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,first),
+                    lambda:self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,pending,self.values(2),[]),
                     lambda:store.capture(self.OWNER,self.ACCOUNT,self.values(3),None),
                     lambda:store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(store.export_generation(self.OWNER,self.ACCOUNT,first)["generation"])),
                     lambda:wu.create_restore_point(root/"backup",root/"app",root/"robot","120.83"),
-                    lambda:store.abandon_restore(self.OWNER,self.ACCOUNT,first,"abandon_restore_intent"),
-                    lambda:store.abandon_restore(self.OWNER,"ig_fixture_b",pending,"abandon_restore_intent")):
+                    lambda:self._observed(store,"abandon_restore",self.OWNER,self.ACCOUNT,first,"abandon_restore_intent"),
+                    lambda:self._observed(store,"abandon_restore",self.OWNER,"ig_fixture_b",pending,"abandon_restore_intent")):
                     with self.assertRaises(ValueError):
                         operation()
                 self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,first)["generation"]["digest"],first)
                 self.assertIsNone(store.preview(self.OWNER,"ig_fixture_b")["restore_pending"])
-                store.abandon_restore(self.OWNER,self.ACCOUNT,pending,"abandon_restore_intent")
+                self._observed(store,"abandon_restore",self.OWNER,self.ACCOUNT,pending,"abandon_restore_intent")
                 self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
                 self.assertEqual(before,{p.name:p.read_bytes() for p in store._generations(scope)})
 
@@ -1003,7 +1009,7 @@ class WorkspaceRecoveryTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             store=wu.WorkspaceRecovery(Path(tmp))
             digest=store.capture(self.OWNER,self.ACCOUNT,self.values(),None)["digest"]
-            store.begin_restore(self.OWNER,self.ACCOUNT,digest)
+            self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,digest)
             scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
             target=store._directory(scope)/"restore-intent.json"
             saved=target.read_bytes()
@@ -1021,7 +1027,7 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     store.preview(self.OWNER,self.ACCOUNT)
                 with self.assertRaises(ValueError):
-                    store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent")
+                    self._observed(store,"abandon_restore",self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent")
                 self.assertEqual(target.read_bytes(),raw)
             target.write_bytes(saved)
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
@@ -1066,42 +1072,131 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             ]
             for mode,ids,snaps,receipt,proof in cases:
                 with self.subTest(mode=mode):
-                    self.assertEqual(store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode)["mode"],mode)
+                    self.assertEqual(self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,digest,mode)["mode"],mode)
                     store=wu.WorkspaceRecovery(root)
                     self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_mode"],mode)
                     self.assertEqual(store.capture_status(self.OWNER,self.ACCOUNT)["restore_mode"],mode)
                     intent=store._intent(scope)
-                    self.assertEqual(intent["schema"],2)
+                    self.assertEqual(intent["schema"],3)
                     self.assertEqual(intent["mode"],mode)
                     with self.assertRaises(ValueError):
-                        store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent")
+                        self._observed(store,"abandon_restore",self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent")
                     with self.assertRaises(ValueError):
-                        store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent","different-mode")
+                        self._observed(store,"abandon_restore",self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent","different-mode")
                     self.assertEqual(store._intent(scope),intent)
                     with self.assertRaises(ValueError):
-                        store.begin_restore(self.OWNER,self.ACCOUNT,digest,"full")
+                        self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,digest,"full")
                     with self.assertRaises(ValueError):
-                        store.begin_restore(self.OWNER,self.ACCOUNT,digest,"bogus")
+                        self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,digest,"bogus")
                     with self.assertRaises(ValueError):
-                        store.finish_restore(self.OWNER,self.ACCOUNT,digest,{},ids,snaps,receipt,proof)
+                        self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,{},ids,snaps,receipt,proof)
                     with self.assertRaises(ValueError):
-                        store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),ids,snaps,receipt,proof,mode)
+                        self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,self.values(),ids,snaps,receipt,proof,mode)
                     with self.assertRaises(ValueError):
-                        store.finish_restore(self.OWNER,self.ACCOUNT,digest,{},ids,snaps,receipt,{},mode)
+                        self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,{},ids,snaps,receipt,{},mode)
                     with self.assertRaises(ValueError):
                         store.capture(self.OWNER,self.ACCOUNT,values,digest)
                     with self.assertRaises(ValueError):
                         wu.create_restore_point(root/"backup",root,root/"robot","120.83")
                     self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
-                    self.assertEqual(store.finish_restore(self.OWNER,self.ACCOUNT,digest,{},ids,snaps,receipt,proof,mode),
-                                     {"generation":digest,"pending":False,"mode":mode})
+                    self.assertEqual(self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,{},ids,snaps,receipt,proof,mode),
+                                     {"generation":digest,"pending":False,"mode":mode,"revision":intent["revision"]})
                     self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
                     self.assertEqual(originals,{p.name:p.read_bytes() for p in store._generations(scope)})
-            store.begin_restore(self.OWNER,self.ACCOUNT,digest)
-            self.assertEqual(store._intent(scope)["schema"],1)
+            self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,digest)
+            self.assertEqual(store._intent(scope)["schema"],3)
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_mode"],"full")
-            store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent")
-            self.assertFalse((directory/"restore-intent.json").exists())
+            self._observed(store,"abandon_restore",self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent")
+            self.assertTrue((directory/"restore-intent.json").exists())
+            self.assertIsNone(store._intent(scope))
+
+    def test_restore_revision_rejects_all_stale_lifecycle_requests(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            store=wu.WorkspaceRecovery(root)
+            audit=[{"id":"a","action":"reviewed","ts":1}]
+            snapshot={"id":"rel_a","savedAt":"2026-12-09T12:00:00Z","following":[["alpha",1]],"followers":[],"pending":[]}
+            row={"username":"alpha","followers":"42","following":"3","checked_at":"2026-12-09T12:00:00Z","status":"ok","source":"fixture","approximate":False}
+            counts={"latest":[row],"history":[row]}
+            values={**self.values(),wu.RECOVERY_AUDIT:json.dumps(audit),wu.RECOVERY_SNAPSHOTS:json.dumps([snapshot]),wu.RECOVERY_COUNTS:json.dumps(counts)}
+            digest=store.capture(self.OWNER,self.ACCOUNT,values,None)["digest"]
+            scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            originals={p.name:p.read_bytes() for p in store._generations(scope)}
+            receipt={"latest":["alpha"],"history":[["alpha",row["checked_at"],"42","3"]]}
+            for mode in ("full","audit-only","snapshots-only","counts-only"):
+                with self.subTest(mode=mode):
+                    idle=store.preview(self.OWNER,self.ACCOUNT)["restore_revision"]
+                    begin=lambda rev:store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode,revision=rev)
+                    abandon=lambda rev:store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent",mode,revision=rev)
+                    proof={}
+                    if mode in ("full","audit-only"):proof[wu.RECOVERY_AUDIT]=audit
+                    if mode in ("full","snapshots-only"):proof[wu.RECOVERY_SNAPSHOTS]=[snapshot]
+                    if mode in ("full","counts-only"):proof[wu.RECOVERY_COUNTS]=counts
+                    finish=lambda rev:store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values() if mode=="full" else {},
+                        ["a"] if wu.RECOVERY_AUDIT in proof else [],["rel_a"] if wu.RECOVERY_SNAPSHOTS in proof else [],
+                        receipt if wu.RECOVERY_COUNTS in proof else None,proof,mode,revision=rev)
+                    with self.assertRaises(ValueError):begin(None)
+                    first=begin(idle)["revision"]
+                    self.assertNotEqual(first,idle)
+                    store=wu.WorkspaceRecovery(root)
+                    self.assertEqual(begin(first)["revision"],first)
+                    with self.assertRaises(ValueError):begin(idle)
+                    abandon(first)
+                    next_idle=store.preview(self.OWNER,self.ACCOUNT)["restore_revision"]
+                    self.assertNotEqual(next_idle,idle)
+                    with self.assertRaises(ValueError):begin(idle)
+                    second=begin(next_idle)["revision"]
+                    self.assertNotEqual(second,first)
+                    for replay in (lambda:abandon(first),lambda:finish(first),lambda:begin(first)):
+                        with self.assertRaises(ValueError):replay()
+                    self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_revision"],second)
+                    with self.assertRaises(ValueError):finish(None)
+                    finish(second)
+                    with self.assertRaises(ValueError):begin(next_idle)
+                    self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
+                    self.assertEqual(originals,{p.name:p.read_bytes() for p in store._generations(scope)})
+            point=wu.create_restore_point(root/"backups",root,root/"robot","120.83")
+            wu.verify_restore_point(point)
+            with zipfile.ZipFile(point) as backup:
+                self.assertTrue(any(name.endswith("/restore-intent.json") for name in backup.namelist()))
+
+    def test_legacy_intent_requires_observed_revision_and_preserves_generations(self):
+        for schema,mode in ((1,"full"),(2,"audit-only")):
+            with self.subTest(schema=schema), TemporaryDirectory() as tmp:
+                store=wu.WorkspaceRecovery(Path(tmp))
+                values={**self.values(),wu.RECOVERY_AUDIT:'[{"id":"a","action":"reviewed","ts":1}]'}
+                digest=store.capture(self.OWNER,self.ACCOUNT,values,None)["digest"]
+                scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+                path=store._directory(scope)/"restore-intent.json"
+                legacy={"schema":schema,"scope":scope,"generation":digest}
+                if schema==2:legacy["mode"]=mode
+                path.write_bytes(wu._recovery_bytes(legacy))
+                revision=store.preview(self.OWNER,self.ACCOUNT)["restore_revision"]
+                with self.assertRaises(ValueError):
+                    store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode)
+                self.assertEqual(json.loads(path.read_bytes()),legacy)
+                resumed=store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode,revision=revision)["revision"]
+                self.assertNotEqual(resumed,revision)
+                self.assertEqual(store._intent(scope)["schema"],3)
+                with self.assertRaises(ValueError):
+                    store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent",mode,revision=revision)
+                store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent",mode,revision=resumed)
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["values"],values)
+
+    def test_restore_revision_is_bound_to_account_and_workspace(self):
+        with TemporaryDirectory() as tmp:
+            primary=wu.WorkspaceRecovery(Path(tmp))
+            secondary=wu.WorkspaceRecovery(Path(tmp),"secondary")
+            a=primary.preview(self.OWNER,self.ACCOUNT)["restore_revision"]
+            b=primary.preview(self.OWNER,"ig_fixture_b")["restore_revision"]
+            c=secondary.preview(self.OWNER,self.ACCOUNT)["restore_revision"]
+            self.assertEqual(len({a,b,c}),3)
+            digest=secondary.capture(self.OWNER,self.ACCOUNT,self.values(),None)["digest"]
+            with self.assertRaises(ValueError):
+                secondary.begin_restore(self.OWNER,self.ACCOUNT,digest,revision=a)
+            active=secondary.begin_restore(self.OWNER,self.ACCOUNT,digest,revision=c)["revision"]
+            with self.assertRaises(ValueError):
+                primary.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent",revision=active)
 
     def test_independent_restore_rejects_missing_empty_unknown_or_blocked_scope(self):
         with TemporaryDirectory() as tmp:
@@ -1110,11 +1205,11 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             digest=store.capture(self.OWNER,self.ACCOUNT,values,None)["digest"]
             for mode in ("audit-only","counts-only","snapshots-only","focus-only",None,[],{}):
                 with self.subTest(mode=mode),self.assertRaises(ValueError):
-                    store.begin_restore(self.OWNER,self.ACCOUNT,digest,mode)
+                    self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,digest,mode)
             self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
             values[wu.RECOVERY_AUDIT]='[{"id":"a","action":"reviewed","ts":1}]'
             newest=store.capture(self.OWNER,self.ACCOUNT,values,digest)["digest"]
-            store.begin_restore(self.OWNER,self.ACCOUNT,newest,"audit-only")
+            self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,newest,"audit-only")
             target=store._generations(wu._recovery_scope(self.OWNER,self.ACCOUNT))[0]
             target.write_text("{}")
             result=store.preview(self.OWNER,self.ACCOUNT)
@@ -1122,9 +1217,9 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertEqual(result["restore_mode"],"audit-only")
             self.assertIsNone(result["generation"])
             with self.assertRaises(ValueError):
-                store.abandon_restore(self.OWNER,self.ACCOUNT,newest,"abandon_restore_intent","counts-only")
-            self.assertEqual(store.abandon_restore(self.OWNER,self.ACCOUNT,newest,"abandon_restore_intent","audit-only"),
-                             {"generation":newest,"pending":False,"mode":"audit-only"})
+                self._observed(store,"abandon_restore",self.OWNER,self.ACCOUNT,newest,"abandon_restore_intent","counts-only")
+            self.assertEqual(self._observed(store,"abandon_restore",self.OWNER,self.ACCOUNT,newest,"abandon_restore_intent","audit-only"),
+                             {"generation":newest,"pending":False,"mode":"audit-only","revision":result["restore_revision"]})
             self.assertEqual(target.read_text(),"{}")
 
     def test_live_record_comparison_uses_identities_not_order_or_codec(self):
@@ -1138,7 +1233,7 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                  audit:'[{"id":"a","action":"reviewed","ts":1},{"id":"b","action":"opened","ts":2}]',
                  wu.RECOVERY_FOCUS:'{"rows":[["alpha"]]}'}
             digest=store.capture(self.OWNER,self.ACCOUNT,old,None)["digest"]
-            store.begin_restore(self.OWNER,self.ACCOUNT,digest)
+            self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,digest)
             directory=store._directory(wu._recovery_scope(self.OWNER,self.ACCOUNT))
             before={p.name:p.read_bytes() for p in directory.iterdir()}
             # Build the exact field-mask layout from the existing codec.
@@ -1228,7 +1323,7 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 wu._import_recovery(json.dumps(doc),wu._recovery_scope(self.OWNER,"ig_fixture_b"))
             prior=store.capture(self.OWNER,self.ACCOUNT,self.values(),None)["digest"]
-            store.begin_restore(self.OWNER,self.ACCOUNT,prior)
+            self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,prior)
             scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
             directory=store._directory(scope)
             target=store._generations(scope)[0]
@@ -1241,7 +1336,7 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 self.assertEqual(original,{p.name:p.read_bytes() for p in directory.iterdir()})
                 self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],prior)
                 with self.assertRaises(ValueError):
-                    store.adopt_import(self.OWNER,self.ACCOUNT,json.dumps(detached),prior)
+                    self._observed(store,"adopt_import",self.OWNER,self.ACCOUNT,json.dumps(detached),prior)
                 self.assertEqual(original,{p.name:p.read_bytes() for p in directory.iterdir()})
             secondary=wu.WorkspaceRecovery(root/"app","secondary")
             checked=secondary.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(doc))
@@ -1279,18 +1374,18 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 with self.subTest(bad=bad), self.assertRaises(ValueError):
                     store.capture(self.OWNER, self.ACCOUNT,
                                   {**values,wu.RECOVERY_SNAPSHOTS:json.dumps(bad)}, digest)
-            store.begin_restore(self.OWNER, self.ACCOUNT, digest)
+            self._observed(store,"begin_restore",self.OWNER, self.ACCOUNT, digest)
             with self.assertRaises(ValueError):
-                store.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [], [])
+                self._observed(store,"finish_restore",self.OWNER, self.ACCOUNT, digest, self.values(), [], [])
             # Matching IDs alone used to clear the native intent.
             with self.assertRaisesRegex(ValueError,"Durable recovery readback"):
-                store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],["rel_fixture"])
+                self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,self.values(),[],["rel_fixture"])
             for incorrect in [{**snapshot,"savedAt":"2026-12-08T12:00:00Z"},{**snapshot,"following":[["fixture_b",1]]}]:
                 with self.assertRaisesRegex(ValueError,"readback differs"):
-                    store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],["rel_fixture"],
+                    self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,self.values(),[],["rel_fixture"],
                                          durable_readback={wu.RECOVERY_SNAPSHOTS:[incorrect]})
                 self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
-            store.finish_restore(self.OWNER, self.ACCOUNT, digest, self.values(), [], ["rel_fixture"],
+            self._observed(store,"finish_restore",self.OWNER, self.ACCOUNT, digest, self.values(), [], ["rel_fixture"],
                                  durable_readback={wu.RECOVERY_SNAPSHOTS:[snapshot]})
             self.assertIsNone(store.preview(self.OWNER, self.ACCOUNT)["restore_pending"])
 
@@ -1376,14 +1471,14 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             rows=[{"id":"one","action":"reviewed","ts":1,"decision":"keep"},
                   {"id":"two","action":"opened","ts":2}]
             digest=store.capture(self.OWNER,self.ACCOUNT,{**self.values(),key:json.dumps(rows)},None)["digest"]
-            store.begin_restore(self.OWNER,self.ACCOUNT,digest)
+            self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,digest)
             for proof in (None,{key:[{**rows[0],"decision":"different"},rows[1]]},
                           {key:[rows[0],rows[0]]},{key:[rows[0]]}):
                 with self.assertRaises(ValueError):
-                    store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),["one","two"],
+                    self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,self.values(),["one","two"],
                                          durable_readback=proof)
                 self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
-            store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),["one","two"],
+            self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,self.values(),["one","two"],
                                  durable_readback={key:list(reversed(rows))})
             self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
 
@@ -1483,25 +1578,25 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                     store.capture(self.OWNER,self.ACCOUNT,{**first,k:json.dumps({"latest":latest,"history":history})},digest)
             second={**first,k:json.dumps({"latest":[later],"history":[row,later]})}
             digest=store.capture(self.OWNER,self.ACCOUNT,second,digest)["digest"]
-            store.begin_restore(self.OWNER,self.ACCOUNT,digest)
+            self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,digest)
             with self.assertRaises(ValueError):
-                store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],{"latest":["fixture_a"],"history":[]})
+                self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,self.values(),[],[],{"latest":["fixture_a"],"history":[]})
             receipt={"latest":["fixture_a"],"history":[[r["username"],r["checked_at"],r["followers"],r["following"]] for r in (row,later)]}
             with self.assertRaisesRegex(ValueError,"Durable recovery readback"):
-                store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt)
+                self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt)
             inconsistent={"latest":[{**later,"source":"changed"}],"history":[row,later]}
             with self.assertRaisesRegex(ValueError,"matching historical evidence and provenance"):
-                store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt,
+                self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt,
                                      durable_readback={k:inconsistent})
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
             changed={**later,"source":"changed"}
             for incorrect in [{"latest":[changed],"history":[row,changed]},
                               {"latest":[later],"history":[{**row,"approximate":True},later]}]:
                 with self.assertRaisesRegex(ValueError,"readback differs"):
-                    store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt,
+                    self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt,
                                          durable_readback={k:incorrect})
                 self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
-            store.finish_restore(self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt,
+            self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,self.values(),[],[],receipt,
                                  durable_readback={k:{"latest":[later],"history":[row,later]}})
             self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
 

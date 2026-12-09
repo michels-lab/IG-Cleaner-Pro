@@ -295,13 +295,42 @@ def main():
                     assert updater.recovery.preview(OWNER, ACCOUNT)["restore_pending"] is None
                     assert len([row for row in page.evaluate("window.igcWindowsReadDurableAudit()") if row["id"] == EVENT["id"]]) == 1
                     fresh.close()
+                    # Two real renderer clients observe the same intent. A
+                    # new lifecycle with the same digest/mode must not accept
+                    # the first client's delayed abandon or restore selection.
+                    store=updater.recovery
+                    revision=store.preview(OWNER,ACCOUNT)["restore_revision"]
+                    first=store.begin_restore(OWNER,ACCOUNT,saved["digest"],"audit-only",revision=revision)["revision"]
+                    stale_ctx,stale_page=open_page(browser,url,origin)
+                    try:
+                        stale_panel=stale_page.locator("#igcWindowsRecoveryPanel")
+                        stale_panel.locator("[data-preview]").click()
+                        stale_page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-abandon]').disabled",timeout=60000)
+                        store.abandon_restore(OWNER,ACCOUNT,saved["digest"],"abandon_restore_intent","audit-only",revision=first)
+                        second=store.begin_restore(OWNER,ACCOUNT,saved["digest"],"audit-only",revision=store.preview(OWNER,ACCOUNT)["restore_revision"])["revision"]
+                        stale_panel.locator("[data-abandon]").click()
+                        stale_page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled",timeout=60000)
+                        assert "revision" in stale_panel.locator("[data-status]").inner_text().lower()
+                        assert store.preview(OWNER,ACCOUNT)["restore_revision"]==second
+                        stale_panel.locator("[data-restore]").click()
+                        stale_page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled",timeout=60000)
+                        assert store.preview(OWNER,ACCOUNT)["restore_revision"]==second
+                        assert stale_page.evaluate("window.igcWindowsReadDurableAudit()")==[]
+                        stale_panel.locator("[data-preview]").click()
+                        stale_page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-abandon]').disabled",timeout=60000)
+                        stale_panel.locator("[data-abandon]").click()
+                        stale_page.wait_for_function("document.querySelector('#igcWindowsRecoveryPanel [data-status]').textContent.includes('Restore intent abandoned')",timeout=60000)
+                        assert store.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                    finally:
+                        stale_ctx.close()
+                    print("PASS: real stale renderer cannot abandon or restore a replacement same-generation/mode intent.")
                     # Displace only the synthetic current generation while
                     # its exact restore intent exists. Vault may inspect/export
                     # other verified evidence but must never restore it instead.
                     store=updater.recovery
                     from windows_updater import _recovery_scope
                     scope=_recovery_scope(OWNER,ACCOUNT)
-                    store.begin_restore(OWNER,ACCOUNT,saved["digest"])
+                    store.begin_restore(OWNER,ACCOUNT,saved["digest"],revision=store.preview(OWNER,ACCOUNT)["restore_revision"])
                     original=store._generations(scope)[0]
                     displaced=root/"fixture-displaced-generation.json"
                     original.rename(displaced)

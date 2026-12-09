@@ -6,7 +6,7 @@ const protectedKey='ig_v13_protected', reviewedKey='ig_v13_done';
 const scope={owner:'u_fixture_17',active:'ig_fixture_a',generation:0,verified:true,accounts:[{account_key:'ig_fixture_a'}]};
 function harness(initial={},generation=null){
  const data=new Map(Object.entries(initial)), nodes=Object.fromEntries(['save','preview','export','restore','status','import','abandon','history','generation','export-history','history-status','export-live','live-status','compare','compare-status','compare-report','restore-mode','close-preview'].map(x=>[x,{disabled:false,textContent:''}]));
- const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,restoreMode:null,badBegin:false,badFinish:false,failFinish:false,timers:[],intervals:[],blocked:false,failRequest:null,liveReceipt:null,comparison:null,inventory:[],historical:null};
+ const state={reload:0,requests:[],confirm:0,failKey:null,pending:null,exported:null,audit:null,restorePending:null,restoreMode:null,revision:'a'.repeat(64),badBegin:false,badFinish:false,failFinish:false,timers:[],intervals:[],blocked:false,failRequest:null,liveReceipt:null,comparison:null,inventory:[],historical:null};
  const p=structuredClone(scope);
  const context={window:{IGC_INSTAGRAM_PROFILES:p,igcAutoSwitchGuard:()=>true},
    location:{hash:'#igc-robot=12345.fixture_capability_token_12345',reload:()=>state.reload++},
@@ -17,9 +17,10 @@ function harness(initial={},generation=null){
    fetch:async(url,opt)=>{
      const body=JSON.parse(opt.body);state.requests.push({url,body});
      if(state.pending){const callback=state.pending;state.pending=null;await callback();}
+     if(/\/(begin-restore|finish-restore|abandon-restore|adopt-import)$/.test(url)&&body.revision!==state.revision)return {ok:false,json:async()=>({error:'Restore revision changed; preview again.'})};
      if(state.failRequest&&url.endsWith(state.failRequest))throw Error('fixture network failure');
-     if(url.endsWith('/finish-restore')&&state.failFinish){state.restorePending=null;throw Error('fixture lost response');}
-     return {ok:true,json:async()=>state.blocked&&(url.endsWith('/preview')||url.endsWith('/capture-status'))?{generation:null,corrupt_newer:1,restore_pending:state.restorePending,restore_mode:state.restorePending?(state.restoreMode||'full'):null,restore_blocked:true}:url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/compare-live')?state.comparison:url.endsWith('/export-live')?{generation:state.liveReceipt||{schema:1,scope:{owner:body.owner,account:body.account},created:'20261209123456000000',digest:'d'.repeat(64),values:body.values}}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/begin-restore')?(state.restorePending=body.generation,state.restoreMode=body.mode,{generation:body.generation,pending:true,mode:state.badBegin?'wrong':body.mode}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,state.restoreMode=null,{generation:body.generation,pending:false,mode:state.badFinish?'wrong':body.mode}):{digest:'saved',created:'20261209123456000000'}};
+     if(url.endsWith('/finish-restore')&&state.failFinish){state.restorePending=null;state.revision='d'.repeat(64);throw Error('fixture lost response');}
+     return {ok:true,json:async()=>state.blocked&&(url.endsWith('/preview')||url.endsWith('/capture-status'))?{generation:null,corrupt_newer:1,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null,restore_blocked:true}:url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/compare-live')?state.comparison:url.endsWith('/export-live')?{generation:state.liveReceipt||{schema:1,scope:{owner:body.owner,account:body.account},created:'20261209123456000000',digest:'d'.repeat(64),values:body.values}}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null,restore_revision:state.revision}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/begin-restore')?(state.revision=state.restorePending?state.revision:(state.revision==='b'.repeat(64)?'c':'b').repeat(64),state.restorePending=body.generation,state.restoreMode=body.mode,{generation:body.generation,pending:true,mode:state.badBegin?'wrong':body.mode,revision:state.revision}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,state.restoreMode=null,state.revision='d'.repeat(64),{generation:body.generation,pending:false,mode:state.badFinish?'wrong':body.mode,revision:body.revision}):{digest:'saved',created:'20261209123456000000'}};
    }
  };
  vm.runInNewContext(script,context);
@@ -447,6 +448,17 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await badFinish.nodes.preview.onclick();await badFinish.nodes.restore.onclick();
  assert.equal(badFinish.data.get(protectedKey),doc.values[protectedKey]);assert.equal(badFinish.state.reload,0);
  assert.match(badFinish.nodes.status.textContent,/completion is uncertain/);
+ const staleSelection=harness({},doc);
+ await staleSelection.nodes.preview.onclick();staleSelection.state.revision='e'.repeat(64);
+ await staleSelection.nodes.restore.onclick();
+ assert.equal(staleSelection.data.size,0);assert.equal(staleSelection.state.confirm,0);
+ assert.equal(staleSelection.state.requests.some(x=>x.url.endsWith('/begin-restore')),false);
+ const staleTerminal=harness({},doc);
+ staleTerminal.state.restorePending=doc.digest;staleTerminal.state.restoreMode='full';
+ await staleTerminal.nodes.preview.onclick();staleTerminal.state.revision='f'.repeat(64);
+ await staleTerminal.nodes.abandon.onclick();
+ assert.equal(staleTerminal.state.restorePending,doc.digest);
+ assert.match(staleTerminal.nodes.status.textContent,/revision changed/);
  const close=harness(doc.values,doc);
  await close.nodes.preview.onclick();assert.equal(close.nodes['close-preview'].disabled,false);
  const requestsAtPreview=close.state.requests.length;

@@ -1109,13 +1109,13 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                         elif self.path == "/api/recovery/inspect-import":
                             result = recovery.inspect_import(data.get("owner"), data.get("account"), data.get("raw"))
                         elif self.path == "/api/recovery/adopt-import":
-                            result = recovery.adopt_import(data.get("owner"), data.get("account"), data.get("raw"), data.get("expected"))
+                            result = recovery.adopt_import(data.get("owner"), data.get("account"), data.get("raw"), data.get("expected"), revision=data.get("revision"))
                         elif self.path == "/api/recovery/begin-restore":
-                            result = recovery.begin_restore(data.get("owner"), data.get("account"), data.get("generation"), data.get("mode","full"))
+                            result = recovery.begin_restore(data.get("owner"), data.get("account"), data.get("generation"), data.get("mode","full"), revision=data.get("revision"))
                         elif self.path == "/api/recovery/finish-restore":
-                            result = recovery.finish_restore(data.get("owner"), data.get("account"), data.get("generation"), data.get("values"), data.get("audit_ids"), data.get("snapshot_ids"), data.get("counts_receipt"), data.get("durable_readback"), data.get("mode","full"))
+                            result = recovery.finish_restore(data.get("owner"), data.get("account"), data.get("generation"), data.get("values"), data.get("audit_ids"), data.get("snapshot_ids"), data.get("counts_receipt"), data.get("durable_readback"), data.get("mode","full"), revision=data.get("revision"))
                         elif self.path == "/api/recovery/abandon-restore":
-                            result = recovery.abandon_restore(data.get("owner"), data.get("account"), data.get("generation"), data.get("confirmation"), data.get("mode","full"))
+                            result = recovery.abandon_restore(data.get("owner"), data.get("account"), data.get("generation"), data.get("confirmation"), data.get("mode","full"), revision=data.get("revision"))
                         else:
                             result = recovery.capture(data.get("owner"), data.get("account"),
                                                       data.get("values"), data.get("expected"))
