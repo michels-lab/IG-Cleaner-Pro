@@ -7,7 +7,7 @@ from pathlib import Path
 
 from tools.profile_counts_pacing import (
     load_history, load_batch_state, wait_required,
-    register_visit, finish_batch_visit, save_batch_state,
+    register_visit, finish_visit, finish_batch_visit, save_batch_state,
 )
 
 NOW = 1_700_000_000.0
