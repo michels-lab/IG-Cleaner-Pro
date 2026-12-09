@@ -22,15 +22,16 @@ function fixture({raw=new Map(),disk=new Map(),saved}={}){
   const pending=[],tx={error:null,aborted:false,abort(){this.aborted=true}};
   tx.objectStore=()=>({
    put(x){if(pending.length>=ctrl.failAt)throw Error("partial disk failure");pending.push(x)},
+   get(id){const q={result:disk.get(id)};Promise.resolve().then(()=>q.onsuccess?.());return q},
    getAll(){const q={result:[...disk.values()]};Promise.resolve().then(()=>{q.onsuccess?.();tx.oncomplete?.()});return q}
   });
-  if(mode==="readwrite")Promise.resolve().then(()=>{
+  if(mode==="readwrite")Promise.resolve().then(()=>Promise.resolve().then(()=>{
    if(ctrl.beforeCommit){const f=ctrl.beforeCommit;ctrl.beforeCommit=null;f()}
    if(tx.aborted){tx.onabort?.();return}
    if(ctrl.failDb){tx.error=Error("disk denied");tx.onerror?.();return}
    for(const x of pending)disk.set(x.id,x);
    tx.oncomplete?.();
-  });
+  }));
   return tx;
  }};
  const window={IGC_INSTAGRAM_PROFILES:registry};
