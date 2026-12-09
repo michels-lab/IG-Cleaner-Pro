@@ -5,7 +5,7 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 572; classified: 568; readable documents: 202; above read cap: 2; findings: 8.
+Tracked: 572; classified: 568; readable documents: 202; above read cap: 2; findings: 9.
 
 ## File roles
 
@@ -37,6 +37,7 @@ Tracked: 572; classified: 568; readable documents: 202; above read cap: 2; findi
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12083_FINAL_RECEIPT_2026-11-25.md. Next: Fix link or restore target (ID 96fe7f5aa7855aed)
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12082_FINAL_RECEIPT_2026-11-24.md. Next: Fix link or restore target (ID d34dbdedaafa4d6f)
 - **CONFIRMED / BROKEN_RELATIVE_LINK** release/RELEASE_NOTES.md: Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md. Next: Fix link or restore target (ID 5c362704fd56e07f)
+- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** PROJECT_LOG.md: 6 implementation/config paths changed since this log's last commit; examples: tests/test_windows_updater.py, tests/windows-local-recovery-browser.py, tests/windows-local-recovery-ui.test.cjs, tools/ig_cleaner_desktop.py, tools/profile_counts_bridge.py, tools/windows_updater.py. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID 7d83eb6b3ebb229e)
 
 Complete path → purpose/role/certainty list lives in FILE_GOVERNANCE.json. SUMMARY.json has counts only for master polling.
 A dated file, duplicate, or suspicious name is an **investigation candidate**, not unwanted material.
