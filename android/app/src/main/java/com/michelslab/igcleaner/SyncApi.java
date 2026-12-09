@@ -270,6 +270,7 @@ public final class SyncApi {
     }
 
     public void updatePassword(String password) throws Exception {
+        requireTransportAllowed("PUT", "/auth/v1/user");
         String pass = password == null ? "" : password;
         if (pass.length() < 8) throw new IllegalArgumentException("La contraseña debe tener al menos 8 caracteres.");
         NativeAccountScope scope = captureRequestScope(null);
@@ -320,6 +321,7 @@ public final class SyncApi {
     }
 
     public void upsert(String table, String conflict, JSONArray rows) throws Exception {
+        requireTransportAllowed("POST", "/rest/v1/" + table);
         NativeAccountScope scope = captureRequestScope(table);
         // Do not rewrite the caller's rows if admission or transport fails.
         rows = new JSONArray(rows.toString());
@@ -348,6 +350,7 @@ public final class SyncApi {
     }
 
     public void patch(String tableQuery, JSONObject body) throws Exception {
+        requireTransportAllowed("PATCH", "/rest/v1/" + tableQuery);
         NativeAccountScope scope = captureRequestScope(tableQuery);
         Map<String, String> headers = new HashMap<>();
         headers.put("Prefer", "return=minimal");
@@ -356,6 +359,7 @@ public final class SyncApi {
     }
 
     public void delete(String tableQuery) throws Exception {
+        requireTransportAllowed("DELETE", "/rest/v1/" + tableQuery);
         NativeAccountScope scope = captureRequestScope(tableQuery);
         deleteUnscoped(scopeQuery(tableQuery, scope.profile), scope);
     }
@@ -363,6 +367,7 @@ public final class SyncApi {
     // One atomic, owner-RLS-protected server transaction; never accept a legacy key.
     /** Atomic metadata-only identity update; profile keys and historical rows never move. */
     public void setInstagramUsername(String key, String username, String expected, String transferFrom) throws Exception {
+        requireTransportAllowed("POST", "/rest/v1/rpc/igc_set_instagram_username");
         NativeAccountScope scope = captureRequestScope(null);
         if (key == null || !key.matches("(legacy|ig_[a-z0-9_-]{8,64})"))
             throw new IllegalArgumentException("Perfil de Instagram inválido.");
@@ -383,6 +388,7 @@ public final class SyncApi {
     }
 
     public void deleteInstagramProfile(String key, String expectedUsername) throws Exception {
+        requireTransportAllowed("POST", "/rest/v1/rpc/igc_delete_instagram_profile");
         NativeAccountScope scope = captureRequestScope(null);
         if (key == null || !key.matches("ig_[a-z0-9_-]{8,64}"))
             throw new IllegalArgumentException("No se puede borrar Datos anteriores.");
@@ -399,6 +405,7 @@ public final class SyncApi {
     }
 
     public void deleteUnscoped(String tableQuery) throws Exception {
+        requireTransportAllowed("DELETE", "/rest/v1/" + tableQuery);
         deleteUnscoped(tableQuery, captureRequestScope(null));
     }
 
@@ -533,11 +540,15 @@ public final class SyncApi {
                 || (route.startsWith("/auth/v1/user") && !"GET".equals(verb));
     }
 
+    private void requireTransportAllowed(String method, String path) throws IOException {
+        if (developerReadOnly && blocksDeveloperMutation(method, path))
+            throw new IOException("Developer Edition: production cloud modifications are disabled.");
+    }
+
     private String raw(String method, String path, String body, boolean auth,
                        Map<String, String> headers, NativeAccountScope scope,
                        boolean allowRefresh) throws Exception {
-        if (developerReadOnly && blocksDeveloperMutation(method, path))
-            throw new IOException("Developer Edition: production cloud modifications are disabled.");
+        requireTransportAllowed(method, path);
         // The URL, body, and token belong to one captured scope. Never borrow
         // another account's token after a switch, including A-B-A and 401.
         String requestToken = auth ? tokenForRequest(scope, allowRefresh) : "";

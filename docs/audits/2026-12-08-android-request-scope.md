@@ -9,3 +9,5 @@ Add offline Android instrumentation via package-local injected HttpURLConnection
 The public Android instrumentation gate now expects 17 tests (previous 15 + two new methods) at both sizes, still fails closed on any missing test. Compare URL text rather than Java URL.equals to avoid potential DNS lookup in offline instrumentation.
 
 Initial exact candidate 9021b6e968ccbcaabe30eaf4839e2611f231135f: Android build and RLS succeeded, Desktop local contract failed in job 147938554560 because its static expected count still required 15. Align the static expectation to 17 and assert both new native test method names. Keep runtime's exact 17 gate; no test bypass. Re-run on reconciled head.
+
+2026-12-08 follow-up: exact 2b6a137 Android public installed suite and general CI PASS; existing legacy read-only guard instrumentation failed in job 147940380678 (expected explicit policy rejection before network, got missing-session rejection). Preserve fail-closed policy precedence at native mutation entrypoints and raw transport using one shared guard, including unsigned sessions; no new edition or feature. Existing real instrumentation negative retained; re-run pending.
