@@ -1,3 +1,15 @@
+## Granada GRANDE 8-dic-2026 — auditoría recuperable integrada y protección de evidencia durable
+
+**58% → 58% (7/12 P0).** [#436](https://github.com/michels-lab/IG-Cleaner-Pro/pull/436) integrado `6260e24f13da30ea0d3096264007a631ac540a8a` tras **9/9 jobs, seis workflows SUCCESS** en `20f53157ec4362ef966206d3aff9e227d9301a63`, incluidos [Chromium](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48190293461), [Windows instalado](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48190293391), CI general, Android y Profile Counts. Delta previo de main exclusivamente documentación/file governance.
+
+[#437](https://github.com/michels-lab/IG-Cleaner-Pro/pull/437) anterior 7/7 jobs de cinco workflows PASS. Reconciliado con #436 preservando sus tres blobs, sin force; candidato `1767d7e3265b39fafe7d5b4610a9c667060ecd2b`: [Profile Counts](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48192566007), [CI general](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48192565959), Desktop render y Android About SUCCESS; [Windows instalado](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48192565939) pendiente (4/5 combinados). No se usa CI anterior para certificar combinación.
+
+[#438](https://github.com/michels-lab/IG-Cleaner-Pro/pull/438) candidato `8662e16a68742c9624151a7117369dfd209463e8`: reproducida admisión de ID contradictorio IndexedDB/fallback en fuente anterior (ready=true). Rechaza contradicciones antes de reconciliar, comprueba ID en transacción IndexedDB, aborta lote completo sin degradar a fallback, replay exacto idempotente; preflight y readback fallback, estado UI desconocido si no hay scope listo. **77+68 aserciones V8 PASS** con adaptadores sintéticos; nueva regresión Chromium del HTML empaquetado/IndexedDB real conectada al workflow, CI exacta pendiente. [Auditoría](https://github.com/michels-lab/IG-Cleaner-Pro/blob/8662e16a68742c9624151a7117369dfd209463e8/docs/audits/2026-12-08-audit-durable-identity-conflicts.md). No lock atómico entre IndexedDB/localStorage de varias ventanas, ni migración Web legacy, ni rework cloud. Ningún dato real modificado.
+
+2→2 PR (1 integrado, 1 reconciliado, 1 nuevo), 19→19 issues, sin claims ajenos observados. [v120.83 estable](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83) nueve assets; v120.84 retenida. #416 y cinco hitos físicos pendientes, sin release ni acciones reales Instagram.
+
+---
+
 **Actualización de evidencia exacta de los candidatos:** [#436 Chromium](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48190293461/job/147916080645) PASS, incluido selector con startup sync, cambio de cuenta y veto tardío; CI general y Profile Counts PASS (3/6 workflows). [#437 Python](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48190344895/job/147916208838) PASS **120/120**, incluyendo las cinco nuevas regresiones; CI general y Desktop render PASS (3/5). Instalación/runtime restantes pendientes. No cambia la certificación física (7/12).
 
 ## Granada GRANDE 8-dic-2026 — Historial y actualizador integrados; recuperación audit y admisión Profile Counts

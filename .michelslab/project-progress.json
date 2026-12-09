@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#434 durable audit and #435 Windows restore consistency integrated; #436 frozen audit session recovery and #437 transactional Profile Counts admission pending exact combined CI",
-  "last_source_merge": "1dae462f021593c3cfaa12942f54fb4e7a68a03d",
+  "phase": "#436 audit recovery merged; #437 Profile Counts reconciled pending installed Windows; #438 immutable durable audit evidence candidate",
+  "last_source_merge": "6260e24f13da30ea0d3096264007a631ac540a8a",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Converge #436 and #437 using exact-head CI (rendered fixture race repaired; installed Windows gate); physical #371/#360/#377/#164/#172 and startup #416 remain pending; v120.84 held.",
+  "next_step": "Finish #437 exact combined Windows gate, then reconcile #438 without overlap and validate real Chromium IDB transaction, full CI and installed gates; #416 and five physical milestones remain pending; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -1330,5 +1330,41 @@
     "stable": "v120.83",
     "release_hold": true,
     "owner_acceptance": false
+  },
+  "granada_audit_identity_convergence_20261208": {
+    "date": "2026-12-08",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "source_pr_merged": {
+      "pr": 436,
+      "head": "20f53157ec4362ef966206d3aff9e227d9301a63",
+      "merge": "6260e24f13da30ea0d3096264007a631ac540a8a",
+      "checks": "9/9 jobs, 6/6 workflows success"
+    },
+    "reconciled": {
+      "pr": 437,
+      "head": "1767d7e3265b39fafe7d5b4610a9c667060ecd2b",
+      "previous_head": "0ff7acb03f521cd769b8688ed2011c9bebd1eb68",
+      "preserved_blobs": 3,
+      "checks": "4/5 combined workflows success; Windows installed pending",
+      "windows_run": 48192565939
+    },
+    "candidate": {
+      "pr": 438,
+      "head": "8662e16a68742c9624151a7117369dfd209463e8",
+      "effect": "Reject conflicting durable audit IDs before reconciliation and inside IDB write transactions; fallback preflight/readback; render unavailable rather than prior account or zero; real Chromium regression wired",
+      "source_adapter_assertions": "77+68 PASS; baseline hydration negative reproduced; actual Chromium regression pending",
+      "runtime": "exact-head CI pending"
+    },
+    "open_prs_before": 2,
+    "open_prs_after": 2,
+    "open_issues_before": 19,
+    "open_issues_after": 19,
+    "stable": "v120.83",
+    "release_hold": true,
+    "physical_acceptance": false,
+    "limitations": "No cross-storage atomic lock; legacy namespace and production cloud upserts not redesigned; no physical or real account operations."
   }
 }
