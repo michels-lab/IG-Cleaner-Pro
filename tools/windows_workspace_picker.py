@@ -7,6 +7,7 @@ This chooser does not authenticate Instagram and never probes browser cookies.
 from __future__ import annotations
 
 from pathlib import Path
+import stat
 import sys
 
 WORKSPACES = ("primary", "secondary")
@@ -42,6 +43,46 @@ def ui_document_path(home: Path, workspace: str, filename: str = "IG-Cleaner-Pro
         raise ValueError("Invalid UI filename.")
     return Path(home) / filename if workspace == "primary" else (
         Path(home) / "second-window" / filename)
+
+def validate_workspace_paths(home: Path, legacy: Path, *, developer=False,
+                             filename="IG-Cleaner-Pro.html") -> None:
+    """Read-only admission: all window origins and browser roots must differ.
+
+    Resolve aliases (including Windows junctions) before any page is copied
+    or Chrome session opened. An inaccessible path is not a free slot.
+    Preserve the existing lexical locations and never migrate/delete data.
+    """
+    root = Path(home)
+    robot_root = root if developer else Path(legacy)
+    candidates = []
+    for slot in WORKSPACES:
+        candidates.extend((
+            (chrome_workspace_path(root, slot), True),
+            (instagram_robot_session_path(robot_root, slot), True),
+            (ui_document_path(root, slot, filename), False),
+        ))
+    resolved = []
+    for path, directory in candidates:
+        target = path.resolve()
+        try:
+            info = path.stat()
+        except FileNotFoundError:
+            if path.is_symlink():
+                raise ValueError("A configured workspace path points to missing storage.")
+            info = None
+        if info is not None and not (stat.S_ISDIR(info.st_mode) if directory
+                                      else stat.S_ISREG(info.st_mode)):
+            raise ValueError("A configured workspace path has an unexpected storage type.")
+        for other, other_dir, other_info in resolved:
+            same_object = (info is not None and other_info is not None
+                           and info.st_ino != 0 and other_info.st_ino != 0
+                           and (info.st_dev, info.st_ino) == (other_info.st_dev, other_info.st_ino))
+            if (target == other or same_object
+                    or (other_dir and target.is_relative_to(other))
+                    or (directory and other.is_relative_to(target))):
+                raise ValueError("Configured account window paths overlap; preserve both sessions and review storage.")
+        resolved.append((target, directory, info))
+
 
 def instance_mutex_name(workspace: str, *, developer: bool = False) -> str:
     if workspace not in WORKSPACES:

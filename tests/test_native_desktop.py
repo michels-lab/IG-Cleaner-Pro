@@ -29,6 +29,51 @@ class DesktopAppTests(unittest.TestCase):
             self.assertTrue((dest.parent / "user-backup.json").is_file())
             self.assertFalse((dest.parent / (dest.name + ".new")).exists())
 
+    def test_ui_staging_owns_only_its_temporary_file_and_preserves_prior_on_failure(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src, dst = root / "bundle.html", root / "workspace.html"
+            src.write_bytes(b"A" * 100001)
+            dst.write_bytes(b"prior")
+            other = dst.with_name(dst.name + ".new")
+            other.write_bytes(b"foreign staging")
+            with patch.object(native.os, "replace", side_effect=OSError("fixture disk failure")):
+                with self.assertRaises(OSError):
+                    native.prepare_html(src, dst)
+            self.assertEqual(dst.read_bytes(), b"prior")
+            self.assertEqual(other.read_bytes(), b"foreign staging")
+            self.assertEqual(set(root.iterdir()), {src, dst, other})
+            native.prepare_html(src, dst)
+            self.assertEqual(dst.read_bytes(), src.read_bytes())
+            self.assertEqual(other.read_bytes(), b"foreign staging")
+
+    def test_normal_startup_rejects_aliased_ui_before_any_copy_or_browser(self):
+        import os
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "app"
+            first = home / native.BUNDLED_HTML
+            second = home / "second-window" / native.BUNDLED_HTML
+            second.parent.mkdir(parents=True)
+            first.write_bytes(b"existing owner data")
+            os.link(first, second)
+            with (patch.object(native, "app_home", return_value=home),
+                  patch.object(native, "bundled_html", return_value=root / "bundle.html"),
+                  patch.object(native, "acquire_single_instance", return_value="fixture-slot"),
+                  patch.object(native, "release_single_instance") as release,
+                  patch.object(native, "prepare_html") as prepare,
+                  patch.object(native, "chrome_path") as browser,
+                  patch.object(native, "build_server") as server,
+                  patch.object(native, "alert") as alert):
+                self.assertEqual(native.main(["--workspace", "secondary"]), 1)
+                release.assert_called_once_with("fixture-slot")
+                prepare.assert_not_called()
+                browser.assert_not_called()
+                server.assert_not_called()
+                self.assertIn("workspace_paths", alert.call_args.args[0])
+            self.assertEqual(first.read_bytes(), b"existing owner data")
+            self.assertEqual(second.read_bytes(), b"existing owner data")
+
     def test_incomplete_bundle_fails_without_overwriting_workspace(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
