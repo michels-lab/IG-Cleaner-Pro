@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#459 integrated; #460 eeca7729 corrects hidden-panel fixture and startup preview race, 202 V8 mock assertions PASS; exact CI 0/5 pending",
+  "phase": "#459 integrated; #460 dcb6e08a exact mode abandon and independent audit retry; 209 V8 mock assertions PASS, exact CI 0/6 pending; predecessor real three-mode Vault step PASS",
   "last_source_merge": "8b6e628ea425659d56c41cdc4996104e95cd660e",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -3271,6 +3271,55 @@
           "conclusion": null
         }
       ]
+    },
+    "second_followup": {
+      "candidate_head": "dcb6e08af2b685fd4009967bcb2aa1912d170b2b",
+      "previous_head": "eeca7729b357f9aaa0ee81ff361985ddfdf35530",
+      "previous_vault_step": "success",
+      "previous_windows_job": 148511265854,
+      "previous_windows_status": "in_progress",
+      "previous_windows_conclusion": null,
+      "v8_mock_assertions_passed": 209,
+      "runs": [
+        {
+          "id": 48363211435,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48363207249,
+          "name": "IG Cleaner release documentation contract",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48363207170,
+          "name": "Android About rendered UI",
+          "status": "pending",
+          "conclusion": null
+        },
+        {
+          "id": 48363207196,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48363207434,
+          "name": "Desktop rendered UI",
+          "status": "pending",
+          "conclusion": null
+        },
+        {
+          "id": 48363207367,
+          "name": "Profile Counts feature tests",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "master_governance_failure": "48362481588: new master #179 link in ShiftMe primary evidence",
+      "review_recommended": "master progress generation: repeated cross-project evidence classification"
     }
   }
 }
