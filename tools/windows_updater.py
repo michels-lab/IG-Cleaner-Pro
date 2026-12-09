@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -569,6 +570,10 @@ def _recovery_values(values):
         elif isinstance(value, list):
             for v in value:
                 inspect(v)
+        elif type(value) is float and not math.isfinite(value):
+            # json.loads also accepts exponent overflow such as 1e999;
+            # parse_constant alone does not reject that case.
+            raise ValueError("Invalid ledger number.")
     def invalid_number(_):
         raise ValueError("Invalid ledger number.")
     for key, raw in values.items():
@@ -1045,6 +1050,26 @@ class WorkspaceRecovery:
                 "has_counts": RECOVERY_COUNTS in doc["values"],
             }
         return result
+
+    def export_live(self, owner, account, values):
+        """Validate a portable copy of current browser evidence without adoption.
+
+        This deliberately does not consult or modify the generation directory.
+        Conflicting, corrupt or interrupted native recovery must not prevent
+        the owner from preserving a separate copy of valid live evidence.
+        Same schema/scope/digest as saved generations; checksum is integrity,
+        not independent verification of browser storage or authentication.
+        """
+        scope = _recovery_scope(owner, account)
+        parsed = _recovery_values(values)
+        if not _recovery_has_evidence(parsed):
+            raise ValueError("No current evidence to export.")
+        created = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S%f")
+        doc = {"schema":1, "scope":scope, "created":created, "values":values.copy()}
+        doc["digest"] = hashlib.sha256(_recovery_bytes(doc)).hexdigest()
+        if len(_recovery_bytes(doc)) > RECOVERY_DOCUMENT_LIMIT:
+            raise ValueError("Recovery document exceeds supported size.")
+        return {"generation":doc}
 
     def inspect_import(self, owner, account, raw):
         """Read-only external round-trip. A checksum is integrity, not authentication."""
