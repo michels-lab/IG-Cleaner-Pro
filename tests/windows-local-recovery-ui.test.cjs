@@ -359,7 +359,7 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  assert.equal(staleCmp.nodes['compare-report'].textContent,'');
  // Independent evidence modes never touch current conflicting ordinary
  // ledgers and never activate Focus. Exact mode persists through a retry.
- const auditKey='igc_recovery_audit_events_v1',auditRow={id:'manual_1',action:'reviewed',ts:1};
+ const auditRow={id:'manual_1',action:'reviewed',ts:1};
  const independent={...withCounts,values:{...withCounts.values,[auditKey]:JSON.stringify([auditRow]),[snapshotKey]:'[{"id":"rel_a"}]'}};
  const local={[protectedKey]:'["different"]',[reviewedKey]:'["live"]','ig_v68_active_focus_batch':'{"live":true}'};
  const isolated=harness(local,independent);
@@ -388,6 +388,36 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await retryMode.nodes.preview.onclick();assert.equal(retryMode.nodes['restore-mode'].value,'audit-only');
  await retryMode.nodes.restore.onclick();assert.equal(retryMode.state.reload,1);
  assert.deepEqual(Object.fromEntries(retryMode.data),local);
+ const isolatedSnapshots=harness(local,independent);
+ let snapshotsStored=[];
+ isolatedSnapshots.context.window.igcWindowsReadDurableSnapshots=async()=>snapshotsStored;
+ isolatedSnapshots.context.window.igcWindowsMergeSnapshots=async rows=>{snapshotsStored=rows;};
+ isolatedSnapshots.context.window.igcAuditMergeRemoteEvents=async()=>{throw Error('must not touch audit');};
+ isolatedSnapshots.context.window.igcWindowsMergeCounts=async()=>{throw Error('must not touch counts');};
+ await isolatedSnapshots.nodes.preview.onclick();isolatedSnapshots.nodes['restore-mode'].value='snapshots-only';
+ await isolatedSnapshots.nodes.restore.onclick();
+ assert.equal(isolatedSnapshots.state.reload,1,isolatedSnapshots.nodes.status.textContent);
+ assert.deepEqual(Object.fromEntries(isolatedSnapshots.data),local);
+ assert.deepEqual(isolatedSnapshots.state.requests.find(x=>x.url.endsWith('/finish-restore')).body.durable_readback,{[snapshotKey]:[{id:'rel_a'}]});
+ const isolatedCounts=harness(local,independent);
+ let isolatedCountRows={latest:[],history:[]};
+ isolatedCounts.context.window.igcWindowsReadDurableCounts=async()=>isolatedCountRows;
+ isolatedCounts.context.window.igcWindowsMergeCounts=async rows=>{isolatedCountRows=rows;};
+ isolatedCounts.context.window.igcWindowsMergeSnapshots=async()=>{throw Error('must not touch snapshots');};
+ isolatedCounts.context.window.igcAuditMergeRemoteEvents=async()=>{throw Error('must not touch audit');};
+ await isolatedCounts.nodes.preview.onclick();isolatedCounts.nodes['restore-mode'].value='counts-only';
+ await isolatedCounts.nodes.restore.onclick();
+ assert.equal(isolatedCounts.state.reload,1,isolatedCounts.nodes.status.textContent);
+ assert.deepEqual(Object.fromEntries(isolatedCounts.data),local);
+ assert.deepEqual(isolatedCounts.state.requests.find(x=>x.url.endsWith('/finish-restore')).body.durable_readback,{[countsKey]:counts});
+ const conflictIndependent=harness(local,independent);
+ conflictIndependent.context.window.igcWindowsReadDurableAudit=async()=>[{...auditRow,action:'different'}];
+ conflictIndependent.context.window.igcAuditMergeRemoteEvents=async()=>{throw Error('unexpected audit write');};
+ await conflictIndependent.nodes.preview.onclick();conflictIndependent.nodes['restore-mode'].value='audit-only';
+ await conflictIndependent.nodes.restore.onclick();
+ assert.equal(conflictIndependent.state.confirm,0);assert.equal(conflictIndependent.state.restorePending,null);
+ assert.match(conflictIndependent.nodes.status.textContent,/conflicting durable evidence/);
+ assert.deepEqual(Object.fromEntries(conflictIndependent.data),local);
  const changedOrdinary=harness(local,independent);
  changedOrdinary.context.window.igcWindowsReadDurableAudit=async()=>[];
  changedOrdinary.context.window.igcAuditMergeRemoteEvents=async()=>{changedOrdinary.data.set(protectedKey,'["later"]');return {ok:true};};

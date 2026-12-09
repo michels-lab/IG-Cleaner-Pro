@@ -189,8 +189,40 @@ def main():
                         assert updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is None
                         assert updater.recovery.preview(OWNER,ACCOUNT)["generation"]==saved
                         print("PASS: independent audit restore in real Chromium, conflicting ordinary and Counts ledgers preserved.")
+                        # Same context, still conflicting ordinary and Counts.
+                        panel=page.locator("#igcWindowsRecoveryPanel")
+                        panel.locator("[data-preview]").click()
+                        panel.locator("[data-restore-mode]").select_option("snapshots-only",timeout=60000)
+                        with page.expect_navigation(wait_until="domcontentloaded",timeout=60000):
+                            panel.locator("[data-restore]").click()
+                        page.wait_for_function("window.igcWindowsReadDurableSnapshots && window.igcAuditHistoryReady?.()===true",timeout=60000)
+                        assert page.evaluate("window.igcWindowsReadDurableSnapshots()")==[SNAPSHOT]
+                        assert page.evaluate("window.igcWindowsReadDurableCounts()")=={"latest":[foreign],"history":[foreign]}
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED)=='["fixture_local"]'
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["generation"]==saved
+                        print("PASS: independent snapshot restore in real Chromium, other evidence preserved.")
                     finally:
                         independent.close()
+                    # Counts-only must leave ordinary data, audit and snapshots alone.
+                    measurements,page=open_page(browser,url,origin)
+                    try:
+                        page.evaluate("(key)=>localStorage.setItem(key,JSON.stringify(['fixture_local']))",PROTECTED)
+                        panel=page.locator("#igcWindowsRecoveryPanel")
+                        panel.locator("[data-preview]").click()
+                        panel.locator("[data-restore-mode]").select_option("counts-only",timeout=60000)
+                        with page.expect_navigation(wait_until="domcontentloaded",timeout=60000):
+                            panel.locator("[data-restore]").click()
+                        page.wait_for_function("window.igcWindowsReadDurableCounts && window.igcAuditHistoryReady?.()===true",timeout=60000)
+                        assert page.evaluate("window.igcWindowsReadDurableCounts()")==COUNTS
+                        assert page.evaluate("window.igcWindowsReadDurableSnapshots()")==[]
+                        assert not page.evaluate("window.igcAuditGetEvents().some(x=>x.id==='fixture_event_1')")
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED)=='["fixture_local"]'
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                        assert updater.recovery.preview(OWNER,ACCOUNT)["generation"]==saved
+                        print("PASS: independent Counts restore in real Chromium without importing ordinary decisions, audit or snapshots.")
+                    finally:
+                        measurements.close()
                     # A fresh browser context has no original browser storage,
                     # while the native LocalAppData fixture is unchanged.
                     fresh, page = open_page(browser, url, origin)
