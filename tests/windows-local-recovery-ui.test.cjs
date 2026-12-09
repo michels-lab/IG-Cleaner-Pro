@@ -47,6 +47,17 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await conflict.nodes.preview.onclick();await conflict.nodes.restore.onclick();
  assert.equal(conflict.state.reload,0);assert.equal(conflict.state.confirm,0);
  assert.equal(conflict.data.get(protectedKey),'["newer"]');
+ // Full restore must never replace a wrong-type empty ledger.
+ for(const [key,raw] of [[protectedKey,'{}'],[reviewedKey,'{}'],['ig_v39_action_log','{}'],['ig_v47_pending_requests','{}'],['ig_v15_review_meta','[]'],['ig_v50_pending_snooze_map','[]']]){
+  const typed={...doc,values:{...doc.values,[key]:key==='ig_v15_review_meta'||key==='ig_v50_pending_snooze_map'?'{"fixture_a":1}':'["fixture_a"]'}};
+  const invalid=harness({[key]:raw},typed);
+  await invalid.nodes.preview.onclick();await invalid.nodes.restore.onclick();
+  assert.equal(invalid.state.confirm,0,key);assert.equal(invalid.data.get(key),raw);
+  assert.equal(invalid.state.requests.some(x=>x.url.endsWith('/begin-restore')),false);
+ }
+ const emptyFullHistory=harness({'ig_v69_profile_history':'{"__igcHistoryCompact":3,"rows":[],"dictionary":[]}'},{...doc,values:{...doc.values,'ig_v69_profile_history':'{"fixture_a":{"opened":1}}'}});
+ await emptyFullHistory.nodes.preview.onclick();await emptyFullHistory.nodes.restore.onclick();
+ assert.equal(emptyFullHistory.state.reload,1,emptyFullHistory.nodes.status.textContent);
  const quota=harness({},doc);
  await quota.nodes.preview.onclick();quota.state.failKey=reviewedKey;await quota.nodes.restore.onclick();
  assert.equal(quota.data.size,0);assert.equal(quota.state.reload,0);
@@ -166,6 +177,21 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await audit.nodes.preview.onclick();await audit.nodes.restore.onclick();
  assert.equal(audit.state.reload,1,audit.nodes.status.textContent);
  assert.deepEqual(audit.state.requests.find(x=>x.url.endsWith('/finish-restore')).body.durable_readback[auditKey],[event]);
+ // Full mode must stop on an external ledger or Focus change while a
+ // durable store is awaiting completion. Do not roll back over that writer.
+ for(const [key,raw] of [['ig_v47_pending_requests','[["fixture_current",1]]'],['ig_v68_active_focus_batch','{"fixture_active":true}'],[protectedKey,'["fixture_changed"]']]){
+  const driftFull=harness({}, {...withAudit,values:{...withAudit.values,[snapshotKey]:'[]'}});
+  let snapshotWrites=0;
+  driftFull.context.window.igcWindowsReadDurableAudit=async()=>[];
+  driftFull.context.window.igcWindowsReadDurableSnapshots=async()=>[];
+  driftFull.context.window.igcAuditMergeRemoteEvents=async()=>{driftFull.data.set(key,raw);return {ok:true};};
+  driftFull.context.window.igcWindowsMergeSnapshots=async()=>{snapshotWrites++;};
+  await driftFull.nodes.preview.onclick();await driftFull.nodes.restore.onclick();
+  assert.equal(snapshotWrites,0,key);assert.equal(driftFull.data.get(key),raw,key);
+  assert.equal(driftFull.state.restorePending,doc.digest);
+  assert.equal(driftFull.state.reload,0);
+  assert.equal(driftFull.state.requests.some(x=>x.url.endsWith('/finish-restore')),false);
+ }
  const carry=harness(doc.values,archived);
  await carry.nodes.save.onclick();
  assert.equal(carry.state.requests.find(x=>x.url.endsWith('/capture')).body.values.igc_recovery_focus_evidence_v1,archived.values.igc_recovery_focus_evidence_v1);

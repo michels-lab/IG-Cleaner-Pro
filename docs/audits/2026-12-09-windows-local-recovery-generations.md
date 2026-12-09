@@ -66,3 +66,7 @@ Independent review of dcb6e08a (#460) reproduced 12 replay combinations: stale b
 ## 2026-12-09 — fixed ordinary recovery projections
 
 New native/renderer modes for protection, review decision/protection bundle, pending opened/review bundle and profile history reuse the existing Vault. Exact companion availability and selected ordinary readback, preflight conflicts, no raw pending/snooze/Seen/Focus activation. Fixtures cover missing companions, empty compact history, extra receipt, stale revision, selective conflict, quota/retry and real Chromium. Exact CI required; no physical account evidence or release implied.
+
+## 2026-12-09 — full recovery guard parity
+
+#461 integrated after five successful workflows/seven checks. Review of the merged source found full restore still used generic empty array/object equivalence and bypassed the ordinary/Focus drift fence. Candidate unifies typed empty preflight and scope/byte guard across all restore modes, with six wrong-type cases, valid empty compact history, and three full-mode drift cases during audit merge. No actual account operations or release; exact CI pending.

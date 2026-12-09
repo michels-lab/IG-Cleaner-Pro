@@ -117,12 +117,12 @@ WINDOWS_RECOVERY_PANEL = r"""
   return proof;
  }
  function empty(raw){if(raw===null)return true;const v=JSON.parse(raw);return Array.isArray(v)?v.length===0:!!v&&typeof v==='object'&&Object.keys(v).length===0;}
- // The ordinary selective modes accept only a genuinely empty ledger of
+ // All restore modes accept only a genuinely empty ledger of
  // the expected type. An empty compact history is not populated evidence.
  // Malformed/wrong-type local data is a conflict, not permission to replace.
  function emptyOrdinary(key,raw){
   const value=JSON.parse(raw);
-  if(['ig_v13_protected','ig_v13_done','ig_v47_pending_opened'].includes(key))return Array.isArray(value)&&value.length===0;
+  if(['ig_v13_protected','ig_v13_done','ig_v39_action_log','ig_v47_pending_requests','ig_v47_pending_opened','igc_pending_double_check_seen_v1','ig_cleaner_v96_double_check_seen','ig_cleaner_v96_recheck_seen','ig_cleaner_v95_recheck_seen'].includes(key))return Array.isArray(value)&&value.length===0;
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   if(key==='ig_v69_profile_history'&&Object.hasOwn(value,'__igcHistoryCompact')){
    if(![2,3].includes(value.__igcHistoryCompact)||!Array.isArray(value.rows)||value.rows.length)return false;
@@ -476,7 +476,7 @@ WINDOWS_RECOVERY_PANEL = r"""
    const expectedOrdinary={...before};
    // All populated conflicting target bytes block before any intent.
    for(const key of mode==='full'?keys:ordinaryTarget){
-    if(Object.hasOwn(before,key)&&before[key]!==target[key]&&!(mode==='full'?empty(before[key]):emptyOrdinary(key,before[key])))throw Error('Different local data exists; export for manual reconciliation. Nothing changed.');
+    if(Object.hasOwn(before,key)&&before[key]!==target[key]&&!emptyOrdinary(key,before[key]))throw Error('Different local data exists; export for manual reconciliation. Nothing changed.');
    }
    const audit=target[auditKey]===undefined?null:JSON.parse(target[auditKey]);
    if(audit!==null&&typeof window.igcAuditMergeRemoteEvents!=='function')throw Error('Audit restore unavailable.');
@@ -488,10 +488,8 @@ WINDOWS_RECOVERY_PANEL = r"""
    // Each store still rechecks its own identity in its write transaction.
    const requireRestoreScope=()=>{
     if(!same(s)||window.igcAutoSwitchGuard?.()!==true)throw Error('Workspace or automation changed; restore paused.');
-    if(mode!=='full'){
-     const live=collect();
-     if(keys.some(key=>expectedOrdinary[key]!==live[key])||localStorage.getItem(activeFocusKey)!==focusBefore)throw Error('Ordinary ledgers or Focus changed; independent restore paused.');
-    }
+    const live=collect();
+    if(keys.some(key=>expectedOrdinary[key]!==live[key])||localStorage.getItem(activeFocusKey)!==focusBefore)throw Error('Ordinary ledgers or Focus changed; restore paused.');
    };
    requireRestoreScope();
    await durableEvidence(audit,snapshots,counts,false,requireRestoreScope);
