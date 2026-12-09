@@ -478,18 +478,21 @@ def _protect_profile_history(old, new):
         if len(incoming) == 25:
             overlap = next((n for n in range(min(len(prior), len(incoming)), 0, -1)
                             if prior[-n:] == incoming[:n]), 0)
-            if overlap and overlap < len(incoming):
-                continue
-            # A full newer window can legitimately contain no old events.
-            # Unknown or tied timestamps cannot prove a complete rollover.
+            # New events must be at least as recent as the prior window.
+            # Otherwise even a reversed list could share a one-event suffix.
             def timestamp(event):
                 value = event.get("ts") if isinstance(event, dict) else None
                 return value if type(value) in (int, float) and value > 0 else None
             prior_times = [timestamp(event) for event in before]
             next_times = [timestamp(event) for event in after]
-            if (all(t is not None for t in prior_times + next_times)
-                    and min(next_times) > max(prior_times)):
-                continue
+            if all(t is not None for t in prior_times + next_times):
+                if next_times == sorted(next_times):
+                    if overlap and overlap < len(incoming) and min(next_times[overlap:]) >= max(prior_times):
+                        continue
+                    # A complete newer window may legitimately contain no
+                    # old events; tied timestamps cannot prove that rollover.
+                    if min(next_times) > max(prior_times):
+                        continue
         raise ValueError("Recovery would lose or change saved profile history events.")
 
 
