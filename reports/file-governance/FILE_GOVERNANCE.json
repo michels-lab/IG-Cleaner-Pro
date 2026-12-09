@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 558,
-  "classified_files_total": 554,
-  "docs_content_inspected": 191,
+  "tracked_files_total": 559,
+  "classified_files_total": 555,
+  "docs_content_inspected": 192,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 186,
+    "document": 187,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8
+    "BROKEN_RELATIVE_LINK": 8,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "154263a3d9afddaaeb848ae02aac728d0ebd92b2b575463e99e84e75005515a0",
-  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
+  "finding_total": 9,
+  "inventory_fingerprint": "84af73c596a42cc8c08d4475d75a0ece85885f4240a55b8adbe08b79f1af4a09",
+  "evidence_fingerprint": "add6386a6198b2b228fe582cfe4a5dfa6a29081c9e81c41f20943ac00d7eb201",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "a363a1e7749197617579e12f67787e41a01178a8"
+      "blob": "630453b4e2692fe8ec653a816d007215e2770f0a"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -1928,6 +1929,13 @@
       "blob": "441a64c5fd46b8411b785a401c0b796143682dd4"
     },
     {
+      "path": "docs/audits/2026-12-08-audit-primary-read-admission.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "ec8857e55a9dd1a57cb16976c3bc7d87aeb44520"
+    },
+    {
       "path": "docs/audits/2026-12-08-audit-session-recovery.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -2401,21 +2409,21 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e27a652f595bc81ec8062a3052ea2bb8cb1944b2"
+      "blob": "03442407390c3685595f72f68ee6a15a8b29df7d"
     },
     {
       "path": "tests/audit-durable-idb-browser.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "8cbe4eb5ccfdd4b3eb42a81389a7dd0d85fe6a1e"
+      "blob": "c1606f8e20aebd196bc109cda2c17910ceb95bdf"
     },
     {
       "path": "tests/audit-session-recovery.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "068669fbca6cd2498d03b8f8b1000b71b85b5981"
+      "blob": "0ad8427859181baa93ae67927d0f58f773f7c1bc"
     },
     {
       "path": "tests/auth-account-switch-browser.test.cjs",
@@ -2520,7 +2528,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "06b7245ea490d7153efe99130019f8dfa48478ac"
+      "blob": "f797d1126481acc35af0f46a031dfab75945123e"
     },
     {
       "path": "tests/cloud-list-snapshot-freshness.test.cjs",
@@ -2583,7 +2591,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "9368a69c2fee0e2850c5cba3ae5ae219fb084200"
+      "blob": "6e2f80156f64fd314b236232c33793a8f8fb2f1c"
     },
     {
       "path": "tests/desktop-contract.test.cjs",
@@ -3980,6 +3988,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "60eded4949d0b9f5",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "6 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/audit-durable-history.test.cjs, tests/audit-durable-idb-browser.test.cjs, tests/audit-session-recovery.test.cjs, tests/cloud-audit-pagination.test.cjs, tests/cloud-write-preauth-aba.test.cjs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
