@@ -6028,10 +6028,10 @@ function clearDateRange(){
 
 function protectCurrentRange(){
   const rows=allRows.filter(r=>dateMatches(r));
-  rows.forEach(r=>protectedSet.add(r.username));
-  saveSet(LS_PROT,protectedSet);
+  const count=igcCommitProtection(rows.map(r=>r.username),true);
+  if(count===false||count===0)return;
   applyFilters();
-  msg(`${rows.length} cuentas del rango actual protegidas.`,'s');
+  msg(`${count} cuentas del rango actual protegidas.`,'s');
 }
 
 
@@ -6252,6 +6252,28 @@ function igcCommitLedgerPlan(entries,scope=igcLocalLedgerScope()){
       'No se guardó el cambio; historial anterior conservado. Recarga esta cuenta si cambió otra ventana.','w');
     return false;
   }
+}
+
+// Stage protection and optional review history before publishing any RAM/UI changes.
+function igcCommitProtection(users,on,details=null,scope=igcLocalLedgerScope()){
+  if(scope!==igcLocalLedgerScope()||!Array.isArray(users)||users.some(u=>typeof u!=='string'||!u.trim()))return false;
+  const before=protectedSet,next=new Set(before);let count=0,history;
+  for(const u of new Set(users)){
+    if(on&&!next.has(u)){next.add(u);count++;}
+    else if(!on&&next.has(u)){next.delete(u);count++;}
+  }
+  const entries=[{key:LS_PROT,memory:[...before],set:true,raw:JSON.stringify([...next])}];
+  try{
+    if(details){
+      history=igcStageHistoryEvents([...new Set(users)].map(user=>({user,type:'review',details})),scope);
+      entries.push(history.entry);
+    }
+  }catch(error){msg('No se pudo preparar la protección; historial anterior conservado.','w');return false;}
+  if(!igcCommitLedgerPlan(entries,scope))return false;
+  protectedSet=next;
+  if(history){profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope);}
+  if(count||history)igcNotifyLedgerCommit('protection-committed');
+  return count;
 }
 
 function clearHiddenSelection(){
@@ -7627,6 +7649,40 @@ function igcPruneExpiredPauses(pending,now=Date.now()){
   igcNotifyLedgerCommit('snooze-expired');
   return count;
 }
+// Explicit reset, not Unlock. Preserve confirmed opened evidence and other modules.
+function igcCommitPendingOpenedReset(){
+  const scope=igcLocalLedgerScope(),current=pendingOpenedSet,active=activeFocusBatch;
+  if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
+  let raw,history;
+  const next=new Set([...current].filter(user=>pendingReviewedMeta?.[user]?.reviewedAt)),cancel=active?.kind==='pending',entries=[];
+  try{
+    raw=igcReadCohortForMutation();
+    if(!active&&raw!==null)throw Error('Saved cohort not loaded');
+    if(activeExtraReviewBatch&&(!active||activeExtraReviewBatch.kind!==active.kind||
+      activeExtraReviewBatch.rows?.length!==active.rows?.length||
+      activeExtraReviewBatch.rows.some(row=>!active.rows.some(r=>r.username===row.username))))
+      throw Error('Active cohorts differ');
+    if(cancel&&(!active.rows?.length||raw===null))throw Error('Pending cohort not durable');
+    const users=new Set([...current].filter(user=>!next.has(user)));
+    if(cancel)for(const row of active.rows)if(!pendingReviewedMeta?.[row.username]?.reviewedAt)users.add(row.username);
+    if([...users].some(user=>typeof user!=='string'||!user.trim()))throw Error('Invalid Pending identity');
+    entries.push({key:LS_PENDING_REVIEW_META,memory:pendingReviewedMeta,raw:localStorage.getItem(LS_PENDING_REVIEW_META)},
+      {key:LS_PENDING_OPENED,memory:[...current],set:true,raw:JSON.stringify([...next])});
+    if(users.size){
+      history=igcStageHistoryEvents([...users].map(user=>({user,type:'unconfirmed',
+        details:{kind:'pending',label:'explicit_opened_reset',reason:'reset_opened'}})),scope);
+      entries.push(history.entry);
+    }
+    entries.push({key:LS_ACTIVE_FOCUS_BATCH,expected:raw,raw:cancel?null:raw});
+  }catch(error){msg('No se pudo preparar Pending; conserva la tanda y recarga esta cuenta.','w');return false;}
+  if(!igcCommitLedgerPlan(entries,scope))return false;
+  pendingOpenedSet=next;
+  if(history){profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope);}
+  if(cancel){activeFocusBatch=null;activeExtraReviewBatch=null;igcObserveFocusStorage(null);}
+  igcNotifyLedgerCommit('pending-opened-reset');
+  return true;
+}
+
 function clearExpiredSnoozes(){
   const c=igcPruneExpiredPauses(false);
   applyFilters();msg(c+' pausas vencidas limpiadas.', 'i');
@@ -8736,24 +8792,26 @@ function unmarkSelectedDone(){
 }
 
 function toggleProtected(username){
-  if(protectedSet.has(username)){protectedSet.delete(username);sessionStats.unprotected+=1;}
-  else{protectedSet.add(username);sessionStats.protected+=1;}
-  saveSet(LS_PROT,protectedSet);applyFilters();
+  const on=!protectedSet.has(username),count=igcCommitProtection([username],on);
+  if(count===false||count===0)return;
+  const field=on?'protected':'unprotected';
+  sessionStats[field]=(sessionStats[field]||0)+count;
+  applyFilters();
 }
 function protectSelected(){
-  let c=0;
-  visibleSelectedRows().forEach(row=>{const u=row.username;if(!protectedSet.has(u)){protectedSet.add(u);c++;}});
-  sessionStats.protected+=c;
-  visibleSelectedRows().forEach(row=>selected.delete(row.username));
+  const rows=visibleSelectedRows(),c=igcCommitProtection(rows.map(row=>row.username),true);
+  if(c===false||c===0)return;
+  sessionStats.protected=(sessionStats.protected||0)+c;
+  rows.forEach(row=>selected.delete(row.username));
   logAction('protect',`Se protegieron ${c} seleccionados visibles`,{count:c,source:'manual'});
-  saveSet(LS_PROT,protectedSet);applyFilters();msg(`${c} visible selected profiles protected; they won't be suggested again. Removed from selection.`, 's');
+  applyFilters();msg(`${c} visible selected profiles protected; they won't be suggested again. Removed from selection.`, 's');
 }
 function unprotectSelected(){
-  let c=0;
-  visibleSelectedRows().forEach(row=>{const u=row.username;if(protectedSet.has(u)){protectedSet.delete(u);c++;}});
-  sessionStats.unprotected+=c;
+  const c=igcCommitProtection(visibleSelectedRows().map(row=>row.username),false);
+  if(c===false||c===0)return;
+  sessionStats.unprotected=(sessionStats.unprotected||0)+c;
   logAction('unprotect',`Se quitó protección a ${c} seleccionados visibles`,{count:c,source:'manual'});
-  saveSet(LS_PROT,protectedSet);applyFilters();msg('Protection removed from visible selected profiles.','i');
+  applyFilters();msg('Protection removed from visible selected profiles.','i');
 }
 
 function exportCSV(mode){
@@ -11491,13 +11549,12 @@ function clearPendingOpened(){
     ? '¿REINICIAR historial de abiertos Pending y cancelar tanda activa? Los perfiles abiertos sin revisar podrán volver a salir en nuevos Focus. Para evitar repeticiones, usa «Destrabar tanda · sin repetir» en su lugar. No borra revisiones confirmadas.'
     : '¿REINICIAR historial de abiertos Pending? Los perfiles abiertos sin revisar podrán volver a salir en nuevos Focus. Si solo quieres destrabar una tanda, usa «Destrabar tanda · sin repetir».';
   if(!confirm(text))return;
-  pendingOpenedSet.clear();
-  savePendingOpened();
-  if(hasActive)clearActiveFocusBatch();
-  closeFocusDialogAfterDecision();
+  if(!igcCommitPendingOpenedReset())return;
+  if(hasActive)closeFocusDialogAfterDecision();
+  renderActiveBatchDock();
   renderPendingRequests();
   renderModuleDashboard?.();
-  msg(hasActive?'Pending destrabado: abiertos reiniciados y tanda activa cancelada.':'Estado de pending abiertos reiniciado.','w')
+  msg(hasActive?'Pending: intentos no confirmados reiniciados y tanda activa cancelada; revisiones conservadas.':'Intentos Pending no confirmados reiniciados; revisiones conservadas.','w')
 }
 function exportPendingCSV(){const rows=pendingRows();if(!rows.length){msg('No hay pending requests para exportar.','w');return}const headers=['usuario','perfil','nombre','fecha_solicitud','dias_pendiente','abierto','revisado','decision','fecha_revision','pausado','riesgo','puntaje','razones'];const csv=[headers.join(',')].concat(rows.map(r=>[r.username,r.href,r.name||'',formatDateFromTs(r.timestamp)||'',pendingAgeDays(r),r.opened?'si':'no',r.reviewed?'si':'no',r.reviewLabel||r.decision||'',r.reviewDate?new Date(r.reviewDate).toISOString():'',r.snoozed?'si':'no',r.riskLevel,r.riskScore,r.riskReasons.join('; ')].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','))).join('\n');downloadFile(`ig_pending_requests_${Date.now()}.csv`,csv,'text/csv;charset=utf-8');msg('Pending requests exportadas.','s')}
 function followersAnalysisRows(){if(!followersRaw.length)return[];return buildRowsForMode('followers').map(r=>({...r,done:isDoneValidForMode(r,'followers'),protected:protectedSet.has(r.username)})).sort((a,b)=>Number(a.done)-Number(b.done)||Number(a.protected)-Number(b.protected)||b.riskScore-a.riskScore||Number(!b.iFollow)-Number(!a.iFollow)||(b.dateMain||0)-(a.dateMain||0))}

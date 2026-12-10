@@ -91,6 +91,9 @@ const explicitReset=section("function clearPendingOpened(){",
 assert(!unlock.includes("pendingOpenedSet.clear()"),
   "Unlock must never erase Chrome navigation evidence");
 assert(explicitReset.includes("if(!confirm(text))return;"));
-assert(explicitReset.includes("pendingOpenedSet.clear()"));
+assert(explicitReset.includes("if(!igcCommitPendingOpenedReset())return;"),
+  "Explicit reset must use the verified ledger writer before changing the UI");
+assert(!explicitReset.includes("pendingOpenedSet.clear()"),
+  "Reset must not erase confirmed evidence by directly clearing the set");
 assert(rendered>=2 && dashboard>=1);
 console.log("GRANADA Pending unlock: active cohort canceled, visited marks durable, new Focus unique, separate explicit reset PASS");
