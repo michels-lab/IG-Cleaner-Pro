@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "0ab718ec3833a23f3e8e67e1365540abcfebdeaa80d876c252382958fd9ca754",
-  "evidence_fingerprint": "f09859f0a5b492d1828ad61d78fb68ff6170870577c0558bcf175dac68f848d5",
+  "inventory_fingerprint": "cec7139e824b40e8c3a229e4fe3e667510a0f1d0bda3f53b134e54d5f44fca3f",
+  "evidence_fingerprint": "0c01459507adf20d512a0f7c9e7ac38636b0dee0fba908e9736c8c63358d5fd0",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -3634,7 +3634,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "70a41db735fc83dc2cdeb1549c3593fbcc7586fa"
+      "blob": "a8a9b754a259f694d5a1e42df46df6e2d96c5364"
     },
     {
       "path": "tests/windows-automations-owner-contract.py",
@@ -3669,7 +3669,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c6a57ae79bd3e746cfa183fc7074addcb628a8a0"
+      "blob": "2138a64a1c6dd7ef8556c4330b28f327d776a7f2"
     },
     {
       "path": "tests/windows-updater-ui.test.cjs",
@@ -3816,7 +3816,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f0af74fea741f3573bab7ce1f26844f79c3ef85c"
+      "blob": "0953386c1f070e0dfa712495028ae5b6e4fb8fb0"
     },
     {
       "path": "tools/ig_structured_probe.py",
@@ -3872,7 +3872,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "d6ee4605f258ad4a4a26af9ec84c9cc7d0e4878c"
+      "blob": "0f3837009a28d266bf26c192133c6111a0f9bd2a"
     },
     {
       "path": "tools/profile_counts_instagram.py",
@@ -4012,7 +4012,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "44a2ad49b33f712edfbbe1e0dce7eb7eec76a35a"
+      "blob": "638262cfc77418a65d3a3171a77a6a34ee1c39b0"
     },
     {
       "path": "tools/windows_workspace_picker.py",
@@ -4096,11 +4096,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "8f6bc99c004ae795",
+      "id": "2c6198f50556c9ef",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "4 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/manual-reviewed-atomic-storage.test.cjs, tests/pending-unlock-no-repeat.test.cjs",
+      "observation": "9 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/manual-reviewed-atomic-storage.test.cjs, tests/pending-unlock-no-repeat.test.cjs, tests/test_windows_updater.py, tests/windows-local-recovery-ui.test.cjs",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
