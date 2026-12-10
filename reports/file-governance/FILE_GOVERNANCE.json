@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "f7d4cf2b3630752adfdf24dddaf1c5e4c2ebfa3b419959aa9f2a04e60616c75c",
-  "evidence_fingerprint": "572979b8e6b14aa4364d9e6f1b8a1a1c61fc1c90a321df957cffd41ffc071f25",
+  "inventory_fingerprint": "f41e295a0303e1440dfea3a01cec852d2f5285fc651e406ec54f8073bc5b4cfe",
+  "evidence_fingerprint": "74c46c193248ba6b7f0540f0fcf3eb19e2703baefbf01018c8da9f79d5fc7626",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -883,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "e8c3c157a693444d978e9a1bde1e74170f18752b"
+      "blob": "f474586e713b56707e027d642d3e69de5948c438"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -2290,7 +2290,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "cfb1c07d3535ebe1668adee777e8fd7e7d7bc76f"
+      "blob": "ed74c9af6c1b08b5a1e5a130967b3c5473de720a"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -3032,7 +3032,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "239ffa43c13bbd98362a1b3f74dee331b6f6188d"
+      "blob": "0ec3d59f1ce68f63ab14b7c0ecbbacc2caaabdcd"
     },
     {
       "path": "tests/pending-double-check.test.cjs",
@@ -4096,11 +4096,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "90856134aece7b7e",
+      "id": "06375f386f77b8ec",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "3 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/focus-history-v3-parity.test.cjs",
+      "observation": "4 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/focus-history-v3-parity.test.cjs, tests/pending-double-check-backup.test.cjs",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
