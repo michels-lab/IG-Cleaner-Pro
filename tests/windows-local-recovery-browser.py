@@ -467,6 +467,72 @@ def main():
                     finally:
                         ctx.close()
                     print("PASS: full recovery rejects wrong-type empty target and stops after real audit commit on concurrent ledger drift.")
+                    # Manual v13 import uses real FileReader and real scoped
+                    # browser storage. Inject a late write failure in the
+                    # actual Storage API, then retry and reload the workspace.
+                    ctx,page=open_page(browser,url,origin)
+                    try:
+                        result=page.evaluate("""async ()=>{
+                          const keys=['ig_v13_protected','ig_v13_done','ig_v15_review_meta',
+                            'ig_v47_pending_opened','ig_v50_pending_review_meta','ig_v68_active_focus_batch',
+                            'ig_v69_profile_history','ig_v39_action_log'];
+                          const backup={version:'v13',instagramAccountKey:'legacy',instagramOwnerFingerprint:'signed_out',
+                            protected:['fixture_protected'],reviewed:['fixture_reviewed'],
+                            reviewedMeta:{fixture_reviewed:{reviewedAt:1700000000000,decision:'keep'}},
+                            pendingOpened:['fixture_pending'],pendingReviewedMeta:{fixture_pending:{reviewedAt:1700000000000,decision:'still_pending'}},
+                            activeFocusBatch:{kind:'main',openedAt:1700000000000,rows:[{username:'fixture_focus',href:null}]},
+                            profileHistory:{fixture_reviewed:{opened:1,reviewed:1,lastReviewed:1700000000000}}};
+                          const raw=()=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)]));
+                          const ram=()=>JSON.stringify({protected:[...protectedSet],reviewed:[...doneSet],
+                            meta:reviewedMeta,pending:[...pendingOpenedSet],pendingMeta:pendingReviewedMeta,
+                            focus:activeFocusBatch,history:profileHistory,actionLog});
+                          const prior=JSON.stringify(raw()),priorRam=ram();
+                          const originalSet=Storage.prototype.setItem,originalSync=window.igcQueueStateSync;
+                          const originalMsg=window.msg;let sync=0;
+                          window.igcQueueStateSync=()=>{sync++};
+                          const run=async fail=>{
+                            const messages=[];
+                            window.msg=(message,level)=>{messages.push({message,level});originalMsg(message,level)};
+                            Storage.prototype.setItem=function(key,value){
+                              if(fail&&key==='ig_v69_profile_history')throw new DOMException('fixture quota','QuotaExceededError');
+                              return originalSet.call(this,key,value);
+                            };
+                            const input={files:[new File([JSON.stringify(backup)],'fixture.json',{type:'application/json'})],value:'fixture'};
+                            importFullBackup(input);
+                            for(let i=0;i<200&&input.value;i++)await new Promise(r=>setTimeout(r,20));
+                            if(input.value)throw Error('FileReader fixture did not finish');
+                            return messages.at(-1);
+                          };
+                          try{
+                            const failed=await run(true);
+                            const unchanged=JSON.stringify(raw())===prior&&ram()===priorRam&&sync===0;
+                            const done=await run(false);
+                            return {failed,unchanged,done,sync,raw:raw(),focus:activeFocusBatch,
+                              reviewed:[...doneSet],opened:[...pendingOpenedSet]};
+                          }finally{
+                            Storage.prototype.setItem=originalSet;window.igcQueueStateSync=originalSync;window.msg=originalMsg;
+                          }
+                        }""")
+                        assert result["failed"]["level"]=="e",result
+                        assert "original written ledgers restored" in result["failed"]["message"],result
+                        assert result["unchanged"],result
+                        assert result["done"]["level"]=="s",result
+                        assert result["sync"]==1,result
+                        assert result["reviewed"]==["fixture_reviewed"]
+                        assert result["opened"]==["fixture_pending"]
+                        assert result["focus"]["rows"][0]["href"] is None
+                        assert json.loads(result["raw"]["ig_v39_action_log"])[0]["type"]=="import"
+                        page.reload(wait_until="domcontentloaded")
+                        page.wait_for_function("window.igcAuditHistoryReady?.()===true",timeout=60000)
+                        assert page.evaluate("[...doneSet]")==["fixture_reviewed"]
+                        assert page.evaluate("[...pendingOpenedSet]")==["fixture_pending"]
+                        assert page.evaluate("activeFocusBatch.rows[0].href") is None
+                        assert page.evaluate("igcUnpackProfileHistory(JSON.parse(localStorage.getItem('ig_v69_profile_history')))")["fixture_reviewed"]["reviewed"]==1
+                        assert json.loads(page.evaluate("localStorage.getItem('ig_v39_action_log')"))[0]["type"]=="import"
+                    finally:
+                        ctx.close()
+                    print("PASS: real FileReader and Chromium Storage late quota rollback, retry, single sync and durable reload.")
+
 
                 finally:
                     browser.close()

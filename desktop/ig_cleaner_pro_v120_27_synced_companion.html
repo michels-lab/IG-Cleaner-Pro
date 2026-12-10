@@ -8794,9 +8794,19 @@ function importFullBackup(input){
         if(activeFocusBatch&&!same(activeFocusBatch,next))throw Error('Different active Focus cohort exists; preserve it before importing.');
         const saved=readSaved('ig_v68_active_focus_batch',v=>igcValidateFocusCohort(igcDecodeActiveFocusBatch(v)));
         if(saved&&!same(saved.value,next))throw Error('Different persisted Focus cohort exists; preserve it before importing.');
-        // Keep existing exact bytes, or use the existing v2 codec and verify
-        // its decoded shape. No opening or resuming of external actions.
-        const raw=saved?before.get('ig_v68_active_focus_batch'):JSON.stringify(igcEncodeActiveFocusBatch(next));
+        // Keep existing exact bytes, or choose the smallest semantically
+        // identical existing codec before writing. Never lose explicit-null
+        // URLs or other safe-row fields merely to reduce quota pressure.
+        const usual=JSON.stringify(igcEncodeActiveFocusBatch(next));
+        const standard=igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(usual)));
+        const candidates=[usual];
+        for(const encode of [igcEncodeFocusBatchQuota,igcEncodeFocusBatchDictionary]){
+          try{
+            const compact=JSON.stringify(encode(next));
+            if(same(igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(compact))),standard))candidates.push(compact);
+          }catch(_){/* Keep the already verified standard codec. */}
+        }
+        const raw=saved?before.get('ig_v68_active_focus_batch'):candidates.reduce((best,v)=>v.length<best.length?v:best);
         const decoded=igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(raw)));
         stage('ig_v68_active_focus_batch',raw,()=>{activeFocusBatch=decoded;igcObserveFocusStorage(raw)});
       }
@@ -8848,7 +8858,8 @@ function importFullBackup(input){
         }
       }
       const combined=[...currentLog.values()].sort((a,b)=>b.ts-a.ts);
-      if(combined.length>500&&actionLog.some(row=>!combined.slice(0,500).some(next=>next.id===row.id)))
+      const retained=new Set(combined.slice(0,500).map(row=>row.id));
+      if(actionLog.some(row=>!retained.has(row.id)))
         throw Error('Backup action history would displace existing evidence.');
       const now=Date.now(),receipt={id:now+'_'+Math.random().toString(16).slice(2),ts:now,type:'import',
         description:'Se importó respaldo completo',mode:currentMode,data:{source:'respaldo'}};

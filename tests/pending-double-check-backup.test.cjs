@@ -248,4 +248,23 @@ for(const key of failingKeys){
  assert.equal(state(),oldState);assert.equal(syncCount,oldSync);
  ctx.IGC_INSTAGRAM_PROFILES.active=account;ctx.IGC_INSTAGRAM_PROFILES.generation++;
 }
-console.log("PASS: staged manual backup writes, ten quota boundaries, silent readback rejection, one post-commit sync, action-history preservation, UI failure and scope-change rollback fence");
+// Fresh Focus import uses the existing codecs and rolls back on a later
+// ledger rejection. Restore synthetic state from the last scope test first.
+{
+ const raw=ctx.localStorage.getItem("ig_v13_protected");
+ assert(JSON.parse(raw).includes("scope.fixture"),"uncertain prior-scope write remains for reconciliation");
+ ctx.localStorage.setItem("ig_v13_protected",JSON.stringify([...ctx.protectedSet]));
+ const old=stableBackup(),cohort={kind:"main",openedAt:100,rows:[{username:"focus.fixture",href:null},{username:"focus.second",href:"https://www.instagram.com/focus.second/"}]};
+ const next={...old,activeFocusBatch:cohort,profileHistory:{...old.profileHistory,"focus.fixture":{opened:1}}};
+ const oldBytes=bytes(),oldState=state(),oldSync=syncCount;
+ writeHook=k=>{if(k==="ig_v69_profile_history")throw Error("fixture late quota")};
+ importObj(next);writeHook=null;
+ assert.match(notices.at(-1).message,/original written ledgers restored/);
+ assert.equal(bytes(),oldBytes);assert.equal(state(),oldState);assert.equal(syncCount,oldSync);
+ importObj(next);assert.equal(notices.at(-1).level,"s",notices.at(-1).message);
+ assert.equal(ctx.activeFocusBatch.rows[0].href,null);
+ assert.equal(ctx.activeFocusBatch.rows[1].href,"https://www.instagram.com/focus.second/");
+ assert.equal(ctx.activeFocusBatch.rows.length,2);
+ assert(ctx.localStorage.getItem("ig_v68_active_focus_batch"));
+}
+console.log("PASS: staged manual backup writes, ten quota boundaries, silent readback rejection, one post-commit sync, action-history preservation, UI failure, scope-change rollback fence and Focus codec rollback/retry");
