@@ -23,13 +23,13 @@ const store=new Map(),messages=[],opened=[],events=[],data={
  B:Object.fromEntries(data.B.map(u=>[u,{reviewedAt:100,decision:"reviewed",label:"other"}]))
 };
 const oldA=JSON.stringify(metadata.A),oldB=JSON.stringify(metadata.B);
-let account="A", allow=true,qualityChecks=0,saves=0,failSeenWrite=false,historyWrites=0;
+let account="A", allow=true,qualityChecks=0,saves=0,failSeenWrite=false,silentSeenWrite=false,historyWrites=0;
 const ctx={
  console,Map,Set,Array,Object,Date,Number,String,Math,JSON,encodeURIComponent,
  cleanUsername:u=>String(u||"").toLowerCase().trim(),
  localStorage:{
   getItem:key=>store.get(account+"::"+key)||null,
-  setItem:(key,value)=>{if(failSeenWrite&&key==="igc_pending_double_check_seen_v1")throw Error("QuotaExceededError");store.set(account+"::"+key,String(value))},
+  setItem:(key,value)=>{if(failSeenWrite&&key==="igc_pending_double_check_seen_v1")throw Error("QuotaExceededError");if(silentSeenWrite&&key==="igc_pending_double_check_seen_v1")return;store.set(account+"::"+key,String(value))},
   removeItem:key=>store.delete(account+"::"+key)
  },
  IGC_INSTAGRAM_PROFILES:{active:"A"},
@@ -70,6 +70,7 @@ const ctx={
 ctx.window=ctx;ctx.window.open=url=>{opened.push({account,url});return null};
 vm.createContext(ctx);
 vm.runInContext(extract("function activeBatchRowResolved(row,kind){","function pruneResolvedActiveFocusBatch(){"),ctx);
+vm.runInContext(extract("function igcLocalLedgerScope(){","// Stage protection and optional review history"),ctx);
 vm.runInContext(extract("const IGC_PENDING_DOUBLE_SEEN=","function pendingCandidateRows(){"),ctx);
 assert.equal(ctx.igcPendingDoubleRows().length,45);
 assert.equal(ctx.igcPendingDoubleCheckAll(),true);
@@ -185,4 +186,19 @@ assert.equal(historyWrites,historyBefore+1,
  "Successful double cohort opening history records once AFTER the cycle is saved");
 ctx.window.open=oldOpen;
 
+// Silent denial, corrupt ledger, generation change, and failed reset preserve evidence.
+ctx.activeFocusBatch=null;ctx.activeExtraReviewBatch=null;
+ctx.igcPendingDoubleSaveSeen(new Set());
+const key="A::igc_pending_double_check_seen_v1",openBefore=opened.length;
+silentSeenWrite=true;
+assert.equal(ctx.igcPendingDoubleCheckAll(),false);assert.equal(opened.length,openBefore);assert.equal(store.get(key),"[]");
+silentSeenWrite=false;ctx.activeFocusBatch=null;ctx.activeExtraReviewBatch=null;
+store.set(key,"{broken");assert.equal(ctx.igcPendingDoubleCheckAll(),false);assert.equal(ctx.igcPendingDoubleResetCycle(),false);assert.equal(store.get(key),"{broken");
+store.set(key,JSON.stringify(["request01"]));silentSeenWrite=true;
+assert.equal(ctx.igcPendingDoubleResetCycle(),false);assert.equal(store.get(key),JSON.stringify(["request01"]));
+silentSeenWrite=false;
+const priorQuality=ctx.igcConfirmBatchQuality;
+ctx.igcConfirmBatchQuality=()=>{ctx.IGC_INSTAGRAM_PROFILES.generation=2;return true};
+assert.equal(ctx.igcPendingDoubleCheckAll(),false);assert.equal(opened.length,openBefore);assert.equal(ctx.activeFocusBatch,null);
+ctx.igcConfirmBatchQuality=priorQuality;
 console.log("PASS: Pending Double Check 45=30+15, one/selected, no-auto-resolve, crash persistence, non-destructive cancel/confirm, scoped A-B-A and explicit cycle reset");

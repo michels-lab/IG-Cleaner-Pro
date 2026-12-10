@@ -4887,7 +4887,7 @@ function igcReopenSavedFocusBatch(batch){
   if(!unresolved.length){
     msg('La tanda ya no contiene perfiles pendientes de revisión.','i');return false;
   }
-  if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs({kind:batch.kind,rows:unresolved}))return false;
+  if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs({kind:batch.kind,rows:unresolved,reviewMode:batch.reviewMode}))return false;
   // Render the existing recoverable Reviewed modal, with direct per-profile
   // Open links, before asking Chrome to open any tabs. If persistence fails
   // during the modal's recovery, do not request profiles.
@@ -6262,6 +6262,38 @@ function igcCommitLedgerPlan(entries,scope=igcLocalLedgerScope()){
       'No se guardó el cambio; historial anterior conservado. Recarga esta cuenta si cambió otra ventana.','w');
     return false;
   }
+}
+
+// The second-pass visit ledger is independent of primary reviewed/opened state.
+// Read exact bytes and scope; invalid data is not an empty cycle.
+function igcPendingDoubleSnapshot(){
+  const key='igc_pending_double_check_seen_v1',scope=igcLocalLedgerScope();
+  const raw=localStorage.getItem(key);
+  if(scope!==igcLocalLedgerScope())throw Error('Workspace changed');
+  const values=JSON.parse(raw===null?'[]':raw);
+  if(!Array.isArray(values)||values.some(u=>typeof u!=='string'||!/^[A-Za-z0-9._]{1,30}$/.test(u)))
+    throw Error('Invalid Pending Double Check ledger');
+  const seen=new Set(values.map(u=>u.toLowerCase()));
+  return {key,scope,raw,seen};
+}
+function igcCommitPendingDoubleCycle(observed,next){
+  if(!observed||observed.scope!==igcLocalLedgerScope())return false;
+  const values=[...next];
+  if(values.some(u=>typeof u!=='string'||!/^[a-z0-9._]{1,30}$/.test(u)))return false;
+  return igcCommitLedgerPlan([{key:observed.key,expected:observed.raw,
+    raw:JSON.stringify(values)}],observed.scope);
+}
+function igcEnsurePendingDoubleCycleRows(rows){
+  try{
+    const observed=igcPendingDoubleSnapshot(),next=new Set(observed.seen);
+    if(!Array.isArray(rows)||!rows.length)return false;
+    for(const row of rows){
+      const u=row?.username;
+      if(typeof u!=='string'||!/^[A-Za-z0-9._]{1,30}$/.test(u))return false;
+      next.add(u.toLowerCase());
+    }
+    return igcCommitPendingDoubleCycle(observed,next);
+  }catch(error){msg('Pending Double Check: registro ilegible; conserva el respaldo y recupera la cuenta.','w');return false;}
 }
 
 // Stage protection and optional review history before publishing any RAM/UI changes.
@@ -11374,24 +11406,26 @@ function followerOldestFirstSort(a,b){
 const IGC_PENDING_DOUBLE_SEEN='igc_pending_double_check_seen_v1';
 var igcPendingDoubleSelected=new Set(),igcPendingDoubleAccount='';
 function igcPendingDoubleEnsureAccount(){
-  const account=String(window.IGC_INSTAGRAM_PROFILES?.active||'legacy');
+  const account=igcLocalLedgerScope();
   if(account!==igcPendingDoubleAccount){igcPendingDoubleSelected.clear();igcPendingDoubleAccount=account;}
 }
 function igcPendingDoubleSeen(){
-  try{const raw=JSON.parse(localStorage.getItem(IGC_PENDING_DOUBLE_SEEN)||'[]');
-    return new Set((Array.isArray(raw)?raw:[]).map(cleanUsername).filter(Boolean));
-  }catch{return new Set();}
+  try{return igcPendingDoubleSnapshot().seen}catch{return new Set();}
 }
-function igcPendingDoubleSaveSeen(set){localStorage.setItem(IGC_PENDING_DOUBLE_SEEN,JSON.stringify([...set]));}
+function igcPendingDoubleSaveSeen(set,observed=igcPendingDoubleSnapshot()){
+  if(!igcCommitPendingDoubleCycle(observed,set))throw Error('Pending Double Check ledger not saved');
+}
 function igcPendingDoubleRows(includeSeen=false){
   igcPendingDoubleEnsureAccount();
-  const seen=igcPendingDoubleSeen();
+  let seen;
+  try{seen=igcPendingDoubleSnapshot().seen}catch{return [];}
   return pendingRows().filter(r=>r&&r.username&&r.reviewed&&!r.snoozed&&
     (includeSeen||!seen.has(r.username))).sort(pendingOldestFirstSort);
 }
 function igcPendingDoubleRenderStatus(){
   igcPendingDoubleEnsureAccount();
   const el=document.getElementById('pendingDoubleCheckStats');if(!el)return;
+  try{igcPendingDoubleSnapshot()}catch{el.textContent='Pending Double Check pausado: registro ilegible. Conserva el respaldo y recupera esta cuenta.';return;}
   const all=igcPendingDoubleRows(true).length,remaining=igcPendingDoubleRows(false).length;
   const selected=igcPendingDoubleRows(false).filter(r=>igcPendingDoubleSelected.has(r.username)).length;
   el.textContent='Pending revisados: '+all+' · Sin pasar por este ciclo: '+remaining+
@@ -11413,7 +11447,9 @@ function igcPendingDoubleStart(rows,label){
   if(activeFocusBatch?.rows?.length){
     msg('Primero confirma o cancela la tanda activa. No reemplazaré una tanda sin confirmar.','w');return false;
   }
-  const seen=igcPendingDoubleSeen(),allowed=new Map(igcPendingDoubleRows(false).map(r=>[r.username,r]));
+  let observed;
+  try{observed=igcPendingDoubleSnapshot()}catch{msg('Pending Double Check pausado: registro ilegible. Conserva el respaldo.','w');return false;}
+  const seen=observed.seen,allowed=new Map(igcPendingDoubleRows(false).map(r=>[r.username,r]));
   const chosen=[],added=new Set();
   for(const input of rows||[]){
     const username=cleanUsername(input?.username);
@@ -11429,13 +11465,14 @@ function igcPendingDoubleStart(rows,label){
   if(!igcConfirmBatchQuality(chosen,'pending',label)){
     msg('Segunda revisión cancelada sin cambios de estado.','i');return false;
   }
+  if(observed.scope!==igcLocalLedgerScope()||localStorage.getItem(observed.key)!==observed.raw){msg('La cuenta o el ciclo cambió durante la confirmación.','w');return false;}
   if(setActiveFocusBatch('pending',chosen,label,'double',true)===false)return false;
   // Persist the attempt set BEFORE altering selection or asking Chrome for
   // tabs. A quota denial leaves the already durable double-mode cohort for
   // explicit recovery, and no hidden accepted or reviewed state.
   const nextSeen=new Set(seen);
   chosen.forEach(r=>nextSeen.add(r.username));
-  try{igcPendingDoubleSaveSeen(nextSeen)}catch(error){
+  try{igcPendingDoubleSaveSeen(nextSeen,observed)}catch(error){
     console.error('Pending Double Check: visit ledger was not saved',error);
     try{showSafeFocusPopup('pending',chosen,label)}catch(uiError){console.error('Pending Double Check: recovery modal failed',uiError)}
     const details=document.getElementById('safeFocusText');
@@ -11446,11 +11483,12 @@ function igcPendingDoubleStart(rows,label){
   chosen.forEach(r=>igcPendingDoubleSelected.delete(r.username));
   // Review must be reachable BEFORE any tab request. One popup exception
   // cannot abandon the remaining profiles or hide the recovery links.
-  try{showSafeFocusPopup('pending',chosen,label)}catch(error){
+  try{if(showSafeFocusPopup('pending',chosen,label)===false)return false;}catch(error){
     console.error('Pending Double Check: cannot render review modal',error);
     msg('La tanda está guardada, pero no pude mostrar Reviewed. Recupera la tanda antes de abrir perfiles.','w');
     return false;
   }
+  if(observed.scope!==igcLocalLedgerScope())return false;
   let rejected=0;
   chosen.forEach(r=>{try{window.open(r.href,'_blank','noopener,noreferrer')}
     catch(error){rejected++;console.error('Pending Double Check: tab request rejected',error)}});
@@ -11487,10 +11525,12 @@ function igcPendingDoubleResetCycle(){
   if(activeFocusBatch?.kind==='pending'&&activeFocusBatch.reviewMode==='double'){
     msg('Termina o cancela la tanda Double Check activa antes de reiniciar.','w');return false;
   }
-  const count=igcPendingDoubleSeen().size;
+  let observed;
+  try{observed=igcPendingDoubleSnapshot()}catch{msg('No se reinició el ciclo: registro ilegible. Conserva el respaldo.','w');return false;}
+  const count=observed.seen.size;
   if(!confirm('¿Reiniciar Pending Double Check? '+count+
     ' perfiles de esta segunda ronda podrán abrirse otra vez. No se borran revisiones ni decisiones.'))return false;
-  localStorage.removeItem(IGC_PENDING_DOUBLE_SEEN);
+  if(!igcCommitPendingDoubleCycle(observed,new Set()))return false;
   igcPendingDoubleSelected.clear();
   logAction('pending_double_reset','Ciclo Pending Double Check reiniciado',
     {count,source:'pending_double_check'});
@@ -13258,6 +13298,7 @@ function closeFocusDialogAfterDecision(){
 
 function igcEnsurePendingOpenedBeforeTabs(batch){
   if(batch?.kind!=='pending')return true;
+  if(batch.reviewMode==='double')return igcEnsurePendingDoubleCycleRows(batch.rows);
   const scope=igcLocalLedgerScope(),current=pendingOpenedSet,next=new Set(current);
   if(!Array.isArray(batch.rows)||!batch.rows.length)return false;
   for(const row of batch.rows){

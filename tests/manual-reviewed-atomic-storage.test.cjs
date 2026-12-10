@@ -97,6 +97,7 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
  const part=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+a.length));
  for(const [a,b] of [["function saveReviewedState(","function clearHiddenSelection(){"],["function igcStageHistoryEvents(","function clearExpiredSnoozes(){"]])
   assert.equal(part(standalone,a,b),part(html,a,b));
+ assert.equal(part(standalone,"function activeBatchRowResolved(","function pruneResolvedActiveFocusBatch(){"),part(html,"function activeBatchRowResolved(","function pruneResolvedActiveFocusBatch(){"));
  for(const [surface,src] of [["standalone",standalone],["desktop",html]]){
   const store=new Map([["done",'["historic"]'],["meta",'{"historic":{"reviewedAt":17}}'],["cohort",'{"fixture":true}']]);
   const notices=[];let reject=null,silent=false,sync=0,writes=0;

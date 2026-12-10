@@ -4177,8 +4177,13 @@ function activeBatchRowResolved(row,kind){
   const u=row?.username;
   if(!u)return true;
   if(kind==='pending'){
-    const reviewed=!!(pendingReviewedMeta&&pendingReviewedMeta[u]&&pendingReviewedMeta[u].reviewedAt);
+    const meta=pendingReviewedMeta?.[u];
+    const reviewed=!!meta?.reviewedAt;
     const snoozed=!!(pendingSnoozeMap&&pendingSnoozeMap[u]&&pendingSnoozeMap[u]>Date.now());
+    // Prior reviews never resolve a newly opened second-review batch.
+    if(activeFocusBatch?.kind==='pending' && activeFocusBatch?.reviewMode==='double'){
+      return snoozed || (reviewed && Number(meta.reviewedAt)>Number(activeFocusBatch.openedAt));
+    }
     return reviewed||snoozed;
   }
   if(kind==='mutual' || kind==='followers'){
@@ -4292,7 +4297,7 @@ function igcReopenSavedFocusBatch(batch){
   if(!unresolved.length){
     msg('La tanda ya no contiene perfiles pendientes de revisión.','i');return false;
   }
-  if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs({kind:batch.kind,rows:unresolved}))return false;
+  if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs({kind:batch.kind,rows:unresolved,reviewMode:batch.reviewMode}))return false;
   // Render the existing recoverable Reviewed modal, with direct per-profile
   // Open links, before asking Chrome to open any tabs. If persistence fails
   // during the modal's recovery, do not request profiles.
@@ -5634,7 +5639,9 @@ function igcCommitLedgerPlan(entries,scope=igcLocalLedgerScope()){
     for(const {key,raw} of entries){
       guard();if(localStorage.getItem(key)!==raw)throw Error('Final ledger readback differs');
     }
-    guard();return true;
+    guard();
+    if(attempted.length)try{if(typeof window!=='undefined')window.igcScheduleWindowsRecovery?.()}catch{}
+    return true;
   }catch(error){
     let incomplete=false;
     for(const {key,raw} of attempted.reverse()){
@@ -5650,6 +5657,38 @@ function igcCommitLedgerPlan(entries,scope=igcLocalLedgerScope()){
       'No se guardó el cambio; historial anterior conservado. Recarga esta cuenta si cambió otra ventana.','w');
     return false;
   }
+}
+
+// The second-pass visit ledger is independent of primary reviewed/opened state.
+// Read exact bytes and scope; invalid data is not an empty cycle.
+function igcPendingDoubleSnapshot(){
+  const key='igc_pending_double_check_seen_v1',scope=igcLocalLedgerScope();
+  const raw=localStorage.getItem(key);
+  if(scope!==igcLocalLedgerScope())throw Error('Workspace changed');
+  const values=JSON.parse(raw===null?'[]':raw);
+  if(!Array.isArray(values)||values.some(u=>typeof u!=='string'||!/^[A-Za-z0-9._]{1,30}$/.test(u)))
+    throw Error('Invalid Pending Double Check ledger');
+  const seen=new Set(values.map(u=>u.toLowerCase()));
+  return {key,scope,raw,seen};
+}
+function igcCommitPendingDoubleCycle(observed,next){
+  if(!observed||observed.scope!==igcLocalLedgerScope())return false;
+  const values=[...next];
+  if(values.some(u=>typeof u!=='string'||!/^[a-z0-9._]{1,30}$/.test(u)))return false;
+  return igcCommitLedgerPlan([{key:observed.key,expected:observed.raw,
+    raw:JSON.stringify(values)}],observed.scope);
+}
+function igcEnsurePendingDoubleCycleRows(rows){
+  try{
+    const observed=igcPendingDoubleSnapshot(),next=new Set(observed.seen);
+    if(!Array.isArray(rows)||!rows.length)return false;
+    for(const row of rows){
+      const u=row?.username;
+      if(typeof u!=='string'||!/^[A-Za-z0-9._]{1,30}$/.test(u))return false;
+      next.add(u.toLowerCase());
+    }
+    return igcCommitPendingDoubleCycle(observed,next);
+  }catch(error){msg('Pending Double Check: registro ilegible; conserva el respaldo y recupera la cuenta.','w');return false;}
 }
 
 // Stage protection and optional review history before publishing any RAM/UI changes.
@@ -12271,6 +12310,7 @@ function closeFocusDialogAfterDecision(){
 let igcFailedFocusBatch=null;
 function igcEnsurePendingOpenedBeforeTabs(batch){
   if(batch?.kind!=='pending')return true;
+  if(batch.reviewMode==='double')return igcEnsurePendingDoubleCycleRows(batch.rows);
   const scope=igcLocalLedgerScope(),current=pendingOpenedSet,next=new Set(current);
   if(!Array.isArray(batch.rows)||!batch.rows.length)return false;
   for(const row of batch.rows){

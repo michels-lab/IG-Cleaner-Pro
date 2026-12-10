@@ -47,6 +47,8 @@ vm.runInContext(
  section("function focusBatchFill(primaryRows, fallbackRows, n, kind){","function followersMutualAnyFocusCandidates(){")+
  section("let pendingTableLimit=300;","function pendingOldestFirstSort(a,b){")+
  section("async function parseZipPending(items,zipName=","async function parseZipExtras(groups){")+
+ section("function igcCommitLedgerPlan(","// Stage protection and optional review history")+
+ section("function igcEnsurePendingOpenedBeforeTabs(","function openConfirmedFocusRows(")+
  section("function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){","</script>"),ctx,{timeout:4000});
 
 // Official fixture is string_list_data, NOT label_values.
@@ -188,13 +190,20 @@ ctx.pendingRequestsRaw=[{username:"old.saved",timestamp:1}];
  // inventing a completed review, cancellation or window.open success.
  const beforeReview=Object.keys(ctx.pendingReviewedMeta).length;
  const selected=eligible.slice(0,2).map(x=>x.username);
- const recorded=[];
+ const recorded=[], ledger=new Map();
+ let silent=false,requests=0;
+ ctx.LS_PENDING_OPENED="pending-opened";
+ ctx.localStorage={getItem:k=>ledger.get(k)??null,setItem(k,v){if(silent)return;ledger.set(k,String(v));recorded.push(JSON.parse(v))},removeItem:k=>ledger.delete(k)};
  ctx.igcConfirmBatchQuality=()=>true;
  ctx.setActiveFocusBatch=(kind,rows)=>{ctx.activeFocusBatch={kind,rows}};
- ctx.savePendingOpened=()=>recorded.push([...ctx.pendingOpenedSet]);
+ ctx.recordRowsHistory=()=>{};
  ctx.showSafeFocusPopup=()=>{};
  ctx.forceLiveRefresh=()=>{};
- ctx.open=()=>null; // Chrome blocked popup, no confirmed browser opening.
+ ctx.open=()=>{requests++;return null}; // Synthetic tab request, no browser acceptance.
+ silent=true;
+ assert.equal(ctx.openConfirmedFocusRows(eligible.slice(0,2),"Pending · Foco 2","pending",2,{exact:true}),false);
+ assert.equal(requests,0);assert.equal(recorded.length,0);assert.equal(ctx.pendingOpenedSet.size,0);
+ silent=false;
  assert.equal(ctx.openConfirmedFocusRows(eligible.slice(0,2),"Pending · Foco 2","pending",2,{exact:true}),true);
  assert(selected.every(u=>ctx.pendingOpenedSet.has(u)));
  assert.equal(Object.keys(ctx.pendingReviewedMeta).length,beforeReview,
