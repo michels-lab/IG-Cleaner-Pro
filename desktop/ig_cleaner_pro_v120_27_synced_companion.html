@@ -4930,10 +4930,12 @@ function markActiveFocusNotReviewed(){
 }
 function cancelActiveFocusBatch(){
   if(!activeFocusBatch||!activeFocusBatch.rows?.length){forceClearStuckFocusBatch();return;}
+  const b=activeFocusBatch,scope=igcLocalLedgerScope();
   if(!confirm('Cancel this active batch? No profile will be marked reviewed, and the profiles can appear in future Focus batches.'))return;
-  const kind=activeFocusBatch.kind, count=activeFocusBatch.rows.length;
+  if(scope!==igcLocalLedgerScope()||b!==activeFocusBatch){msg('La cuenta o la tanda cambió; no cancelé nada.','w');return false;}
+  const kind=b.kind, count=b.rows.length;
   const pendingDouble=kind==='pending'&&activeFocusBatch.reviewMode==='double';
-  clearActiveFocusBatch();
+  try{clearActiveFocusBatch()}catch(error){msg('No se pudo cancelar la tanda guardada. Conservé los datos; recarga antes de continuar.','w');return false;}
   renderPendingRequests?.();
   renderFollowersMutualTab?.();
   renderModuleDashboard?.();
@@ -11283,9 +11285,8 @@ function pendingDetectedFollowersRows(){
 function markDetectedAcceptedPending(){
   const rows=pendingDetectedAcceptedRows();
   if(!rows.length){msg('No detecté pending requests aceptados con los exports cargados.','w');return;}
-  activeExtraReviewBatch={kind:'pending',rows,label:'pending aceptados detectados',openedAt:Date.now()};
+  if(showExtraFocusModal('pending',rows,'pending aceptados detectados')!==true)return false;
   const d=document.getElementById('extraFocusDecision'); if(d)d.value='accepted';
-  showExtraFocusModal('pending',rows,'pending aceptados detectados');
   msg(`Detecté ${rows.length} pending que ya aparecen en following. Revisa el popup y confirma para marcarlos como aceptados.`,'s');
 }
 function exportPendingCrosscheckCSV(){
@@ -11465,7 +11466,9 @@ function igcPendingDoubleStart(rows,label){
   if(!igcConfirmBatchQuality(chosen,'pending',label)){
     msg('Segunda revisión cancelada sin cambios de estado.','i');return false;
   }
-  if(observed.scope!==igcLocalLedgerScope()||localStorage.getItem(observed.key)!==observed.raw){msg('La cuenta o el ciclo cambió durante la confirmación.','w');return false;}
+  try{
+    if(activeFocusBatch?.rows?.length||observed.scope!==igcLocalLedgerScope()||localStorage.getItem(observed.key)!==observed.raw)throw Error('Stale cycle');
+  }catch{msg('La cuenta, la tanda o el ciclo cambió durante la confirmación.','w');return false;}
   if(setActiveFocusBatch('pending',chosen,label,'double',true)===false)return false;
   // Persist the attempt set BEFORE altering selection or asking Chrome for
   // tabs. A quota denial leaves the already durable double-mode cohort for
@@ -11517,6 +11520,7 @@ function igcPendingDoubleCheckSelected(){
   return igcPendingDoubleStart(rows,'pending double check seleccionados');
 }
 function igcPendingDoubleCheckAll(){
+  try{igcPendingDoubleSnapshot()}catch{msg('Pending Double Check pausado: registro ilegible. Conserva el respaldo.','w');return false;}
   const rows=igcPendingDoubleRows(false);
   if(!rows.length){msg('Ciclo completo. Reinícialo para una nueva segunda vuelta.','i');return false;}
   return igcPendingDoubleStart(rows,'pending double check 30');
@@ -12066,7 +12070,14 @@ window.igcCaptureZipRelationshipHistory=igcCaptureZipRelationshipHistory;
 function closeExtraFocusModal(){const modal=document.getElementById('extraFocusModal');if(modal){modal.classList.remove('show');modal.style.display=''}}
 function showExtraFocusModal(kind,rows,label){if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   
-  activeExtraReviewBatch={kind,rows:[...(rows||[])],label,openedAt:Date.now()};
+  // Legacy accepted-request review must use the same saved cohort as Safe Focus.
+  if(!activeFocusBatch&&setActiveFocusBatch(kind,rows,label,'',true)===false)return false;
+  const saved=activeFocusBatch;
+  if(!saved||saved.kind!==kind||saved.label!==label||saved.rows.length!==(rows||[]).length||
+     saved.rows.some((r,i)=>r.username!==rows[i].username)){
+    msg('Ya existe otra tanda guardada. Recupérala antes de confirmar esta selección.','w');return false;
+  }
+  rows=saved.rows;activeExtraReviewBatch=saved;
   if(kind==='pending')lastPendingBatch=[...(rows||[])];
   if(kind==='mutual')lastMutualBatch=[...(rows||[])];
   const title=kind==='pending'?'Pending requests review':(kind==='mutual'?'Mutual followers review':'Non-followback review');
@@ -12078,7 +12089,9 @@ function showExtraFocusModal(kind,rows,label){if((globalThis.igcFocusStorageBase
   const nr=document.getElementById('extraFocusNotReviewedBtn');if(nr)nr.style.display=['pending','mutual'].includes(kind)?'inline-flex':'none';
   const list=document.getElementById('extraFocusList');
   if(list)list.innerHTML=(rows||[]).map(r=>`<div class="focus-review-row"><div class="igc-focus-ident"><span class="igc-avatar">${esc((r.username||'?').slice(0,1).toUpperCase())}</span><div><b>@${esc(r.username)}</b><small class="igc-focus-context">${focusContextHtml(r,kind)}</small></div></div><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></div>`).join('');
-  const modal=document.getElementById('extraFocusModal');if(modal){modal.classList.add('show');modal.style.display='flex';}
+  const modal=document.getElementById('extraFocusModal');if(!modal)return false;
+  modal.classList.add('show');modal.style.display='flex';
+  return true;
 }
 function reopenExtraFocusBatch(){if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   
@@ -12099,9 +12112,14 @@ function markExtraFocusNotReviewed(){
 function confirmExtraFocusReviewed(){
   const b=activeExtraReviewBatch;
   if(!b||!b.rows||!b.rows.length){msg('No hay tanda activa.','w');return false}
+  if(b!==activeFocusBatch){msg('La tanda visible ya no coincide con la guardada. Recupera la tanda vigente; no cambié revisiones.','w');return false;}
+  const scope=igcLocalLedgerScope();
   const decision=document.getElementById('extraFocusDecision')?.value||'reviewed';
   if(['pending','mutual'].includes(b.kind)&&
      !confirm('Did you actually review the '+b.rows.length+' profiles and want to save the decision '+pendingDecisionLabel(decision)+'?'))return false;
+  if(scope!==igcLocalLedgerScope()||b!==activeFocusBatch||b!==activeExtraReviewBatch){
+    msg('La cuenta o la tanda cambió durante la confirmación. No guardé la decisión.','w');return false;
+  }
   if(!igcCommitFocusDecision(b,decision))return false;
   igcRecordCommittedFocusHistory(b,decision);
   try{clearActiveFocusBatch()}catch(error){
@@ -12122,6 +12140,7 @@ function confirmExtraFocusReviewed(){
 function snoozeExtraFocusBatch(days){
   const b=activeExtraReviewBatch;
   if(!b?.rows?.length){msg('No active batch.','w');return false}
+  if(b!==activeFocusBatch){msg('La tanda visible ya no coincide con la guardada. Recupera la tanda vigente; no cambié revisiones.','w');return false;}
   if(!igcCommitSnoozeRows(b.rows,b.kind,days,b.label,true))return false;
   logAction('snooze','Tanda pausada '+days+' días: '+b.rows.length,{count:b.rows.length,source:b.kind,days});
   if(b.kind==='pending')renderPendingRequests();else{buildRows();applyFilters();renderFollowersMutualTab();}
@@ -12888,9 +12907,19 @@ function closeSafeFocusPopup(){const p=document.getElementById('safeFocusPopup')
 function showSafeFocusPopup(kind,rows,label){
   if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   const unresolved=(rows||[]).filter(r=>!activeBatchRowResolved(r,kind));
-  if(!unresolved.length){clearActiveFocusBatch();closeSafeFocusPopup();msg('Esta tanda ya estaba resuelta; limpié el popup atorado.','s');return;}
-  if(!activeFocusBatch||activeFocusBatch.kind!==kind||activeFocusBatch.label!==label){if(setActiveFocusBatch(kind,unresolved,label)===false)return false;}
-  activeExtraReviewBatch=activeFocusBatch||{kind,rows:[...unresolved],label,openedAt:Date.now()};
+  // The modal is a view of the durable cohort, never a replacement for it.
+  // A resolved or partial stale selection cannot authorize an invisible review.
+  if(!unresolved.length||unresolved.length!==(rows||[]).length){
+    msg('La selección cambió o ya fue resuelta. Recupera la tanda vigente antes de continuar.','w');return false;
+  }
+  if(!activeFocusBatch&&setActiveFocusBatch(kind,unresolved,label)===false)return false;
+  const saved=activeFocusBatch;
+  if(!saved||saved.kind!==kind||saved.label!==label||saved.rows.length!==unresolved.length||
+     saved.rows.some((r,i)=>r.username!==unresolved[i].username)){
+    msg('La selección visible no coincide con la tanda guardada. Recupera la tanda vigente.','w');return false;
+  }
+  rows=saved.rows;
+  activeExtraReviewBatch=saved;
   if(kind==='pending')lastPendingBatch=[...(rows||[])];
   if(kind==='mutual')lastMutualBatch=[...(rows||[])];
   const title=kind==='pending'?(activeFocusBatch?.reviewMode==='double'?'Pending Double Check · second review':'Pending requests review'):(kind==='followers'?'Followers review':(kind==='mutual'?'Mutuals review':'Following review'));
@@ -12902,8 +12931,10 @@ function showSafeFocusPopup(kind,rows,label){
   const preview=document.getElementById('safeConfirmPreview');if(preview){const q=igcBatchQuality(rows,kind);preview.innerHTML=`<b>Batch quality:</b> ${q.confirmed}/${q.total} verifiable · ${q.changes} new changes · ${q.historical} historical · ${q.unverifiable} unverifiable · ${q.stable} stable.`;}
   const list=document.getElementById('safeFocusList');
   if(list)list.innerHTML=(rows||[]).map(r=>{const why=igcWhyOpened(r,kind,label),hist=igcProfileHistoryText(r,kind),rev=igcReviewChangeInfo(r,kind),stable=igcStableRelationInfo(r,kind);return `<div class="safe-focus-row"><div class="igc-focus-ident"><span class="igc-avatar">${esc((r.username||'?').slice(0,1).toUpperCase())}</span><div><b>@${esc(r.username)}</b><small class="igc-focus-context">${focusContextHtml(r,kind)}</small>${why?`<small class="igc-focus-why"><b>Why opened:</b> ${esc(why)}</small>`:''}<small class="igc-profile-history">${esc(hist)}</small>${rev.text?`<small class="igc-review-change-line ${rev.changed?'changed':stable.stable?'stable':''}">${esc(rev.text)}</small>`:''}</div></div><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></div>`}).join('');
-  const popup=document.getElementById('safeFocusPopup');if(popup){popup.style.display='flex';popup.classList.add('show');}
+  const popup=document.getElementById('safeFocusPopup');if(!popup){msg('No se encontró el panel Reviewed. Conservé la tanda guardada.','w');return false;}
+  popup.style.display='flex';popup.classList.add('show');
   igcSetFocusRecoveryUI(false);
+  return true;
 }
 function igcSetFocusRecoveryUI(failed){
   for(const id of ['safeFocusReopenBtn','safeFocusNotReviewedBtn','safeFocusSnooze7Btn','safeFocusSnooze30Btn','safeFocusDecision']){
@@ -12980,6 +13011,7 @@ function markSafeFocusNotReviewed(){
     msg('No hay tanda activa real; no se guardaron revisiones nuevas.','w');
     return false;
   }
+  if(b!==activeFocusBatch){msg('La tanda visible ya no coincide con la guardada. Recupera la tanda vigente; no cambié revisiones.','w');return false;}
   if(!igcCommitFocusUnconfirmed(b))return false;
   try{clearActiveFocusBatch()}catch(error){
     msg('No se pudo cerrar la tanda guardada. Revisa el almacenamiento antes de reintentar; tus decisiones anteriores siguen intactas.','w');
@@ -13239,12 +13271,17 @@ function confirmSafeFocusReviewed(){
   if(!b||!b.rows||!b.rows.length){
     forceClearStuckFocusBatch();msg('No hay tanda activa real.','w');return false;
   }
+  if(b!==activeFocusBatch){msg('La tanda visible ya no coincide con la guardada. Recupera la tanda vigente; no cambié revisiones.','w');return false;}
+  const scope=igcLocalLedgerScope();
   const decision=document.getElementById('safeFocusDecision')?.value||'reviewed';
   const sectionLabel=b.kind==='pending'?'Pending Requests':
     (b.kind==='followers'?'Followers':(b.kind==='mutual'?'Mutuos':'Following'));
   if(!confirm('BULK CONFIRMATION\n\nSection: '+sectionLabel+
       '\nProfiles: '+b.rows.length+'\nDecision: '+pendingDecisionLabel(decision)+
       '\n\nConfirm only the profiles you actually reviewed.'))return false;
+  if(scope!==igcLocalLedgerScope()||b!==activeFocusBatch||b!==activeExtraReviewBatch){
+    msg('La cuenta o la tanda cambió durante la confirmación. No guardé la decisión.','w');return false;
+  }
   if(!igcCommitFocusDecision(b,decision))return false;
   igcRecordCommittedFocusHistory(b,decision);
   try{clearActiveFocusBatch()}catch(error){
@@ -13270,6 +13307,7 @@ function confirmSafeFocusReviewed(){
 function snoozeSafeFocusBatch(days){
   const b=activeExtraReviewBatch||activeFocusBatch;
   if(!b?.rows?.length){msg('No active batch.','w');return false}
+  if(b!==activeFocusBatch){msg('La tanda visible ya no coincide con la guardada. Recupera la tanda vigente; no cambié revisiones.','w');return false;}
   if(!igcCommitSnoozeRows(b.rows,b.kind,days,b.label,true))return false;
   logAction('snooze','Tanda pausada '+days+' días: '+b.rows.length,{count:b.rows.length,source:b.kind,days});
   closeSafeFocusPopup();renderActiveBatchDock();renderModuleDashboard();

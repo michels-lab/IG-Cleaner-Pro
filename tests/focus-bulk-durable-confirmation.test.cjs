@@ -62,6 +62,7 @@ for(const entry of [
   };
   vm.createContext(state);
   vm.runInContext(helpers,state);
+  vm.runInContext(extract("function igcLocalLedgerScope(){","function igcNotifyLedgerCommit("),state);
   vm.runInContext(confirmed,state);
   function seed(){
     raw.set(fullKey("review-meta"),JSON.stringify(state.reviewedMeta));
@@ -75,6 +76,16 @@ for(const entry of [
   const batch={kind:"main",label:"Focus 30",rows};
   state.activeFocusBatch=batch;state.activeExtraReviewBatch=batch;
   const before=Object.fromEntries([...raw].filter(([k])=>k.startsWith("A::")));
+  // A stale overlay or ABA transition inside the native confirmation must not commit.
+  state.activeExtraReviewBatch={...batch};
+  assert.equal(state.confirmSafeFocusReviewed(),false);
+  assert.deepEqual(Object.fromEntries([...raw].filter(([k])=>k.startsWith("A::"))),before);
+  state.activeExtraReviewBatch=batch;
+  state.confirm=()=>{generation+=2;return true};
+  assert.equal(state.confirmSafeFocusReviewed(),false);
+  assert.deepEqual(Object.fromEntries([...raw].filter(([k])=>k.startsWith("A::"))),before);
+  assert.equal(sync.length,0);assert.equal(cleared,0);
+  state.confirm=()=>true;
   failKey="done";
   assert.equal(state.confirmSafeFocusReviewed(),false,entry+": failure must not announce confirmation");
   assert.equal(cleared,0,entry+": never clear cohort on failed second write");
