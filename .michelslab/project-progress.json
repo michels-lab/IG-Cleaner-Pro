@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#464 integrated cbbefd73 (6/6 workflows, 9/9 jobs); #465 head 76c28c7e native Pending archive and portable action validation, 2/4 exact workflows SUCCESS; 65 updater tests PASS; Android emulator compositor retry, installed Windows gate pending if not completed. Master #220 merged f5fd4075.",
-  "last_source_merge": "cbbefd73cdb2d355dc40245f9ed06c7e120eb710",
+  "phase": "#465 integrated 5125075b, 4/4 workflows and 6/6 jobs SUCCESS, 65 updater tests and installed migration PASS. #466 Focus durable readback/retry/history head ca0283ca: 3,774 assertions in V8 adapters PASS; actual Chromium quota step PASS on prior 60139da2, exact corrected CI 2/6 workflows SUCCESS at checkpoint.",
+  "last_source_merge": "5125075ba962a96110f37837bbec24ddb169f466",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify #465 exact CI, including installed Windows and native Vault negative tests; reconcile current main before merge. #448 and five physical P0 gates remain, v120.84 held.",
+  "next_step": "Finish #466 corrected exact CI, inspect any failures, reconcile main and merge only green. #448 and five physical P0 gates remain; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -3847,5 +3847,96 @@
       "local_browser": "Chromium local navigation blocked by administrator; no physical quota acceptance",
       "source_merge": false
     }
+  },
+  "granada_20261210_focus_durable_readback": {
+    "date": "2026-12-10",
+    "scope": "#448/#360/#371 Windows-first storage and Focus integrity",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "integrated": {
+      "pr": 465,
+      "head": "76c28c7ea25a7ec963bf7fecb439f39408e9016f",
+      "merge": "5125075ba962a96110f37837bbec24ddb169f466",
+      "workflows": 4,
+      "jobs": 6,
+      "updater_tests": 65,
+      "installed_migration": "PASS 55.1s",
+      "windows_run": 48566751002,
+      "windows_job": 149223491698,
+      "android_retry_job": 149228707526,
+      "android_initial_failure": "Emulator compositor; targeted retry SUCCESS"
+    },
+    "candidate": {
+      "pr": 466,
+      "head": "ca0283cad3c07a75a3ee7ba26cb6a2fe1ef2e57b",
+      "prior_head": "60139da2f53bb788fc92f76f2ce446e902addaf5",
+      "branch": "granada/focus-durable-readback-20261210",
+      "files": 7,
+      "additions": 412,
+      "deletions": 89,
+      "v8_adapter_assertions": 3774,
+      "v8_suites": 6,
+      "prior_windows_quota_step": {
+        "run": 48570482749,
+        "job": 149236841581,
+        "step": "Verify native Vault recovery in real Chromium (offline)",
+        "conclusion": "success"
+      },
+      "prior_general_failure": {
+        "job": 149236842455,
+        "cause": "Pending-only fixture had no Following keys; branch-local preflight corrected without weakening checks"
+      },
+      "workflows": [
+        {
+          "id": 48571583502,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48571583609,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48571583615,
+          "name": "Android Developer Edition runtime",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48571583468,
+          "name": "Profile Counts feature tests",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48571583527,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48571583659,
+          "name": "IG Cleaner Pro CI",
+          "status": "completed",
+          "conclusion": "failure"
+        }
+      ],
+      "features": [
+        "Exact cohort write/delete readback in Desktop and standalone HTML",
+        "Bulk decision preflight rejects stale RAM; scope-aware compensation preserves divergent writes",
+        "Unconfirmed Pending retries require exact readback and preserve new decisions/other-account writes",
+        "History writes verify exact persisted bytes; failure restores RAM",
+        "Actual Chromium quota fallback fixture 30/789 synthetic profiles, no live account action"
+      ]
+    },
+    "latest_stable": "v120.83",
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "limitations": "V8 adapter evidence is simulated; previous Chromium step is not exact corrected head. No cross-tab ACID, no physical account or hardware acceptance, no release."
   }
 }

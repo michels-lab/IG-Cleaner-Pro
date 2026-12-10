@@ -1,6 +1,6 @@
 ## Estado vigente — 10-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #464 integrated cbbefd73 (6/6 workflows, 9/9 jobs); #465 head 76c28c7e native Pending archive and portable action validation, 2/4 exact workflows SUCCESS; 65 updater tests PASS; Android emulator compositor retry, installed Windows gate pending if not completed. Master #220 merged f5fd4075. 58% (7/12 P0); v120.84 retenida. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Ninguna nueva release ni aceptación física.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #465 integrated 5125075b, 4/4 workflows and 6/6 jobs SUCCESS, 65 updater tests and installed migration PASS. #466 Focus durable readback/retry/history head ca0283ca: 3,774 assertions in V8 adapters PASS; actual Chromium quota step PASS on prior 60139da2, exact corrected CI 2/6 workflows SUCCESS at checkpoint. 58% (7/12 P0); v120.84 retenida. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Ninguna nueva release ni aceptación física.
 
 ---
 
