@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 573,
-  "classified_files_total": 569,
-  "docs_content_inspected": 203,
+  "tracked_files_total": 574,
+  "classified_files_total": 570,
+  "docs_content_inspected": 204,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 198,
+    "document": 199,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "3628142c3ee09d939313c9c7223939afe48d0897b5b8cb390cdfe2884b5222a6",
-  "evidence_fingerprint": "94d9c8092e92b1c6fd7df80dc62eecbdedc749fd01a7d5b566991be237d04f9d",
+  "inventory_fingerprint": "d6f8c199bb660f953f68d0da5db973d8e27cda57f1f87b0a0da7ed23ec2a0c16",
+  "evidence_fingerprint": "e00346e03212d9ca4492a34ece2dbefd356ee771d15d8e01d03d1aa5836ce4f0",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "02827045626102f23758809c1148573c83b44676"
+      "blob": "519882ecc17e06b166bed7e605d7388a0dae2fd1"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,14 +253,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "c069e53095992aa06dea94479a429a71b62b02b8"
+      "blob": "bdf3fb7fbbaa3d6e6804de01dae1e9d90a0fead1"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "82faafcbea7385c40ddb8883336f8feb90abd899"
+      "blob": "f43f0b60a191b5863a40d785233cdfabaa1a850d"
     },
     {
       "path": "README_SYNC.md",
@@ -883,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "9f00414004b3d2bb4a72cb7d280e8b087229716b"
+      "blob": "2f790a387c761b257d59a3489709021aab49496e"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -911,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "077daa2abfc01290a46ea7873fbac97e9c31af09"
+      "blob": "e0c744db7f75ff15c2ae16237f07625a1ba388dd"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1590,7 +1590,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "efb20763f374869c73ecc0878dd7372e363d0477"
+      "blob": "6ab2e10ee9d8096de0c231ab216556afc80ff5c2"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1639,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "a27030e4841227663efa77d8d0f205bb4a491d22"
+      "blob": "f20922a66af2b05a5e14d2e5be49c631dc7a470e"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2118,6 +2118,13 @@
       "blob": "beac1366914096a5cb7a26eb12d9f8a7aaa7a9ce"
     },
     {
+      "path": "docs/audits/2026-12-10-focus-durable-readback.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "7fad396aa2db7e478190bafbae10a809519e47c9"
+    },
+    {
       "path": "docs/chatgpt-sources/README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
@@ -2283,7 +2290,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "b6b4b6bb5bec37981ceb3c644c31da6f851a5c65"
+      "blob": "d87875db96f01aa53825b383ea2b55c1a3838c71"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2850,7 +2857,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "9e144712add97df706326a7feee21f5e12d04901"
+      "blob": "530a6c4dc4bf8786ee91b1e21af40ad8d4c2e851"
     },
     {
       "path": "tests/focus-compact-persistence.test.cjs",
@@ -2871,7 +2878,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "66a86e5d0db319fb3d58d18b2e5d1a06f0b55b33"
+      "blob": "3b893801412e9656db318ece3d15088dfae61171"
     },
     {
       "path": "tests/focus-counters-no-rebound.test.cjs",
@@ -2906,7 +2913,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "2141101e41aa1fb9a195815f6e73e89c7400478f"
+      "blob": "dae0ffd98ca04fdfbd96ead0f02958856a50648f"
     },
     {
       "path": "tests/focus-history-v3-parity.test.cjs",
@@ -2920,7 +2927,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "34ea43fcedebaeb220ffb37112ff13b3b3d7ec1f"
+      "blob": "a2fbf8fc7c5b27d2a6d46090feee6fc5f6019cfd"
     },
     {
       "path": "tests/focus-reopen-recovery.test.cjs",
@@ -3655,7 +3662,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0ae8e12b0e1c65dc92fc83ec7ef8c9dba2209e95"
+      "blob": "8357dfd2d565fa016c888e3505979af59c746132"
     },
     {
       "path": "tests/windows-local-recovery-ui.test.cjs",
@@ -4089,11 +4096,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "6bdb63ed7fdb25a7",
+      "id": "f4c6e8a3b66cfb9f",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "2 implementation/config paths changed since this log's last commit; examples: tests/test_windows_updater.py, tools/windows_updater.py",
+      "observation": "7 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/focus-bulk-durable-confirmation.test.cjs, tests/focus-corrupt-cohort-guard.test.cjs, tests/focus-history-compaction.test.cjs, tests/focus-quota-alternative.test.cjs",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
