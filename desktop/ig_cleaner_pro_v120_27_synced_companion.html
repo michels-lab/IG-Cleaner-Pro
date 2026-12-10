@@ -13003,12 +13003,16 @@ function markSafeFocusNotReviewed(){
   maybeContinueGuidedSession(b.kind,b.label,'sin_confirmar');
   return true;
 }
-function igcCommitFocusDecision(batch,decision,finish=false){
+function igcCommitFocusDecision(batch,decision,finish=false,singleUser=null){
   if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   // Focus decisions are authoritative only after EVERY required localStorage
   // ledger is durable. Never show a lower counter or close Review on a
   // successful first write followed by a rejected second/third write.
-  const kind=batch?.kind,rows=batch?.rows||[];
+  const kind=batch?.kind,allRows=batch?.rows||[],single=singleUser!==null;
+  if(single&&(!finish||typeof singleUser!=='string'||batch!==activeFocusBatch||batch!==activeExtraReviewBatch))return false;
+  const rows=single?allRows.filter(row=>row?.username===singleUser):allRows;
+  if(single&&rows.length!==1)return false;
+  const protectOnKeep=(single||kind!=='main')&&['keep','suspicious_keep'].includes(decision);
   if(!['main','followers','mutual','pending'].includes(kind)||!rows.length){
     msg('Tanda de Focus inválida; no se modificaron revisiones.','w');return false;
   }
@@ -13045,20 +13049,20 @@ function igcCommitFocusDecision(batch,decision,finish=false){
     nextDone=new Set(doneSet||[]);
     nextProtected=new Set(protectedSet||[]);
     const mode=kind==='main'?'following':'followers';
-    const source=kind==='main'?'session_100_main':
+    const source=single?'focus_session_'+kind:kind==='main'?'session_100_main':
       (kind==='mutual'?'followers_mutual_focus':'followers_focus');
     for(const row of rows){
       const meta=makeReviewMeta(row,decision,source);
       meta.mode=mode;
-      if(mode==='following')meta.iFollow=true;
+      meta.iFollow=mode==='following'||!!row.iFollow;
       nextMeta[row.username]=meta;
       nextDone.add(row.username);
-      if(kind!=='main'&&['keep','suspicious_keep'].includes(decision))
+      if(protectOnKeep)
         nextProtected.add(row.username);
     }
     writes.push([LS_REVIEW_META,JSON.stringify(nextMeta)],
                 [LS_DONE,JSON.stringify([...nextDone])]);
-    if(kind!=='main'&&['keep','suspicious_keep'].includes(decision))
+    if(protectOnKeep)
       writes.push([LS_PROT,JSON.stringify([...nextProtected])]);
   }
   // All review modes use the same account-scoped verified ledger writer.
@@ -13067,9 +13071,9 @@ function igcCommitFocusDecision(batch,decision,finish=false){
   const current=kind==='pending'
     ?new Map([[LS_PENDING_REVIEW_META,pendingReviewedMeta],[LS_PENDING_OPENED,[...pendingOpenedSet]]])
     :new Map([[LS_REVIEW_META,reviewedMeta],[LS_DONE,[...doneSet]],
-      ...(kind!=='main'&&['keep','suspicious_keep'].includes(decision)?[[LS_PROT,[...protectedSet]]]:[])]);
+      ...(protectOnKeep?[[LS_PROT,[...protectedSet]]]:[])]);
   const entries=writes.map(([key,raw])=>({key,memory:current.get(key),set:Array.isArray(current.get(key)),raw}));
-  let history;
+  let history,nextBatch=null,nextRaw=null;
   try{
     if(finish){
       if(batch!==activeFocusBatch||batch!==activeExtraReviewBatch)throw Error('Stale Focus cohort');
@@ -13077,7 +13081,19 @@ function igcCommitFocusDecision(batch,decision,finish=false){
       if(cohortRaw===null)throw Error('Missing saved Focus cohort');
       const details={kind,label:batch.label,decision,mode:batch.reviewMode==='double'?'double_check':(batch.reviewMode||'')};
       history=igcStageHistoryEvents([...seen].map(user=>({user,type:'review',details})),scope);
-      entries.push(history.entry,{key:LS_ACTIVE_FOCUS_BATCH,expected:cohortRaw,raw:null});
+      if(single){
+        // Preserve the original codec and dictionary when reducing a cohort.
+        const saved=JSON.parse(cohortRaw),decoded=igcValidateFocusCohort(igcDecodeActiveFocusBatch(saved));
+        if(decoded.kind!==batch.kind||decoded.label!==batch.label||decoded.openedAt!==batch.openedAt||
+           decoded.rows.length!==allRows.length||decoded.rows.some((row,i)=>row.username!==allRows[i]?.username))
+          throw Error('Saved Focus cohort differs from active session');
+        const remaining=allRows.filter(row=>row.username!==singleUser);
+        if(remaining.length){
+          nextBatch={...batch,rows:remaining,count:remaining.length};
+          nextRaw=JSON.stringify({...saved,count:remaining.length,rows:saved.rows.filter((row,i)=>allRows[i].username!==singleUser)});
+        }
+      }
+      entries.push(history.entry,{key:LS_ACTIVE_FOCUS_BATCH,expected:cohortRaw,raw:nextRaw});
     }
   }catch(error){
     msg('No se pudo preparar el historial o la tanda. NO confirmé las revisiones; conserva los datos y recarga.','w');return false;
@@ -13089,13 +13105,13 @@ function igcCommitFocusDecision(batch,decision,finish=false){
     pendingReviewedMeta=nextPendingMeta;pendingOpenedSet=nextOpened;
   }else{
     reviewedMeta=nextMeta;doneSet=nextDone;
-    if(kind!=='main'&&['keep','suspicious_keep'].includes(decision))protectedSet=nextProtected;
+    if(protectOnKeep)protectedSet=nextProtected;
   }
   if(finish){
     profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope);
-    activeFocusBatch=null;activeExtraReviewBatch=null;igcObserveFocusStorage(null);
+    activeFocusBatch=nextBatch;activeExtraReviewBatch=nextBatch;igcObserveFocusStorage(nextRaw);
   }
-  igcNotifyLedgerCommit('focus-bulk-review-committed');
+  igcNotifyLedgerCommit(single?'single-focus-review':'focus-bulk-review-committed');
   return true;
 }
 function igcCommitFocusUnconfirmed(batch,finish=false,reason='not_reviewed'){

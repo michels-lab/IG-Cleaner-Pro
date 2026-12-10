@@ -283,3 +283,46 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   timers.shift()();assert.equal(starts.length,1);
   assert.equal(show(),true);ready=false;timers.shift()();assert.equal(starts.length,1);
 }
+
+
+/* Individual decisions must reduce the saved cohort in the same verified
+ * transaction. Test final-key refusal, retry and exact compact row survival. */
+{
+  for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companion.html"]){
+    const src=fs.readFileSync(path.join(__dirname,"..",entry),"utf8");
+    const cut=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+a.length);assert(i>=0&&j>i);return src.slice(i,j)};
+    const code=cut("function safeBatchRow(","function activeBatchUserSet(")+"\n"+
+      cut("function igcCommitLedgerPlan(","// The second-pass visit ledger")+"\n"+
+      cut("function igcCommitFocusDecision(","\nfunction ");
+    const memory=new Map();let deny=false,scope="A";
+    const c={window:{},LS_ACTIVE_FOCUS_BATCH:"cohort",LS_REVIEW_META:"meta",LS_DONE:"done",LS_PROT:"prot",
+      LS_PENDING_REVIEW_META:"pending",LS_PENDING_OPENED:"opened",activeFocusBatch:null,activeExtraReviewBatch:null,
+      reviewedMeta:{},doneSet:new Set(),protectedSet:new Set(),pendingReviewedMeta:{},pendingOpenedSet:new Set(),profileHistory:{},
+      msg:()=>{},igcLocalLedgerScope:()=>scope,
+      localStorage:{getItem:k=>memory.get(k)??null,setItem(k,v){if(deny&&k==="cohort")throw Error("quota");memory.set(k,v)},
+        removeItem(k){if(deny&&k==="cohort")throw Error("security");memory.delete(k)}},
+      igcReadCohortForMutation:()=>memory.get("cohort")??null,
+      igcStageHistoryEvents:(events)=>({next:{events},entry:{key:"history",expected:memory.get("history")??null,raw:JSON.stringify(events)}}),
+      igcObserveProfileHistory:()=>{},igcNotifyLedgerCommit:()=>{},
+      makeReviewMeta:(row,decision,source)=>({decision,source,iFollow:true})};
+    vm.createContext(c);vm.runInContext(code,c);
+    const rows=["fixture.one","fixture.two"].map(username=>c.safeBatchRow({username,href:"https://www.instagram.com/"+username+"/",iFollow:false}));
+    const cohort={kind:"followers",label:"Fixture",openedAt:10,count:2,rows};
+    c.activeFocusBatch=c.activeExtraReviewBatch=cohort;
+    const raw=JSON.stringify(c.igcEncodeFocusBatchQuota(cohort));memory.set("cohort",raw);
+    deny=true;assert.equal(c.igcCommitFocusDecision(cohort,"reviewed",true,"fixture.one"),false);
+    assert.equal(memory.get("cohort"),raw);assert.equal(memory.has("meta"),false);assert.equal(memory.has("done"),false);
+    assert.equal(memory.has("history"),false);assert.equal(c.activeFocusBatch,cohort);assert.equal(c.doneSet.size,0);
+    deny=false;assert.equal(c.igcCommitFocusDecision(cohort,"reviewed",true,"fixture.one"),true);
+    assert.equal(c.doneSet.size,1);assert.equal(c.reviewedMeta["fixture.one"].iFollow,false);
+    assert.equal(c.activeFocusBatch.rows.length,1);assert.equal(c.activeFocusBatch.rows[0].username,"fixture.two");
+    assert.equal(JSON.parse(memory.get("cohort")).storageFormat,3);
+    assert.equal(JSON.stringify(JSON.parse(memory.get("cohort")).rows[0]),JSON.stringify(JSON.parse(raw).rows[1]));
+    assert.equal(c.igcCommitFocusDecision(cohort,"reviewed",true,"fixture.two"),false);
+    const remaining=c.activeFocusBatch;
+    deny=true;assert.equal(c.igcCommitFocusDecision(remaining,"reviewed",true,"fixture.two"),false);
+    assert.equal(c.doneSet.size,1);assert.equal(c.activeFocusBatch,remaining);assert.equal(memory.has("cohort"),true);
+    deny=false;assert.equal(c.igcCommitFocusDecision(remaining,"reviewed",true,"fixture.two"),true);
+    assert.equal(c.doneSet.size,2);assert.equal(c.activeFocusBatch,null);assert.equal(memory.has("cohort"),false);
+  }
+}
