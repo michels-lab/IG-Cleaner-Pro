@@ -303,6 +303,13 @@ console.log("PASS: staged manual backup writes, ten quota boundaries, silent rea
    reviewedMeta:{"old.review":{reviewedAt:10},"new.review":{reviewedAt:20}}};
   for(const bad of [
     {...good,reviewed:["new.review"]},
+    {...good,protected:["old.user","OLD.USER"]},
+    {...good,protected:["old.user","https://www.instagram.com/new.user/"]},
+    {...good,reviewedMeta:{...good.reviewedMeta,"NEW.REVIEW":{reviewedAt:20}}},
+    {...good,reviewedMeta:{...good.reviewedMeta,"invalid user":{reviewedAt:20}}},
+    {...good,pendingOpened:["duplicate","DUPLICATE"]},
+    {...good,pendingRequestsRaw:[{username:"one"},{username:"ONE"}]},
+    {...good,snoozeMap:{"fixture":1,"FIXTURE":2}},
     {...good,instagramAccountKey:"ig_foreign_a"},
     {...good,instagramOwnerFingerprint:"u_other_7"},
     {...good,pendingRequestsRaw:[{username:"already.changed"}]},

@@ -7995,9 +7995,22 @@ function importFullBackup(input){
         const raw=localStorage.getItem(key);
         return raw===null?null:{value:decode(JSON.parse(raw))};
       };
+      // A backup contains identities, not Instagram URLs or display names.
+      // Use the same identity alphabet and collision rule as native recovery.
+      const uniqueUsers=(rows,label)=>{
+        const users=new Set();
+        for(const user of rows){
+          if(typeof user!=='string'||!/^[A-Za-z0-9._]{1,30}$/.test(user))
+            throw Error('Invalid backup '+label+' identity.');
+          const normalized=user.toLowerCase();
+          if(users.has(normalized))throw Error('Duplicate backup '+label+' identity.');
+          users.add(normalized);
+        }
+        return [...users].sort();
+      };
       const asUsers=v=>{
-        if(!Array.isArray(v)||v.some(u=>typeof u!=='string'||!cleanUsername(u)))throw Error('Invalid backup decision ledger.');
-        return [...new Set(v.map(cleanUsername))].sort();
+        if(!Array.isArray(v))throw Error('Invalid backup decision ledger.');
+        return uniqueUsers(v,'decision ledger');
       };
       for(const [field,key,current] of [
         ['protected','ig_v13_protected',protectedSet],
@@ -8020,8 +8033,9 @@ function importFullBackup(input){
         ['profileHistory','ig_v69_profile_history',profileHistory]]){
         if(!Object.hasOwn(data,field))continue;
         const next=data[field];
-        if(!record(next)||Object.entries(next).some(([user,entry])=>!cleanUsername(user)||!record(entry)))
+        if(!record(next)||Object.values(next).some(entry=>!record(entry)))
           throw Error('Invalid backup history ledger.');
+        uniqueUsers(Object.keys(next),'history ledger');
         const saved=readSaved(key,v=>{
           if(!record(v))throw Error('Invalid saved history ledger; preserve original bytes.');
           return field==='profileHistory'?igcUnpackProfileHistory(v):v;
@@ -8067,8 +8081,9 @@ function importFullBackup(input){
       }
       if(Object.hasOwn(data,'pendingRequestsRaw')){
         const next=data.pendingRequestsRaw;
-        if(!Array.isArray(next)||next.some(row=>!record(row)||typeof row.username!=='string'||!cleanUsername(row.username)))
+        if(!Array.isArray(next)||next.some(row=>!record(row)))
           throw Error('Invalid backup Pending snapshot.');
+        uniqueUsers(next.map(row=>row.username),'Pending snapshot');
         const saved=readSaved('ig_v47_pending_requests');
         if((saved&&(!Array.isArray(saved.value)||!same(saved.value,pendingRequestsRaw)||!same(saved.value,next)))||
            (!saved&&pendingRequestsRaw.length&&!same(pendingRequestsRaw,next)))
@@ -8113,6 +8128,7 @@ function importFullBackup(input){
         ['pendingSnoozeMap','ig_v50_pending_snooze_map',pendingSnoozeMap,v=>{pendingSnoozeMap=v}]]){
         if(!Object.hasOwn(data,field))continue;
         if(!record(data[field]))throw Error('Invalid backup snooze ledger.');
+        uniqueUsers(Object.keys(data[field]),'snooze ledger');
         currentOrAbsent(key,current,data[field]);
         put(key,data[field],()=>commit(data[field]));
       }
