@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#460 integrated 6/6 workflows 8/8 jobs; 61 updater tests and installed migration PASS. #461 5d3ebe55 four selective ordinary ledger modes; 63 updater tests and Node Vault PASS; 2/5 exact workflows SUCCESS at checkpoint",
-  "last_source_merge": "5557e12afff2f387be571295d6625b9896447514",
+  "phase": "#461 integrated 5/5 workflows 7/7 jobs; 63 updater tests and installed migration PASS. #462 97cc0657 full restore typed preflight, all-mode ledger/Focus fences and fresh resume revision; 0/5 exact workflows SUCCESS at checkpoint",
+  "last_source_merge": "887829a9af4c9a6b53c4f5bda528109528872016",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify #461 exact remaining Chromium/Windows installed, Desktop and Android gates; merge only if all pass; continue #448 and physical P0 acceptance. Five physical gates pending.",
+  "next_step": "Verify #462 exact native/UI, real Chromium and installed Windows plus applicable Desktop/Android gates; merge only when all pass; continue #448 and five physical P0 acceptance gates.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -3488,5 +3488,88 @@
     "owner_physical_acceptance": false,
     "open_issues": 20,
     "limitations": "Candidate full Windows real Chromium/installed gate and Android checks pending at receipt. No cross-store ACID, no external filesystem rollback or power loss proof, imported external files full-only; review bundle requires all three saved ledgers, no automatic merge of conflicts. No account action or publication. New master owner mandate supersedes persistent claims; no new reservation."
+  },
+  "granada_20261209_full_restore_resume_fences": {
+    "date": "2026-12-09",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "scope": "Windows-first #448: integrate #461 and protect full recovery and explicit resume against concurrent renderer drift",
+    "integrated": {
+      "pr": 461,
+      "head": "5d3ebe558d2c7bb652e1fc762c3e3d521ae605b2",
+      "merge": "887829a9af4c9a6b53c4f5bda528109528872016",
+      "workflows": 5,
+      "jobs": 7,
+      "updater_tests": 63,
+      "windows_run": 48417147170,
+      "windows_job": 148708261200,
+      "installed_migration": "PASS 52.4 s from published v120.83, installed runtime, reinstall and uninstall",
+      "runs": [
+        48417147162,
+        48417147182,
+        48417147166,
+        48417147170,
+        48417147167
+      ],
+      "base_delta": "README, audit/progress and File Steward reports only"
+    },
+    "candidate": {
+      "pr": 462,
+      "head": "97cc0657722294c9d6fb23907825cf303d887ce2",
+      "branch": "granada/windows-full-vault-fences-20261209",
+      "commits_this_granada": [
+        "60fedceaf5385994215ffd59da5b6fede66d8704",
+        "97cc0657722294c9d6fb23907825cf303d887ce2"
+      ],
+      "files": 7,
+      "additions": 133,
+      "deletions": 15,
+      "runs": [
+        {
+          "id": 48435577472,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48435577507,
+          "name": "Android About rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48435577444,
+          "name": "IG Cleaner release documentation contract",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48435577748,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48435577482,
+          "name": "Desktop rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "checks": "0/5 SUCCESS at checkpoint"
+    },
+    "features": [
+      "Full restore typed empty ledger preflight; all nine list keys and map keys",
+      "All modes ordinary serialized ledger/active Focus drift fence across awaited writes",
+      "Fresh revision on every explicit begin/resume, stale active token rejected across all eight modes",
+      "Mock, native and actual Chromium fixtures for wrong-type empty target, stale resume, interruption after real audit commit"
+    ],
+    "latest_stable": "v120.83",
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "open_issues": 20,
+    "limitations": "New #462 CI not yet fully validated; local git ls-remote DNS could not resolve github.com; connector/Actions working. No cross-store ACID, no cancellation of in-flight IndexedDB, no real Instagram actions or release. Five physical acceptance gates pending."
   }
 }
