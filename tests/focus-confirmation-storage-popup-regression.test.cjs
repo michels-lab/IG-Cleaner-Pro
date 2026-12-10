@@ -168,6 +168,12 @@ function scenario({quota=false,historyQuota=false,openThrows=false,pendingOpened
   assert.equal(x.trace.filter(t=>t==="window.open").length,2);
   assert.equal(x.node("safeFocusPopup").style.display,"flex");
   assert.equal(x.node("safeFocusConfirmBtn").disabled,false);
+  const prior=x.ctx.activeFocusBatch,bytes=JSON.stringify(x.savedCohort()),opens=x.trace.filter(t=>t==="window.open").length;
+  assert.equal(x.ctx.openConfirmedFocusRows([{username:"different",href:"https://www.instagram.com/different/"}],"another focus","main",1),false);
+  assert.equal(x.ctx.setActiveFocusBatch("main",x.rows,"replacement"),false);
+  assert.equal(x.ctx.activeFocusBatch,prior);
+  assert.equal(JSON.stringify(x.savedCohort()),bytes);
+  assert.equal(x.trace.filter(t=>t==="window.open").length,opens);
 }
 
 // Regression #371/#360: the PRIMARY unconfirmed cohort may save successfully

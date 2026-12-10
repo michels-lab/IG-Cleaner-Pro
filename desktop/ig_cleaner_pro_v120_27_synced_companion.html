@@ -4723,6 +4723,10 @@ function setActiveFocusBatch(kind,rows,label){
   const reviewMode=arguments[3]||'';
   const deferHistory=arguments[4]===true;
   const auditBatchId=arguments[5];
+  // A new selection must never overwrite a recoverable owner's work.
+  if(activeFocusBatch?.rows?.length){
+    msg('Conservé la tanda activa en almacenamiento. Confírmala o cancélala antes de iniciar otra.','w');return false;
+  }
   const previous=activeFocusBatch,previousExtra=activeExtraReviewBatch;
   activeFocusBatch={kind,label,rows:(rows||[]).map(safeBatchRow),openedAt:Date.now(),status:'opened_unconfirmed'};
   // Pending Double Check must be on disk from the FIRST cohort write. A
@@ -4825,7 +4829,9 @@ function pruneResolvedActiveFocusBatch(){
     return false;
   }
   activeFocusBatch=next;
-  activeExtraReviewBatch=next;
+  // Do not silently retarget a modal that still renders the old rows.
+  // Explicit recovery binds the new cohort and renders its exact members.
+  activeExtraReviewBatch=previousExtra;
   return true;
 }
 function forceClearStuckFocusBatch(){
@@ -12093,14 +12099,7 @@ function showExtraFocusModal(kind,rows,label){if((globalThis.igcFocusStorageBase
   modal.classList.add('show');modal.style.display='flex';
   return true;
 }
-function reopenExtraFocusBatch(){if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
-  
-  const b=activeExtraReviewBatch;
-  if(!b||!b.rows||!b.rows.length){msg('No hay una tanda activa para reabrir.','w');return}
-  b.rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
-  logAction('reopen',`Reabrir ${b.label}: ${b.rows.length} perfiles`,{count:b.rows.length,source:b.kind});
-  forceLiveRefresh(`Reabiertos ${b.rows.length} perfiles de ${b.label}`);
-}
+function reopenExtraFocusBatch(){return igcReopenSavedFocusBatch(activeExtraReviewBatch)}
 
 function markExtraFocusNotReviewed(){
   // This legacy modal must use the SAME non-destructive path as the principal
@@ -13352,6 +13351,7 @@ function igcEnsurePendingOpenedBeforeTabs(batch){
 }
 
 function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
+  if(activeFocusBatch?.rows?.length){msg('Primero recupera o cancela la tanda activa. No reemplacé perfiles.','w');return false;}
   const target=Number(requestedCount||0)||0;
   let fallback=[];
   if(kind==='pending' && typeof pendingAnyFocusCandidates==='function')fallback=pendingAnyFocusCandidates();

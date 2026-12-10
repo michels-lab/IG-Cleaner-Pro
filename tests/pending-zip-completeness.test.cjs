@@ -204,6 +204,9 @@ ctx.pendingRequestsRaw=[{username:"old.saved",timestamp:1}];
  assert.equal(ctx.openConfirmedFocusRows(eligible.slice(0,2),"Pending · Foco 2","pending",2,{exact:true}),false);
  assert.equal(requests,0);assert.equal(recorded.length,0);assert.equal(ctx.pendingOpenedSet.size,0);
  silent=false;
+ // The first durable cohort survived the second-ledger refusal. Explicitly
+ // simulate the owner cancelling it before creating a fresh cohort.
+ ctx.activeFocusBatch=null;
  assert.equal(ctx.openConfirmedFocusRows(eligible.slice(0,2),"Pending · Foco 2","pending",2,{exact:true}),true);
  assert(selected.every(u=>ctx.pendingOpenedSet.has(u)));
  assert.equal(Object.keys(ctx.pendingReviewedMeta).length,beforeReview,

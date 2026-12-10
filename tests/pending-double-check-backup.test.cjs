@@ -46,6 +46,7 @@ const ctx={
 ctx.window=ctx;
 ctx.FileReader=class{readAsText(file){this.result=file.text;this.onload()}};
 vm.createContext(ctx);
+vm.runInContext(section("function igcLocalLedgerScope(){","// Stage protection"),ctx);
 vm.runInContext(section("const IGC_PENDING_DOUBLE_SEEN=","function igcPendingDoubleRenderStatus(){"),ctx);
 vm.runInContext(section("function safeBatchRow(row){","function igcFocusStorageReady(){"),ctx);
 vm.runInContext(section("function igcHistoryFieldNames(){","function saveProfileHistory(){"),ctx);
