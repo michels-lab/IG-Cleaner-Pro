@@ -1708,6 +1708,85 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
             self.assertEqual(store.preview(self.OWNER,"ig_fixture_b")["generation"]["digest"],other)
 
+    def test_pending_archive_first_capture_and_portable_roundtrip_validate_structure(self):
+        key = "ig_v50_pending_review_meta"
+        def event(n):
+            return {"reviewedAt":n, "decision":"still_pending"}
+        def values(entry):
+            return {**self.values(), key:json.dumps({"fixture_1":entry})}
+        good = {"reviewedAt":30, "previousReviews":[event(1),event(2),event(2)]}
+        invalid = [
+            {**good,"previousReviews":{}},
+            {**good,"previousReviews":[None]},
+            {**good,"previousReviews":[event(True)]},
+            {**good,"previousReviews":[event(0)]},
+            {**good,"previousReviews":[event(31)]},
+            {**good,"previousReviews":[event(2),event(1)]},
+            {**good,"previousReviews":[event(n) for n in range(1,27)]},
+            {**good,"reviewedAt":None},
+            {**good,"reviewedAt":8640000000000001},
+        ]
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)/"app"
+            store = wu.WorkspaceRecovery(root)
+            valid = values(good)
+            doc = store.export_live(self.OWNER,self.ACCOUNT,valid)["generation"]
+            self.assertEqual(store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(doc))["generation"],doc)
+            for entry in invalid:
+                bad = values(entry)
+                forged = {**doc,"values":bad}
+                forged["digest"] = hashlib.sha256(wu._recovery_bytes(
+                    {k:v for k,v in forged.items() if k!="digest"})).hexdigest()
+                with self.subTest(entry=entry):
+                    with self.assertRaisesRegex(ValueError,"Pending review history"):
+                        store.capture(self.OWNER,self.ACCOUNT,bad,None)
+                    with self.assertRaisesRegex(ValueError,"Pending review history"):
+                        store.export_live(self.OWNER,self.ACCOUNT,bad)
+                    with self.assertRaisesRegex(ValueError,"Recovery import failed"):
+                        store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(forged))
+                    self.assertFalse(root.exists())
+            digest = store.capture(self.OWNER,self.ACCOUNT,valid,None)["digest"]
+            other = store.capture(self.OWNER,"ig_fixture_b",valid,None)["digest"]
+            scope = wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            original = {p.name:p.read_bytes() for p in store._generations(scope)}
+            for entry in invalid:
+                bad = {**valid,key:json.dumps({"fixture_1":good,"new_fixture":entry})}
+                with self.assertRaisesRegex(ValueError,"Pending review history"):
+                    store.capture(self.OWNER,self.ACCOUNT,bad,digest)
+                self.assertEqual({p.name:p.read_bytes() for p in store._generations(scope)},original)
+            updated = {**valid,key:json.dumps({"fixture_1":good,"new_fixture":
+                        {"reviewedAt":31,"previousReviews":[event(30)]}})}
+            saved = store.capture(self.OWNER,self.ACCOUNT,updated,digest)["digest"]
+            reopened = wu.WorkspaceRecovery(root)
+            self.assertEqual(reopened.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],saved)
+            self.assertEqual(reopened.preview(self.OWNER,"ig_fixture_b")["generation"]["digest"],other)
+
+    def test_pending_archive_legacy_generation_readable_but_not_silently_rewritten(self):
+        key = "ig_v50_pending_review_meta"
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = wu.WorkspaceRecovery(root)
+            scope = wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            old = {**self.values(),key:json.dumps({"fixture_1":{
+                "reviewedAt":5,"previousReviews":[{"reviewedAt":9}]}})}
+            doc = {"schema":1,"scope":scope,"created":"20260101000000000000","values":old}
+            doc["digest"] = hashlib.sha256(wu._recovery_bytes(doc)).hexdigest()
+            folder = store._directory(scope,create=True)
+            path = folder / ("generation-"+doc["created"]+"-"+doc["digest"]+".json")
+            path.write_bytes(wu._recovery_bytes(doc))
+            original = path.read_bytes()
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"],doc)
+            self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,doc["digest"])["generation"],doc)
+            changed = {**old,key:json.dumps({"fixture_1":{
+                "reviewedAt":6,"previousReviews":[{"reviewedAt":9}]}})}
+            with self.assertRaisesRegex(ValueError,"Pending review history"):
+                store.capture(self.OWNER,self.ACCOUNT,changed,doc["digest"])
+            self.assertEqual(path.read_bytes(),original)
+            updated = {**old,self.PROTECTED:json.dumps(["fixture_1","new_fixture"])}
+            saved = store.capture(self.OWNER,self.ACCOUNT,updated,doc["digest"])["digest"]
+            self.assertEqual(path.read_bytes(),original)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],saved)
+
     def test_portable_action_log_validation_matches_first_capture_without_mutation(self):
         key = "ig_v39_action_log"
 
