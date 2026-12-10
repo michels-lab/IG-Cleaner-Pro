@@ -16873,23 +16873,32 @@ async function pullDoubleCheckCycle(){
     throw Error('Sync cancelada: cambió la cuenta o el perfil de Instagram durante la descarga. No se modificaron listas ni ciclos locales.');
   const remote=rows?.[0]?.payload;
   if(!remote)return;
-  const localEpoch=Number(localStorage.getItem(IGC_DOUBLE_CYCLE_KEY)||0);
-  const remoteEpoch=Number(remote.epoch||0);
-  let local=[];try{local=JSON.parse(localStorage.getItem(LS_DOUBLE_CHECK_SEEN)||'[]')||[]}catch{}
-  const seenRemote=Array.isArray(remote.seen)?remote.seen:[];
-  const seen=remoteEpoch>localEpoch?seenRemote:remoteEpoch<localEpoch?local:[...new Set([...local,...seenRemote])];
-  localStorage.setItem(IGC_DOUBLE_CYCLE_KEY,String(Math.max(localEpoch,remoteEpoch)));
-  localStorage.setItem(LS_DOUBLE_CHECK_SEEN,JSON.stringify([...new Set(seen.map(cleanUsername).filter(Boolean))]));
+  // Validate the entire remote cycle before it can replace or extend local
+  // evidence. A corrupt local or remote record is not an empty cycle.
+  const remoteEpoch=remote.epoch??0;
+  if(!Number.isSafeInteger(remoteEpoch)||remoteEpoch<0||!Array.isArray(remote.seen)||
+     remote.seen.some(u=>typeof u!=='string'||!/^[A-Za-z0-9._]{1,30}$/.test(u)))
+    throw Error('Invalid remote Double Check cycle');
+  const observed=igcReadReviewCycle(LS_DOUBLE_CHECK_SEEN,IGC_DOUBLE_CYCLE_KEY);
+  const localEpoch=Number(observed.epochRaw||0);
+  if(remoteEpoch<localEpoch)return;
+  const incoming=remote.seen.map(u=>u.toLowerCase());
+  const next=new Set(remoteEpoch>localEpoch?incoming:[...observed.seen,...incoming]);
+  const epoch=remoteEpoch>localEpoch?String(remoteEpoch):observed.epochRaw;
+  // The epoch and membership are one logical update. Failed storage must not
+  // advance only the epoch (which would suppress legitimate later merges).
+  if(!igcCommitReviewCycle(observed,next,epoch))throw Error('Double Check cycle could not be persisted');
   try{renderDoubleCheckStats?.()}catch{}
 }
 async function pushDoubleCheckCycle(){
-  let seen=[];try{seen=JSON.parse(localStorage.getItem(LS_DOUBLE_CHECK_SEEN)||'[]')||[]}catch{}
-  const epoch=Number(localStorage.getItem(IGC_DOUBLE_CYCLE_KEY)||0);
+  const observed=igcReadReviewCycle(LS_DOUBLE_CHECK_SEEN,IGC_DOUBLE_CYCLE_KEY);
+  const epoch=Number(observed.epochRaw||0);
   await rest('workspace_state?on_conflict=user_id,state_key',{method:'POST',
     headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
     body:JSON.stringify([{state_key:'focus_double_check_cycle',
-      payload:{epoch,seen:[...new Set(seen.map(cleanUsername).filter(Boolean))],updatedAt:new Date().toISOString()},
+      payload:{epoch,seen:[...observed.seen],updatedAt:new Date().toISOString()},
       source_device:'desktop',updated_at:new Date().toISOString()}])});
+  if(observed.scope!==igcLocalLedgerScope())throw Error('Workspace changed during Double Check sync');
 }
 let doubleCyclePushTimer=null;
 window.igcQueueDoubleCheckCycle=function(){

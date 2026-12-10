@@ -13,6 +13,7 @@ function element(id){if(!nodes.has(id))nodes.set(id,{innerHTML:"",textContent:""
 const ctx={console,URL,Date,Math,JSON,Map,Set,Array,Object,String,Number,
  window:null,document:{getElementById:element},
  pendingRequestsRaw:[],pendingOpenedSet:new Set(),pendingReviewedMeta:{},pendingSnoozeMap:{},
+ activeFocusBatch:null,activeExtraReviewBatch:null,
  diagData:[],q:element,basename:p=>String(p).split("/").pop(),
  msg:m=>messages.push(m),logAction:()=>{},// Parser tests isolate storage admission; the real ledger is exercised separately.
  igcLocalLedgerScope:()=>JSON.stringify([ctx.IGC_INSTAGRAM_PROFILES?.owner??null,ctx.IGC_INSTAGRAM_PROFILES?.active??null,ctx.IGC_INSTAGRAM_PROFILES?.generation??null]),
@@ -195,7 +196,7 @@ ctx.pendingRequestsRaw=[{username:"old.saved",timestamp:1}];
  ctx.LS_PENDING_OPENED="pending-opened";
  ctx.localStorage={getItem:k=>ledger.get(k)??null,setItem(k,v){if(silent)return;ledger.set(k,String(v));recorded.push(JSON.parse(v))},removeItem:k=>ledger.delete(k)};
  ctx.igcConfirmBatchQuality=()=>true;
- ctx.setActiveFocusBatch=(kind,rows)=>{ctx.activeFocusBatch={kind,rows}};
+ ctx.setActiveFocusBatch=(kind,rows)=>{ctx.activeFocusBatch={kind,rows};ctx.activeExtraReviewBatch=ctx.activeFocusBatch;return true};
  ctx.recordRowsHistory=()=>{};
  ctx.showSafeFocusPopup=()=>{};
  ctx.forceLiveRefresh=()=>{};
@@ -206,7 +207,7 @@ ctx.pendingRequestsRaw=[{username:"old.saved",timestamp:1}];
  silent=false;
  // The first durable cohort survived the second-ledger refusal. Explicitly
  // simulate the owner cancelling it before creating a fresh cohort.
- ctx.activeFocusBatch=null;
+ ctx.activeFocusBatch=null;ctx.activeExtraReviewBatch=null;
  assert.equal(ctx.openConfirmedFocusRows(eligible.slice(0,2),"Pending · Foco 2","pending",2,{exact:true}),true);
  assert(selected.every(u=>ctx.pendingOpenedSet.has(u)));
  assert.equal(Object.keys(ctx.pendingReviewedMeta).length,beforeReview,
