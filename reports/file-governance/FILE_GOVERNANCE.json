@@ -24,12 +24,11 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 8
   },
-  "finding_total": 9,
-  "inventory_fingerprint": "d6f8c199bb660f953f68d0da5db973d8e27cda57f1f87b0a0da7ed23ec2a0c16",
-  "evidence_fingerprint": "e00346e03212d9ca4492a34ece2dbefd356ee771d15d8e01d03d1aa5836ce4f0",
+  "finding_total": 8,
+  "inventory_fingerprint": "91a908836e3e2f75fb8265786d6c96222bbffdc7250f9e87347dfe585a30e403",
+  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "519882ecc17e06b166bed7e605d7388a0dae2fd1"
+      "blob": "b64de1a443a8c94c58b1384c0177fa68c84b548b"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,14 +252,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "bdf3fb7fbbaa3d6e6804de01dae1e9d90a0fead1"
+      "blob": "cb3aa7c7e41c4f040840e9c9de80bd4ec983518d"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "f43f0b60a191b5863a40d785233cdfabaa1a850d"
+      "blob": "614b368e4dfe8f294caad6eedac2aaaad0cf25f3"
     },
     {
       "path": "README_SYNC.md",
@@ -911,7 +910,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "e0c744db7f75ff15c2ae16237f07625a1ba388dd"
+      "blob": "54191f6dd0c5bad9517661f31fe2d635364893a6"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1590,7 +1589,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "6ab2e10ee9d8096de0c231ab216556afc80ff5c2"
+      "blob": "376ca8a2167a11139f33bbbe45c502f380adc201"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1639,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "f20922a66af2b05a5e14d2e5be49c631dc7a470e"
+      "blob": "21cc3b6bd09c6bb7401253818011c79bcbc1fecf"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -4093,15 +4092,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "f4c6e8a3b66cfb9f",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "7 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/focus-bulk-durable-confirmation.test.cjs, tests/focus-corrupt-cohort-guard.test.cjs, tests/focus-history-compaction.test.cjs, tests/focus-quota-alternative.test.cjs",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
