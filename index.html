@@ -8135,14 +8135,14 @@ function protectSelected(){
   sessionStats.protected=(sessionStats.protected||0)+c;
   rows.forEach(row=>selected.delete(row.username));
   logAction('protect',`Se protegieron ${c} seleccionados visibles`,{count:c,source:'manual'});
-  applyFilters();msg(`${c} visible selected profiles protected; they won't be suggested again. Removed from selection.`, 's');
+  applyFilters();msg(`${c} seleccionados visibles protegidos / no volver a sugerir. Se quitaron de la selección.`, 's');
 }
 function unprotectSelected(){
   const c=igcCommitProtection(visibleSelectedRows().map(row=>row.username),false);
   if(c===false||c===0)return;
   sessionStats.unprotected=(sessionStats.unprotected||0)+c;
   logAction('unprotect',`Se quitó protección a ${c} seleccionados visibles`,{count:c,source:'manual'});
-  applyFilters();msg('Protection removed from visible selected profiles.','i');
+  applyFilters();msg('Protección quitada a seleccionados visibles.','i');
 }
 
 function exportCSV(mode){
@@ -13828,19 +13828,26 @@ function renderFs(){
   document.getElementById('igcFocusHistory').innerHTML=fsHistoryHTML(row);
   document.getElementById('igcFocusDecisions').innerHTML=fsDecisionsHTML(FS.kind);
 }
-window.igcStartFocusSession=function(kind,rows,label){
-  const clean=(rows||[]).filter(r=>r?.username&&!activeBatchRowResolved(r,kind));if(!clean.length)return;
-  if(!activeFocusBatch||activeFocusBatch.kind!==kind)return;
-  FS.scope=igcLocalLedgerScope();FS.cohortOpenedAt=activeFocusBatch.openedAt;
+// Bind the deferred overlay to the original owner/account/generation AND frozen cohort.
+window.igcStartFocusSession=function(kind,rows,label,scope=igcLocalLedgerScope(),openedAt=activeFocusBatch?.openedAt){
+  const batch=activeFocusBatch;
+  if(scope!==igcLocalLedgerScope()||!batch||batch.kind!==kind||batch.openedAt!==openedAt||!igcFocusStorageReady())return false;
+  const frozen=new Map((batch.rows||[]).map(r=>[r.username,r]));
+  const users=new Set((rows||[]).map(r=>r?.username));
+  if([...users].some(u=>!frozen.has(u)))return false;
+  const clean=[...users].map(u=>frozen.get(u)).filter(r=>!activeBatchRowResolved(r,kind));
+  if(!clean.length)return false;
+  FS.scope=scope;FS.cohortOpenedAt=openedAt;
   FS.active=true;FS.kind=kind;FS.label=label||'Focus';FS.rows=clean.map(r=>({...r}));FS.index=0;FS.results={};FS.startedAt=Date.now();
   closeSafeFocusPopup?.();const ov=document.getElementById('igcFocusSessionOverlay');if(ov){ov.classList.add('show');ov.setAttribute('aria-hidden','false')}renderFs();
+  return true;
 };
 window.igcFocusSessionClose=function(force=false){const ov=document.getElementById('igcFocusSessionOverlay');if(ov){ov.classList.remove('show');ov.setAttribute('aria-hidden','true')}if(force)FS.active=false;igcRenderCommandCenter?.()};
-window.igcFocusSessionClassic=function(){const b=activeFocusBatch;if(!b?.rows?.length){igcFocusSessionClose(true);return}igcFocusSessionClose(true);classicShowSafeFocus?.(b.kind,b.rows,b.label)};
-window.igcFocusOpenCurrent=function(){const r=fsCurrent();if(!r)return;window.open(r.href,'_blank','noopener,noreferrer');recordProfileHistory?.(r.username,'reopen',{kind:FS.kind,label:FS.label});saveProfileHistory?.();logAction?.('reopen',`Focus Session · @${r.username}`,{count:1,source:FS.kind})};
-window.igcFocusReopenRemaining=function(){const rows=FS.rows.filter(r=>!FS.results[r.username]);rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));recordRowsHistory?.(rows,'reopen',{kind:FS.kind,label:FS.label});logAction?.('reopen',`Focus Session · reabrir pendientes: ${rows.length}`,{count:rows.length,source:FS.kind});msg?.(`Reabrí ${rows.length} perfiles pendientes de la sesión.`,'s')};
-window.igcFocusPrev=function(){const i=fsNextUnresolved(FS.index,-1);if(i>=0){FS.index=i;renderFs()}};
-window.igcFocusNext=function(){const i=fsNextUnresolved(FS.index,1);if(i>=0){FS.index=i;renderFs()}else renderFs()};
+window.igcFocusSessionClassic=function(){const b=activeFocusBatch;if(FS.scope!==igcLocalLedgerScope()||!b?.rows?.length||b.kind!==FS.kind||b.openedAt!==FS.cohortOpenedAt){igcFocusSessionClose(true);return}igcFocusSessionClose(true);classicShowSafeFocus?.(b.kind,b.rows,b.label)};
+window.igcFocusOpenCurrent=function(){const r=fsCurrent();if(!fsCurrentCohort(r)||!igcFocusStorageReady())return;window.open(r.href,'_blank','noopener,noreferrer');recordProfileHistory?.(r.username,'reopen',{kind:FS.kind,label:FS.label});saveProfileHistory?.();logAction?.('reopen',`Focus Session · @${r.username}`,{count:1,source:FS.kind})};
+window.igcFocusReopenRemaining=function(){if(FS.scope!==igcLocalLedgerScope()||!igcFocusStorageReady())return;const rows=FS.rows.filter(r=>!FS.results[r.username]&&fsCurrentCohort(r));if(!rows.length)return;rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));recordRowsHistory?.(rows,'reopen',{kind:FS.kind,label:FS.label});logAction?.('reopen',`Focus Session · reabrir pendientes: ${rows.length}`,{count:rows.length,source:FS.kind});msg?.(`Reabrí ${rows.length} perfiles pendientes de la sesión.`,'s')};
+window.igcFocusPrev=function(){if(FS.scope!==igcLocalLedgerScope())return;const i=fsNextUnresolved(FS.index,-1);if(i>=0){FS.index=i;renderFs()}};
+window.igcFocusNext=function(){if(FS.scope!==igcLocalLedgerScope())return;const i=fsNextUnresolved(FS.index,1);if(i>=0){FS.index=i;renderFs()}else renderFs()};
 function fsCurrentCohort(row){
   const batch=activeFocusBatch;
   return !!(FS.active&&FS.scope===igcLocalLedgerScope()&&batch&&batch.kind===FS.kind&&
@@ -13904,7 +13911,7 @@ window.igcFocusSessionFinish=function(){if(FS.scope!==igcLocalLedgerScope())retu
 
 // Focus flows keep their original batch state and confirmation machinery; v120.19 changes only the working surface.
 if(typeof classicShowSafeFocus==='function'){
-  window.showSafeFocusPopup=function(kind,rows,label){const result=classicShowSafeFocus.apply(this,arguments);const unresolved=(rows||[]).filter(r=>!activeBatchRowResolved(r,kind));if(unresolved.length)setTimeout(()=>igcStartFocusSession(kind,unresolved,label),0);return result};
+  window.showSafeFocusPopup=function(kind,rows,label){const scope=igcLocalLedgerScope(),openedAt=activeFocusBatch?.openedAt;const result=classicShowSafeFocus.apply(this,arguments);const unresolved=(rows||[]).filter(r=>!activeBatchRowResolved(r,kind));if(unresolved.length)setTimeout(()=>igcStartFocusSession(kind,unresolved,label,scope,openedAt),0);return result};
 }
 
 // Keep the new Command Center synchronized with every existing dashboard render.

@@ -237,3 +237,36 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
   console.log("PASS "+surface+": durable protection, scoped Pending reset, non-destructive Unlock, individual Focus");
  }
 }
+
+
+{
+ const src=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
+ const part=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+a.length);assert(i>=0&&j>i);return src.slice(i,j)};
+ const row={username:"fixture",href:"https://www.instagram.com/fixture/"};
+ const other={username:"other",href:"https://www.instagram.com/other/"};
+ let opened=0,rendered=0,scheduled=null;
+ const c={Set,Map,Date,JSON,FS:{active:false,results:{}},activeFocusBatch:{kind:"main",openedAt:42,rows:[row]},
+  IGC_INSTAGRAM_PROFILES:{owner:"owner",active:"a",generation:1},
+  igcLocalLedgerScope(){return JSON.stringify(c.IGC_INSTAGRAM_PROFILES)},
+  igcFocusStorageReady:()=>true,activeBatchRowResolved:()=>false,closeSafeFocusPopup(){},
+  document:{getElementById:()=>null},renderFs(){rendered++},fsCurrent(){return c.FS.rows[c.FS.index]},
+  recordProfileHistory(){},saveProfileHistory(){},logAction(){},recordRowsHistory(){},msg(){},
+  open(){opened++},setTimeout(fn){scheduled=fn},classicShowSafeFocus(){return true}
+ };
+ c.window=c;vm.createContext(c);
+ vm.runInContext(part("window.igcStartFocusSession=function","function saveSingleReview("),c);
+ vm.runInContext(part("  window.showSafeFocusPopup=function","\n}"),c);
+ const scope=c.igcLocalLedgerScope();
+ c.showSafeFocusPopup("main",[row],"fixture");
+ c.IGC_INSTAGRAM_PROFILES.generation=3; // A→B→A
+ scheduled();assert.equal(c.FS.active,false);assert.equal(rendered,0);
+ assert.equal(c.igcStartFocusSession("main",[row],"fixture",scope,42),false);
+ assert.equal(c.igcStartFocusSession("main",[other],"fixture"),false);
+ assert.equal(c.igcStartFocusSession("main",[row],"fixture"),true);
+ assert.equal(rendered,1);assert.equal(c.FS.rows[0].username,"fixture");
+ c.IGC_INSTAGRAM_PROFILES.generation=4;
+ c.igcFocusOpenCurrent();c.igcFocusReopenRemaining();assert.equal(opened,0);
+ c.FS.scope=c.igcLocalLedgerScope();c.activeFocusBatch={kind:"main",openedAt:43,rows:[row]};
+ c.igcFocusOpenCurrent();c.igcFocusReopenRemaining();assert.equal(opened,0);
+ console.log("PASS: late standalone Focus overlay and stale manual navigation cannot reopen another account/cohort");
+}
