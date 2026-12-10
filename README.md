@@ -1,6 +1,6 @@
 ## Estado vigente — 9-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #461 integrado con CI exacta 5/5 y migración instalada validada. #462 guardas de restauración completa y resume en revisión; v120.84 retenida, 58% (7/12 P0). [Auditoría de recuperación](docs/audits/2026-12-09-windows-local-recovery-generations.md) · [Progreso](docs/PROJECT_PROGRESS.md). Ninguna nueva release ni aceptación física inferida.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #461 y #462 integrados, cada uno 5/5 workflows y 7/7 jobs, migración Windows instalada aprobada. #463 respaldo manual en revisión, job Desktop SUCCESS; resto pendiente. v120.84 retenida, 58% (7/12 P0). [Auditoría de recuperación](docs/audits/2026-12-09-windows-local-recovery-generations.md) · [Progreso](docs/PROJECT_PROGRESS.md). Ninguna nueva release ni aceptación física inferida.
 
 ---
 
