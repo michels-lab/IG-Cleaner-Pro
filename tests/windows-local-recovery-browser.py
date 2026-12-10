@@ -318,6 +318,20 @@ def main():
                         assert stale_page.evaluate("window.igcWindowsReadDurableAudit()")==[]
                         stale_panel.locator("[data-preview]").click()
                         stale_page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-abandon]').disabled",timeout=60000)
+                        # Explicit resume rotates the revision even without
+                        # abandonment. A second renderer cannot use the old
+                        # active token to write or terminate the successor.
+                        third=store.begin_restore(OWNER,ACCOUNT,saved["digest"],"audit-only",revision=second)["revision"]
+                        assert third!=second
+                        stale_panel.locator("[data-abandon]").click()
+                        stale_page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled",timeout=60000)
+                        assert "revision" in stale_panel.locator("[data-status]").inner_text().lower()
+                        stale_panel.locator("[data-restore]").click()
+                        stale_page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled",timeout=60000)
+                        assert store.preview(OWNER,ACCOUNT)["restore_revision"]==third
+                        assert stale_page.evaluate("window.igcWindowsReadDurableAudit()")==[]
+                        stale_panel.locator("[data-preview]").click()
+                        stale_page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-abandon]').disabled",timeout=60000)
                         stale_panel.locator("[data-abandon]").click()
                         stale_page.wait_for_function("document.querySelector('#igcWindowsRecoveryPanel [data-status]').textContent.includes('Restore intent abandoned')",timeout=60000)
                         assert store.preview(OWNER,ACCOUNT)["restore_pending"] is None
@@ -411,6 +425,48 @@ def main():
                         finally:
                             ctx.close()
                     print("PASS: four selective ordinary recovery modes in real Chromium; no old Pending list, Focus or unrelated durable history restored.")
+                    # Full mode: reject malformed empty target before intent,
+                    # then interrupt after a real audit transaction with a
+                    # concurrent ordinary-ledger write. Keep the new bytes
+                    # and audit evidence; no later store or terminal receipt.
+                    ctx,page=open_page(browser,url,origin)
+                    try:
+                        panel=page.locator("#igcWindowsRecoveryPanel")
+                        page.evaluate("(key)=>localStorage.setItem(key,'{}')",PROTECTED)
+                        panel.locator("[data-preview]").click()
+                        panel.locator("[data-restore]").click()
+                        page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled",timeout=60000)
+                        assert "Different local data" in panel.locator("[data-status]").inner_text()
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",PROTECTED)=="{}"
+                        assert store.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                        page.evaluate("(key)=>localStorage.removeItem(key)",PROTECTED)
+                        current_pending='[["fixture_concurrent",1700000000000]]'
+                        page.evaluate("""({key,value})=>{
+                          const merge=window.igcAuditMergeRemoteEvents;
+                          window.igcAuditMergeRemoteEvents=async rows=>{
+                            const result=await merge(rows);
+                            localStorage.setItem(key,value);
+                            return result;
+                          };
+                        }""",dict(key=pending_raw,value=current_pending))
+                        panel.locator("[data-restore]").click()
+                        page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-save]').disabled",timeout=60000)
+                        assert "Restore interrupted" in panel.locator("[data-status]").inner_text()
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",pending_raw)==current_pending
+                        assert any(row["id"]==EVENT["id"] for row in page.evaluate("window.igcWindowsReadDurableAudit()"))
+                        assert page.evaluate("window.igcWindowsReadDurableSnapshots()")==[]
+                        assert page.evaluate("window.igcWindowsReadDurableCounts()")=={"latest":[],"history":[]}
+                        assert store.preview(OWNER,ACCOUNT)["restore_pending"]==selective["digest"]
+                        panel.locator("[data-preview]").click()
+                        page.wait_for_function("!document.querySelector('#igcWindowsRecoveryPanel [data-abandon]').disabled",timeout=60000)
+                        panel.locator("[data-abandon]").click()
+                        page.wait_for_function("document.querySelector('#igcWindowsRecoveryPanel [data-status]').textContent.includes('Restore intent abandoned')",timeout=60000)
+                        assert store.preview(OWNER,ACCOUNT)["restore_pending"] is None
+                        assert store.preview(OWNER,ACCOUNT)["generation"]==selective
+                        assert page.evaluate("(key)=>localStorage.getItem(key)",pending_raw)==current_pending
+                    finally:
+                        ctx.close()
+                    print("PASS: full recovery rejects wrong-type empty target and stops after real audit commit on concurrent ledger drift.")
 
                 finally:
                     browser.close()
