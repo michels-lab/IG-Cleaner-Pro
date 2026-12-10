@@ -40,7 +40,9 @@ const ctx={
  pendingOldestFirstSort:(a,b)=>a.username.localeCompare(b.username),
  activeFocusBatch:null,activeExtraReviewBatch:null,pendingReviewedMeta:metadata.A,
  pendingSnoozeMap:{},pendingOpenedSet:new Set(data.A),
- LS_PENDING_REVIEW_META:"pending-reviewed",LS_PENDING_OPENED:"pending-opened",
+ LS_PENDING_REVIEW_META:"pending-reviewed",LS_PENDING_OPENED:"pending-opened",LS_PROFILE_HISTORY:"history",LS_ACTIVE_FOCUS_BATCH:"active",
+ profileHistory:{},igcProfileHistoryLoadError:false,igcCompactHistoryText:v=>JSON.stringify(v),
+ igcObserveProfileHistory:(raw,scope)=>{ctx.igcProfileHistoryBaseline={raw,scope}},igcObserveFocusStorage:()=>{},
  document:{getElementById:id=>({value:"still_pending"})},
  msg:(message,level)=>messages.push({message,level}),
  pendingDecisionLabel:decision=>String(decision),
@@ -62,7 +64,7 @@ const ctx={
  renderPendingRequests:()=>{},renderModuleDashboard:()=>{},renderFollowersMutualTab:()=>{},
  closeSafeFocusPopup:()=>{},closeExtraFocusModal:()=>{},closeFocusDialogAfterDecision:()=>{},
  savePendingReviewedMeta:()=>{},savePendingOpened:()=>{},saveProfileHistory:()=>{},
- recordProfileHistory:(u,event,details)=>events.push({u,event,details}),
+ recordProfileHistory(u,event,details){const h=ctx.profileHistory[u]||{};ctx.profileHistory[u]={...h,events:[...(h.events||[]),{event,details}]}},
  clearActiveFocusBatch:()=>{ctx.activeFocusBatch=null;ctx.activeExtraReviewBatch=null},
  cleanupResolvedActiveBatch:()=>{},renderActiveBatchDock:()=>{},
  forceLiveRefresh:()=>{},maybeContinueGuidedSession:()=>{},
@@ -71,6 +73,7 @@ ctx.window=ctx;ctx.window.open=url=>{opened.push({account,url});return null};
 vm.createContext(ctx);
 vm.runInContext(extract("function activeBatchRowResolved(row,kind){","function pruneResolvedActiveFocusBatch(){"),ctx);
 vm.runInContext(extract("function igcLocalLedgerScope(){","// Stage protection and optional review history"),ctx);
+vm.runInContext(extract("function igcStageHistoryEvents(","function igcCommitSnoozeRows("),ctx);
 vm.runInContext(extract("const IGC_PENDING_DOUBLE_SEEN=","function pendingCandidateRows(){"),ctx);
 assert.equal(ctx.igcPendingDoubleRows().length,45);
 assert.equal(ctx.igcPendingDoubleCheckAll(),true);
@@ -114,7 +117,9 @@ assert.equal(ctx.igcPendingDoubleCheckSelected(),true);
 assert.deepEqual(Array.from(ctx.activeFocusBatch.rows,r=>r.username),["request01","request02"]);
 // Confirm a new decision: archive old review, update only selected, keep audit event.
 vm.runInContext(extract("function confirmSafeFocusReviewed(){","function snoozeSafeFocusBatch(days){"),ctx);
-ctx.confirmSafeFocusReviewed();
+store.set("A::pending-reviewed",JSON.stringify(ctx.pendingReviewedMeta));
+store.set("A::pending-opened",JSON.stringify([...ctx.pendingOpenedSet]));
+assert.equal(ctx.confirmSafeFocusReviewed(),true);
 // Transactional commit replaces the in-memory snapshot only AFTER all keys persist.
 metadata.A=ctx.pendingReviewedMeta;
 assert.equal(metadata.A.request01.decision,"still_pending");
@@ -123,7 +128,8 @@ assert.equal(metadata.A.request01.previousReviews.length,1);
 assert.equal(metadata.A.request01.previousReviews[0].reviewedAt,100);
 assert.equal(metadata.A.request03.reviewedAt,100,"No unrelated decision may be rewritten");
 assert.equal(ctx.activeFocusBatch,null);
-assert(events.some(e=>e.u==="request01"&&e.event==="review"&&e.details.mode==="double_check"));
+assert(ctx.profileHistory.request01.events.some(e=>e.event==="review"&&e.details.mode==="double_check"));
+assert.equal(store.has("A::active"),false);
 // Account A and B have independent double-cycle storage and selection.
 const afterA=store.get("A::igc_pending_double_check_seen_v1");
 account="B";ctx.IGC_INSTAGRAM_PROFILES.active="B";ctx.pendingReviewedMeta=metadata.B;

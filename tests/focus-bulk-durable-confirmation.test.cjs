@@ -31,7 +31,7 @@ for(const entry of [
       if(writeHook?.(k,String(v))===false)return;
       raw.set(fullKey(k),String(v));
     },
-    removeItem(k){raw.delete(fullKey(k))}
+    removeItem(k){if(k===failKey)throw Error("quota");if(writeHook?.(k,null)===false)return;raw.delete(fullKey(k))}
   };
   let cleared=0,hidden=0;
   const priorUsers=Array.from({length:789},(_,i)=>"prior."+i);
@@ -41,7 +41,12 @@ for(const entry of [
     localStorage,window:{igcQueueStateSync:k=>sync.push(k),IGC_INSTAGRAM_PROFILES:{
       owner:"fixture_owner",get active(){return active},get generation(){return generation}}},
     LS_REVIEW_META:"review-meta",LS_DONE:"done",LS_PROT:"protected",
-    LS_PENDING_REVIEW_META:"pending-meta",LS_PENDING_OPENED:"pending-opened",
+    LS_PENDING_REVIEW_META:"pending-meta",LS_PENDING_OPENED:"pending-opened",LS_PROFILE_HISTORY:"history",LS_ACTIVE_FOCUS_BATCH:"cohort",
+    profileHistory:{},igcProfileHistoryLoadError:false,
+    igcCompactHistoryText:v=>JSON.stringify(v),
+    igcObserveProfileHistory:(raw,scope)=>{state.igcProfileHistoryBaseline={raw,scope}},
+    igcObserveFocusStorage:()=>{cleared++},
+    recordProfileHistory(u,event,details){const h=state.profileHistory[u]||{};state.profileHistory[u]={...h,events:[...(h.events||[]),{event,details}]}},
     reviewedMeta:{...originalReviewed},doneSet:new Set(priorUsers),
     protectedSet:new Set(["protected.old"]),pendingReviewedMeta:{},
     pendingOpenedSet:new Set(),activeFocusBatch:null,activeExtraReviewBatch:null,
@@ -62,7 +67,8 @@ for(const entry of [
   };
   vm.createContext(state);
   vm.runInContext(helpers,state);
-  vm.runInContext(extract("function igcLocalLedgerScope(){","function igcNotifyLedgerCommit("),state);
+  vm.runInContext(extract("function igcLocalLedgerScope(){","// Stage protection"),state);
+  vm.runInContext(extract("function igcStageHistoryEvents(","function igcCommitSnoozeRows("),state);
   vm.runInContext(confirmed,state);
   function seed(){
     raw.set(fullKey("review-meta"),JSON.stringify(state.reviewedMeta));
@@ -75,6 +81,7 @@ for(const entry of [
   const rows=Array.from({length:30},(_,n)=>({username:"target."+n,riskScore:n,riskLevel:"alto"}));
   const batch={kind:"main",label:"Focus 30",rows};
   state.activeFocusBatch=batch;state.activeExtraReviewBatch=batch;
+  raw.set(fullKey("cohort"),JSON.stringify(batch));
   const before=Object.fromEntries([...raw].filter(([k])=>k.startsWith("A::")));
   // A stale overlay or ABA transition inside the native confirmation must not commit.
   state.activeExtraReviewBatch={...batch};
@@ -118,11 +125,23 @@ for(const entry of [
   assert.equal(state.confirmSafeFocusReviewed(),false);
   assert.equal(raw.get("A::done"),external);assert.equal(state.doneSet.size,789);
   raw.set("A::done",before["A::done"]);state.igcFocusStorageBaseline=null;
+  for(const key of ["history","cohort"]){
+    for(const silent of [false,true]){
+      failKey=silent?"":key;writeHook=silent?k=>k!==key:null;
+      assert.equal(state.confirmSafeFocusReviewed(),false,entry+" "+key+" "+silent);
+      assert.deepEqual(Object.fromEntries([...raw].filter(([k])=>k.startsWith("A::"))),before);
+      assert.equal(state.doneSet.size,789);assert.equal(state.activeFocusBatch,batch);
+      assert.equal(Object.keys(state.profileHistory).length,0);assert.equal(cleared,0);
+    }
+  }
+  failKey="";writeHook=null;
   assert.equal(state.confirmSafeFocusReviewed(),true,entry+": retry successfully commits exact 30");
   assert.equal(state.doneSet.size,819);
   assert.equal(JSON.parse(raw.get("A::done")).length,819);
   assert.equal(Object.keys(JSON.parse(raw.get("A::review-meta"))).length,819);
   assert.equal(cleared,1);
+  assert.equal(raw.has("A::cohort"),false);
+  assert.equal(JSON.parse(raw.get("A::history"))["target.0"].events.length,1);
   assert.equal(sync.length,1);
   assert.equal(state.reviewedMeta["target.0"].mode,"following");
   assert.equal(state.reviewedMeta["target.0"].iFollow,true);

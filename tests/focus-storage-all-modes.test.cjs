@@ -12,8 +12,8 @@ for(const [line,text] of spots){
 }
 const pend=src.slice(src.indexOf("function igcPendingDoubleStart("),src.indexOf("function igcPendingDoubleCheckOne("));
 const doubleCohort=pend.indexOf("if(setActiveFocusBatch(");
-const cycleCommit=pend.indexOf("try{igcPendingDoubleSaveSeen(nextSeen)}");
-const modalReady=pend.lastIndexOf("try{showSafeFocusPopup('pending',chosen,label)}");
+const cycleCommit=pend.indexOf("try{igcPendingDoubleSaveSeen(nextSeen,observed)}");
+const modalReady=pend.lastIndexOf("try{if(showSafeFocusPopup('pending',chosen,label)===false)return false;}");
 const tabRequest=pend.indexOf("chosen.forEach(r=>{try{window.open(");
 const openHistory=pend.indexOf("recordRowsHistory(chosen,'open'");
 assert(doubleCohort>0,"Pending double-check requires durable active batch");
