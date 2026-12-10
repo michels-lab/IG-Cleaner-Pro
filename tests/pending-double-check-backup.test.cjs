@@ -129,3 +129,52 @@ importObj({...bound,reviewed:["foreign.replacement"]});
 deferred.onload();
 assert(notices.some(x=>x.level==="e"&&x.message.includes("would remove saved")));
 assert.equal(JSON.stringify([...ctx.doneSet]),beforeReviews);
+
+ 
+// Fresh synchronous fixture after the deferred-reader/ABA cases.
+ctx.FileReader=class{readAsText(file){this.result=file.text;this.onload()}};
+ctx.localStorage.removeItem("ig_v13_done");
+const rejectWithoutWrites=(data,message)=>{
+  const bytes=JSON.stringify([...rawStore]),reviews=JSON.stringify(ctx.pendingReviewedMeta);
+  const opened=JSON.stringify([...ctx.pendingOpenedSet]),pending=JSON.stringify(ctx.pendingRequestsRaw);
+  const history=JSON.stringify(ctx.profileHistory),done=JSON.stringify([...ctx.doneSet]);
+  const renders=renderedPending;
+  importObj(data);
+  assert.equal(notices.at(-1).level,"e");
+  assert.match(notices.at(-1).message,message);
+  assert.equal(JSON.stringify([...rawStore]),bytes);
+  assert.equal(JSON.stringify(ctx.pendingReviewedMeta),reviews);
+  assert.equal(JSON.stringify([...ctx.pendingOpenedSet]),opened);
+  assert.equal(JSON.stringify(ctx.pendingRequestsRaw),pending);
+  assert.equal(JSON.stringify(ctx.profileHistory),history);
+  assert.equal(JSON.stringify([...ctx.doneSet]),done);
+  assert.equal(renderedPending,renders);
+};
+ctx.localStorage.setItem("ig_v47_pending_requests","[]");
+rejectWithoutWrites({...bound,pendingRequestsRaw:[{username:"resolved.one"}]},/existing Pending snapshot/);
+ctx.pendingRequestsRaw=[{username:"current.one",timestamp:42}];
+ctx.localStorage.setItem("ig_v47_pending_requests",JSON.stringify(ctx.pendingRequestsRaw));
+rejectWithoutWrites({...bound,pendingRequestsRaw:[]},/existing Pending snapshot/);
+importObj({...bound,pendingRequestsRaw:structuredClone(ctx.pendingRequestsRaw)});
+assert.equal(notices.at(-1).level,"s");
+ctx.localStorage.setItem("ig_v13_done",'["newer.review"]');
+rejectWithoutWrites({...bound,pendingRequestsRaw:ctx.pendingRequestsRaw},/differs from memory/);
+ctx.localStorage.removeItem("ig_v13_done");
+const matching={...bound,pendingRequestsRaw:ctx.pendingRequestsRaw};
+rejectWithoutWrites({...matching,pendingOpened:[]},/remove saved decision/);
+rejectWithoutWrites({...matching,pendingReviewedMeta:{"pending.one":{...ctx.pendingReviewedMeta["pending.one"],decision:"accepted"}}},/same timestamp/);
+rejectWithoutWrites({...matching,pendingReviewedMeta:{"pending.one":{reviewedAt:200,decision:"accepted",previousReviews:[]}}},/rewrite saved review history/);
+ctx.profileHistory={"reviewed.one":{opened:3,reviewed:2,lastReviewed:101,lastDecision:"reviewed",events:[{at:101,kind:"review"}]}};
+rejectWithoutWrites({...matching,profileHistory:{"reviewed.one":{...ctx.profileHistory["reviewed.one"],opened:1}}},/reduce saved profile history/);
+rejectWithoutWrites({...matching,profileHistory:{"reviewed.one":{...ctx.profileHistory["reviewed.one"],events:[]}}},/rewrite saved profile events/);
+const currentSeen=ctx.localStorage.getItem("igc_pending_double_check_seen_v1");
+ctx.localStorage.setItem("igc_pending_double_check_seen_v1","{}");
+rejectWithoutWrites({...matching,profileHistory:ctx.profileHistory},/Invalid backup decision ledger/);
+ctx.localStorage.setItem("igc_pending_double_check_seen_v1",currentSeen);
+// A truly absent snapshot may be restored (not a claim of current Instagram state).
+ctx.pendingRequestsRaw=[];
+ctx.localStorage.removeItem("ig_v47_pending_requests");
+importObj({...matching,profileHistory:ctx.profileHistory,pendingRequestsRaw:[{username:"backup.one",timestamp:1}]});
+assert.equal(notices.at(-1).level,"s");
+assert.equal(ctx.pendingRequestsRaw[0].username,"backup.one");
+console.log("PASS: manual backup rejects stale/empty Pending conflicts, durable/RAM divergence, lost attempts, same-time review rewrite, history regression and corrupt cycle without writes; absent snapshot recovery works");
