@@ -443,7 +443,7 @@ def _validate_pending_review_archives(parsed, previous=None):
     prior = (previous or {}).get("ig_v50_pending_review_meta", {})
     error = "Invalid Pending review history."
     for user, entry in incoming.items():
-        if user in prior and prior[user] == entry:
+        if user in prior and _recovery_bytes(prior[user]) == _recovery_bytes(entry):
             continue
         if not isinstance(entry, dict) or "previousReviews" not in entry:
             continue
@@ -735,7 +735,7 @@ def _validate_recovery_ingress(parsed, previous=None):
     if "ig_v39_action_log" in parsed:
         _protect_action_log(prior.get("ig_v39_action_log"), parsed["ig_v39_action_log"])
     for key in _COMPARISON_PROFILE_SETS | _COMPARISON_PROFILE_MAPS | {"ig_v47_pending_requests"}:
-        if key not in parsed or (key in prior and prior[key] == parsed[key]):
+        if key not in parsed or (key in prior and _recovery_bytes(prior[key]) == _recovery_bytes(parsed[key])):
             continue
         try:
             _comparison_collections(key, parsed[key])
@@ -755,7 +755,7 @@ def _validate_recovery_ingress(parsed, previous=None):
                 "ig_v43_snooze_map", "ig_v50_pending_snooze_map"):
         for user, record in parsed.get(key, {}).items():
             previous = prior.get(key, {})
-            if user in previous and previous[user] == record:
+            if user in previous and _recovery_bytes(previous[user]) == _recovery_bytes(record):
                 continue
             if key in ("ig_v15_review_meta", "ig_v50_pending_review_meta"):
                 if not isinstance(record, dict):

@@ -189,10 +189,14 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     state.pendingOpenedSet=new Set(existingPending);
     memory.set("pending-opened",JSON.stringify(existingPending));
     let rejectPendingLedger=true;
-    state.savePendingOpened=()=>{
-      if(rejectPendingLedger){const e=Error("quota");e.name="QuotaExceededError";throw e}
-      localStorage.setItem("pending-opened",JSON.stringify([...state.pendingOpenedSet]));
+    state.LS_PENDING_OPENED="pending-opened";
+    const setItem=localStorage.setItem.bind(localStorage);
+    localStorage.setItem=(key,value)=>{
+      if(key==="pending-opened"&&rejectPendingLedger)throw Error("QuotaExceededError");
+      setItem(key,value);
     };
+    vm.runInContext(extract("function igcLocalLedgerScope(){","// Stage protection"),state);
+    state.activeBatchRowResolved=()=>false;
     state.pendingAnyFocusCandidates=()=>rows;
     state.focusBatchFill=selected=>selected;
     const opensBeforePending=opens,historyBefore=memory.get("history");
@@ -212,7 +216,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     // The older modal and toolbar Reopen handlers must not bypass the
     // secondary Pending ledger check while that storage key is rejected.
     const safeReopen=extract("function reopenSafeFocusBatch(", "function markSafeFocusNotReviewed(");
-    const toolbarReopen=extract("function reopenActiveFocusBatch(", "function markActiveFocusNotReviewed(");
+    const toolbarReopen=extract("function igcReopenSavedFocusBatch(", "function markActiveFocusNotReviewed(");
     vm.runInContext(safeReopen+"\n"+toolbarReopen,state,{timeout:3000});
     state.activeExtraReviewBatch=state.activeFocusBatch;
     assert.equal(state.reopenSafeFocusBatch(),false,

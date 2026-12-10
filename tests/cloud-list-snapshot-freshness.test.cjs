@@ -152,7 +152,8 @@ const snapshot=(x,name,source,capturedAt)=>{
  invalid.store.set("pending",JSON.stringify(invalid.ctx.pendingRequestsRaw));
  const original=invalid.store.get("pending");
  for(const bad of [{payload:null,item_count:0},{payload:[],item_count:1},
-    {payload:[row("dup"),row("DUP")],item_count:2}]){
+    {payload:[row("dup"),row("DUP")],item_count:2},
+    ...[true,null,"1",8640000000000001].map(timestamp=>({payload:[{...row("wrong.date"),timestamp}],item_count:1}))]){
    invalid.remote.set("pending",{...snapshot(invalid,"pending",[],ago(1000)),...bad});
    await invalid.ctx.pullListSnapshots();
    assert.equal(invalid.store.get("pending"),original);

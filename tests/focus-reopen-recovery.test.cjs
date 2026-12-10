@@ -106,6 +106,9 @@ assert.equal(ctx.reopenSafeFocusBatch(),true,
 assert.deepEqual(trace.filter(x=>x.startsWith("tab:")),["tab:first","tab:second","tab:third"]);
 assert.equal(trace[0],"modal");assert(trace.indexOf("history")>trace.indexOf("tab:third"));
 assert.equal(ctx.activeFocusBatch,batch);
+ctx.activeExtraReviewBatch={...batch};clean();
+assert.equal(ctx.reopenSafeFocusBatch(),false,"Stale overlay cannot reopen a different cohort");
+noRequests();
 ctx.activeExtraReviewBatch=null;clean();
 assert.equal(ctx.reopenSafeFocusBatch(),false);
 noRequests();

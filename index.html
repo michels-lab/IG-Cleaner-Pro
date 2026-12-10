@@ -4281,14 +4281,51 @@ function recoverActiveFocusBatch(){
   if(typeof showSafeFocusPopup==='function')showSafeFocusPopup(activeFocusBatch.kind,activeFocusBatch.rows,activeFocusBatch.label);
   else showExtraFocusModal(activeFocusBatch.kind,activeFocusBatch.rows,activeFocusBatch.label);
 }
-function reopenActiveFocusBatch(){
+function igcReopenSavedFocusBatch(batch){
   if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
-  if(!activeFocusBatch||!activeFocusBatch.rows?.length){msg('No hay tanda activa para reabrir.','w');return;}
-  if(!igcEnsurePendingOpenedBeforeTabs(activeFocusBatch))return false;
-  activeFocusBatch.rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
-  recordRowsHistory(activeFocusBatch.rows,'reopen',{kind:activeFocusBatch.kind,label:activeFocusBatch.label});
-  logAction('reopen',`Reabrir tanda activa ${activeFocusBatch.label}: ${activeFocusBatch.rows.length}`,{count:activeFocusBatch.rows.length,source:activeFocusBatch.kind});
-  forceLiveRefresh(`Reabiertos ${activeFocusBatch.rows.length} perfiles de tanda activa`);
+  if(!batch||batch!==activeFocusBatch||!Array.isArray(batch.rows)||!batch.rows.length){
+    msg('No hay una tanda vigente para reabrir. Recupera la tanda activa.','w');return false;
+  }
+  // Never recycle Reviewed/protected/snoozed profiles from an old cohort.
+  // Pending Double Check uses its own reviewMode-aware resolution rule.
+  const unresolved=batch.rows.filter(row=>row&&!activeBatchRowResolved(row,batch.kind));
+  if(!unresolved.length){
+    msg('La tanda ya no contiene perfiles pendientes de revisión.','i');return false;
+  }
+  if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs({kind:batch.kind,rows:unresolved}))return false;
+  // Render the existing recoverable Reviewed modal, with direct per-profile
+  // Open links, before asking Chrome to open any tabs. If persistence fails
+  // during the modal's recovery, do not request profiles.
+  try{
+    if(showSafeFocusPopup(batch.kind,unresolved,batch.label)===false){
+      msg('No se pudo guardar la recuperación. Ninguna pestaña fue solicitada.','w');
+      return false;
+    }
+  }catch(error){
+    console.error('Focus: recovery modal not available',error);
+    msg('No se pudo mostrar Reviewed. Conservé la tanda guardada; recupera el panel antes de abrir perfiles.','w');
+    return false;
+  }
+  let rejected=0;
+  for(const row of unresolved){
+    try{window.open(row.href,'_blank','noopener,noreferrer')}
+    catch(error){rejected++;console.error('Focus: reopen tab request rejected',error)}
+  }
+  if(rejected)msg('Chrome rechazó '+rejected+' solicitudes. Usa los enlaces Abrir de Reviewed; no marques perfiles sin revisar.','w');
+  // Reopen is an explicit *request*, not proof that a browser tab was shown.
+  // The history writer itself rolls back RAM on quota failures.
+  try{recordRowsHistory(unresolved,'reopen',{kind:batch.kind,label:batch.label})}
+  catch(error){console.error('Focus: reopen history not saved',error);
+    msg('La tanda sigue recuperable, pero falló el historial de reapertura. Conserva un respaldo.','w')}
+  try{logAction('reopen','Solicité reabrir '+unresolved.length+' perfiles · '+batch.label,
+    {count:unresolved.length,source:batch.kind,rejected})}
+  catch(error){console.error('Focus: reopen action audit not saved',error);
+    msg('No pude guardar el evento de auditoría de reapertura. Conserva un respaldo.','w')}
+  forceLiveRefresh('Solicité '+unresolved.length+' pestañas; revisa Chrome y los enlaces individuales de Reviewed');
+  return true;
+}
+function reopenActiveFocusBatch(){
+  return igcReopenSavedFocusBatch(activeFocusBatch);
 }
 function markActiveFocusNotReviewed(){
   if(!activeFocusBatch||!activeFocusBatch.rows?.length){msg('No hay tanda activa.','w');return;}
@@ -11905,8 +11942,7 @@ function showSafeFocusPopup(kind,rows,label){
   if(list)list.innerHTML=(rows||[]).map(r=>`<div class="safe-focus-row"><div class="igc-focus-ident"><span class="igc-avatar">${esc((r.username||'?').slice(0,1).toUpperCase())}</span><div><b>@${esc(r.username)}</b><small>${esc(focusContextText(r,kind))}</small></div></div><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></div>`).join('');
   const popup=document.getElementById('safeFocusPopup');if(popup){popup.style.display='flex';popup.classList.add('show');}
 }
-function reopenSafeFocusBatch(){if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
-  const b=activeExtraReviewBatch;if(!b||!b.rows||!b.rows.length){msg('No hay una tanda activa para reabrir.','w');return}if(!igcEnsurePendingOpenedBeforeTabs(b))return false;b.rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));logAction('reopen',`Reabrir ${b.label}: ${b.rows.length} perfiles`,{count:b.rows.length,source:b.kind});forceLiveRefresh(`Solicité reabrir ${b.rows.length} pestañas de ${b.label}; Chrome puede bloquearlas`)}
+function reopenSafeFocusBatch(){return igcReopenSavedFocusBatch(activeExtraReviewBatch)}
 function markSafeFocusNotReviewed(){
   const b=activeExtraReviewBatch||activeFocusBatch;
   if(!b||!b.rows||!b.rows.length){
@@ -12235,20 +12271,18 @@ function closeFocusDialogAfterDecision(){
 let igcFailedFocusBatch=null;
 function igcEnsurePendingOpenedBeforeTabs(batch){
   if(batch?.kind!=='pending')return true;
-  const beforeOpened=new Set(pendingOpenedSet);
-  try{
-    (batch.rows||[]).forEach(row=>pendingOpenedSet.add(row.username));
-    savePendingOpened();
-    return true;
-  }catch(error){
-    // Both initial Focus and manual reopen must refuse to request Chrome
-    // tabs if Pending's secondary ledger cannot be made durable.
-    pendingOpenedSet.clear();
-    for(const username of beforeOpened)pendingOpenedSet.add(username);
-    console.error('Pending Focus: opened ledger not durable',error?.name||'StorageError');
-    msg('Pending Focus pausado: registro de aperturas no guardado. Ninguna pestaña solicitada.','w');
-    return false;
+  const scope=igcLocalLedgerScope(),current=pendingOpenedSet,next=new Set(current);
+  if(!Array.isArray(batch.rows)||!batch.rows.length)return false;
+  for(const row of batch.rows){
+    const user=row?.username;
+    if(typeof user!=='string'||!/^[A-Za-z0-9._]{1,30}$/.test(user))return false;
+    next.add(user.toLowerCase());
   }
+  // A silent Storage refusal is not success. Publish the attempt ledger
+  // only after the shared account-scoped byte verification succeeds.
+  if(!igcCommitLedgerPlan([{key:LS_PENDING_OPENED,memory:[...current],set:true,raw:JSON.stringify([...next])}],scope))return false;
+  pendingOpenedSet=next;
+  return true;
 }
 function igcSetFocusRecoveryUI(failed){
   for(const id of ['safeFocusReopenBtn','safeFocusNotReviewedBtn','safeFocusSnooze7Btn','safeFocusSnooze30Btn','safeFocusDecision']){
@@ -12308,9 +12342,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
   else rows=focusBatchFill(rows||[],fallback,target||((rows||[]).length),'pending'===kind?'pending':kind);
 
   if(!rows.length){
-    msg('No hay perfiles vivos para abrir en este foco; limpié lo que ya estaba resuelto.','w');
-    clearActiveFocusBatch();
-    closeSafeFocusPopup();
+    msg('No hay perfiles disponibles para este Focus. Conservé cualquier tanda activa.','w');
     return false;
   }
 
@@ -12351,7 +12383,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     if(details)details.textContent='La tanda activa está guardada, pero el registro Pending no. No se solicitaron pestañas ni se marcaron revisiones. Recupérala desde Reviewed o cancélala antes de otra tanda.';
     return false;
   }
-  try{showSafeFocusPopup(kind,rows,label)}
+  try{if(showSafeFocusPopup(kind,rows,label)===false)return false;}
   catch(error){
     msg('La tanda está guardada, pero no pude mostrar Reviewed. Recupérala antes de abrir perfiles.','w');
     return false;

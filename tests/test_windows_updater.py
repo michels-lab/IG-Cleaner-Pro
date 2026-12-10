@@ -1843,6 +1843,19 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             next_digest=store.capture(self.OWNER,self.ACCOUNT,later,digest)["digest"]
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],next_digest)
 
+    def test_legacy_equality_cannot_hide_invalid_boolean_replacement(self):
+        with TemporaryDirectory() as tmp:
+            store=wu.WorkspaceRecovery(Path(tmp))
+            good={**self.values(),"ig_v43_snooze_map":'{"fixture_1":1}',
+                  "ig_v47_pending_requests":'[{"username":"fixture_1","timestamp":1}]'}
+            digest=store.capture(self.OWNER,self.ACCOUNT,good,None)["digest"]
+            for key,raw in (("ig_v43_snooze_map",'{"fixture_1":true}'),
+                            ("ig_v47_pending_requests",'[{"username":"fixture_1","timestamp":true}]'),
+                            (self.REVIEW,'{"fixture_1":{"reviewedAt":true}}')):
+                with self.subTest(key=key),self.assertRaises(ValueError):
+                    store.capture(self.OWNER,self.ACCOUNT,{**good,key:raw},digest)
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
+
     def test_recovery_ingress_reuses_identity_rules_for_capture_and_portable_files(self):
         # The comparison engine already rejects ambiguous identities. A
         # valid outer checksum must not turn them into restorable evidence.

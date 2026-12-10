@@ -4878,8 +4878,8 @@ function recoverActiveFocusBatch(){
 }
 function igcReopenSavedFocusBatch(batch){
   if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
-  if(!batch||!Array.isArray(batch.rows)||!batch.rows.length){
-    msg('No hay una tanda guardada para reabrir.','w');return false;
+  if(!batch||batch!==activeFocusBatch||!Array.isArray(batch.rows)||!batch.rows.length){
+    msg('No hay una tanda vigente para reabrir. Recupera la tanda activa.','w');return false;
   }
   // Never recycle Reviewed/protected/snoozed profiles from an old cohort.
   // Pending Double Check uses its own reviewMode-aware resolution rule.
@@ -4887,6 +4887,7 @@ function igcReopenSavedFocusBatch(batch){
   if(!unresolved.length){
     msg('La tanda ya no contiene perfiles pendientes de revisión.','i');return false;
   }
+  if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs({kind:batch.kind,rows:unresolved}))return false;
   // Render the existing recoverable Reviewed modal, with direct per-profile
   // Open links, before asking Chrome to open any tabs. If persistence fails
   // during the modal's recovery, do not request profiles.
@@ -13255,6 +13256,22 @@ function closeFocusDialogAfterDecision(){
   });
 }
 
+function igcEnsurePendingOpenedBeforeTabs(batch){
+  if(batch?.kind!=='pending')return true;
+  const scope=igcLocalLedgerScope(),current=pendingOpenedSet,next=new Set(current);
+  if(!Array.isArray(batch.rows)||!batch.rows.length)return false;
+  for(const row of batch.rows){
+    const user=row?.username;
+    if(typeof user!=='string'||!/^[A-Za-z0-9._]{1,30}$/.test(user))return false;
+    next.add(user.toLowerCase());
+  }
+  // A silent Storage refusal is not success. Publish the attempt ledger
+  // only after the shared account-scoped byte verification succeeds.
+  if(!igcCommitLedgerPlan([{key:LS_PENDING_OPENED,memory:[...current],set:true,raw:JSON.stringify([...next])}],scope))return false;
+  pendingOpenedSet=next;
+  return true;
+}
+
 function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
   const target=Number(requestedCount||0)||0;
   let fallback=[];
@@ -13269,9 +13286,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
   }
 
   if(!rows.length){
-    msg('No hay perfiles vivos para abrir en este foco; limpié lo que ya estaba resuelto.','w');
-    clearActiveFocusBatch();
-    closeSafeFocusPopup();
+    msg('No hay perfiles disponibles para este Focus. Conservé cualquier tanda activa.','w');
     return false;
   }
   if(!opts?.skipQuality && !igcConfirmBatchQuality(rows,kind,label)){msg('Tanda cancelada antes de abrir perfiles.','i');return false;}
@@ -13308,33 +13323,20 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
   // confirmed cancellation. Persist before Chrome pops up any target tab so
   // an app reload cannot silently recycle the same list. The explicit
   // 'Could not review' / Reset opened controls can release these rows.
-  if(kind==='pending'){
-    const beforeOpened=new Set(pendingOpenedSet);
-    try{
-      rows.forEach(row=>pendingOpenedSet.add(row.username));
-      savePendingOpened();
-    }catch(error){
-      // The primary active cohort WAS saved, but Pending's second ledger was
-      // not. Restore RAM in place so counts cannot fall then rebound on reload.
-      pendingOpenedSet.clear();
-      for(const username of beforeOpened)pendingOpenedSet.add(username);
-      console.error('Focus: Pending opened ledger not saved',error);
-      // Preserve the durable, recoverable cohort and manual per-profile links.
-      // Do not make any automatic tab requests or claim that review happened.
-      try{showSafeFocusPopup(kind,rows,label)}catch(uiError){console.error('Focus: Pending recovery modal failed',uiError)}
-      const title=document.getElementById('safeFocusTitle');
-      if(title)title.textContent='Pending Focus pausado · guardado incompleto';
-      const details=document.getElementById('safeFocusText');
-      if(details)details.textContent='La tanda activa quedó guardada, pero el registro Pending de perfiles abiertos no. No solicité pestañas ni marqué revisiones. Recupera esta tanda desde Reviewed, o cancélala antes de intentar otra.';
-      msg('Pending pausado: no pude guardar los perfiles abiertos; conservé el historial y la tanda para recuperación. No abrí pestañas.','w');
-      return false;
-    }
+  if(!igcEnsurePendingOpenedBeforeTabs({kind,rows})){
+    try{showSafeFocusPopup(kind,rows,label)}catch(uiError){console.error('Focus: Pending recovery modal failed',uiError)}
+    const title=document.getElementById('safeFocusTitle');
+    if(title)title.textContent='Pending Focus pausado · guardado incompleto';
+    const details=document.getElementById('safeFocusText');
+    if(details)details.textContent='La tanda activa quedó guardada, pero el registro Pending de perfiles abiertos no. No solicité pestañas ni marqué revisiones. Recupera esta tanda desde Reviewed o cancélala antes de intentar otra.';
+    msg('Pending pausado: no pude guardar los perfiles abiertos; conservé el historial y la tanda para recuperación. No abrí pestañas.','w');
+    return false;
   }
 
   // Owner's Reviewed/recovery panel FIRST: it must be visible even when
   // Chrome blocks a popup or throws while requesting the next profile.
   // A direct link remains available per username, with no auto-review.
-  try{showSafeFocusPopup(kind,rows,label)}catch(e){
+  try{if(showSafeFocusPopup(kind,rows,label)===false)return false;}catch(e){
     console.error('Focus: review dialog render failed',e);
     const popup=document.getElementById('safeFocusPopup');
     if(popup){popup.style.display='flex';popup.classList.add('show');}
