@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8
+    "BROKEN_RELATIVE_LINK": 8,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "214f8309c5449c1b8c812b8c75bbe20545afbd4e021c60c91a2978db062b50ce",
-  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
+  "finding_total": 9,
+  "inventory_fingerprint": "916c5263bc0eb81edc890178812f27f54abecdfb5e4063fdf4f3be2a50a7f341",
+  "evidence_fingerprint": "9dd2f2f385debbff2bb4adb4752c74f433378069d429e9b901bae5d0039bc1be",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "f474586e713b56707e027d642d3e69de5948c438"
+      "blob": "b381818097d91e9954455bb6ddb2d090a0442f5c"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -2289,7 +2290,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "ed74c9af6c1b08b5a1e5a130967b3c5473de720a"
+      "blob": "49ecc47b6c833f6a2bf0c0182acb0d368cc35ba4"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2996,7 +2997,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "621b53d54777d345c8c2df65383b5460a5ba116b"
+      "blob": "7cb2b46a4e5276219b76e2fa63a0d0df5e22e5ad"
     },
     {
       "path": "tests/multi-instagram-contract.test.cjs",
@@ -3633,7 +3634,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4e1db39cb5ee48d33bb145c2bba571a5de0c11de"
+      "blob": "70a41db735fc83dc2cdeb1549c3593fbcc7586fa"
     },
     {
       "path": "tests/windows-automations-owner-contract.py",
@@ -4011,7 +4012,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "b22377044df1125062f7ec021db5decb1b0afd2a"
+      "blob": "44a2ad49b33f712edfbbe1e0dce7eb7eec76a35a"
     },
     {
       "path": "tools/windows_workspace_picker.py",
@@ -4092,6 +4093,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "1b88d8efe4004470",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "5 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/manual-reviewed-atomic-storage.test.cjs, tests/test_windows_updater.py, tools/windows_updater.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
