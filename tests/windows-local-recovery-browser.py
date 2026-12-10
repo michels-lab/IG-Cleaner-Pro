@@ -537,6 +537,49 @@ def main():
                     finally:
                         ctx.close()
                     print("PASS: real FileReader and Chromium Storage late quota rollback, retry, single sync and durable reload.")
+                    # Actual Chromium Storage quota: isolated disposable context.
+                    ctx,page=open_page(browser,url,origin)
+                    try:
+                        result=page.evaluate("""()=>{
+                          const key=LS_ACTIVE_FOCUS_BATCH, filler='igc_test_only_quota_filler';
+                          const rows=Array.from({length:30},(_,i)=>safeBatchRow({
+                            username:'quota_fixture_'+i,href:'https://www.instagram.com/quota_fixture_'+i+'/',
+                            name:'Fixture repeated display',relation:'does_not_follow_back',
+                            riskLevel:'high',riskReasons:['long repeated synthetic reason','second repeated reason'],
+                            riskScore:i,iFollow:true,isFollower:false}));
+                          rows[3].href=null;
+                          const batch={kind:'main',label:'Focus 30',openedAt:Date.now(),status:'opened_unconfirmed',rows};
+                          const sizes=[igcEncodeActiveFocusBatch,igcEncodeFocusBatchQuota,igcEncodeFocusBatchDictionary]
+                            .map(fn=>JSON.stringify(fn(batch)).length);
+                          if(!(sizes[0]>sizes[1]&&sizes[1]>sizes[2]))throw Error('Fixture codecs not ordered');
+                          localStorage.setItem(LS_DONE,JSON.stringify(Array.from({length:789},(_,i)=>'fixture_prior_'+i)));
+                          const original=localStorage.getItem(LS_DONE);
+                          loadActiveFocusBatch();
+                          let lo=0,hi=16*1024*1024;
+                          while(lo+1<hi){
+                            const mid=Math.floor((lo+hi)/2);
+                            try{localStorage.setItem(filler,'x'.repeat(mid));lo=mid}
+                            catch(e){if(e.name!=='QuotaExceededError')throw e;hi=mid}
+                          }
+                          const room=Math.floor((sizes[1]+sizes[2])/2)+igcScopedStorageKey(key).length;
+                          localStorage.setItem(filler,'x'.repeat(lo-room));
+                          activeFocusBatch=batch;
+                          let raw;
+                          try{saveActiveFocusBatch();raw=localStorage.getItem(key)}
+                          finally{localStorage.removeItem(filler)}
+                          const exact=JSON.stringify(igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(raw))))===JSON.stringify(batch);
+                          return {format:JSON.parse(raw).storageFormat,exact,prior:localStorage.getItem(LS_DONE)===original,raw};
+                        }""")
+                        assert result["format"]==4,result
+                        assert result["exact"] and result["prior"],result
+                        page.reload(wait_until="domcontentloaded")
+                        page.wait_for_function("window.igcAuditHistoryReady?.()===true",timeout=60000)
+                        assert page.evaluate("localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)")==result["raw"]
+                        assert page.evaluate("activeFocusBatch.rows.length")==30
+                        assert page.evaluate("doneSet.size")==789
+                    finally:
+                        ctx.close()
+                    print("PASS: actual Chromium quota, lossless Focus 30 fallback and 789 prior decisions after reload.")
 
 
                 finally:
