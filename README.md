@@ -1,6 +1,6 @@
 ## Estado vigente — 10-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #466 integrated 03d16b3f (6/6 workflows, 9/9 jobs SUCCESS); #467 Pending archive ingress 3/4 SUCCESS; #468 stale-window history fence 3/6 SUCCESS. 58% (7/12 P0); v120.84 retenida. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Ninguna nueva release ni aceptación física.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #467 integrated 471ecbf6 (4/4 exact workflows SUCCESS); #468 combined 5/6 SUCCESS; #469 shared backup/identity 0/6 SUCCESS; #470 native ingress 0/4 SUCCESS. 58% (7/12 P0); v120.84 retenida. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Ninguna nueva release ni aceptación física.
 
 ---
 
