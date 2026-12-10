@@ -4575,7 +4575,8 @@ function igcFocusStorageReady(){
     return false;
   }
 }
-function saveActiveFocusBatch(batch=activeFocusBatch){
+function saveActiveFocusBatch(){
+  const batch=arguments.length?arguments[0]:activeFocusBatch;
   if(typeof window!=='undefined')window.igcFocusWriteAttempt=null;
   // An unreadable persisted batch is NOT an empty queue: never overwrite it
   // during a new Focus attempt, a backup import or an implicit cleanup.
@@ -4592,7 +4593,7 @@ function saveActiveFocusBatch(batch=activeFocusBatch){
   // never expose cohort values, profile handles, full URLs or browser secrets.
   const recordAttempt=(format,payload)=>{
     if(typeof window!=='undefined')window.igcFocusWriteAttempt={
-      key:'batch',format,bytes:2*(String(LS_ACTIVE_FOCUS_BATCH).length+payload.length)
+      key:'activeFocusBatch',format,bytes:2*(String(LS_ACTIVE_FOCUS_BATCH).length+payload.length)
     };
   };
   const clearAttempt=()=>{
