@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#463 integrated 83bd1010, combined exact 6/6 workflows 9/9 jobs SUCCESS, Windows migration PASS. #464 staged manual backup 057d4cee, 224 V8 adapter assertions PASS; 4/6 exact workflow runs SUCCESS at checkpoint, remaining gates pending.",
+  "phase": "#463 integrated 83bd1010 exact 6/6 workflows 9/9 jobs SUCCESS. #464 staged manual backup: prior 057d4cee V8 224 assertions and Desktop contract PASS, Windows Chromium reload failed; Pending boot hydration corrected in 6de26545 (0/6 exact workflows SUCCESS at checkpoint).",
   "last_source_merge": "83bd10102ac97747217e66400809d61c6f37da0d",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Complete #464 exact CI, inspect any failures and reverify against current main before merging; keep #448 open and five physical P0 gates pending. No release.",
+  "next_step": "Check #464 exact corrected head 6de26545 including real FileReader/Storage retry, Pending reload and full installed Windows gate; merge only after all pass, no release; five physical P0 gates remain.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -3674,61 +3674,72 @@
     },
     "candidate": {
       "pr": 464,
-      "head": "057d4ceeeee2afc6dee0d03fe2725e4b7812adf4",
+      "head": "6de265454936ff69de509443858110f8c64a84b0",
       "base": "main",
       "commits": [
         "6777c4da3f23c4f95b181dca8c84d09f9ac0f941",
-        "057d4ceeeee2afc6dee0d03fe2725e4b7812adf4"
+        "057d4ceeeee2afc6dee0d03fe2725e4b7812adf4",
+        "6de265454936ff69de509443858110f8c64a84b0"
       ],
       "files": 4,
-      "additions": 345,
-      "deletions": 40,
+      "additions": 359,
+      "deletions": 41,
       "v8_adapter_assertions": 224,
       "workflows": [
         {
-          "id": 48453477390,
-          "name": "Android Developer Edition runtime",
+          "id": 48454537322,
+          "name": "Profile Counts feature tests",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48454537277,
+          "name": "Android About rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48454537791,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48454537318,
+          "name": "Insta Cleaner integrated Windows app preview",
           "status": "in_progress",
           "conclusion": null
         },
         {
-          "id": 48453477387,
-          "name": "Profile Counts feature tests",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48453477396,
+          "id": 48454537268,
           "name": "Desktop rendered UI",
-          "status": "completed",
-          "conclusion": "success"
+          "status": "queued",
+          "conclusion": null
         },
         {
-          "id": 48453477413,
-          "name": "IG Cleaner Pro CI",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48453477391,
-          "name": "Android About rendered UI",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48453477378,
-          "name": "Insta Cleaner integrated Windows app preview",
-          "status": "completed",
-          "conclusion": "failure"
+          "id": 48454537755,
+          "name": "Android Developer Edition runtime",
+          "status": "in_progress",
+          "conclusion": null
         }
       ],
       "features": [
         "Prepare scoped write plan and rolling action receipt; verify each byte and final full readback before RAM changes",
         "Compensating rollback only for attempt-owned bytes with intact account scope; no sync or success on failed commit",
         "One post-commit sync; preserve prior action events and reject same-ID conflict",
-        "Reuse smallest equivalent Focus codec; late quota retry and actual FileReader/Storage browser fixture"
+        "Reuse smallest equivalent Focus codec; late quota retry and actual FileReader/Storage browser fixture",
+        "Eager read-only hydration of Pending before active Focus recovery; real browser negative regression from actual failure retained."
       ],
-      "limitations": "V8 adapter simulated, not actual Node/Chromium; full exact CI required. No ACID across tabs, no crash-atomic guarantee, incomplete rollback needs stop/reload/reconciliation."
+      "limitations": "V8 adapter simulated, not actual Node/Chromium; full exact CI required. No ACID across tabs, no crash-atomic guarantee, incomplete rollback needs stop/reload/reconciliation.",
+      "v8_assertions_head": "057d4ceeeee2afc6dee0d03fe2725e4b7812adf4",
+      "previous_failure": {
+        "head": "057d4ceeeee2afc6dee0d03fe2725e4b7812adf4",
+        "windows_run": 48453477378,
+        "job": 148835324813,
+        "step": "Verify native Vault recovery in real Chromium (offline)",
+        "cause": "Pending attempt RAM assertion after reload; loader called by Dashboard, not initial Vault startup. Earlier FileReader rollback/retry and RAM assertions passed.",
+        "correction": "hydrate Pending read-only before Focus recovery, preserve existing expiry cleanup path; retain reload assertions and check exact Pending bytes and decision metadata."
+      }
     },
     "latest_stable": "v120.83",
     "release_hold": true,
