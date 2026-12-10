@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#471 integrated f61d7327 (6/6 exact workflows); #470 ancestry consolidated; #472 candidate 2733c8df (309 V8 assertions, full CI pending).",
-  "last_source_merge": "f61d732759f8d6db9a10e74e39f057b51c6b0850",
+  "phase": "#472 integrated 76cdbfd9 (6/6 exact workflows); #473 Vault capture d78181db 4/5 SUCCESS, Windows pending; Pending import and normalized ingress preserved on 5ca0d0a7, PR admission blocked.",
+  "last_source_merge": "76cdbfd9b6d64b58e32b74bf869dec01f3bcab8d",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish exact-head #472 CI and merge if green; #448 cache-cleanup preservation and five physical Windows gates #371/#377/#360/#164/#172 remain; v120.84 held.",
+  "next_step": "Complete #473 exact Windows CI and integrate if green; admit successor 5ca0d0a7 for native/full CI; eliminate autoCleanGarbageStates evidence erasure and pre-save RAM mutation; five physical P0 gates remain.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4241,5 +4241,29 @@
     "full_ci": "pending",
     "release_hold": true,
     "physical_acceptance": false
+  },
+  "granada_20261210_vault_capture_pending_import": {
+    "date": "2026-12-10",
+    "merged_pr": 472,
+    "merged_sha": "76cdbfd9b6d64b58e32b74bf869dec01f3bcab8d",
+    "exact_workflows": "6/6 SUCCESS",
+    "vault_pr": 473,
+    "vault_head": "d78181db209d16e23e395bf0861cf123ad0ea7c5",
+    "vault_workflows": "4/5 SUCCESS, Windows in progress",
+    "pending_import_head": "5ca0d0a778e1842f17eaf71b22132fe6637b16d4",
+    "pending_import_branch": "granada/pending-import-verified-ingress-20261210",
+    "admission": "Connector rejected ref updates and PR creation; successor ref preserved",
+    "directed_v8": {
+      "vault": 314,
+      "import_write": 51,
+      "numbered_shards": 48,
+      "partial_zip": 48,
+      "completeness": 139,
+      "completeness_caveat": "PASS printed with mock open-history warning"
+    },
+    "native_ingress_tests": "written, not executed on exact head",
+    "stable": "v120.83 (9 assets)",
+    "release_hold": true,
+    "next_step": "Complete #473 exact Windows CI and integrate if green; admit successor 5ca0d0a7 for native/full CI; eliminate autoCleanGarbageStates evidence erasure and pre-save RAM mutation; five physical P0 gates remain."
   }
 }
