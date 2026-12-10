@@ -1,3 +1,12 @@
+## Granada Windows-first — 10-dic-2026: Focus integrado, Pending y History
+
+**58% → 58% (7/12 P0).** [#466](https://github.com/michels-lab/IG-Cleaner-Pro/pull/466) integrado [03d16b3f](https://github.com/michels-lab/IG-Cleaner-Pro/commit/03d16b3f035793186ae464e5b15f11593068b79f); head 991dee0c, 6/6 workflows y 9/9 jobs SUCCESS. [Windows instalado](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48572378594/job/149243611225) Chromium Vault/cuota e instalador PASS; RLS y Android compatibilidad PASS; delta main previo solo reportes/README.
+
+- [#467](https://github.com/michels-lab/IG-Cleaner-Pro/pull/467), head [93bd997c](https://github.com/michels-lab/IG-Cleaner-Pro/commit/93bd997cd74e3dcbc9829723ed413bc77c6c820d), 2 archivos +110: validación previousReviews en captura, exportación e importación portátil, nuevos usuarios y conservación de generaciones históricas. Dos pruebas nativas. CI al corte 3/4 SUCCESS: general [48576261660](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48576261660), Desktop 48576261649, Android About 48576261663; Windows 48576261584 pendiente.
+- [#468](https://github.com/michels-lab/IG-Cleaner-Pro/pull/468), head [abcd89e1](https://github.com/michels-lab/IG-Cleaner-Pro/commit/abcd89e1ea1d8de89138dd8164e238eaf7c13c3b), 3 archivos +90/-37: reproducción de pérdida de bytes rivales en V8 con fuente original; ambos HTML corregidos rechazan escritura stale, preservan bytes/RAM; baseline scope/raw, compaction, import y rollback. Tests de paridad amplían 789×25 y A→B→A. CI al corte 3/6 SUCCESS (general 48576997237, Desktop 48576997438, Profile Counts 48576997422); Windows 48576997252, Android About 48576997327, Developer runtime 48576997227 pendientes. V8 fixture dirigido no equivale a CI completo.
+
+Límites: DNS local GitHub bloqueado, conector/Actions. No ACID cross-tab ni aceptación física. #448 abierto y cinco gates físicos pendientes; v120.83 estable (9 assets), v120.84 retenida; sin acción real Instagram, borrado de datos, nueva función Android ni publicación. Reentrada: terminar CI exacta #467/#468 y validar combinación antes de merge.
+
 ## Checkpoint final de Granada — 10-dic-2026
 
 **58% (7/12 P0).** #465 integrated 5125075b, 4/4 workflows and 6/6 jobs SUCCESS, 65 updater tests and installed migration PASS. #466 Focus durable readback/retry/history head 991dee0c: 3,833 assertions in seven V8 adapter suites PASS; real Chromium quota step PASS on prior 60139da2 and ca0283ca; corrected exact CI 0/6 workflows SUCCESS at checkpoint.

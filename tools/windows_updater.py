@@ -437,6 +437,34 @@ def _history_records(value):
 
 
 
+def _validate_pending_review_archives(parsed, previous=None):
+    """Validate new/changed archives, preserving unchanged legacy evidence."""
+    incoming = parsed.get("ig_v50_pending_review_meta", {})
+    prior = (previous or {}).get("ig_v50_pending_review_meta", {})
+    error = "Invalid Pending review history."
+    for user, entry in incoming.items():
+        if user in prior and prior[user] == entry:
+            continue
+        if not isinstance(entry, dict) or "previousReviews" not in entry:
+            continue
+        rows = entry["previousReviews"]
+        if not isinstance(rows, list) or len(rows) > 25:
+            raise ValueError(error)
+        if not rows:
+            continue
+        now = entry.get("reviewedAt")
+        if type(now) not in (int, float) or not 0 < now <= 8640000000000000:
+            raise ValueError(error)
+        stamps = []
+        for row in rows:
+            stamp = row.get("reviewedAt") if isinstance(row, dict) else None
+            if type(stamp) not in (int, float) or not 0 < stamp <= now:
+                raise ValueError(error)
+            stamps.append(stamp)
+        if stamps != sorted(stamps):
+            raise ValueError(error)
+
+
 def _protect_pending_review_history(previous, current):
     """Preserve Pending Double Check evidence across native Vault rotation.
 
@@ -703,6 +731,7 @@ def _import_recovery(raw, scope):
         # Strip only one leading marker, never change ledger/digest content.
         doc = json.loads(raw.removeprefix("\ufeff"), object_pairs_hook=_unique_json)
         _validate_recovery_doc(doc, scope)
+        _validate_pending_review_archives(_recovery_values(doc["values"]))
         # Portable inspection must reject evidence that a first capture
         # would reject. Existing historical generations remain readable.
         if "ig_v39_action_log" in doc["values"]:
@@ -1294,6 +1323,7 @@ class WorkspaceRecovery:
         """
         scope = _recovery_scope(owner, account)
         parsed = _recovery_values(values)
+        _validate_pending_review_archives(parsed)
         if "ig_v39_action_log" in parsed:
             _protect_action_log(None, parsed["ig_v39_action_log"])
         if not _recovery_has_evidence(parsed):
@@ -1355,6 +1385,7 @@ class WorkspaceRecovery:
             if expected != (previous["digest"] if previous else None):
                 raise ValueError("Recovery changed; refresh before saving.")
             old = _recovery_values(previous["values"]) if previous else {}
+            _validate_pending_review_archives(parsed, old)
             if "ig_v39_action_log" in parsed:
                 _protect_action_log(old.get("ig_v39_action_log"), parsed["ig_v39_action_log"])
             if previous:

@@ -1,6 +1,6 @@
 ## Estado vigente — 10-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #465 integrated 5125075b, 4/4 workflows and 6/6 jobs SUCCESS, 65 updater tests and installed migration PASS. #466 Focus durable readback/retry/history head 991dee0c: 3,833 assertions in seven V8 adapter suites PASS; real Chromium quota step PASS on prior 60139da2 and ca0283ca; corrected exact CI 0/6 workflows SUCCESS at checkpoint. 58% (7/12 P0); v120.84 retenida. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Ninguna nueva release ni aceptación física.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #466 integrated 03d16b3f (6/6 workflows, 9/9 jobs SUCCESS); #467 Pending archive ingress 3/4 SUCCESS; #468 stale-window history fence 3/6 SUCCESS. 58% (7/12 P0); v120.84 retenida. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Ninguna nueva release ni aceptación física.
 
 ---
 
