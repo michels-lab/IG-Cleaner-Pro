@@ -525,7 +525,12 @@ def main():
                         page.reload(wait_until="domcontentloaded")
                         page.wait_for_function("window.igcAuditHistoryReady?.()===true",timeout=60000)
                         assert page.evaluate("[...doneSet]")==["fixture_reviewed"]
+                        # Do not navigate to Dashboard or invoke the loader:
+                        # hydration must already be complete on initial Vault.
+                        assert page.evaluate("localStorage.getItem('ig_v47_pending_opened')")==result["raw"]["ig_v47_pending_opened"]
+                        assert page.evaluate("localStorage.getItem('ig_v50_pending_review_meta')")==result["raw"]["ig_v50_pending_review_meta"]
                         assert page.evaluate("[...pendingOpenedSet]")==["fixture_pending"]
+                        assert page.evaluate("pendingReviewedMeta.fixture_pending.decision")=="still_pending"
                         assert page.evaluate("activeFocusBatch.rows[0].href") is None
                         assert page.evaluate("igcUnpackProfileHistory(JSON.parse(localStorage.getItem('ig_v69_profile_history')))")["fixture_reviewed"]["reviewed"]==1
                         assert json.loads(page.evaluate("localStorage.getItem('ig_v39_action_log')"))[0]["type"]=="import"

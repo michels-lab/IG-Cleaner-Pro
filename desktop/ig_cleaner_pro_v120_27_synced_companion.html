@@ -4347,6 +4347,10 @@ const LS_GUIDED_SESSION_100='ig_v69_guided_session_100';
 const SPAM_WORDS=['crypto','forex','trader','invest','investment','bonus','giveaway','promo','casino','bet','loan','cash','sugar','escort','onlyfans','airdrop','nft','profit','binary','wallet','signals','mentor','rich','income','earn','deal','discount','shop','store','sales','support','helpdesk','customer','official','oficial','real','backup','verify','verification','free','nude','xxx','adult','dating','single','money','biz','click','link','follow','gain','boost','prize','winner','fans','vip'];
 
 loadLocalState();
+// Pending decisions and attempts must be hydrated before Focus recovery,
+// even when the initial page is Vault. Boot is read-only; expiry cleanup
+// remains in the existing explicit dashboard path.
+loadPendingState(false);
 loadActiveFocusBatch();
 setTimeout(()=>{pruneResolvedActiveFocusBatch();renderActiveBatchDock();},300);
 loadProfileHistory();
@@ -9818,7 +9822,7 @@ function loadLocalState(){
   }catch{}
 }
 
-function loadPendingState(){try{pendingRequestsRaw=JSON.parse(localStorage.getItem(LS_PENDING_REQUESTS)||'[]')||[]}catch{pendingRequestsRaw=[]}pendingOpenedSet=loadSet(LS_PENDING_OPENED);try{pendingReviewedMeta=JSON.parse(localStorage.getItem(LS_PENDING_REVIEW_META)||'{}')||{}}catch{pendingReviewedMeta={}}try{pendingSnoozeMap=JSON.parse(localStorage.getItem(LS_PENDING_SNOOZE)||'{}')||{}}catch{pendingSnoozeMap={}}clearExpiredPendingSnoozes()}
+function loadPendingState(pruneExpired=true){try{pendingRequestsRaw=JSON.parse(localStorage.getItem(LS_PENDING_REQUESTS)||'[]')||[]}catch{pendingRequestsRaw=[]}pendingOpenedSet=loadSet(LS_PENDING_OPENED);try{pendingReviewedMeta=JSON.parse(localStorage.getItem(LS_PENDING_REVIEW_META)||'{}')||{}}catch{pendingReviewedMeta={}}try{pendingSnoozeMap=JSON.parse(localStorage.getItem(LS_PENDING_SNOOZE)||'{}')||{}}catch{pendingSnoozeMap={}}if(pruneExpired)clearExpiredPendingSnoozes()}
 function savePendingRequests(){localStorage.setItem(LS_PENDING_REQUESTS,JSON.stringify(pendingRequestsRaw||[]))}
 function savePendingOpened(){saveSet(LS_PENDING_OPENED,pendingOpenedSet)}
 function savePendingReviewedMeta(){localStorage.setItem(LS_PENDING_REVIEW_META,JSON.stringify(pendingReviewedMeta||{}));window.igcQueueStateSync?.('pending-review')}
