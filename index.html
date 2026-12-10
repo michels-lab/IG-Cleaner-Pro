@@ -4350,12 +4350,13 @@ function cancelActiveFocusBatch(){
   if(!confirm('¿Cancelar esta tanda activa? No se marcará nada como revisado y esos perfiles volverán a salir en focos futuros.'))return;
   if(scope!==igcLocalLedgerScope()||b!==activeFocusBatch){msg('La cuenta o la tanda cambió; no cancelé nada.','w');return false;}
   const kind=b.kind, count=b.rows.length;
-  if(!igcCommitFocusUnconfirmed(b))return false;
-  try{clearActiveFocusBatch()}catch(error){msg('No se pudo cancelar la tanda guardada. Conservé los datos; recarga antes de continuar.','w');return false;}
+  if(!igcCommitFocusUnconfirmed(b,true,'cancelled'))return false;
+  closeSafeFocusPopup?.();closeExtraFocusModal?.();
   renderPendingRequests?.();
   renderFollowersMutualTab?.();
   renderModuleDashboard?.();
-  msg(`Tanda cancelada: ${count} perfiles de ${kind==='pending'?'Pending':'Seguidores que sigo'} vuelven a quedar disponibles.`,'w');
+  if(kind==='pending'&&b.reviewMode==='double')msg('Pending Double Check cancelado; se conservó el ciclo y las revisiones anteriores.','i');
+  else msg(`Tanda cancelada: ${count} perfiles sin nuevas revisiones.`,'w');
 }
 setInterval(renderActiveBatchDock,60000);
 
@@ -12018,11 +12019,7 @@ function markSafeFocusNotReviewed(){
     return false;
   }
   if(b!==activeFocusBatch){msg('La tanda visible ya no coincide con la guardada. Recupera la tanda vigente; no cambié revisiones.','w');return false;}
-  if(!igcCommitFocusUnconfirmed(b))return false;
-  try{clearActiveFocusBatch()}catch(error){
-    msg('No se pudo cerrar la tanda guardada. Revisa el almacenamiento antes de reintentar; tus decisiones anteriores siguen intactas.','w');
-    return false;
-  }
+  if(!igcCommitFocusUnconfirmed(b,true))return false;
   if(b.kind==='pending')renderPendingRequests();
   else{buildRows();applyFilters();
     if(b.kind==='followers')renderFollowersAllWorkspace?.();
@@ -12131,89 +12128,47 @@ function igcCommitFocusDecision(batch,decision,finish=false){
   igcNotifyLedgerCommit('focus-bulk-review-committed');
   return true;
 }
-function igcCommitFocusUnconfirmed(batch){
+function igcCommitFocusUnconfirmed(batch,finish=false,reason='not_reviewed'){
   if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
-  const pending=batch.kind==='pending'&&batch.reviewMode!=='double';
-  const identity=()=>{
-    const p=typeof window==='undefined'?null:window.IGC_INSTAGRAM_PROFILES;
-    return JSON.stringify([p?.owner??null,p?.active??null,p?.generation??null]);
-  };
-  const scope=identity();
-  const guard=()=>{
-    if(identity()!==scope)throw Error('Focus workspace changed');
-    if(globalThis.igcFocusStorageBaseline)igcAssertFocusStorageCurrent();
-    if(identity()!==scope)throw Error('Focus workspace changed');
-  };
-  let oldStored=null,oldMeta=null,nextStored=null,next=null,attempted=false;
+  const scope=igcLocalLedgerScope(),kind=batch?.kind,rows=batch?.rows;
+  if(!['main','followers','mutual','pending'].includes(kind)||!Array.isArray(rows)||!rows.length)return false;
+  const primaryPending=kind==='pending'&&batch.reviewMode!=='double',seen=new Set(),entries=[];
+  let next,history;
   try{
-    guard();
-    if(pending){
-      oldStored=localStorage.getItem(LS_PENDING_OPENED);
-      if(globalThis.igcFocusStorageBaseline){
-        const stored=JSON.parse(oldStored??'[]');
-        if(!Array.isArray(stored)||stored.some(v=>typeof v!=='string')||
-           JSON.stringify([...new Set(stored)].sort())!==JSON.stringify([...pendingOpenedSet].sort()))
-          throw Error('Pending opened ledger changed since load');
-        oldMeta=localStorage.getItem(LS_PENDING_REVIEW_META);
-        const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?
-          Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
-        if(JSON.stringify(canonical(JSON.parse(oldMeta??'{}')))!==JSON.stringify(canonical(pendingReviewedMeta||{})))
-          throw Error('Pending decisions changed since load');
-      }
-      next=new Set(pendingOpenedSet||[]);
-      for(const row of batch.rows||[]){
-        if(!pendingReviewedMeta?.[row.username]?.reviewedAt)next.delete(row.username);
-      }
-      nextStored=JSON.stringify([...next]);
-      guard();
-      if(localStorage.getItem(LS_PENDING_OPENED)!==oldStored)throw Error('Pending ledger changed before write');
-      if(globalThis.igcFocusStorageBaseline&&localStorage.getItem(LS_PENDING_REVIEW_META)!==oldMeta)
-        throw Error('Pending decisions changed before write');
-      if(nextStored!==oldStored){
-        attempted=true;
-        localStorage.setItem(LS_PENDING_OPENED,nextStored);
-      }
-      guard();
-      if(localStorage.getItem(LS_PENDING_OPENED)!==nextStored)throw Error('Pending ledger readback differs');
+    for(const row of rows){
+      const user=row?.username;
+      if(typeof user!=='string'||!/^[a-z0-9._]{1,30}$/.test(user)||seen.has(user))throw Error('Invalid Focus identity');
+      seen.add(user);
     }
-    recordRowsHistory(batch.rows||[],'unconfirmed',
-      {kind:batch.kind,label:batch.label,
-       mode:batch.reviewMode==='double'?'double_check':(batch.reviewMode||'')});
-    guard();
-    if(pending){
-      if(localStorage.getItem(LS_PENDING_OPENED)!==nextStored)throw Error('Pending final readback differs');
-      if(globalThis.igcFocusStorageBaseline&&localStorage.getItem(LS_PENDING_REVIEW_META)!==oldMeta)
-        throw Error('Pending decisions changed while recording history');
-      guard();
-      pendingOpenedSet=next;
+    if(primaryPending){
+      const metaRaw=localStorage.getItem(LS_PENDING_REVIEW_META);
+      next=new Set(pendingOpenedSet);
+      for(const user of seen)if(!pendingReviewedMeta?.[user]?.reviewedAt)next.delete(user);
+      entries.push({key:LS_PENDING_REVIEW_META,memory:pendingReviewedMeta,raw:metaRaw},
+        {key:LS_PENDING_OPENED,memory:[...pendingOpenedSet],set:true,raw:JSON.stringify([...next])});
+    }
+    const details={kind,label:batch.label,mode:batch.reviewMode==='double'?'double_check':(batch.reviewMode||''),reason};
+    history=igcStageHistoryEvents([...seen].map(user=>({user,type:'unconfirmed',details})),scope);
+    entries.push(history.entry);
+    if(finish){
+      if(batch!==activeFocusBatch)throw Error('Stale Focus cohort');
+      const raw=igcReadCohortForMutation();
+      if(raw===null)throw Error('Missing saved Focus cohort');
+      entries.push({key:LS_ACTIVE_FOCUS_BATCH,expected:raw,raw:null});
     }
   }catch(error){
-    let rollbackFailed=false;
-    if(attempted){
-      try{
-        if(identity()!==scope)throw Error('Focus workspace changed');
-        const actual=localStorage.getItem(LS_PENDING_OPENED);
-        if(identity()!==scope)throw Error('Focus workspace changed');
-        if(actual!==oldStored){
-          if(actual!==nextStored)throw Error('Competing Pending write');
-          if(oldStored===null)localStorage.removeItem(LS_PENDING_OPENED);
-          else localStorage.setItem(LS_PENDING_OPENED,oldStored);
-          if(identity()!==scope||localStorage.getItem(LS_PENDING_OPENED)!==oldStored)
-            throw Error('Pending rollback readback differs');
-        }
-      }catch(recoveryError){
-        rollbackFailed=true;
-        console.warn?.('Focus: Pending ledger recovery required',recoveryError?.name||'StorageError');
-      }
-    }
-    console.warn?.('Focus: unconfirmed attempt not finalized',error?.name||'StorageError');
-    msg(rollbackFailed
-      ?'Error al guardar el intento: el registro Pending necesita recuperación. Conserva la tanda y exporta respaldo.'
-      :'Error de almacenamiento: no pude finalizar el intento. Mantengo la tanda original; recarga esta cuenta antes de reintentar.','w');
-    return false;
+    msg('Error de almacenamiento: no pude preparar el intento. Conservé la tanda y las revisiones.','w');return false;
   }
+  if(!igcCommitLedgerPlan(entries,scope)){
+    msg('Error de almacenamiento: no pude finalizar el intento; conserva los datos y recarga.','w');return false;
+  }
+  if(primaryPending)pendingOpenedSet=next;
+  profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope);
+  if(finish){activeFocusBatch=null;activeExtraReviewBatch=null;igcObserveFocusStorage(null);}
+  igcNotifyLedgerCommit('focus-unconfirmed-committed');
   return true;
 }
+
 function confirmSafeFocusReviewed(){
   const b=activeExtraReviewBatch||activeFocusBatch;
   if(!b||!b.rows||!b.rows.length){

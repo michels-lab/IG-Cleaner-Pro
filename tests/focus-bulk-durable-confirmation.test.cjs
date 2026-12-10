@@ -199,6 +199,7 @@ for(const entry of [
   // Legacy "Couldn't review yet" must not ERASE prior reviewed/follow decisions.
   state.pendingOpenedSet.add("fresh.unreviewed");
   state.pendingReviewedMeta["pending.old"]={reviewedAt:99,decision:"keep"};
+  seed();
   const decisionBefore=JSON.stringify(state.pendingReviewedMeta);
   state.igcCommitFocusUnconfirmed({kind:"pending",label:"Focus",rows:[
     {username:"pending.old"},{username:"fresh.unreviewed"}]});
@@ -209,31 +210,30 @@ for(const entry of [
   state.pendingOpenedSet.add("retry.target");seed();
   const retry={kind:"pending",label:"Focus",rows:[{username:"retry.target"}]};
   const originalRetry=raw.get("A::pending-opened");
-  let historyCalls=0;state.recordRowsHistory=()=>{historyCalls++};
+  const historyBefore=JSON.stringify(state.profileHistory);
   writeHook=k=>k==="pending-opened"?false:undefined;
   assert.equal(state.igcCommitFocusUnconfirmed(retry),false);
-  assert.equal(historyCalls,0);assert(state.pendingOpenedSet.has("retry.target"));
+  assert.equal(JSON.stringify(state.profileHistory),historyBefore);assert(state.pendingOpenedSet.has("retry.target"));
   assert.equal(raw.get("A::pending-opened"),originalRetry);
-  writeHook=null;
-  state.recordRowsHistory=()=>{raw.set("A::pending-opened",JSON.stringify(["new.window"]));throw Error("history failed")};
+  writeHook=k=>{if(k==="history"){raw.set("A::pending-opened",JSON.stringify(["new.window"]));return false}};
   assert.equal(state.igcCommitFocusUnconfirmed(retry),false);
   assert.deepEqual(JSON.parse(raw.get("A::pending-opened")),["new.window"]);
   assert(state.pendingOpenedSet.has("retry.target"));
   raw.set("A::pending-opened",originalRetry);
-  state.recordRowsHistory=()=>{active="B";generation++;throw Error("account switched")};
+  writeHook=k=>{if(k==="history"){active="B";generation++;return false}};
   const bBefore=raw.get("B::pending-opened");
   assert.equal(state.igcCommitFocusUnconfirmed(retry),false);
   assert.equal(raw.get("B::pending-opened"),bBefore);
-  active="A";generation++;raw.set("A::pending-opened",originalRetry);
+  active="A";generation++;raw.set("A::pending-opened",originalRetry);writeHook=null;
+  state.igcProfileHistoryBaseline={raw:raw.get("A::history"),scope:state.igcLocalLedgerScope()};
   state.igcFocusStorageBaseline={raw:"fixture"};
   raw.set("A::pending-meta",JSON.stringify({...state.pendingReviewedMeta,"retry.target":{reviewedAt:999}}));
-  state.recordRowsHistory=()=>{historyCalls++};
   assert.equal(state.igcCommitFocusUnconfirmed(retry),false);
-  assert.equal(raw.get("A::pending-opened"),originalRetry);assert.equal(historyCalls,0);
+  assert.equal(raw.get("A::pending-opened"),originalRetry);assert.equal(JSON.stringify(state.profileHistory),historyBefore);
   seed();state.igcFocusStorageBaseline=null;
   assert.equal(state.igcCommitFocusUnconfirmed(retry),true);
   assert(!state.pendingOpenedSet.has("retry.target"));
-  assert.equal(historyCalls,1);state.recordRowsHistory=()=>{};
+  assert.equal(state.profileHistory["retry.target"].events.length,1);
   // The older extra Focus dialog delegates, never reimplements destructive deletions.
   vm.runInContext(markedExtra,state);
   let delegated=0;
