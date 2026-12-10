@@ -4145,6 +4145,10 @@ function setActiveFocusBatch(kind,rows,label){
   // separate second write could fail, leaving a normal Pending cohort which
   // misinterprets the owner's already-reviewed second-pass decisions.
   if(reviewMode==='double'&&kind==='pending')activeFocusBatch.reviewMode='double';
+  if(kind==='main'&&['recheck','double'].includes(reviewMode)){
+    activeFocusBatch.reviewMode=reviewMode;
+    if(reviewMode==='double'&&(arguments[6]===null||typeof arguments[6]==='string'))activeFocusBatch.reviewCycleEpoch=arguments[6];
+  }
   activeExtraReviewBatch=activeFocusBatch;
   // Persist the unconfirmed cohort FIRST. An exhausted browser storage quota
   // must never silently turn a failed open into a saved 'open' history event.
@@ -4201,7 +4205,12 @@ function activeBatchRowResolved(row,kind){
   if(kind==='main'){
     // Use VALID following-mode review, not raw doneSet.
     // This fixes NO ME SIGUE + ⚠ cambió being wrongly excluded from focus.
-    const reviewed=isDoneValidForMode(row,'following');
+    const valid=isDoneValidForMode(row,'following');
+    const cohort=typeof activeFocusBatch==='undefined'?null:activeFocusBatch;
+    // A saved Recheck/Double cohort must not be resolved by an earlier review.
+    const repeat=cohort?.kind==='main'&&(['recheck','double'].includes(cohort.reviewMode)||
+      /^(?:double check no me siguen|revisar de nuevo no me siguen)\b/.test(cohort.label||''));
+    const reviewed=valid&&(!repeat||Number(reviewedMeta?.[u]?.reviewedAt)>Number(cohort.openedAt));
     const protectedNow=!!(protectedSet&&protectedSet.has(u));
     const snoozed=!!(snoozeMap&&snoozeMap[u]&&snoozeMap[u]>Date.now());
     return reviewed||protectedNow||snoozed;
@@ -4304,6 +4313,8 @@ function igcReopenSavedFocusBatch(batch){
     msg('La tanda ya no contiene perfiles pendientes de revisión.','i');return false;
   }
   if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs({kind:batch.kind,rows:unresolved,reviewMode:batch.reviewMode}))return false;
+  if(batch.kind==='main'&&['recheck','double'].includes(batch.reviewMode)&&
+     !igcEnsureRecheckCycleRows({...batch,rows:unresolved}))return false;
   // Render the existing recoverable Reviewed modal, with direct per-profile
   // Open links, before asking Chrome to open any tabs. If persistence fails
   // during the modal's recovery, do not request profiles.
@@ -5671,22 +5682,31 @@ function igcCommitLedgerPlan(entries,scope=igcLocalLedgerScope()){
 
 // The second-pass visit ledger is independent of primary reviewed/opened state.
 // Read exact bytes and scope; invalid data is not an empty cycle.
-function igcPendingDoubleSnapshot(){
-  const key='igc_pending_double_check_seen_v1',scope=igcLocalLedgerScope();
-  const raw=localStorage.getItem(key);
+function igcReadReviewCycle(key,epochKey=null){
+  const scope=igcLocalLedgerScope(),raw=localStorage.getItem(key),epochRaw=epochKey?localStorage.getItem(epochKey):null;
   if(scope!==igcLocalLedgerScope())throw Error('Workspace changed');
   const values=JSON.parse(raw===null?'[]':raw);
   if(!Array.isArray(values)||values.some(u=>typeof u!=='string'||!/^[A-Za-z0-9._]{1,30}$/.test(u)))
-    throw Error('Invalid Pending Double Check ledger');
-  const seen=new Set(values.map(u=>u.toLowerCase()));
-  return {key,scope,raw,seen};
+    throw Error('Invalid review cycle ledger');
+  if(epochRaw!==null&&(!/^\d+$/.test(epochRaw)||!Number.isSafeInteger(Number(epochRaw))))throw Error('Invalid cycle epoch');
+  return {key,scope,raw,seen:new Set(values.map(u=>u.toLowerCase())),epochKey,epochRaw};
 }
-function igcCommitPendingDoubleCycle(observed,next){
+function igcCommitReviewCycle(observed,next,epoch=observed?.epochRaw){
   if(!observed||observed.scope!==igcLocalLedgerScope())return false;
   const values=[...next];
   if(values.some(u=>typeof u!=='string'||!/^[a-z0-9._]{1,30}$/.test(u)))return false;
-  return igcCommitLedgerPlan([{key:observed.key,expected:observed.raw,
-    raw:JSON.stringify(values)}],observed.scope);
+  const entries=[{key:observed.key,expected:observed.raw,raw:JSON.stringify(values)}];
+  if(observed.epochKey){
+    if(epoch!==null&&(typeof epoch!=='string'||!/^\d+$/.test(epoch)||!Number.isSafeInteger(Number(epoch))))return false;
+    entries.push({key:observed.epochKey,expected:observed.epochRaw,raw:epoch});
+  }
+  return igcCommitLedgerPlan(entries,observed.scope);
+}
+function igcPendingDoubleSnapshot(){
+  return igcReadReviewCycle('igc_pending_double_check_seen_v1');
+}
+function igcCommitPendingDoubleCycle(observed,next){
+  return igcCommitReviewCycle(observed,next);
 }
 function igcEnsurePendingDoubleCycleRows(rows){
   try{
@@ -11755,24 +11775,44 @@ function renderDoubleCheckStats(){
 /* =========================
    V96 direct recheck/double-check fix
    ========================= */
+function igcReadRecheckCycle(mode){
+  if(mode!=='double'&&mode!=='recheck')throw Error('Invalid review mode');
+  return igcReadReviewCycle(mode==='double'?LS_DOUBLE_CHECK_SEEN:LS_RECHECK_SEEN,
+    mode==='double'?'ig_cleaner_double_check_epoch':null);
+}
 function v96SeenSet(key){
-  try{return new Set(JSON.parse(localStorage.getItem(key)||'[]').map(cleanUsername).filter(Boolean));}
-  catch{return new Set();}
+  return igcReadReviewCycle(key,key===LS_DOUBLE_CHECK_SEEN?'ig_cleaner_double_check_epoch':null).seen;
 }
-function v96SaveSeenSet(key,set){
-  localStorage.setItem(key,JSON.stringify([...set]));
+function igcEnsureRecheckCycleRows(batch,observed=null){
+  try{
+    const mode=batch.reviewMode;
+    const snapshot=observed||igcReadRecheckCycle(mode);
+    if(snapshot.scope!==igcLocalLedgerScope()||
+       (mode==='double'&&Object.hasOwn(batch,'reviewCycleEpoch')&&batch.reviewCycleEpoch!==snapshot.epochRaw))throw Error('Review cycle changed');
+    const next=new Set(snapshot.seen);
+    for(const row of batch.rows){
+      if(typeof row?.username!=='string'||!/^[a-z0-9._]{1,30}$/.test(row.username))throw Error('Invalid profile');
+      next.add(row.username);
+    }
+    if(!igcCommitReviewCycle(snapshot,next))return false;
+    if(mode==='double')try{window.igcQueueDoubleCheckCycle?.()}catch{}
+    return true;
+  }catch(error){msg('Ciclo de revisión ilegible o cambiado; conserva la tanda y recarga la cuenta.','w');return false;}
 }
-function v96NoMeSigueRowsForRecheck(mode='recheck',includeSeen=false){
-  const key=mode==='double'?LS_DOUBLE_CHECK_SEEN:LS_RECHECK_SEEN;
-  const seen=v96SeenSet(key);
+function v96NoMeSigueRowsForRecheck(mode='recheck',includeSeen=false,observed=null){
+  let seen;
+  try{seen=(observed||igcReadRecheckCycle(mode)).seen}catch{return [];}
+  const registry=typeof window==='undefined'?null:window.IGC_INSTAGRAM_PROFILES;
+  const own=String(registry?.accounts?.find(x=>x.account_key===registry.active)?.username||'').toLowerCase();
+  const selected=new Set();
   const rows=withTempMode('following',()=>buildRowsForMode('following'));
   return rows.filter(r=>{
-    if(!r || !r.username)return false;
-    if(r.followsBack || r.relationGood)return false;       // actualmente NO ME SIGUE
+    if(!r||typeof r.username!=='string'||!/^[a-z0-9._]{1,30}$/.test(r.username)||r.username===own||selected.has(r.username))return false;
+    if(r.followsBack || r.relationGood || r.htmlUnknown)return false;       // actualmente NO ME SIGUE
     if(protectedSet.has(r.username))return false;
     if(isSnoozed(r))return false;
     if(!includeSeen && seen.has(r.username))return false;
-    return true;
+    selected.add(r.username);return true;
   }).sort((a,b)=>{
     // "Revisar de nuevo" prioriza revisados vigentes; Double Check prioriza no verificados.
     if(mode==='recheck'){
@@ -11796,110 +11836,67 @@ function v96NoMeSigueRowsForRecheck(mode='recheck',includeSeen=false){
     return (a.dateMain||0)-(b.dateMain||0)||a.username.localeCompare(b.username);
   });
 }
-function v96ShowRecheckConfirmPopup(rows,label){
-  const popup=document.getElementById('safeFocusPopup');
-  const title=document.getElementById('safeFocusTitle');
-  const text=document.getElementById('safeFocusText');
-  const preview=document.getElementById('safeConfirmPreview');
-  const decision=document.getElementById('safeFocusDecision');
-  const list=document.getElementById('safeFocusList');
-
-  if(!popup || !list){
-    msg('No encontré el modal de confirmación en el DOM.', 'e');
-    return false;
-  }
-
-  if(title)title.textContent=label.includes('double')?'Double Check NO ME SIGUE':'Revisar de nuevo NO ME SIGUE';
-  if(text)text.textContent=`Opened ${rows.length} profiles. Review the profiles and return here to confirm.`;
-  if(decision)decision.value='reviewed';
-  if(preview){
-    preview.innerHTML=`<b>Confirmación segura:</b> esta tanda tiene ${rows.length} perfiles que actualmente NO ME SIGUEN. Guardar decisión actualizará su revisión.`;
-  }
-  list.innerHTML=rows.map(r=>`
-    <div class="safe-focus-row">
-      <div class="igc-focus-ident">
-        <span class="igc-avatar">${esc((r.username||'?').slice(0,1).toUpperCase())}</span>
-        <div><b>@${esc(r.username)}</b><small>${esc(focusContextText(r,'main'))}</small></div>
-      </div>
-      <a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a>
-    </div>
-  `).join('');
-
-  popup.style.display='flex';
-  popup.classList.add('show');
-  return true;
-}
 function v96OpenNoMeSigueRecheck(n=30,mode='recheck'){
-  const key=mode==='double'?LS_DOUBLE_CHECK_SEEN:LS_RECHECK_SEEN;
-  let seen=v96SeenSet(key);
-  let rows=v96NoMeSigueRowsForRecheck(mode,false).slice(0,n);
-
+  if(activeFocusBatch?.rows?.length){
+    msg('Ya existe una tanda sin confirmar. Recupérala, confírmala o cancélala antes de abrir otra.','w');return false;
+  }
+  if(!Number.isSafeInteger(n)||n<=0)return false;
+  let observed;
+  try{observed=igcReadRecheckCycle(mode)}catch{msg('Ciclo ilegible. No se abrieron perfiles ni se reinició el registro.','w');return false;}
+  let rows=v96NoMeSigueRowsForRecheck(mode,false,observed).slice(0,n);
   if(!rows.length){
-    const total=v96NoMeSigueRowsForRecheck(mode,true).length;
-    if(total>0){
-      const label=mode==='double'?'Double Check':'Revisar de nuevo';
-      const restart=confirm(`Ya no quedan perfiles nuevos para ${label}. Hay ${total} NO ME SIGUE en total, pero ya pasaron por este ciclo.\n\n¿Reiniciar ciclo y abrir desde el inicio?`);
-      if(restart){
-        localStorage.removeItem(key);
-        seen=new Set();
-        rows=v96NoMeSigueRowsForRecheck(mode,false).slice(0,n);
-      }
+    const total=v96NoMeSigueRowsForRecheck(mode,true,observed).length;
+    if(total>0&&confirm('El ciclo terminó. ¿Reiniciar explícitamente y revisar desde el inicio?')){
+      if(!igcResetRecheckCycle(mode,false,observed))return false;
+      try{observed=igcReadRecheckCycle(mode)}catch{return false;}
+      rows=v96NoMeSigueRowsForRecheck(mode,false,observed).slice(0,n);
     }
   }
-
-  if(!rows.length){
-    msg(`${mode==='double'?'Double Check':'Revisar de nuevo'}: no hay perfiles NO ME SIGUE disponibles.`, 'w');
-    return false;
-  }
-
-  // No dejes que una tanda vieja mate este botón.
-  if(activeFocusBatch && activeFocusBatch.rows && activeFocusBatch.rows.length){
-    clearActiveFocusBatch();
-    closeSafeFocusPopup?.();
-    closeFocusDialogAfterDecision?.();
-  }
-
+  if(!rows.length){msg('No quedan perfiles elegibles para esta revisión.','i');return false;}
   const label=mode==='double'?`double check no me siguen ${n}`:`revisar de nuevo no me siguen ${n}`;
-  if(setActiveFocusBatch('main',rows,label)===false)return false;
-  activeExtraReviewBatch=activeFocusBatch;
-
-  // Abrir inmediatamente dentro del click.
-  rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
-
-  // Marca ciclo después de intentar abrir.
-  rows.forEach(r=>seen.add(r.username));
-  v96SaveSeenSet(key,seen);
-
-  v96ShowRecheckConfirmPopup(rows,label);
-
-  logAction('focus',`${label}: ${rows.length} perfiles abiertos`,{
-    count:rows.length,
-    source:mode==='double'?'double_check_not_following':'recheck_not_following',
-    requested:n
-  });
-  forceLiveRefresh?.(`${label}: ${rows.length}/${n} perfiles abiertos · confirmación activa`);
-  msg(`${label}: abrí ${rows.length} perfiles y dejé la confirmación activa.`, 's');
+  if(typeof igcConfirmBatchQuality==='function'&&!igcConfirmBatchQuality(rows,'main',label))return false;
+  try{
+    if(activeFocusBatch?.rows?.length||igcLocalLedgerScope()!==observed.scope||localStorage.getItem(observed.key)!==observed.raw||
+      (observed.epochKey&&localStorage.getItem(observed.epochKey)!==observed.epochRaw))throw Error('Stale review preview');
+  }catch{msg('La cuenta, tanda o ciclo cambió durante la confirmación. No abrí perfiles.','w');return false;}
+  if(setActiveFocusBatch('main',rows,label,mode,true,undefined,observed.epochRaw)===false)return false;
+  const batch=activeFocusBatch;
+  if(!igcEnsureRecheckCycleRows(batch,observed)){
+    msg('Tanda conservada; no pude guardar el ciclo. Recupera la tanda antes de abrir perfiles.','w');return false;
+  }
+  // The same Reviewed panel owns all modes; prior reviews do not resolve a new second pass.
+  try{if(showSafeFocusPopup('main',batch.rows,label)!==true)return false;}
+  catch(error){msg('No pude mostrar Reviewed; la tanda permanece guardada.','w');return false;}
+  if(igcLocalLedgerScope()!==observed.scope||activeFocusBatch!==batch)return false;
+  let rejected=0;
+  for(const row of batch.rows){
+    try{window.open(row.href,'_blank','noopener,noreferrer')}catch(error){rejected++;}
+  }
+  try{recordRowsHistory(batch.rows,'open',{kind:'main',label,mode})}catch{msg('No se guardó el historial de aperturas; conserva un respaldo.','w');}
+  try{logAction('focus',label+': '+batch.rows.length+' pestañas solicitadas',{count:batch.rows.length,source:mode==='double'?'double_check_not_following':'recheck_not_following',requested:n,rejected})}catch{}
+  forceLiveRefresh?.(label+': '+batch.rows.length+' pestañas solicitadas');
+  if(rejected)msg('Chrome rechazó '+rejected+' solicitudes; usa los enlaces de Reviewed.','w');
   renderDoubleCheckStats?.();
   return true;
 }
 
-// Override public button handlers. These names are what the cards call.
-function openRecheckNotFollowingN(n=30){
-  return v96OpenNoMeSigueRecheck(n,'recheck');
+function openRecheckNotFollowingN(n=30){return v96OpenNoMeSigueRecheck(n,'recheck');}
+function openDoubleCheckNoMeSigueN(n=30){return v96OpenNoMeSigueRecheck(n,'double');}
+function igcResetRecheckCycle(mode,show=true,observed=null){
+  if(activeFocusBatch?.rows?.length){msg('Termina la tanda activa antes de reiniciar el ciclo.','w');return false;}
+  try{
+    const snapshot=observed||igcReadRecheckCycle(mode);
+    if(snapshot.scope!==igcLocalLedgerScope())return false;
+    const epoch=mode==='double'?String(Math.max(Date.now(),Number(snapshot.epochRaw||0)+1)):null;
+    if(!igcCommitReviewCycle(snapshot,new Set(),epoch))return false;
+    if(mode==='double')try{window.igcQueueDoubleCheckCycle?.()}catch{}
+    renderDoubleCheckStats?.();
+    if(show)msg('Ciclo reiniciado sin borrar las revisiones anteriores.','s');
+    return true;
+  }catch{msg('No se reinició el ciclo; conserva los registros y recarga esta cuenta.','w');return false;}
 }
-function openDoubleCheckNoMeSigueN(n=30){
-  return v96OpenNoMeSigueRecheck(n,'double');
-}
-function resetRecheckCycle(show=true){
-  localStorage.removeItem(LS_RECHECK_SEEN);
-  renderDoubleCheckStats?.();
-  if(show)msg('Ciclo Revisar de nuevo reiniciado.', 's');
-}
-function resetDoubleCheckCycle(show=true){
-  localStorage.removeItem(LS_DOUBLE_CHECK_SEEN);
-  renderDoubleCheckStats?.();
-  if(show)msg('Ciclo Double Check reiniciado.', 's');
-}
+function resetRecheckCycle(show=true){return igcResetRecheckCycle('recheck',show);}
+function resetDoubleCheckCycle(show=true){return igcResetRecheckCycle('double',show);}
 
 </script>
 <div class="modal" id="extraFocusModal">
