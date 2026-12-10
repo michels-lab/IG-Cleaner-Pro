@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8
+    "BROKEN_RELATIVE_LINK": 8,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "d172505e5e166a7d39c75bcb46e6417a3d1f5d730b46be2ebec29c43884a8f13",
-  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
+  "finding_total": 9,
+  "inventory_fingerprint": "0ab718ec3833a23f3e8e67e1365540abcfebdeaa80d876c252382958fd9ca754",
+  "evidence_fingerprint": "f09859f0a5b492d1828ad61d78fb68ff6170870577c0558bcf175dac68f848d5",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "b381818097d91e9954455bb6ddb2d090a0442f5c"
+      "blob": "7114977558493da33f7104c4763dbe7bed17e58d"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -2289,7 +2290,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "49ecc47b6c833f6a2bf0c0182acb0d368cc35ba4"
+      "blob": "07cd80ce511f1f1e95a4a28f14d23ea7ff640d73"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2996,7 +2997,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "7cb2b46a4e5276219b76e2fa63a0d0df5e22e5ad"
+      "blob": "935c5e3e16f83976fc6b600e0613ac400e1a6e23"
     },
     {
       "path": "tests/multi-instagram-contract.test.cjs",
@@ -3052,7 +3053,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "27e7ce869cfd7dceec2b92c2c7ef62f1b33082b7"
+      "blob": "4826c42a5e40e7148496876b4bed57f7f6da5d94"
     },
     {
       "path": "tests/pending-zip-completeness.test.cjs",
@@ -4092,6 +4093,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "8f6bc99c004ae795",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "4 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/manual-reviewed-atomic-storage.test.cjs, tests/pending-unlock-no-repeat.test.cjs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
