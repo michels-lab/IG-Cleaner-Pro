@@ -270,3 +270,50 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
  c.igcFocusOpenCurrent();c.igcFocusReopenRemaining();assert.equal(opened,0);
  console.log("PASS: late standalone Focus overlay and stale manual navigation cannot reopen another account/cohort");
 }
+
+;(async()=>{
+ const standalone=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
+ const part=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ const ledger=s=>part(s,"// One Pending snapshot admission path","function pendingLabelMap(item){");
+ assert.equal(ledger(html),ledger(standalone));
+ assert.equal(part(html,"function pendingLabelMap(item){","function pendingAgeDays(row){"),part(standalone,"function pendingLabelMap(item){","function pendingAgeDays(row){"));
+ assert.equal(part(html,"async function parseZipPending(items,zipName=","async function parseZipExtras(groups){"),part(standalone,"async function parseZipPending(items,zipName=","async function parseZipExtras(groups){"));
+ for(const [surface,src] of [["desktop",html],["standalone",standalone]]){
+  const initial=[{username:"saved",timestamp:1}],next=[{username:"fresh",timestamp:2}];
+  const store=new Map([["pending",JSON.stringify(initial)],["review",'{"saved":{"reviewedAt":1}}'],["opened",'["saved"]']]);
+  let writes=0,reject=false,silent=false,rendered=0;
+  const messages=[],data={relationships_follow_requests_sent:[{string_list_data:[{value:"fresh",timestamp:2}]}]};
+  const ctx={Date,Set,Map,Object,JSON,Error,String,Number,console,LS_PENDING_REQUESTS:"pending",
+   pendingRequestsRaw:initial,IGC_INSTAGRAM_PROFILES:{owner:"fixture-owner",active:"a",generation:1,verified:true},
+   localStorage:{getItem:k=>store.get(k)??null,setItem(k,v){writes++;if(reject){if(silent)return;throw Error("quota")}store.set(k,v)},removeItem:k=>store.delete(k)},
+   msg:m=>messages.push(m),document:{getElementById:id=>id==="pendingInput"?{files:[{name:"pending_follow_requests.json"}]}:null},
+   extractPendingRequestsFromJSON:()=>next,pendingUnreadableEntries:()=>0,dedupePending:rows=>rows,
+   readFile:async()=>JSON.stringify(data),renderPendingRequests(){rendered++},logAction(){}
+  };
+  ctx.window=ctx;vm.createContext(ctx);
+  vm.runInContext(part(src,"function saveReviewedState(","function clearHiddenSelection(){"),ctx);
+  vm.runInContext(ledger(src),ctx);
+  // Production global manual importer must not require a ZIP-private name.
+  vm.runInContext(part(src,"async function processPendingFiles(){","function pendingAgeDays(row){"),ctx);
+  const before=JSON.stringify([...store]),old=ctx.igcCapturePendingSnapshot();
+  for(const refusal of [false,true]){
+   reject=true;silent=refusal;
+   assert.equal(ctx.igcCommitPendingSnapshot(next,old),false);assert.equal(JSON.stringify([...store]),before);assert.equal(ctx.pendingRequestsRaw,initial);
+  }
+  reject=false;ctx.IGC_INSTAGRAM_PROFILES.generation=3;
+  assert.equal(ctx.igcCommitPendingSnapshot(next,old),false);
+  assert.equal(JSON.stringify([...store]),before);
+  const observed=ctx.igcCapturePendingSnapshot();
+  assert.equal(ctx.igcCommitPendingSnapshot([{username:"fresh"},{username:"FRESH"}],observed),false);
+  assert.equal(ctx.igcCommitPendingSnapshot(next,observed),true);
+  assert.equal(store.get("pending"),JSON.stringify(next));
+  assert.equal(store.get("opened"),'["saved"]');assert.equal(store.get("review"),'{"saved":{"reviewedAt":1}}');
+  assert.equal(ctx.igcCommitPendingSnapshot(initial,observed),false);
+  const n=rendered;
+  ctx.readFile=async()=>{ctx.IGC_INSTAGRAM_PROFILES.generation+=2;return JSON.stringify(data)};
+  assert.equal(await ctx.processPendingFiles(),false);assert.equal(rendered,n);
+  ctx.readFile=async()=>JSON.stringify(data);
+  assert.equal(await ctx.processPendingFiles(),true);assert.equal(rendered,n+1);
+  console.log("PASS "+surface+": Pending import actual ledger; stale scope, silent refusal, no private ZIP dependency");
+ }
+})().catch(error=>{console.error(error);process.exitCode=1});

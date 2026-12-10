@@ -10127,6 +10127,49 @@ function isPendingReviewed(row){return !!pendingReviewedAt(row.username)}
 function pendingSnoozeUntil(row){return pendingSnoozeMap?.[row.username]||0}
 function isPendingSnoozed(row){const t=pendingSnoozeUntil(row);return t&&t>Date.now()}
 function clearExpiredPendingSnoozes(){return igcPruneExpiredPauses(true)}
+// One Pending snapshot admission path for manual, ZIP and cloud imports.
+function igcPendingImportScope(){
+  const p=typeof window==='undefined'?null:window.IGC_INSTAGRAM_PROFILES;
+  if(p?.active&&p.active!=='legacy'&&!p.verified)
+    throw Error('Cambió la cuenta o el perfil de Instagram; confirma este perfil antes de importar.');
+  return igcLocalLedgerScope();
+}
+function igcCapturePendingSnapshot(){
+  const scope=igcPendingImportScope(),raw=localStorage.getItem(LS_PENDING_REQUESTS);
+  const stored=JSON.parse(raw??'[]');
+  if(!Array.isArray(stored)||!Array.isArray(pendingRequestsRaw)||
+     JSON.stringify(stored)!==JSON.stringify(pendingRequestsRaw))
+    throw Error('Pending cambió en otra ventana o no se pudo leer; recarga esta cuenta.');
+  if(scope!==igcPendingImportScope())throw Error('Cambió la cuenta o el perfil de Instagram durante la importación.');
+  return {scope,raw};
+}
+function igcAssertPendingSnapshot(observed){
+  if(!observed||observed.scope!==igcPendingImportScope())
+    throw Error('Cambió la cuenta o el perfil de Instagram durante la importación.');
+  const current=igcCapturePendingSnapshot();
+  if(observed.raw!==current.raw)
+    throw Error('Pending cambió durante la importación; conserva el archivo y vuelve a intentarlo.');
+}
+function igcCommitPendingSnapshot(rows,observed){
+  try{
+    igcAssertPendingSnapshot(observed);
+    const users=new Set();
+    if(!Array.isArray(rows))throw Error('Pending inválido');
+    for(const row of rows){
+      const user=row?.username;
+      if(typeof user!=='string'||!/^[A-Za-z0-9._]{1,30}$/.test(user)||
+         users.has(user.toLowerCase())||
+         (Object.hasOwn(row,'timestamp')&&(!Number.isFinite(row.timestamp)||row.timestamp<0)))
+        throw Error('Identidad o fecha Pending inválida o duplicada');
+      users.add(user.toLowerCase());
+    }
+    if(!igcCommitLedgerPlan([{key:LS_PENDING_REQUESTS,expected:observed.raw,
+      raw:JSON.stringify(rows)}],observed.scope))return false;
+    pendingRequestsRaw=rows;
+    return true;
+  }catch(error){msg('No se guardó Pending: '+String(error?.message||error),'w');return false;}
+}
+
 function pendingLabelMap(item){
   // Instagram translates the same native Pending JSON labels by locale.
   // Display names alone are NOT verified Instagram usernames.
@@ -10224,15 +10267,15 @@ async function processPendingFiles(){
  // Freeze the exact Instagram workspace before the first async file read.
  // Otherwise changing active profiles during File.text()/readFile() can
  // publish another account's Pending in the newly selected account.
- const pendingImportScope=zipImportScope();
  // Validate ALL selected manual files before replacing ANY saved Pending data.
  // An unreadable/partial export must not erase the previous imported snapshot.
  let all=[],sourceCount=0,unreadable=0,explicitEmpty=false;
  try{
+  const pendingImportScope=igcCapturePendingSnapshot();
   for(const file of Array.from(files)){
    const name=String(file.name||'');
    const text=await readFile(file);
-   assertZipImportScope(pendingImportScope);
+   igcAssertPendingSnapshot(pendingImportScope);
    let rows=[],count=0;
    if(/\.json$/i.test(name)){
     let data;
@@ -10275,12 +10318,11 @@ async function processPendingFiles(){
   const imported=dedupePending(all);
   // Verify AGAIN before publishing, not just after the first file: this
   // guards multi-file imports whose second read finishes after a profile switch.
-  assertZipImportScope(pendingImportScope);
+  igcAssertPendingSnapshot(pendingImportScope);
   // Only now publish the complete verified snapshot; never clear opened,
   // reviewed, snoozed or protected history for any previously known user.
-  pendingRequestsRaw=imported;
-  pendingTableLimit=300;
-  savePendingRequests();
+  if(!igcCommitPendingSnapshot(imported,pendingImportScope))return false;
+  if(typeof pendingTableLimit!=='undefined')pendingTableLimit=300;
   window.igcMarkLocalSnapshotsDirty?.(['pending']);
   const filter=document.getElementById('pendingInternalFilter');
   if(filter)filter.value='all';
@@ -14813,7 +14855,7 @@ function renderZipSummary(groups,profileCounts={},ignored=0){
   if(ignored)cards.push(`<div class="igc-zip-result info"><b>${ignored}</b><span>Otros archivos</span><small>Ignorados por no pertenecer a relaciones</small></div>`);
   box.innerHTML=cards.join('');
 }
-async function parseZipPending(items,zipName=''){
+async function parseZipPending(items,zipName='',observed=undefined){
   const sources=Array.isArray(items)?items:[];
   const label=q('pendingFilesLabel');
   // A partial Instagram export without a Pending file is NOT a confirmed
@@ -14828,6 +14870,8 @@ async function parseZipPending(items,zipName=''){
     renderPendingRequests();
     return 0;
   }
+  if(observed===undefined)observed=igcCapturePendingSnapshot();
+  igcAssertPendingSnapshot(observed);
   // Invalid files must never replace an existing saved snapshot with zero.
   const invalid=sources.find(item=>['invalid-json','invalid-html','unknown'].includes(item.payload?.format));
   if(invalid)throw new Error('No pude leer el archivo de Pending '+
@@ -14908,9 +14952,9 @@ async function parseZipPending(items,zipName=''){
     (item.payload?.format==='json'?
       pendingUnreadableEntries(item.payload.data,item.entry?.name||''):0),0);
   if(!all.length&&!explicitEmpty)throw new Error('El archivo de Pending no contiene usuarios legibles ni una lista vacía confirmada. Se conservaron los Pending anteriores.');
-  pendingRequestsRaw=dedupePending(all);
-  pendingTableLimit=300;
-  savePendingRequests();
+  if(!igcCommitPendingSnapshot(dedupePending(all),observed))
+    throw Error('No pude guardar Pending; se conservaron las listas anteriores.');
+  if(typeof pendingTableLimit!=='undefined')pendingTableLimit=300;
 
   // ZIP is a first-class Pending source. The manual file input cannot legally be populated
   // by script, so synchronize the visible source/status instead of leaving “Sin archivo”.
@@ -14950,20 +14994,18 @@ async function parseZipExtras(groups){
 // ZIP parsing involves asynchronous I/O. Never attribute an export to
 // whichever Instagram workspace happens to be active when it finishes.
 function zipImportScope(){
-  const id=window.IGC_INSTAGRAM_PROFILES;
-  return id?{owner:String(id.owner||''),account:String(id.active||''),
-    verified:!!id.verified}:null;
+  const identity=igcLocalLedgerScope();
+  let pendingSnapshot=null;
+  // Unreadable Pending blocks only ZIPs that actually contain Pending.
+  try{pendingSnapshot=igcCapturePendingSnapshot();}catch(error){}
+  return {identity,pendingSnapshot};
 }
 function assertZipImportScope(original){
-  if(!original)return;
-  const now=window.IGC_INSTAGRAM_PROFILES;
-  if(!now||String(now.owner||'')!==original.owner||
-      String(now.active||'')!==original.account||
-      (original.account!=='legacy'&&!now.verified))
-    throw new Error('Cambió la cuenta o el perfil de Instagram durante la importación. No se guardaron nuevas listas: vuelve a seleccionar el ZIP en el perfil correcto.');
+  if(!original||original.identity!==igcPendingImportScope())
+    throw Error('Cambió la cuenta o el perfil de Instagram durante la importación. No se guardaron nuevas listas.');
 }
-async function applyZipCore(groups,zipName,expectedScope=null){
-  if(expectedScope)assertZipImportScope(expectedScope);
+async function applyZipCore(groups,zipName,expectedScope=zipImportScope()){
+  assertZipImportScope(expectedScope);
   const followSources=groups.following||[],followerSources=groups.followers||[];
   const fw=followSources.map(x=>x.file),fr=followerSources.map(x=>x.file);
   diagData=[];
@@ -14996,7 +15038,7 @@ async function applyZipCore(groups,zipName,expectedScope=null){
   // Pending itself is similarly validated before publishing new relationship
   // lists. If Pending fails, do not silently replace Following/Followers.
   if(expectedScope)assertZipImportScope(expectedScope);
-  const pendingCount=await parseZipPending(groups.pending_follow_requests||[],zipName);
+  const pendingCount=await parseZipPending(groups.pending_follow_requests||[],zipName,expectedScope.pendingSnapshot);
   // Pending parser publishes synchronously before its resolved Promise;
   // another workspace must not be allowed to publish Following/Followers.
   if(expectedScope)assertZipImportScope(expectedScope);
@@ -15005,10 +15047,12 @@ async function applyZipCore(groups,zipName,expectedScope=null){
   followingMap=new Map(followingRaw.map(u=>[u.username,u]));
   followersMap=new Map(followersRaw.map(u=>[u.username,u]));
   try{await window.igcEvaluateHtmlEvidence?.({refresh:false,preferSource:'zip'})}catch(e){console.warn('html evidence ZIP',e)}
+  assertZipImportScope(expectedScope);
   if(fw.length||fr.length){
     try{window.igcCaptureZipRelationshipHistory?.(zipName)}catch(e){console.warn('ZIP relationship history',e)}
   }
   const extras=await parseZipExtras(groups);
+  assertZipImportScope(expectedScope);
 
   selected.clear();buildRows();setFullDateRange(true);
   const hd=q('hideDone');if(hd)hd.checked=true;const hl=q('hideLatestDay');if(hl)hl.checked=true;const mc=q('markOldReviewedClosed');if(mc)mc.checked=true;
@@ -16416,7 +16460,11 @@ function applySnapshot(name,payload){
   const arr=Array.isArray(payload)?payload.map(compactListItem).filter(Boolean):[];
   if(name==='following'){followingRaw=arr;followingMap=new Map(arr.map(x=>[x.username,x]));return true}
   if(name==='followers'){followersRaw=arr;followersMap=new Map(arr.map(x=>[x.username,x]));return true}
-  if(name==='pending'){pendingRequestsRaw=arr;try{savePendingRequests?.()}catch{}return true}
+  if(name==='pending'){
+    if(!Array.isArray(payload)||arr.length!==payload.length)return false;
+    try{return igcCommitPendingSnapshot(arr,igcCapturePendingSnapshot());}
+    catch(error){msg('No se pudo guardar Pending sincronizado; conserva la copia local.','w');return false;}
+  }
   return false;
 }
 function renderSyncedLists(changed){
@@ -16517,7 +16565,8 @@ async function pullListSnapshots(){
     // snapshot can be uploaded. No import marker = cloud may still supply data.
     if((current.length||importAt)&&Math.max(localAt,importAt)>remoteAt)continue;
     if(currentHash!==String(r.content_hash||'')){
-      if(applySnapshot(name,payload))changed.add(name);
+      if(!applySnapshot(name,payload))continue;
+      changed.add(name);
     }
     dataMeta[name]={hash:String(r.content_hash||hash(JSON.stringify(payload))),capturedAt:remoteAt,sourceDevice:r.source_device||'desktop',itemCount:Number(r.item_count||payload.length||0)};
   }
