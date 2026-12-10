@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#474 root maintenance, durable Focus pruning, strict snapshot validation, and cross-surface eligibility parity implemented at 7d568536; 206 directed V8 assertions passed; exact full CI pending.",
+  "phase": "#474: verified Pending opening/reopening, prompt Vault capture hints, exact native restore receipts and strict typed ingress at 82e6db98; 657 directed V8 assertions PASS; exact full CI pending.",
   "last_source_merge": "fd3100f21a1bb899ae0bb535fb0246c2a4df6fb2",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify full exact #474 CI at 7d568536b98a8c427b373fd2311f9b64f52702ff and integrate only if green; #448 durable recovery and five physical P0 gates remain.",
+  "next_step": "Finish exact #474 CI and merge only if green; #448 and five physical P0 gates remain; examine standalone Pending Double Check resolution parity.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
