@@ -8,7 +8,7 @@ function section(from,to){
  const a=html.indexOf(from),b=html.indexOf(to,a+from.length);
  assert(a>=0&&b>a,"Missing source span "+from);return html.slice(a,b);
 }
-const rawStore=new Map(),notices=[];let savedBackup=null,renderedPending=0;
+const rawStore=new Map(),notices=[];let savedBackup=null,renderedPending=0,writeHook=null,syncCount=0;
 const ctx={
  console,Set,Map,Array,Object,Number,String,Date,Math,JSON,
  IGС_PENDING_DOUBLE_TEST_ONLY:true,
@@ -17,7 +17,7 @@ const ctx={
    {account_key:"ig_account_b",username:"secondaccount"}]},
  localStorage:{
    getItem(key){return rawStore.get(ctx.IGC_INSTAGRAM_PROFILES.active+"::"+key)||null},
-   setItem(key,v){rawStore.set(ctx.IGC_INSTAGRAM_PROFILES.active+"::"+key,String(v))},
+   setItem(key,v){if(writeHook?.(key,String(v))===false)return;rawStore.set(ctx.IGC_INSTAGRAM_PROFILES.active+"::"+key,String(v))},
    removeItem(key){rawStore.delete(ctx.IGC_INSTAGRAM_PROFILES.active+"::"+key)}
  },
  cleanUsername:u=>/^[a-z0-9._]+$/.test(String(u||"").toLowerCase())?String(u).toLowerCase():"",
@@ -27,7 +27,7 @@ const ctx={
  pendingReviewedMeta:{"pending.one":{reviewedAt:101,decision:"still_pending",
     previousReviews:[{reviewedAt:80,decision:"reviewed"}]}},
  pendingSnoozeMap:{},activeFocusBatch:null,profileHistory:{},
- guidedSession100:null,internalSnapshot:null,
+ guidedSession100:null,internalSnapshot:null,igcProfileHistoryLoadError:false,
  currentMode:"following",pageSize:100,
  document:{getElementById:()=>({value:"all",checked:false})},
  msg:(message,level)=>notices.push({message,level}),
@@ -40,13 +40,15 @@ const ctx={
  saveSet:()=>{},buildRows:()=>{},applyFilters:()=>{},
  renderBackupStats:()=>{},renderActionLog:()=>{},
  renderPendingRequests:()=>{renderedPending++},
- logAction:()=>{},LS_DAILY_GOAL:"daily_goal",LS_INTERNAL_SNAPSHOT:"snapshot",
+ logAction:()=>{},igcQueueStateSync:()=>{syncCount++},LS_ACTIVE_FOCUS_BATCH:"ig_v68_active_focus_batch",LS_DAILY_GOAL:"daily_goal",LS_INTERNAL_SNAPSHOT:"snapshot",
  LS_PROT:"prot",LS_DONE:"done",LS_REVIEW_META:"review_meta",
 };
 ctx.window=ctx;
 ctx.FileReader=class{readAsText(file){this.result=file.text;this.onload()}};
 vm.createContext(ctx);
 vm.runInContext(section("const IGC_PENDING_DOUBLE_SEEN=","function igcPendingDoubleRenderStatus(){"),ctx);
+vm.runInContext(section("function safeBatchRow(row){","function igcFocusStorageReady(){"),ctx);
+vm.runInContext(section("function igcHistoryFieldNames(){","function saveProfileHistory(){"),ctx);
 vm.runInContext(section("function exportFullBackup(){","function renderBackupStats(){"),ctx);
 const importObj=data=>ctx.importFullBackup({files:[{text:JSON.stringify(data)}],value:"file"});
 // 45 imported Pending requests; two separate verification cohorts 30 + 15.
@@ -165,6 +167,7 @@ rejectWithoutWrites({...matching,pendingOpened:[]},/remove saved decision/);
 rejectWithoutWrites({...matching,pendingReviewedMeta:{"pending.one":{...ctx.pendingReviewedMeta["pending.one"],decision:"accepted"}}},/same timestamp/);
 rejectWithoutWrites({...matching,pendingReviewedMeta:{"pending.one":{reviewedAt:200,decision:"accepted",previousReviews:[]}}},/rewrite saved review history/);
 ctx.profileHistory={"reviewed.one":{opened:3,reviewed:2,lastReviewed:101,lastDecision:"reviewed",events:[{at:101,kind:"review"}]}};
+ctx.localStorage.setItem("ig_v69_profile_history",ctx.igcCompactHistoryText(ctx.profileHistory));
 rejectWithoutWrites({...matching,profileHistory:{"reviewed.one":{...ctx.profileHistory["reviewed.one"],opened:1}}},/reduce saved profile history/);
 rejectWithoutWrites({...matching,profileHistory:{"reviewed.one":{...ctx.profileHistory["reviewed.one"],events:[]}}},/rewrite saved profile events/);
 const currentSeen=ctx.localStorage.getItem("igc_pending_double_check_seen_v1");
@@ -178,3 +181,71 @@ importObj({...matching,profileHistory:ctx.profileHistory,pendingRequestsRaw:[{us
 assert.equal(notices.at(-1).level,"s");
 assert.equal(ctx.pendingRequestsRaw[0].username,"backup.one");
 console.log("PASS: manual backup rejects stale/empty Pending conflicts, durable/RAM divergence, lost attempts, same-time review rewrite, history regression and corrupt cycle without writes; absent snapshot recovery works");
+
+// Exercise the owning importer, not a duplicate transaction implementation.
+// Fail each target write in turn; all old bytes and RAM references must survive.
+const stableBackup=()=>{ctx.exportFullBackup();return structuredClone(savedBackup)};
+const state=()=>JSON.stringify({protected:[...ctx.protectedSet],reviewed:[...ctx.doneSet],reviewedMeta:ctx.reviewedMeta,
+  pending:ctx.pendingRequestsRaw,opened:[...ctx.pendingOpenedSet],pendingMeta:ctx.pendingReviewedMeta,history:ctx.profileHistory,
+  action:ctx.actionLog,focus:ctx.activeFocusBatch,goal:ctx.dailyGoal,pageSize:ctx.pageSize});
+const bytes=()=>JSON.stringify([...rawStore].sort(([a],[b])=>a.localeCompare(b)));
+const prior=stableBackup(),expanded={...prior,protected:[...prior.protected,"new.protected"],
+ reviewed:[...prior.reviewed,"new.review"],reviewedMeta:{...prior.reviewedMeta,"new.review":{reviewedAt:400}},
+ pendingOpened:[...prior.pendingOpened,"new.opened"],pendingReviewedMeta:{...prior.pendingReviewedMeta,"new.opened":{reviewedAt:401}},
+ profileHistory:{...prior.profileHistory,"new.review":{opened:1,reviewed:1,lastReviewed:400}},
+ pendingDoubleCheckSeen:[...prior.pendingDoubleCheckSeen,"new.opened"],dailyGoal:60,
+ config:{...prior.config,pageSize:50}};
+const failingKeys=["ig_v13_protected","ig_v13_done","ig_v15_review_meta","ig_v43_daily_goal","ig_v47_pending_opened",
+ "ig_v50_pending_review_meta","igc_pending_double_check_seen_v1","ig_v69_profile_history","ig_v13_config","ig_v39_action_log"];
+for(const key of failingKeys){
+ const oldBytes=bytes(),oldState=state(),oldSync=syncCount,oldRender=renderedPending;
+ writeHook=(k,v)=>{if(k===key)throw Error("synthetic quota failure");};
+ importObj(expanded);writeHook=null;
+ assert.equal(notices.at(-1).level,"e",key);assert.match(notices.at(-1).message,/original written ledgers restored/,key);
+ assert.equal(bytes(),oldBytes,key);assert.equal(state(),oldState,key);
+ assert.equal(syncCount,oldSync,key);assert.equal(renderedPending,oldRender,key);
+}
+// Silent rejected write must fail readback and roll back prior writes.
+{
+ const oldBytes=bytes(),oldState=state(),oldSync=syncCount;
+ writeHook=k=>k==="ig_v50_pending_review_meta"?false:undefined;
+ importObj(expanded);writeHook=null;
+ assert.match(notices.at(-1).message,/readback differs/);
+ assert.equal(bytes(),oldBytes);assert.equal(state(),oldState);assert.equal(syncCount,oldSync);
+}
+// The old importer would replace action history. Keep current import receipts,
+// and reject a modified event with the same id before any write.
+{
+ const old=stableBackup();
+ const mutated=structuredClone(old);mutated.actionLog[0].description="rewritten";
+ rejectWithoutWrites(mutated,/rewrite a saved action event/);
+ const oldSync=syncCount;
+ writeHook=()=>{assert.equal(syncCount,oldSync,"no sync before readback")};
+ importObj(expanded);writeHook=null;
+ assert.equal(notices.at(-1).level,"s");assert.equal(syncCount,oldSync+1);
+ assert(ctx.doneSet.has("new.review"));assert(ctx.pendingOpenedSet.has("new.opened"));
+ assert(JSON.parse(ctx.localStorage.getItem("ig_v13_done")).includes("new.review"));
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.igcUnpackProfileHistory(JSON.parse(ctx.localStorage.getItem("ig_v69_profile_history"))))),JSON.parse(JSON.stringify(ctx.profileHistory)));
+ assert.equal(JSON.parse(ctx.localStorage.getItem("ig_v39_action_log"))[0].type,"import");
+ assert(old.actionLog.every(row=>ctx.actionLog.some(next=>next.id===row.id)));
+}
+// Successful commit plus failed rendering is a persisted import, not a
+// reported failed write. A new scope must never receive rollback writes.
+{
+ const old=stableBackup(),next={...old,protected:[...old.protected,"render.fixture"]};
+ const render=ctx.buildRows;ctx.buildRows=()=>{throw Error("fixture render")};
+ importObj(next);ctx.buildRows=render;
+ assert.equal(notices.at(-1).level,"w");assert.match(notices.at(-1).message,/saved and verified/);
+ assert(ctx.protectedSet.has("render.fixture"));
+ const another=stableBackup(),cross={...another,protected:[...another.protected,"scope.fixture"],reviewed:[...another.reviewed,"scope.review"]};
+ const oldState=state(),oldSync=syncCount;
+ const account=ctx.IGC_INSTAGRAM_PROFILES.active;let switched=false;
+ writeHook=(k,v)=>{if(!switched&&k==="ig_v13_done"){switched=true;ctx.IGC_INSTAGRAM_PROFILES.active="ig_account_b";ctx.IGC_INSTAGRAM_PROFILES.generation++;return false}};
+ const bBefore=JSON.stringify([...rawStore].filter(([k])=>k.startsWith("ig_account_b::")));
+ importObj(cross);writeHook=null;
+ assert.match(notices.at(-1).message,/rollback incomplete/);
+ assert.equal(JSON.stringify([...rawStore].filter(([k])=>k.startsWith("ig_account_b::"))),bBefore);
+ assert.equal(state(),oldState);assert.equal(syncCount,oldSync);
+ ctx.IGC_INSTAGRAM_PROFILES.active=account;ctx.IGC_INSTAGRAM_PROFILES.generation++;
+}
+console.log("PASS: staged manual backup writes, ten quota boundaries, silent readback rejection, one post-commit sync, action-history preservation, UI failure and scope-change rollback fence");
