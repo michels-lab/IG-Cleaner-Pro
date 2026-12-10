@@ -734,11 +734,18 @@ def _validate_recovery_ingress(parsed, previous=None):
     _validate_pending_review_archives(parsed, prior)
     if "ig_v39_action_log" in parsed:
         _protect_action_log(prior.get("ig_v39_action_log"), parsed["ig_v39_action_log"])
-    for key in _COMPARISON_PROFILE_SETS | _COMPARISON_PROFILE_MAPS:
+    for key in _COMPARISON_PROFILE_SETS | _COMPARISON_PROFILE_MAPS | {"ig_v47_pending_requests"}:
         if key not in parsed or (key in prior and prior[key] == parsed[key]):
             continue
         try:
             _comparison_collections(key, parsed[key])
+            if key == "ig_v47_pending_requests":
+                # A normalized import row may lack a date, but a supplied
+                # date cannot be a boolean, string, negative or impossible.
+                for row in parsed[key]:
+                    if "timestamp" in row and (type(row["timestamp"]) not in (int,float)
+                            or not 0 <= row["timestamp"] <= 8640000000000000):
+                        raise ValueError("Invalid Pending request timestamp.")
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             raise ValueError("Invalid or duplicate recovery profile identity: " + key) from exc
 

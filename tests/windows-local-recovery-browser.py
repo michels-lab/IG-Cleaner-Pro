@@ -389,7 +389,7 @@ def main():
                            pending_opened:'["fixture_pending","fixture_unconfirmed"]',
                            pending_meta:'{"fixture_pending":{"reviewedAt":1700000000000,"decision":"keep"}}',
                            history_key:'{"fixture_a":{"opened":2,"reviewed":1}}',
-                           pending_raw:'[["fixture_old",1700000000000]]'}
+                           pending_raw:'[{"username":"fixture_old","timestamp":1700000000}]'}
                     store.capture(OWNER,ACCOUNT,{**saved["values"],**extra},saved["digest"])
                     selective=store.preview(OWNER,ACCOUNT)["generation"]
                     cases={"protected-only":[PROTECTED],

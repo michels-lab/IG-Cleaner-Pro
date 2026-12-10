@@ -18,6 +18,9 @@ const ctx={console,Math,Map,Set,Array,Object,JSON,Date,Number,String,
   logAction:(kind,label,details)=>logs.push({kind,label,details}),
   parseFiles:async(files,kind)=>{parseCalls.push({kind,count:files.length});
     return files.flatMap(file=>file?.rows||[])},
+  igcLocalLedgerScope:()=>JSON.stringify([ctx.IGC_INSTAGRAM_PROFILES?.owner??null,ctx.IGC_INSTAGRAM_PROFILES?.active??null,ctx.IGC_INSTAGRAM_PROFILES?.generation??null]),
+  igcPendingImportScope:()=>{const p=ctx.IGC_INSTAGRAM_PROFILES;if(p?.active&&p.active!=='legacy'&&!p.verified)throw Error('Cambió la cuenta o el perfil de Instagram');return ctx.igcLocalLedgerScope()},
+  igcCapturePendingSnapshot:()=>({scope:ctx.igcPendingImportScope(),raw:null}),
   parseZipPending:async(items)=>{pendingCalls.push(items.length);
     if(items.some(x=>x.throwError))throw Error("Invalid pending file: protected snapshot");
     return items.some(x=>x.isPending)?5:0},
@@ -123,6 +126,12 @@ const same=(list,prior)=>assert.deepEqual(Array.from(list,x=>x.username),prior);
   following:[follow(["correct.workspace"])],pending_follow_requests:[{isPending:true}]
  },"same-owner.zip",frozen);
  assert.equal(successful.following,1,"Unchanged original scope may commit normally");
+ same(ctx.followingRaw,["correct.workspace"]);
+ const oldGeneration=ctx.IGC_INSTAGRAM_PROFILES.generation||0;
+ ctx.IGC_INSTAGRAM_PROFILES.generation=oldGeneration+2;
+ await assert.rejects(()=>ctx.applyZipCore({
+  following:[follow(["stale.same.account"])]},"aba-workspace.zip",frozen),
+  /Cambió la cuenta o el perfil de Instagram/);
  same(ctx.followingRaw,["correct.workspace"]);
  ctx.IGC_INSTAGRAM_PROFILES.owner="u_other";
  await assert.rejects(()=>ctx.applyZipCore({
