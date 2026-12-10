@@ -169,3 +169,71 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
   console.log("PASS "+surface+": stale/manual rejection, pause and recovery history/cohort compensation, deduplicated Pending restoration");
  }
 }
+
+
+// Actual protection/reset/individual Focus handlers, not a duplicate implementation.
+{
+ const standalone=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
+ const part=(s,a,b)=>{const i=s.indexOf(a),j=s.indexOf(b,i+a.length);assert(i>=0&&j>i);return s.slice(i,j)};
+ for(const [surface,src] of [["desktop",html],["standalone",standalone]]){
+  const store=new Map([["protected",'["historic"]'],["opened",'["old","confirmed"]'],["pendingMeta",'{"confirmed":{"reviewedAt":2}}'],["cohort",'{"fixture":true}']]);
+  let reject=null,silent=false,sync=0,renders=0,logs=0;
+  const rows=[{username:"one"},{username:"two"}];
+  const c={Date,JSON,Set,Map,Object,Number,Error,String,console,
+   protectedSet:new Set(["historic"]),pendingOpenedSet:new Set(["old","confirmed"]),pendingReviewedMeta:{confirmed:{reviewedAt:2}},
+   reviewedMeta:{},doneSet:new Set(),profileHistory:{},igcProfileHistoryLoadError:false,
+   activeFocusBatch:{kind:"main",rows,label:"fixture",openedAt:5},activeExtraReviewBatch:null,
+   sessionStats:{protected:0,unprotected:0},selected:new Set(["one","two"]),visibleSelectedRows:()=>rows,allRows:rows,dateMatches:()=>true,
+   LS_PROT:"protected",LS_PENDING_OPENED:"opened",LS_PENDING_REVIEW_META:"pendingMeta",LS_PROFILE_HISTORY:"history",LS_ACTIVE_FOCUS_BATCH:"cohort",LS_DONE:"done",LS_REVIEW_META:"meta",
+   localStorage:{getItem:k=>store.get(k)??null,setItem(k,v){if(k===reject){if(silent)return;throw Error("quota")}store.set(k,String(v))},removeItem(k){if(k===reject){if(silent)return;throw Error("quota")}store.delete(k)}},
+   igcCompactHistoryText:v=>JSON.stringify(v),igcObserveProfileHistory(raw,scope){c.igcProfileHistoryBaseline={raw,scope}},
+   igcObserveFocusStorage(){},igcFocusStorageReady:()=>true,igcAssertFocusStorageCurrent(){},
+   recordProfileHistory(user,event){const h=c.profileHistory[user]||{};c.profileHistory[user]={...h,[event]:(h[event]||0)+1}},
+   msg(){},igcQueueStateSync(){sync++},applyFilters(){renders++},logAction(){logs++},
+   currentMode:"following",makeReviewMeta:(row,decision)=>({reviewedAt:3,decision}),moduleLabel19:k=>k,
+   FS:{active:true,kind:"main",label:"fixture",cohortOpenedAt:5},focusFunnelData:()=>({}),confirm:()=>true,
+   renderPendingRequests(){},renderModuleDashboard(){},clearActiveFocusBatch(){c.activeFocusBatch=null;store.delete("cohort")}
+  };
+  c.window=c;c.IGC_INSTAGRAM_PROFILES={owner:"fixture-owner",active:"a",generation:1};
+  vm.createContext(c);
+  vm.runInContext(part(src,"function saveReviewedState(","function clearHiddenSelection(){"),c);
+  vm.runInContext(part(src,"function igcStageHistoryEvents(","function clearExpiredSnoozes(){"),c);
+  vm.runInContext(part(src,"function toggleProtected(username){","function exportCSV(mode){"),c);
+  vm.runInContext(part(src,"function protectCurrentRange(){","\n}")+"\n}",c);
+  const bytes=()=>JSON.stringify([...store].sort(([a],[b])=>a.localeCompare(b)));
+  const before=bytes();
+  for(const refusal of [false,true]){
+   reject="protected";silent=refusal;
+   c.toggleProtected("one");c.protectSelected();c.protectCurrentRange();c.unprotectSelected();
+   assert.equal(bytes(),before);assert.deepEqual([...c.protectedSet],["historic"]);assert.equal(c.selected.size,2);
+   assert.equal(c.sessionStats.protected,0);assert.equal(c.sessionStats.unprotected,0);assert.equal(renders,0);assert.equal(logs,0);assert.equal(sync,0);
+  }
+  reject=null;store.set("protected",'["historic","rival"]');
+  c.protectSelected();assert.deepEqual([...c.protectedSet],["historic"]);assert.equal(store.get("protected"),'["historic","rival"]');
+  store.set("protected",'["historic"]');
+  c.protectSelected();assert.deepEqual([...c.protectedSet],["historic","one","two"]);assert.equal(c.selected.size,0);assert.equal(c.sessionStats.protected,2);assert.equal(sync,1);
+  c.unprotectSelected();assert.deepEqual([...c.protectedSet],["historic"]);assert.equal(c.sessionStats.unprotected,2);
+  const b=c.activeFocusBatch;
+  const pBefore=bytes();reject="history";silent=true;
+  assert.equal(c.igcCommitPendingOpenedReset(),false);assert.equal(bytes(),pBefore);assert.equal(c.activeFocusBatch,b);
+  reject=null;assert.equal(c.igcCommitPendingOpenedReset(),true);assert.deepEqual([...c.pendingOpenedSet],["confirmed"]);assert.equal(c.activeFocusBatch,b);assert.equal(c.profileHistory.old.unconfirmed,1);
+  c.activeFocusBatch={kind:"pending",rows:[{username:"new"}],label:"pending",openedAt:6};
+  c.pendingOpenedSet.add("new");store.set("opened",'["confirmed","new"]');
+  const p2=bytes();reject="cohort";silent=true;
+  assert.equal(c.igcCommitPendingOpenedReset(),false);assert.equal(bytes(),p2);assert(c.pendingOpenedSet.has("new"));assert(c.activeFocusBatch);
+  reject=null;assert.equal(c.igcCommitPendingOpenedReset(),true);assert.equal(c.activeFocusBatch,null);assert.deepEqual([...c.pendingOpenedSet],["confirmed"]);
+  const u=part(src,"function unlockModule(kind){","\n  const text=\x60Destrabar Seguidores")+"}";
+  vm.runInContext(u,c);c.pendingOpenedSet.add("opened");c.unlockModule("pending");assert(c.pendingOpenedSet.has("opened"));
+  if(surface==="standalone"){
+   vm.runInContext(part(src,"function fsCurrentCohort(row){","function pauseSingle(row,days=7)"),c);
+   c.activeFocusBatch=b;store.set("cohort",'{"fixture":true}');c.FS.scope=c.igcLocalLedgerScope();
+   const sBefore=bytes();reject="history";silent=true;
+   assert.equal(c.saveSingleReview(rows[0],"keep"),false);assert.equal(bytes(),sBefore);assert(!c.doneSet.has("one"));assert(!c.protectedSet.has("one"));
+   reject=null;c.IGC_INSTAGRAM_PROFILES.generation=3;
+   assert.equal(c.saveSingleReview(rows[0],"keep"),false);assert.equal(bytes(),sBefore);
+   c.FS.scope=c.igcLocalLedgerScope();c.igcProfileHistoryBaseline.scope=c.FS.scope;
+   assert.equal(c.saveSingleReview(rows[0],"keep"),true);assert(c.doneSet.has("one"));assert(c.protectedSet.has("one"));assert.equal(c.profileHistory.one.review,1);
+  }
+  console.log("PASS "+surface+": durable protection, scoped Pending reset, non-destructive Unlock, individual Focus");
+ }
+}
