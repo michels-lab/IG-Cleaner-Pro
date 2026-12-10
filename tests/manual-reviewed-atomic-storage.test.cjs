@@ -88,3 +88,84 @@ ctx.localStorage.getItem=firstGet;
 assert.equal(JSON.stringify(Object.fromEntries(saved)),preceding);
 assert.equal(queued,1);assert.equal(closed,1);assert.equal(stats.reviewed,30);
 console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate counts or close popup on failures");
+
+ 
+// Production parity and regression: stale RAM, silent refusal, pause cohort
+// and history must remain unchanged until the final durable readback.
+{
+ const standalone=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
+ const part=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)+a.length));
+ for(const [a,b] of [["function saveReviewedState(","function clearHiddenSelection(){"],["function igcStageHistoryEvents(","function clearExpiredSnoozes(){"]])
+  assert.equal(part(standalone,a,b),part(html,a,b));
+ for(const [surface,src] of [["standalone",standalone],["desktop",html]]){
+  const store=new Map([["done",'["historic"]'],["meta",'{"historic":{"reviewedAt":17}}'],["cohort",'{"fixture":true}']]);
+  const notices=[];let reject=null,silent=false,sync=0,writes=0;
+  const c={Date,JSON,Set,Map,Object,Number,Error,String,console,
+   doneSet:new Set(["historic"]),reviewedMeta:{historic:{reviewedAt:17}},
+   snoozeMap:{},pendingSnoozeMap:{},profileHistory:{},igcProfileHistoryLoadError:false,
+   activeFocusBatch:{kind:"main",rows:[{username:"one"},{username:"two"}]},activeExtraReviewBatch:null,
+   pendingOpenedSet:new Set(),pendingReviewedMeta:{},pendingRows:()=>[],LS_PENDING_OPENED:"pendingOpened",LS_PENDING_REVIEW_META:"pendingMeta",
+   LS_DONE:"done",LS_REVIEW_META:"meta",LS_SNOOZE:"pause",LS_PENDING_SNOOZE:"pendingPause",LS_PROFILE_HISTORY:"history",LS_ACTIVE_FOCUS_BATCH:"cohort",
+   localStorage:{getItem:k=>store.get(k)??null,setItem(k,v){writes++;if(k===reject){if(silent)return;throw Error("quota")}store.set(k,String(v))},removeItem(k){writes++;if(k===reject){if(silent)return;throw Error("quota")}store.delete(k)}},
+   cleanUsername:u=>String(u||"").toLowerCase(),
+   igcCompactHistoryText:v=>JSON.stringify(v),igcObserveProfileHistory(raw,scope){c.igcProfileHistoryBaseline={raw,scope}},
+   igcObserveFocusStorage(){},igcFocusStorageReady:()=>true,igcAssertFocusStorageCurrent(){},
+   recordProfileHistory(u,event,details){const h=c.profileHistory[u]||{};const field=event==="snooze"?"snoozed":"unconfirmed";c.profileHistory[u]={...h,[field]:(h[field]||0)+1}},
+   msg:(message,level)=>notices.push({message,level}),igcQueueStateSync(){sync++},
+  };
+  c.window=c;c.IGC_INSTAGRAM_PROFILES={active:"fixture_a",generation:0};
+  vm.createContext(c);
+  vm.runInContext(part(src,"function saveReviewedState(","function clearHiddenSelection(){"),c);
+  vm.runInContext(part(src,"function igcStageHistoryEvents(","function clearExpiredSnoozes(){"),c);
+  const mutate=()=>{c.doneSet.add("new");c.reviewedMeta.new={reviewedAt:20}};
+  const bytes=()=>JSON.stringify([...store].sort(([a],[b])=>a.localeCompare(b)));
+  const before=bytes();
+  store.set("done",'["historic","rival"]');
+  assert.equal(c.saveReviewedState(mutate),false);assert(!c.doneSet.has("new"));assert.equal(writes,0);
+  store.set("done",'["historic"]');
+  reject="done";silent=true;assert.equal(c.saveReviewedState(mutate),false);
+  assert.equal(bytes(),before);assert(!c.doneSet.has("new"));assert.equal(sync,0);
+  reject=null;assert.equal(c.saveReviewedState(mutate),true);assert(c.doneSet.has("new"));assert.equal(sync,1);
+  const rows=[{username:"one"},{username:"two"}];
+  const pauseBefore=bytes(),original=c.profileHistory;
+  assert.equal(c.igcCommitSnoozeRows([{username:"other"}],"main",7,"wrong",true),false);
+  assert.equal(bytes(),pauseBefore);
+  for(const key of ["pause","history","cohort"]){
+   for(const refusal of [false,true]){
+    reject=key;silent=refusal;
+    assert.equal(c.igcCommitSnoozeRows(rows,"main",7,"focus",true),false,surface+key);
+    assert.equal(bytes(),pauseBefore);assert.equal(c.profileHistory,original);assert.deepEqual(Object.keys(c.snoozeMap),[]);
+    assert(c.activeFocusBatch);assert.equal(sync,1);
+   }
+  }
+  reject=null;
+  assert.equal(c.igcCommitSnoozeRows(rows,"main",7,"focus",true),true);
+  assert.equal(c.activeFocusBatch,null);assert.equal(store.has("cohort"),false);
+  assert.equal(JSON.parse(store.get("history")).one.snoozed,1);assert.equal(Object.keys(c.snoozeMap).length,2);
+  assert.equal(sync,2);
+  assert.equal(c.igcCommitSnoozeRows([{username:"pending"}],"pending",7,"fixture",false),true);
+  assert.equal(JSON.parse(store.get("pendingPause")).pending,c.pendingSnoozeMap.pending);
+  assert.equal(c.profileHistory.pending.snoozed,1);
+  // Recover a pending cohort and legacy opened attempts; overlap is one
+  // history event, prior confirmed reviews must not be undone.
+  c.activeFocusBatch={kind:"pending",rows:[{username:"legacy"},{username:"confirmed"}],label:"Focus"};
+  c.pendingOpenedSet=new Set(["legacy","confirmed","another"]);
+  c.pendingReviewedMeta={confirmed:{reviewedAt:30}};
+  c.pendingRows=()=>[{username:"legacy",opened:true},{username:"confirmed",opened:true,reviewed:true},{username:"another",opened:true}];
+  store.set("cohort",'{"pending":true}');
+  store.set("pendingOpened",'["legacy","confirmed","another"]');
+  store.set("pendingMeta",'{"confirmed":{"reviewedAt":30}}');
+  const recoveryBefore=bytes(),historyBefore=c.profileHistory;
+  reject="cohort";silent=true;
+  assert.equal(c.igcCommitUnconfirmedRecovery(),false);
+  assert.equal(bytes(),recoveryBefore);assert.equal(c.profileHistory,historyBefore);assert.equal(c.pendingOpenedSet.size,3);
+  reject=null;
+  assert.equal(c.igcCommitUnconfirmedRecovery(),2);
+  assert.deepEqual([...c.pendingOpenedSet],["confirmed"]);
+  assert.equal(c.profileHistory.legacy.unconfirmed,1);
+  assert.equal(c.profileHistory.another.unconfirmed,1);
+  assert.equal(c.profileHistory.confirmed,undefined);
+  assert.equal(c.igcCommitUnconfirmedRecovery(),0);
+  console.log("PASS "+surface+": stale/manual rejection, pause and recovery history/cohort compensation, deduplicated Pending restoration");
+ }
+}
