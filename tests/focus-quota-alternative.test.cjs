@@ -100,7 +100,7 @@ console.log("PASS: 30 Focus profiles, lossless quota fallback, reviewed/Pending 
 const pruneStart=html.indexOf("function pruneResolvedActiveFocusBatch(");
 const pruneEnd=html.indexOf("function forceClearStuckFocusBatch(",pruneStart);
 assert(pruneStart>=0&&pruneEnd>pruneStart,"Production Focus prune function missing");
-let failPruneWrite=true,failPruneRemove=false;
+let failPruneWrite=true,failPruneRemove=false,silentPruneRemove=false;
 const durable=new Map([["focus-cohort","previous durable cohort"]]);
 const initialPrune={kind:"main",rows:[{username:"done"},{username:"untouched"}]};
 const pruneCtx={
@@ -110,7 +110,8 @@ const pruneCtx={
  activeExtraReviewBatch:initialPrune,
  activeBatchRowResolved:row=>row.username==="done",
  localStorage:{
-   removeItem(key){if(failPruneRemove)throw Error("Storage denied");durable.delete(key)}
+   getItem:key=>durable.get(key)??null,
+   removeItem(key){if(failPruneRemove)throw Error("Storage denied");if(!silentPruneRemove)durable.delete(key)}
  },
  saveActiveFocusBatch(){
    if(failPruneWrite)throw Error("QuotaExceededError");
@@ -118,6 +119,12 @@ const pruneCtx={
  }
 };
 vm.createContext(pruneCtx);
+vm.runInContext(html.slice(begin,end),pruneCtx);
+// Use the real verified cohort helper; only the storage failure is simulated.
+pruneCtx.saveActiveFocusBatch=()=>{
+  if(failPruneWrite)throw Error("QuotaExceededError");
+  durable.set("focus-cohort",JSON.stringify(pruneCtx.activeFocusBatch));
+};
 vm.runInContext(html.slice(pruneStart,pruneEnd),pruneCtx);
 assert.equal(pruneCtx.pruneResolvedActiveFocusBatch(),false,
  "Durable pruning must roll back after rejected storage write");
@@ -139,7 +146,11 @@ assert.equal(pruneCtx.pruneResolvedActiveFocusBatch(),false,
 assert.equal(pruneCtx.activeFocusBatch,savedAfterPrune);
 assert.equal(pruneCtx.activeExtraReviewBatch,savedAfterPrune);
 assert(durable.has("focus-cohort"));
-failPruneRemove=false;
+failPruneRemove=false;silentPruneRemove=true;
+assert.equal(pruneCtx.pruneResolvedActiveFocusBatch(),false);
+assert.equal(pruneCtx.activeFocusBatch,savedAfterPrune);
+assert(durable.has("focus-cohort"));
+silentPruneRemove=false;
 assert.equal(pruneCtx.pruneResolvedActiveFocusBatch(),true);
 assert.equal(pruneCtx.activeFocusBatch,null);
 assert.equal(pruneCtx.activeExtraReviewBatch,null);
@@ -152,7 +163,7 @@ console.log("PASS: Focus recovered-cohort pruning is durable on both write and r
 const clearStart=html.indexOf("function clearActiveFocusBatch(");
 const clearEnd=html.indexOf("function activeBatchRowResolved(",clearStart);
 assert(clearStart>=0&&clearEnd>clearStart,"Production Focus clear function missing");
-let failClear=true,clearAttempts=0,renderCount=0;
+let failClear=true,silentClear=false,clearAttempts=0,renderCount=0;
 const clearSaved=new Map([["focus-cohort","must survive failed delete"]]);
 const originalClear={kind:"pending",rows:[{username:"still-unreviewed"}]};
 const clearCtx={
@@ -160,15 +171,17 @@ const clearCtx={
  activeFocusBatch:originalClear,
  activeExtraReviewBatch:originalClear,
  localStorage:{
+   getItem:key=>clearSaved.get(key)??null,
    removeItem(key){
      clearAttempts++;
      if(failClear)throw Error("SecurityError");
-     clearSaved.delete(key);
+     if(!silentClear)clearSaved.delete(key);
    }
  },
  renderActiveBatchDock(){renderCount++}
 };
 vm.createContext(clearCtx);
+vm.runInContext(html.slice(begin,end),clearCtx);
 vm.runInContext(html.slice(clearStart,clearEnd),clearCtx);
 assert.throws(()=>clearCtx.clearActiveFocusBatch(),/SecurityError/,
  "A rejected delete must be reported rather than hiding a still-persisted batch");
@@ -176,9 +189,12 @@ assert.equal(clearCtx.activeFocusBatch,originalClear);
 assert.equal(clearCtx.activeExtraReviewBatch,originalClear);
 assert(clearSaved.has("focus-cohort"));
 assert.equal(renderCount,0,"Do not redraw an uncommitted batch deletion");
-failClear=false;
-clearCtx.clearActiveFocusBatch();
-assert.equal(clearAttempts,2,"Each clear attempt performs exactly one storage delete");
+failClear=false;silentClear=true;
+assert.throws(()=>clearCtx.clearActiveFocusBatch(),/readback differs/);
+assert.equal(clearCtx.activeFocusBatch,originalClear);
+assert(clearSaved.has("focus-cohort"));assert.equal(renderCount,0);
+silentClear=false;clearCtx.clearActiveFocusBatch();
+assert.equal(clearAttempts,3,"Each clear attempt performs exactly one storage delete");
 assert.equal(clearCtx.activeFocusBatch,null);
 assert.equal(clearCtx.activeExtraReviewBatch,null);
 assert(!clearSaved.has("focus-cohort"));

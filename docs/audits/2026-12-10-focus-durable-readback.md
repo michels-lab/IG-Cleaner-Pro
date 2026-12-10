@@ -7,3 +7,5 @@
 - Real Node CI exposed unrelated Following globals in the Pending-only VM. Select the preflight map by batch kind; keep the original Pending fixture unchanged.
 - Unconfirmed Pending retry checks durable opened/decision snapshots, exact readback and frozen workspace; compensation only touches bytes written by this attempt in the same scope. Profile history writes require exact readback; rejected history restores in-memory events.
 - Added regression fixtures for silent refusal, competing history failure, account switch, newer Pending decisions and history readback. No claim of cross-tab ACID or atomicity across independent browser keys.
+
+- Second Node run found the quota alternative fixture extracted prune/clear without loading the new production helper. Fixture now loads the real verifier and tests silent deletion refusal in both isolated paths (no weakened assertion).
