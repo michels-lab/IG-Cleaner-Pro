@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#461 integrated 5/5 workflows 7/7 jobs; 63 updater tests and installed migration PASS. #462 97cc0657 full restore typed preflight, all-mode ledger/Focus fences and fresh resume revision; 0/5 exact workflows SUCCESS at checkpoint",
-  "last_source_merge": "887829a9af4c9a6b53c4f5bda528109528872016",
+  "phase": "#461 and #462 integrated; each 5/5 workflows 7/7 jobs SUCCESS, Windows installed migration PASS. #463 manual backup preflight 8c50b7b1: Desktop contract and new regressions PASS; remaining exact workflows pending.",
+  "last_source_merge": "a4a43bc2d29fb08d9e58e91ab8cbf73617977f08",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify #462 exact native/UI, real Chromium and installed Windows plus applicable Desktop/Android gates; merge only when all pass; continue #448 and five physical P0 acceptance gates.",
+  "next_step": "Verify #463 remaining exact workflows and combined source delta after #462; integrate only with all applicable gates passing. Keep #448 and five physical P0 gates open; manual sequential-write integrity remains a follow-up. v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -3571,5 +3571,76 @@
     "owner_physical_acceptance": false,
     "open_issues": 20,
     "limitations": "New #462 CI not yet fully validated; local git ls-remote DNS could not resolve github.com; connector/Actions working. No cross-store ACID, no cancellation of in-flight IndexedDB, no real Instagram actions or release. Five physical acceptance gates pending."
+  },
+  "granada_20261209_final_recovery_manual_backup": {
+    "date": "2026-12-09",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "scope": "P0 #448 Windows-first convergence and independent manual backup protection",
+    "integrated": [
+      {
+        "pr": 461,
+        "head": "5d3ebe558d2c7bb652e1fc762c3e3d521ae605b2",
+        "merge": "887829a9af4c9a6b53c4f5bda528109528872016",
+        "workflows": 5,
+        "jobs": 7,
+        "updater_tests": 63,
+        "windows_run": 48417147170,
+        "windows_job": 148708261200,
+        "installed_migration": "PASS 52.4s"
+      },
+      {
+        "pr": 462,
+        "head": "97cc0657722294c9d6fb23907825cf303d887ce2",
+        "merge": "a4a43bc2d29fb08d9e58e91ab8cbf73617977f08",
+        "workflows": 5,
+        "jobs": 7,
+        "updater_tests": 63,
+        "windows_run": 48435577472,
+        "windows_job": 148773375213,
+        "installed_migration": "PASS 48.2s",
+        "runs": [
+          48435577472,
+          48435577507,
+          48435577748,
+          48435577482,
+          48435577444
+        ],
+        "base_delta": "reporting and File Steward only"
+      }
+    ],
+    "candidate": {
+      "pr": 463,
+      "head": "8c50b7b156b84177ab322920c37fa3cc7992a05e",
+      "branch": "granada/manual-backup-preflight-20261209",
+      "files": 3,
+      "additions": 129,
+      "deletions": 14,
+      "desktop_job": 148778850136,
+      "desktop_job_conclusion": "success",
+      "regression": "PASS stale/empty Pending, durable/RAM divergence, lost attempts, same-time review rewrite, history regression, corrupt cycle, absent snapshot recovery",
+      "runs": [
+        48437151856,
+        48437148846,
+        48437147951,
+        48437148298,
+        48437147944,
+        48437148201
+      ],
+      "remaining": "full exact workflow outcomes pending"
+    },
+    "latest_stable": "v120.83",
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "open_issues": 20,
+    "limitations": "Manual import preflight only, sequential writers not transactional. Conservative refusal of bounded history rollover without retained prefix. Native restore not cross-store ACID and no cancellation of in-flight IndexedDB. Local GitHub DNS blocked; connector/Actions used. No Instagram account interaction. Five physical gates remain.",
+    "master_checkpoint": {
+      "pr": 205,
+      "merge": "fee040409e0bba0ee330e5abdd62f3174145aa71",
+      "validator_run": 48436489709,
+      "status": "prior checkpoint synced; final receipt awaiting central sync"
+    }
   }
 }

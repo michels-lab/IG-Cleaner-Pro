@@ -22,7 +22,7 @@ function harness(initial={},generation=null){
      if(url.endsWith('/capture-status')&&state.beforeActiveCheck){const callback=state.beforeActiveCheck;state.beforeActiveCheck=null;callback();}
      if(state.failRequest&&url.endsWith(state.failRequest))throw Error('fixture network failure');
      if(url.endsWith('/finish-restore')&&state.failFinish){state.restorePending=null;state.revision='d'.repeat(64);throw Error('fixture lost response');}
-     return {ok:true,json:async()=>state.blocked&&(url.endsWith('/preview')||url.endsWith('/capture-status'))?{generation:null,corrupt_newer:1,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null,restore_blocked:true}:url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/compare-live')?state.comparison:url.endsWith('/export-live')?{generation:state.liveReceipt||{schema:1,scope:{owner:body.owner,account:body.account},created:'20261209123456000000',digest:'d'.repeat(64),values:body.values}}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null,restore_revision:state.revision}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/begin-restore')?(state.revision=state.restorePending?state.revision:(state.revision==='b'.repeat(64)?'c':'b').repeat(64),state.restorePending=body.generation,state.restoreMode=body.mode,{generation:body.generation,pending:true,mode:state.badBegin?'wrong':body.mode,revision:state.revision}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,state.restoreMode=null,state.revision='d'.repeat(64),{generation:body.generation,pending:false,mode:state.badFinish?'wrong':body.mode,revision:body.revision}):{digest:'saved',created:'20261209123456000000'}};
+     return {ok:true,json:async()=>state.blocked&&(url.endsWith('/preview')||url.endsWith('/capture-status'))?{generation:null,corrupt_newer:1,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null,restore_blocked:true}:url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/compare-live')?state.comparison:url.endsWith('/export-live')?{generation:state.liveReceipt||{schema:1,scope:{owner:body.owner,account:body.account},created:'20261209123456000000',digest:'d'.repeat(64),values:body.values}}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null,restore_revision:state.revision}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/begin-restore')?(state.revision=state.reuseBeginRevision?state.revision:(state.revision==='b'.repeat(64)?'c':'b').repeat(64),state.restorePending=body.generation,state.restoreMode=body.mode,{generation:body.generation,pending:true,mode:state.badBegin?'wrong':body.mode,revision:state.revision}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,state.restoreMode=null,state.revision='d'.repeat(64),{generation:body.generation,pending:false,mode:state.badFinish?'wrong':body.mode,revision:body.revision}):{digest:'saved',created:'20261209123456000000'}};
    }
  };
  vm.runInNewContext(script,context);
@@ -47,6 +47,17 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await conflict.nodes.preview.onclick();await conflict.nodes.restore.onclick();
  assert.equal(conflict.state.reload,0);assert.equal(conflict.state.confirm,0);
  assert.equal(conflict.data.get(protectedKey),'["newer"]');
+ // Full restore must never replace a wrong-type empty ledger.
+ for(const [key,raw] of [[protectedKey,'{}'],[reviewedKey,'{}'],['ig_v39_action_log','{}'],['ig_v47_pending_requests','{}'],['ig_v15_review_meta','[]'],['ig_v50_pending_snooze_map','[]']]){
+  const typed={...doc,values:{...doc.values,[key]:key==='ig_v15_review_meta'||key==='ig_v50_pending_snooze_map'?'{"fixture_a":1}':'["fixture_a"]'}};
+  const invalid=harness({[key]:raw},typed);
+  await invalid.nodes.preview.onclick();await invalid.nodes.restore.onclick();
+  assert.equal(invalid.state.confirm,0,key);assert.equal(invalid.data.get(key),raw);
+  assert.equal(invalid.state.requests.some(x=>x.url.endsWith('/begin-restore')),false);
+ }
+ const emptyFullHistory=harness({'ig_v69_profile_history':'{"__igcHistoryCompact":3,"rows":[],"dictionary":[]}'},{...doc,values:{...doc.values,'ig_v69_profile_history':'{"fixture_a":{"opened":1}}'}});
+ await emptyFullHistory.nodes.preview.onclick();await emptyFullHistory.nodes.restore.onclick();
+ assert.equal(emptyFullHistory.state.reload,1,emptyFullHistory.nodes.status.textContent);
  const quota=harness({},doc);
  await quota.nodes.preview.onclick();quota.state.failKey=reviewedKey;await quota.nodes.restore.onclick();
  assert.equal(quota.data.size,0);assert.equal(quota.state.reload,0);
@@ -166,6 +177,21 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await audit.nodes.preview.onclick();await audit.nodes.restore.onclick();
  assert.equal(audit.state.reload,1,audit.nodes.status.textContent);
  assert.deepEqual(audit.state.requests.find(x=>x.url.endsWith('/finish-restore')).body.durable_readback[auditKey],[event]);
+ // Full mode must stop on an external ledger or Focus change while a
+ // durable store is awaiting completion. Do not roll back over that writer.
+ for(const [key,raw] of [['ig_v47_pending_requests','[["fixture_current",1]]'],['ig_v68_active_focus_batch','{"fixture_active":true}'],[protectedKey,'["fixture_changed"]']]){
+  const driftFull=harness({}, {...withAudit,values:{...withAudit.values,[snapshotKey]:'[]'}});
+  let snapshotWrites=0;
+  driftFull.context.window.igcWindowsReadDurableAudit=async()=>[];
+  driftFull.context.window.igcWindowsReadDurableSnapshots=async()=>[];
+  driftFull.context.window.igcAuditMergeRemoteEvents=async()=>{driftFull.data.set(key,raw);return {ok:true};};
+  driftFull.context.window.igcWindowsMergeSnapshots=async()=>{snapshotWrites++;};
+  await driftFull.nodes.preview.onclick();await driftFull.nodes.restore.onclick();
+  assert.equal(snapshotWrites,0,key);assert.equal(driftFull.data.get(key),raw,key);
+  assert.equal(driftFull.state.restorePending,doc.digest);
+  assert.equal(driftFull.state.reload,0);
+  assert.equal(driftFull.state.requests.some(x=>x.url.endsWith('/finish-restore')),false);
+ }
  const carry=harness(doc.values,archived);
  await carry.nodes.save.onclick();
  assert.equal(carry.state.requests.find(x=>x.url.endsWith('/capture')).body.values.igc_recovery_focus_evidence_v1,archived.values.igc_recovery_focus_evidence_v1);
@@ -450,6 +476,19 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  await badFinish.nodes.preview.onclick();await badFinish.nodes.restore.onclick();
  assert.equal(badFinish.data.get(protectedKey),doc.values[protectedKey]);assert.equal(badFinish.state.reload,0);
  assert.match(badFinish.nodes.status.textContent,/completion is uncertain/);
+ const sameResume=harness({},doc);
+ sameResume.state.restorePending=doc.digest;sameResume.state.restoreMode='full';sameResume.state.reuseBeginRevision=true;
+ await sameResume.nodes.preview.onclick();await sameResume.nodes.restore.onclick();
+ assert.equal(sameResume.data.size,0);assert.equal(sameResume.state.reload,0);
+ assert.match(sameResume.nodes.status.textContent,/intent receipt differs/);
+ assert.equal(sameResume.state.restorePending,doc.digest);
+ const freshResume=harness({},doc);
+ freshResume.state.restorePending=doc.digest;freshResume.state.restoreMode='full';
+ const previousRevision=freshResume.state.revision;
+ await freshResume.nodes.preview.onclick();await freshResume.nodes.restore.onclick();
+ assert.equal(freshResume.state.reload,1,freshResume.nodes.status.textContent);
+ const terminal=freshResume.state.requests.find(x=>x.url.endsWith('/finish-restore')).body;
+ assert.notEqual(terminal.revision,previousRevision);
  const lateBegin=harness({},doc);
  await lateBegin.nodes.preview.onclick();
  lateBegin.state.beforeActiveCheck=()=>{lateBegin.state.revision='e'.repeat(64);};
