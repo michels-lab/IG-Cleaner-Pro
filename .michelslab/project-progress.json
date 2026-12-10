@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#464 integrated cbbefd73, exact 6/6 workflows 9/9 jobs SUCCESS after RLS runner port retry; #465 Pending Double Check archive and portable action evidence validation, 1/4 exact workflows SUCCESS at checkpoint.",
+  "phase": "#464 integrated cbbefd73 (6/6 workflows, 9/9 jobs); #465 head 76c28c7e native Pending archive and portable action validation, 2/4 exact workflows SUCCESS; 65 updater tests PASS; Android emulator compositor retry, installed Windows gate pending if not completed. Master #220 merged f5fd4075.",
   "last_source_merge": "cbbefd73cdb2d355dc40245f9ed06c7e120eb710",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -3809,6 +3809,43 @@
     "release": "v120.83",
     "release_hold": true,
     "owner_physical_acceptance": false,
-    "limitations": "No live account actions; no local GitHub DNS; exact CI for #465 not yet complete. #464 compensation not crash-atomic or cross-tab ACID. Native history permits canonical bounded rollover, does not prove physical review."
+    "limitations": "No live account actions; no local GitHub DNS; exact CI for #465 not yet complete. #464 compensation not crash-atomic or cross-tab ACID. Native history permits canonical bounded rollover, does not prove physical review.",
+    "final_checkpoint": {
+      "head": "76c28c7ea25a7ec963bf7fecb439f39408e9016f",
+      "workflow_runs": [
+        {
+          "id": 48566751002,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48566751128,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48566751129,
+          "name": "IG Cleaner Pro CI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48566750931,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "updater_tests": 65,
+      "android_initial_failure": "Emulator never rendered distinct focused home app pixels after 12 compositor captures",
+      "android_retry_requested": true,
+      "master_pr": 220,
+      "master_merge": "f5fd4075dce3b2a4aefc322fd453e22c4d9d0e0c",
+      "master_sync": "integrated checkpoint, governance SUCCESS",
+      "local_browser": "Chromium local navigation blocked by administrator; no physical quota acceptance",
+      "source_merge": false
+    }
   }
 }
