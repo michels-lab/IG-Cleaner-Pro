@@ -8358,14 +8358,9 @@ function runLogicAudit(show=true){
   followingRows.forEach(r=>{
     const noMeSigue=!r.followsBack&&!r.relationGood;
     if(noMeSigue && !protectedSet.has(r.username) && !isSnoozed(r)){
-      const validReview=isDoneValidForMode(r,'following');
-      const changedOld=doneSet.has(r.username)&&!validReview;
-      const openable=typeof isMainFocusOpenable==='function'?isMainFocusOpenable(r):(!validReview);
-      if(!openable && changedOld){
-        auditPush(issues,'error','Lista',r.username,'NO ME SIGUE con revisión vieja/cambió relación, pero no entra a foco','Quitar bloqueo de revisión vieja y devolverlo al foco',{code:'main_changed_blocked'});
-      }
-      if(!openable && !validReview && !protectedSet.has(r.username)){
-        auditPush(issues,'error','Lista',r.username,'NO ME SIGUE sin revisión vigente pero no es abrible por foco','Recalcular elegibilidad de foco',{code:'main_not_following_not_openable'});
+      const openable=isMainFocusOpenable(r),reason=mainFocusNoOpenReason(r);
+      if(!openable&&!reason){
+        auditPush(issues,'error','Lista',r.username,'NO ME SIGUE sin motivo de exclusión verificable','Recalcular elegibilidad sin borrar historial',{code:'main_not_following_not_openable'});
       }
     }
     if(noMeSigue && protectedSet.has(r.username) && r.riskLevel==='alto'){
@@ -8409,7 +8404,7 @@ function runLogicAudit(show=true){
       const snoozed=!!r.snoozed;
       const active=typeof isInActiveFocus==='function'&&isInActiveFocus(r,'pending');
       const openable=typeof isPendingOpenableForFocus==='function'?isPendingOpenableForFocus(r):(!reviewed&&!snoozed&&!active);
-      if(!reviewed&&!snoozed&&!active&&!openable){
+      if(!reviewed&&!snoozed&&!active&&!openable&&!pendingNoOpenReason(r)){
         auditPush(issues,'error','Pending',r.username,'Pending sin revisar/pausar pero no es abrible por foco','Recalcular elegibilidad pending',{code:'pending_not_openable_no_reason'});
       }
     });
@@ -8421,8 +8416,8 @@ function runLogicAudit(show=true){
     mutualAll.forEach(r=>{
       const active=typeof isInActiveFocus==='function'&&isInActiveFocus(r,'mutual');
       const openable=typeof isMutualOpenableForFocus==='function'?isMutualOpenableForFocus(r):(!r.done&&!r.protected&&!isSnoozed(r)&&!active);
-      if(!r.done&&!r.protected&&!isSnoozed(r)&&!active&&!openable){
-        auditPush(issues,'warn','Seguidores que sigo',r.username,'Mutuo pendiente pero no entra a foco por historial o bloqueo interno','Limpiar bloqueo temporal si aplica',{code:'mutual_not_openable'});
+      if(!r.done&&!r.protected&&!isSnoozed(r)&&!active&&!openable&&!mutualNoOpenReason(r)){
+        auditPush(issues,'warn','Seguidores que sigo',r.username,'Mutuo pendiente pero no entra a foco por historial o bloqueo interno','Investigar elegibilidad sin borrar historial',{code:'mutual_not_openable'});
       }
     });
   }catch(e){}
@@ -10623,28 +10618,25 @@ function unlockModule(kind){
 
 function openAlternativeFocus(kind,n=30,sourceLabel='foco alternativo'){
   if(kind==='pending'){
-    let rows=pendingSmartCandidates().slice(0,n);
+    const rows=pendingSmartCandidates().slice(0,n);
     if(!rows.length){
       explainNoFocusCandidates('pending',sourceLabel);
       viewBlockedFocus('pending');
       return false;
     }
-    openConfirmedFocusRows(rows,`pending alternativo ${n}`,'pending',n);
+    const requested=openConfirmedFocusRows(rows,`pending alternativo ${n}`,'pending',n);
     renderPendingRequests();
-    msg(`Foco alternativo: abrí ${rows.length} pending disponibles.`, 's');
-    return true;
+    return requested===true;
   }
-
-  let rows=followersMutualSmartCandidates().slice(0,n);
+  const rows=followersMutualSmartCandidates().slice(0,n);
   if(!rows.length){
     explainNoFocusCandidates('mutual',sourceLabel);
     viewBlockedFocus('mutual');
     return false;
   }
-  openConfirmedFocusRows(rows,`seguidores mutuos alternativo ${n}`,'mutual',n);
+  const requested=openConfirmedFocusRows(rows,`seguidores mutuos alternativo ${n}`,'mutual',n);
   renderFollowersMutualTab();
-  msg(`Foco alternativo: abrí ${rows.length} seguidores que sigo disponibles.`, 's');
-  return true;
+  return requested===true;
 }
 
 function offerAlternativeFocus(kind,n,label){
@@ -11333,7 +11325,7 @@ function pendingFilteredRows(){
 }
 function pendingSmartCandidates(){
   return pendingRows()
-    .filter(r=>!r.reviewed&&!r.snoozed&&!isInActiveFocus(r,'pending'))
+    .filter(isPendingOpenableForFocus)
     .sort((a,b)=>{
       const ageA=pendingAgeDays(a), ageB=pendingAgeDays(b);
       const bucketA=(ageA>=180?3:ageA>=90?2:ageA>=45?1:0)+(a.riskLevel==='alto'?2:a.riskLevel==='medio'?1:0);
@@ -11511,14 +11503,15 @@ function focusBatchFill(primaryRows, fallbackRows, n, kind){
   function add(list){
     (list||[]).forEach(r=>{
       if(!r || !r.username)return;
-      if(seen.has(r.username))return;
+      const identity=String(r.username).trim().toLowerCase();
+      if(!/^[a-z0-9._]{1,30}$/.test(identity)||seen.has(identity))return;
       if(activeBatchRowResolved(r,kind))return;
       // No fallback tier is allowed to recycle old/manual/reviewed profiles.
       if(kind==='pending'&&!isPendingOpenableForFocus(r))return;
       if(kind==='main'&&!isMainFocusOpenable(r))return;
       if(kind==='followers'&&!isFollowerOpenableForFocus(r))return;
       if(kind==='mutual'&&!isMutualOpenableForFocus(r))return;
-      seen.add(r.username);
+      seen.add(identity);
       if(!target || out.length<target)out.push(r);
     });
   }
@@ -11694,7 +11687,7 @@ function igcMutualFocusSort(a,b){
 }
 function followersMutualSmartCandidates(){
   return followersMutualRows()
-    .filter(r=>!r.done&&!r.protected&&!isSnoozed(r)&&!isInActiveFocus(r,'mutual')&&!recentlyFailedHistory(r,3))
+    .filter(r=>isMutualOpenableForFocus(r)&&!recentlyFailedHistory(r,3))
     .sort((a,b)=>{
       const ratioPriority=igcMutualRatioBonus(b)-igcMutualRatioBonus(a);
       if(ratioPriority!==0)return ratioPriority;
