@@ -5054,30 +5054,41 @@ function igcCompactHistoryText(history){
   const compact3=JSON.stringify(igcPackProfileHistoryV3(history||{}));
   return [plain,compact2,compact3].reduce((best,text)=>text.length<best.length?text:best);
 }
+function igcHistoryStorageScope(){
+  const p=typeof window==='undefined'?null:window.IGC_INSTAGRAM_PROFILES;
+  return JSON.stringify([p?.owner??null,p?.active??null,p?.generation??null]);
+}
+function igcObserveProfileHistory(raw,scope=igcHistoryStorageScope()){
+  globalThis.igcProfileHistoryBaseline={raw,scope};
+}
 function saveProfileHistory(){
   if(igcProfileHistoryLoadError)throw Error('Cannot overwrite unreadable saved profile history; restore a backup first');
-  const identity=()=>{
-    const p=typeof window==='undefined'?null:window.IGC_INSTAGRAM_PROFILES;
-    return JSON.stringify([p?.owner??null,p?.active??null,p?.generation??null]);
-  };
-  const scope=identity(),value=igcCompactHistoryText(profileHistory);
-  if(identity()!==scope)throw Error('History workspace changed');
+  const scope=igcHistoryStorageScope(),value=igcCompactHistoryText(profileHistory);
+  const observed=globalThis.igcProfileHistoryBaseline;
+  if(igcHistoryStorageScope()!==scope)throw Error('History workspace changed');
+  if(observed&&(observed.scope!==scope||localStorage.getItem(LS_PROFILE_HISTORY)!==observed.raw))
+    throw Error('Saved profile history changed in another window or account; reload before continuing');
+  if(igcHistoryStorageScope()!==scope)throw Error('History workspace changed');
   localStorage.setItem(LS_PROFILE_HISTORY,value);
-  if(identity()!==scope||localStorage.getItem(LS_PROFILE_HISTORY)!==value||identity()!==scope)
+  if(igcHistoryStorageScope()!==scope||localStorage.getItem(LS_PROFILE_HISTORY)!==value||igcHistoryStorageScope()!==scope)
     throw Error('Profile history storage readback differs');
+  igcObserveProfileHistory(value,scope);
 }
 function loadProfileHistory(){
   try{
-    const raw=localStorage.getItem(LS_PROFILE_HISTORY)||'{}';
+    const scope=igcHistoryStorageScope(),saved=localStorage.getItem(LS_PROFILE_HISTORY);
+    const raw=saved??'{}';
     const persisted=JSON.parse(raw);
-    profileHistory=igcUnpackProfileHistory(persisted);
+    const decoded=igcUnpackProfileHistory(persisted);
+    if(igcHistoryStorageScope()!==scope)throw Error('History workspace changed while loading');
+    profileHistory=decoded;
     igcProfileHistoryLoadError=false;
-    // Older v2 compact ledgers may still be much larger than v3. Migrate
-    // atomically in the SAME key, only if shorter. Quota denial leaves every
-    // original saved byte intact and the decoded in-memory history usable.
+    igcObserveProfileHistory(saved,scope);
+    // Compaction follows the same stale-writer and exact readback contract.
+    // Failure leaves the decoded history usable but never adopts rival bytes.
     const compact=igcCompactHistoryText(profileHistory);
     if(compact.length<raw.length){
-      try{localStorage.setItem(LS_PROFILE_HISTORY,compact)}
+      try{saveProfileHistory()}
       catch(e){console.warn('Focus history compaction deferred: browser storage write failed',e?.name||e)}
     }
   }catch(e){
@@ -5109,13 +5120,13 @@ function recordRowsHistory(rows,event,details={}){
   // A failed write must not leave phantom open/reopen events in RAM, which
   // could later be persisted by an unrelated action or vanish after reload.
   if(igcProfileHistoryLoadError)throw Error('Cannot modify unreadable saved profile history');
-  const before=new Map();
+  const ledger=profileHistory,before=new Map();
   try{
     for(const row of rows||[]){
       const username=cleanUsername(row?.username||'');
       if(!username)continue;
       if(!before.has(username)){
-        const original=profileHistory[username];
+        const original=ledger[username];
         before.set(username,original?{ref:original,fields:{...original}}:null);
       }
       recordProfileHistory(username,event,details);
@@ -5125,13 +5136,13 @@ function recordRowsHistory(rows,event,details={}){
     // Restore in-place so any existing consumers of a history record see the
     // previous counters, dates, metadata and original events array.
     for(const [username,saved] of before){
-      if(!saved){delete profileHistory[username];continue}
+      if(!saved){delete ledger[username];continue}
       const original=saved.ref;
       for(const key of Object.keys(original)){
         if(!Object.prototype.hasOwnProperty.call(saved.fields,key))delete original[key];
       }
       Object.assign(original,saved.fields);
-      profileHistory[username]=original;
+      ledger[username]=original;
     }
     throw error;
   }
@@ -8836,7 +8847,7 @@ function importFullBackup(input){
         if(igcProfileHistoryLoadError)throw Error('Cannot overwrite unreadable saved profile history; restore a backup first.');
         const raw=igcCompactHistoryText(data.profileHistory);
         if(!same(igcUnpackProfileHistory(JSON.parse(raw)),data.profileHistory))throw Error('Backup history codec readback differs.');
-        stage('ig_v69_profile_history',raw,()=>{profileHistory=data.profileHistory});
+        stage('ig_v69_profile_history',raw,()=>{profileHistory=data.profileHistory;if(typeof igcObserveProfileHistory==='function')igcObserveProfileHistory(raw)});
       }
       for(const [field,key,current,commit] of [
         ['guidedSession100','ig_v69_guided_session_100',guidedSession100,v=>{guidedSession100=v}],
@@ -8975,7 +8986,7 @@ function renderBackupStats(){
 function clearLocalProgress(){
   if(!confirm('Delete protected profiles, reviews and saved settings?'))return;
   protectedSet.clear();doneSet.clear();
-  reviewedMeta={};actionLog=[];snoozeMap={};dailyGoal=0;pendingRequestsRaw=[];pendingOpenedSet=new Set();pendingReviewedMeta={};pendingSnoozeMap={};activeFocusBatch=null;profileHistory={};guidedSession100=null;internalSnapshot=null;snapLostFollowers=[];snapGainedFollowers=[];snapNewFollowing=[];snapRemovedFollowing=[];localStorage.removeItem(LS_PROT);localStorage.removeItem(LS_DONE);localStorage.removeItem(LS_REVIEW_META);localStorage.removeItem(LS_ACTION_LOG);localStorage.removeItem(LS_SNOOZE);localStorage.removeItem(LS_DAILY_GOAL);localStorage.removeItem(LS_PENDING_REQUESTS);localStorage.removeItem(LS_PENDING_OPENED);localStorage.removeItem(LS_PENDING_REVIEW_META);localStorage.removeItem(LS_PENDING_SNOOZE);localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);igcObserveFocusStorage(null);globalThis.igcFocusUnreadableBatch=false;localStorage.removeItem(LS_PROFILE_HISTORY);localStorage.removeItem(LS_GUIDED_SESSION_100);localStorage.removeItem(LS_INTERNAL_SNAPSHOT);localStorage.removeItem(LS_CONFIG);
+  reviewedMeta={};actionLog=[];snoozeMap={};dailyGoal=0;pendingRequestsRaw=[];pendingOpenedSet=new Set();pendingReviewedMeta={};pendingSnoozeMap={};activeFocusBatch=null;profileHistory={};guidedSession100=null;internalSnapshot=null;snapLostFollowers=[];snapGainedFollowers=[];snapNewFollowing=[];snapRemovedFollowing=[];localStorage.removeItem(LS_PROT);localStorage.removeItem(LS_DONE);localStorage.removeItem(LS_REVIEW_META);localStorage.removeItem(LS_ACTION_LOG);localStorage.removeItem(LS_SNOOZE);localStorage.removeItem(LS_DAILY_GOAL);localStorage.removeItem(LS_PENDING_REQUESTS);localStorage.removeItem(LS_PENDING_OPENED);localStorage.removeItem(LS_PENDING_REVIEW_META);localStorage.removeItem(LS_PENDING_SNOOZE);localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);igcObserveFocusStorage(null);globalThis.igcFocusUnreadableBatch=false;localStorage.removeItem(LS_PROFILE_HISTORY);if(typeof igcObserveProfileHistory==='function'&&localStorage.getItem(LS_PROFILE_HISTORY)===null)igcObserveProfileHistory(null);localStorage.removeItem(LS_GUIDED_SESSION_100);localStorage.removeItem(LS_INTERNAL_SNAPSHOT);localStorage.removeItem(LS_CONFIG);
   // Explicit all-progress reset must also remove the independent second-pass cycle.
   localStorage.removeItem(IGC_PENDING_DOUBLE_SEEN);
   igcPendingDoubleSelected.clear();
