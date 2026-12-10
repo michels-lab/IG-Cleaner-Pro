@@ -6899,6 +6899,7 @@ function igcCommitSnoozeRows(rows,kind,days,label='',finish=false){
           throw Error('Active cohort differs from the pause cohort');
       }
       cohortRaw=igcReadCohortForMutation();
+      if(!activeFocusBatch&&cohortRaw!==null)throw Error('Saved cohort not loaded');
     }
     history=igcStageHistoryEvents([...seen].map(user=>({user,type:'snooze',details:{kind,label,days}})),scope);
   }catch(error){
@@ -6916,7 +6917,7 @@ function igcCommitSnoozeRows(rows,kind,days,label='',finish=false){
 // Restore an unconfirmed cohort and legacy Pending attempts together. A
 // failed history write or failed cohort removal must not release a profile.
 function igcCommitUnconfirmedRecovery(){
-  const scope=igcLocalLedgerScope(),active=activeFocusBatch;
+  const scope=igcLocalLedgerScope(),active=activeFocusBatch||activeExtraReviewBatch;
   if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   const events=new Map(),nextOpened=new Set(pendingOpenedSet),currentOpened=[...pendingOpenedSet];
   const add=(row,kind,label)=>{
@@ -6928,6 +6929,12 @@ function igcCommitUnconfirmedRecovery(){
   let history,entries,cohortRaw;
   try{
     cohortRaw=igcReadCohortForMutation();
+    if(!activeFocusBatch&&cohortRaw!==null)throw Error('Saved cohort not loaded');
+    if(activeFocusBatch&&activeExtraReviewBatch){
+      const extra=activeExtraReviewBatch,users=new Set((active.rows||[]).map(row=>cleanUsername(row.username)));
+      if(extra.kind!==active.kind||extra.rows?.length!==users.size||extra.rows.some(row=>!users.has(cleanUsername(row.username))))
+        throw Error('Active recovery cohorts differ');
+    }
     if(active){
       if(!['main','followers','mutual','pending'].includes(active.kind)||!active.rows?.length)throw Error('Invalid recovery cohort');
       for(const row of active.rows){
@@ -10859,7 +10866,7 @@ function confirmExtraFocusReviewed(){
 function snoozeExtraFocusBatch(days){
   const b=activeExtraReviewBatch;
   if(!b?.rows?.length){msg('No active batch.','w');return false}
-  if(!igcCommitSnoozeRows(b.rows,b.kind,days,b.label,false))return false;
+  if(!igcCommitSnoozeRows(b.rows,b.kind,days,b.label,true))return false;
   logAction('snooze','Tanda pausada '+days+' días: '+b.rows.length,{count:b.rows.length,source:b.kind,days});
   if(b.kind==='pending')renderPendingRequests();else{buildRows();applyFilters();renderFollowersMutualTab();}
   closeExtraFocusModal();msg('Tanda pausada '+days+' días.','s');return true;

@@ -128,6 +128,8 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
   reject=null;assert.equal(c.saveReviewedState(mutate),true);assert(c.doneSet.has("new"));assert.equal(sync,1);
   const rows=[{username:"one"},{username:"two"}];
   const pauseBefore=bytes(),original=c.profileHistory;
+  assert.equal(c.igcCommitSnoozeRows([{username:"other"}],"main",7,"wrong",true),false);
+  assert.equal(bytes(),pauseBefore);
   for(const key of ["pause","history","cohort"]){
    for(const refusal of [false,true]){
     reject=key;silent=refusal;
