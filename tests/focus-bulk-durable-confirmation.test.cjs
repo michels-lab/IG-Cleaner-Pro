@@ -21,13 +21,14 @@ for(const entry of [
   const helpers=extract("function igcCommitFocusDecision(","function confirmSafeFocusReviewed(){");
   const markedExtra=extract("function markExtraFocusNotReviewed(){","function confirmExtraFocusReviewed(");
   const confirmed=extract("function confirmSafeFocusReviewed(){","function snoozeSafeFocusBatch(");
-  let active="A",failKey="",throwOnGet=false;
+  let active="A",failKey="",throwOnGet=false,writeHook=null,generation=0;
   const raw=new Map(),warnings=[],sync=[];
   const fullKey=k=>active+"::"+k;
   const localStorage={
     getItem(k){if(throwOnGet)throw Error("denied");return raw.get(fullKey(k))??null},
     setItem(k,v){
       if(k===failKey){const e=Error("quota");e.name="QuotaExceededError";throw e}
+      if(writeHook?.(k,String(v))===false)return;
       raw.set(fullKey(k),String(v));
     },
     removeItem(k){raw.delete(fullKey(k))}
@@ -37,7 +38,8 @@ for(const entry of [
   const originalReviewed=Object.fromEntries(priorUsers.map(username=>[username,{reviewedAt:777,decision:"keep"}]));
   const state={
     Date,Math,Array,Set,JSON,Map,console,
-    localStorage,window:{igcQueueStateSync:k=>sync.push(k)},
+    localStorage,window:{igcQueueStateSync:k=>sync.push(k),IGC_INSTAGRAM_PROFILES:{
+      owner:"fixture_owner",get active(){return active},get generation(){return generation}}},
     LS_REVIEW_META:"review-meta",LS_DONE:"done",LS_PROT:"protected",
     LS_PENDING_REVIEW_META:"pending-meta",LS_PENDING_OPENED:"pending-opened",
     reviewedMeta:{...originalReviewed},doneSet:new Set(priorUsers),
@@ -83,6 +85,28 @@ for(const entry of [
   assert.equal(Object.keys(state.reviewedMeta).length,789);
   assert.equal(sync.length,0);
   failKey="";
+  writeHook=k=>k==="done"?false:undefined;
+  assert.equal(state.confirmSafeFocusReviewed(),false);
+  assert.deepEqual(Object.fromEntries([...raw].filter(([k])=>k.startsWith("A::"))),before);
+  assert.equal(state.doneSet.size,789);assert.equal(sync.length,0);assert.equal(cleared,0);
+  writeHook=k=>{if(k==="done"){raw.set("A::review-meta",JSON.stringify({competitor:{reviewedAt:1}}));return false;}};
+  assert.equal(state.confirmSafeFocusReviewed(),false);
+  assert.deepEqual(JSON.parse(raw.get("A::review-meta")),{competitor:{reviewedAt:1}});
+  assert.equal(state.doneSet.size,789);assert.equal(sync.length,0);
+  raw.set("A::review-meta",before["A::review-meta"]);
+  const bOriginal='["other.account"]';raw.set("B::done",bOriginal);
+  writeHook=k=>{if(k==="done"){active="B";generation++;return false;}};
+  assert.equal(state.confirmSafeFocusReviewed(),false);
+  assert.equal(raw.get("B::done"),bOriginal);assert.equal(raw.has("B::review-meta"),false);
+  assert.equal(state.doneSet.size,789);assert.equal(sync.length,0);
+  active="A";generation++;raw.set("A::review-meta",before["A::review-meta"]);writeHook=null;
+  state.igcFocusStorageBaseline={raw:"fixture"};state.igcFocusStorageReady=()=>true;
+  state.igcAssertFocusStorageCurrent=()=>{};
+  raw.set("A::done",JSON.stringify([...priorUsers,"other.window"]));
+  const external=raw.get("A::done");
+  assert.equal(state.confirmSafeFocusReviewed(),false);
+  assert.equal(raw.get("A::done"),external);assert.equal(state.doneSet.size,789);
+  raw.set("A::done",before["A::done"]);state.igcFocusStorageBaseline=null;
   assert.equal(state.confirmSafeFocusReviewed(),true,entry+": retry successfully commits exact 30");
   assert.equal(state.doneSet.size,819);
   assert.equal(JSON.parse(raw.get("A::done")).length,819);
@@ -151,6 +175,35 @@ for(const entry of [
   assert.equal(JSON.stringify(state.pendingReviewedMeta),decisionBefore);
   assert(state.pendingOpenedSet.has("pending.old"));
   assert(!state.pendingOpenedSet.has("fresh.unreviewed"));
+  // A refused retry cannot release a cohort or record history.
+  state.pendingOpenedSet.add("retry.target");seed();
+  const retry={kind:"pending",label:"Focus",rows:[{username:"retry.target"}]};
+  const originalRetry=raw.get("A::pending-opened");
+  let historyCalls=0;state.recordRowsHistory=()=>{historyCalls++};
+  writeHook=k=>k==="pending-opened"?false:undefined;
+  assert.equal(state.igcCommitFocusUnconfirmed(retry),false);
+  assert.equal(historyCalls,0);assert(state.pendingOpenedSet.has("retry.target"));
+  assert.equal(raw.get("A::pending-opened"),originalRetry);
+  writeHook=null;
+  state.recordRowsHistory=()=>{raw.set("A::pending-opened",JSON.stringify(["new.window"]));throw Error("history failed")};
+  assert.equal(state.igcCommitFocusUnconfirmed(retry),false);
+  assert.deepEqual(JSON.parse(raw.get("A::pending-opened")),["new.window"]);
+  assert(state.pendingOpenedSet.has("retry.target"));
+  raw.set("A::pending-opened",originalRetry);
+  state.recordRowsHistory=()=>{active="B";generation++;throw Error("account switched")};
+  const bBefore=raw.get("B::pending-opened");
+  assert.equal(state.igcCommitFocusUnconfirmed(retry),false);
+  assert.equal(raw.get("B::pending-opened"),bBefore);
+  active="A";generation++;raw.set("A::pending-opened",originalRetry);
+  state.igcFocusStorageBaseline={raw:"fixture"};
+  raw.set("A::pending-meta",JSON.stringify({...state.pendingReviewedMeta,"retry.target":{reviewedAt:999}}));
+  state.recordRowsHistory=()=>{historyCalls++};
+  assert.equal(state.igcCommitFocusUnconfirmed(retry),false);
+  assert.equal(raw.get("A::pending-opened"),originalRetry);assert.equal(historyCalls,0);
+  seed();state.igcFocusStorageBaseline=null;
+  assert.equal(state.igcCommitFocusUnconfirmed(retry),true);
+  assert(!state.pendingOpenedSet.has("retry.target"));
+  assert.equal(historyCalls,1);state.recordRowsHistory=()=>{};
   // The older extra Focus dialog delegates, never reimplements destructive deletions.
   vm.runInContext(markedExtra,state);
   let delegated=0;

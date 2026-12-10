@@ -3967,6 +3967,20 @@ function igcAssertFocusStorageCurrent(){
     throw error;
   }
 }
+// A normal-return Storage call is not a receipt: verify scope and bytes.
+function igcWriteVerifiedFocusCohort(payload,scope=igcFocusStorageScope()){
+  const reject=()=>{
+    const error=new Error('Saved Focus cohort changed in another window or account, or storage readback differs. Reload this workspace before continuing.');
+    error.name='FocusRecoveryRequired';throw error;
+  };
+  if(igcFocusStorageScope()!==scope)reject();
+  if(payload===null)localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);
+  else localStorage.setItem(LS_ACTIVE_FOCUS_BATCH,payload);
+  if(igcFocusStorageScope()!==scope)reject();
+  const actual=localStorage.getItem(LS_ACTIVE_FOCUS_BATCH);
+  if(igcFocusStorageScope()!==scope||actual!==payload)reject();
+  globalThis.igcFocusStorageBaseline={raw:actual,scope};
+}
 function igcFocusStorageReady(){
   try{
     if(globalThis.igcFocusUnreadableBatch)throw Error('Unreadable saved Focus cohort');
@@ -3987,7 +4001,7 @@ function saveActiveFocusBatch(){
     throw error;
   }
   igcAssertFocusStorageCurrent();
-  if(!activeFocusBatch){localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);igcObserveFocusStorage(null);return}
+  if(!activeFocusBatch){igcWriteVerifiedFocusCohort(null);return}
   igcValidateFocusCohort(activeFocusBatch);
   const usual=JSON.stringify(igcEncodeActiveFocusBatch(activeFocusBatch));
   // Keep only size, fixed storage key and format in volatile diagnostics;
@@ -4006,8 +4020,7 @@ function saveActiveFocusBatch(){
   recordAttempt('v2',usual);
   const publish=payload=>{
     igcAssertFocusStorageCurrent();
-    localStorage.setItem(LS_ACTIVE_FOCUS_BATCH,payload);
-    igcObserveFocusStorage(payload);
+    igcWriteVerifiedFocusCohort(payload);
     clearAttempt();
   };
   try{publish(usual)}
@@ -4154,8 +4167,7 @@ function clearActiveFocusBatch(){
   // The previous two-delete path could leave RAM empty after SecurityError
   // while the old batch still existed on disk and would return on reload.
   if(globalThis.igcFocusStorageBaseline)igcAssertFocusStorageCurrent();
-  localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);
-  if(globalThis.igcFocusStorageBaseline)globalThis.igcFocusStorageBaseline.raw=null;
+  igcWriteVerifiedFocusCohort(null);
   activeFocusBatch=null;
   activeExtraReviewBatch=null;
   renderActiveBatchDock();
@@ -4197,8 +4209,7 @@ function pruneResolvedActiveFocusBatch(){
   if(remaining.length===0){
     try{
       if(globalThis.igcFocusStorageBaseline)igcAssertFocusStorageCurrent();
-      localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);
-      if(globalThis.igcFocusStorageBaseline)globalThis.igcFocusStorageBaseline.raw=null;
+      igcWriteVerifiedFocusCohort(null);
     }
     catch(e){
       console.error('Focus: cannot remove fully resolved durable cohort',e);
@@ -4241,8 +4252,7 @@ function forceClearStuckFocusBatch(){
     if((typeof igcFocusStorageScope==='function'&&igcFocusStorageScope()!==scope)||
        localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)!==raw)
       throw Error('Saved Focus cohort changed while awaiting confirmation.');
-    localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);
-    if(globalThis.igcFocusStorageBaseline)globalThis.igcFocusStorageBaseline.raw=null;
+    igcWriteVerifiedFocusCohort(null,scope);
   }
   catch(e){
     // A refused storage deletion must not clear the corresponding RAM state.
@@ -4411,7 +4421,15 @@ function igcCompactHistoryText(history){
 }
 function saveProfileHistory(){
   if(igcProfileHistoryLoadError)throw Error('Cannot overwrite unreadable saved profile history; restore a backup first');
-  localStorage.setItem(LS_PROFILE_HISTORY,igcCompactHistoryText(profileHistory));
+  const identity=()=>{
+    const p=typeof window==='undefined'?null:window.IGC_INSTAGRAM_PROFILES;
+    return JSON.stringify([p?.owner??null,p?.active??null,p?.generation??null]);
+  };
+  const scope=identity(),value=igcCompactHistoryText(profileHistory);
+  if(identity()!==scope)throw Error('History workspace changed');
+  localStorage.setItem(LS_PROFILE_HISTORY,value);
+  if(identity()!==scope||localStorage.getItem(LS_PROFILE_HISTORY)!==value||identity()!==scope)
+    throw Error('Profile history storage readback differs');
 }
 function loadProfileHistory(){
   try{
@@ -11203,26 +11221,69 @@ function igcCommitFocusDecision(batch,decision){
     if(kind!=='main'&&['keep','suspicious_keep'].includes(decision))
       writes.push([LS_PROT,JSON.stringify([...nextProtected])]);
   }
-  const before=new Map();
+  // Freeze account identity; refuse stale RAM, partial writes and divergent
+  // rollback targets. This is compensating rollback, not cross-tab ACID.
+  const identity=()=>JSON.stringify([window.IGC_INSTAGRAM_PROFILES?.owner??null,
+    window.IGC_INSTAGRAM_PROFILES?.active??null,window.IGC_INSTAGRAM_PROFILES?.generation??null]);
+  const scope=identity(),before=new Map();
+  const guard=()=>{
+    if(identity()!==scope)throw Error('Focus workspace changed');
+    if(globalThis.igcFocusStorageBaseline)igcAssertFocusStorageCurrent();
+    if(identity()!==scope)throw Error('Focus workspace changed');
+  };
+  const current=kind==='pending'
+    ?new Map([[LS_PENDING_REVIEW_META,pendingReviewedMeta],[LS_PENDING_OPENED,[...pendingOpenedSet]]])
+    :new Map([[LS_REVIEW_META,reviewedMeta],[LS_DONE,[...doneSet]],
+      ...(kind!=='main'&&['keep','suspicious_keep'].includes(decision)?[[LS_PROT,[...protectedSet]]]:[])]);
+  const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?
+    Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+  const sameLedger=(key,raw)=>{
+    const memory=current.get(key),isSet=Array.isArray(memory);
+    const saved=raw===null?(isSet?[]:{}):JSON.parse(raw);
+    if(isSet){
+      if(!Array.isArray(saved)||saved.some(v=>typeof v!=='string'))return false;
+      return JSON.stringify([...new Set(saved)].sort())===JSON.stringify([...new Set(memory)].sort());
+    }
+    return JSON.stringify(canonical(saved))===JSON.stringify(canonical(memory));
+  };
   try{
-    for(const [key] of writes)before.set(key,localStorage.getItem(key));
+    guard();
+    for(const [key] of writes){
+      const raw=localStorage.getItem(key);
+      if(globalThis.igcFocusStorageBaseline&&!sameLedger(key,raw))throw Error('Focus ledger changed since load');
+      before.set(key,raw);
+    }
+    guard();
   }catch(error){
-    msg('No se pudo leer el almacenamiento de Focus. Tanda y decisiones intactas.','w');
+    msg('No se pudo verificar el almacenamiento de Focus. Conservé la tanda y las decisiones; recarga esta cuenta.','w');
     return false;
   }
   const written=[];
   try{
     for(const [key,value] of writes){
+      guard();
+      if(localStorage.getItem(key)!==before.get(key))throw Error('Focus ledger changed before write');
+      if(value===before.get(key))continue;
+      written.push([key,value]);
       localStorage.setItem(key,value);
-      written.push(key);
+      guard();
+      if(localStorage.getItem(key)!==value)throw Error('Focus ledger readback differs');
     }
+    guard();
+    for(const [key,value] of writes)if(localStorage.getItem(key)!==value)throw Error('Focus final readback differs');
+    guard();
   }catch(error){
     let rollbackFailed=false;
-    for(const key of written.reverse()){
+    for(const [key,value] of written.reverse()){
       try{
-        const prior=before.get(key);
+        if(identity()!==scope){rollbackFailed=true;break}
+        const prior=before.get(key),actual=localStorage.getItem(key);
+        if(identity()!==scope){rollbackFailed=true;break}
+        if(actual===prior)continue;
+        if(actual!==value){rollbackFailed=true;continue}
         if(prior===null)localStorage.removeItem(key);
         else localStorage.setItem(key,prior);
+        if(identity()!==scope||localStorage.getItem(key)!==prior)rollbackFailed=true;
       }catch(recoveryError){
         rollbackFailed=true;
         console.warn?.('Focus: ledger rollback needs owner backup',recoveryError?.name||'StorageError');
@@ -11264,46 +11325,83 @@ function igcRecordCommittedFocusHistory(batch,decision){
 }
 function igcCommitFocusUnconfirmed(batch){
   if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
-  // An unfinished second look is never permission to undo an older Reviewed
-  // result. Unconfirmed history must be durable BEFORE releasing the cohort.
   const pending=batch.kind==='pending'&&batch.reviewMode!=='double';
-  const oldOpened=pending?new Set(pendingOpenedSet||[]):null;
-  let oldStored=null,wroteOpened=false;
-  if(pending){
-    const next=new Set(pendingOpenedSet||[]);
-    for(const row of batch.rows||[]){
-      if(!pendingReviewedMeta?.[row.username]?.reviewedAt)next.delete(row.username);
-    }
-    try{
-      oldStored=localStorage.getItem(LS_PENDING_OPENED);
-      localStorage.setItem(LS_PENDING_OPENED,JSON.stringify([...next]));
-      pendingOpenedSet=next;
-      wroteOpened=true;
-    }catch(error){
-      msg('Error de almacenamiento: no se pudo guardar el reintento Pending. Conservé la tanda y todas las decisiones anteriores.','w');
-      return false;
-    }
-  }
+  const identity=()=>{
+    const p=typeof window==='undefined'?null:window.IGC_INSTAGRAM_PROFILES;
+    return JSON.stringify([p?.owner??null,p?.active??null,p?.generation??null]);
+  };
+  const scope=identity();
+  const guard=()=>{
+    if(identity()!==scope)throw Error('Focus workspace changed');
+    if(globalThis.igcFocusStorageBaseline)igcAssertFocusStorageCurrent();
+    if(identity()!==scope)throw Error('Focus workspace changed');
+  };
+  let oldStored=null,oldMeta=null,nextStored=null,next=null,attempted=false;
   try{
+    guard();
+    if(pending){
+      oldStored=localStorage.getItem(LS_PENDING_OPENED);
+      if(globalThis.igcFocusStorageBaseline){
+        const stored=JSON.parse(oldStored??'[]');
+        if(!Array.isArray(stored)||stored.some(v=>typeof v!=='string')||
+           JSON.stringify([...new Set(stored)].sort())!==JSON.stringify([...pendingOpenedSet].sort()))
+          throw Error('Pending opened ledger changed since load');
+        oldMeta=localStorage.getItem(LS_PENDING_REVIEW_META);
+        const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?
+          Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+        if(JSON.stringify(canonical(JSON.parse(oldMeta??'{}')))!==JSON.stringify(canonical(pendingReviewedMeta||{})))
+          throw Error('Pending decisions changed since load');
+      }
+      next=new Set(pendingOpenedSet||[]);
+      for(const row of batch.rows||[]){
+        if(!pendingReviewedMeta?.[row.username]?.reviewedAt)next.delete(row.username);
+      }
+      nextStored=JSON.stringify([...next]);
+      guard();
+      if(localStorage.getItem(LS_PENDING_OPENED)!==oldStored)throw Error('Pending ledger changed before write');
+      if(globalThis.igcFocusStorageBaseline&&localStorage.getItem(LS_PENDING_REVIEW_META)!==oldMeta)
+        throw Error('Pending decisions changed before write');
+      if(nextStored!==oldStored){
+        attempted=true;
+        localStorage.setItem(LS_PENDING_OPENED,nextStored);
+      }
+      guard();
+      if(localStorage.getItem(LS_PENDING_OPENED)!==nextStored)throw Error('Pending ledger readback differs');
+    }
     recordRowsHistory(batch.rows||[],'unconfirmed',
       {kind:batch.kind,label:batch.label,
        mode:batch.reviewMode==='double'?'double_check':(batch.reviewMode||'')});
+    guard();
+    if(pending){
+      if(localStorage.getItem(LS_PENDING_OPENED)!==nextStored)throw Error('Pending final readback differs');
+      if(globalThis.igcFocusStorageBaseline&&localStorage.getItem(LS_PENDING_REVIEW_META)!==oldMeta)
+        throw Error('Pending decisions changed while recording history');
+      guard();
+      pendingOpenedSet=next;
+    }
   }catch(error){
     let rollbackFailed=false;
-    if(wroteOpened){
+    if(attempted){
       try{
-        if(oldStored===null)localStorage.removeItem(LS_PENDING_OPENED);
-        else localStorage.setItem(LS_PENDING_OPENED,oldStored);
-        pendingOpenedSet=oldOpened;
+        if(identity()!==scope)throw Error('Focus workspace changed');
+        const actual=localStorage.getItem(LS_PENDING_OPENED);
+        if(identity()!==scope)throw Error('Focus workspace changed');
+        if(actual!==oldStored){
+          if(actual!==nextStored)throw Error('Competing Pending write');
+          if(oldStored===null)localStorage.removeItem(LS_PENDING_OPENED);
+          else localStorage.setItem(LS_PENDING_OPENED,oldStored);
+          if(identity()!==scope||localStorage.getItem(LS_PENDING_OPENED)!==oldStored)
+            throw Error('Pending rollback readback differs');
+        }
       }catch(recoveryError){
         rollbackFailed=true;
-        console.warn?.('Focus: Pending open ledger restore failed',recoveryError?.name||'StorageError');
+        console.warn?.('Focus: Pending ledger recovery required',recoveryError?.name||'StorageError');
       }
     }
-    console.warn?.('Focus: unconfirmed history not saved',error?.name||'StorageError');
+    console.warn?.('Focus: unconfirmed attempt not finalized',error?.name||'StorageError');
     msg(rollbackFailed
       ?'Error al guardar el intento: el registro Pending necesita recuperación. Conserva la tanda y exporta respaldo.'
-      :'Error de almacenamiento: no pude guardar el intento fallido. Mantengo la tanda original para reintentar sin borrar revisiones.','w');
+      :'Error de almacenamiento: no pude finalizar el intento. Mantengo la tanda original; recarga esta cuenta antes de reintentar.','w');
     return false;
   }
   return true;

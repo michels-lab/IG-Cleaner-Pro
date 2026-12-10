@@ -13,12 +13,12 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   }
   const storage=new Map(), alerts=[],seen=[];
   let current="A",denyRead=false,denyWrite=false,denyRemove=false,approve=false;
-  let writes=0;
+  let writes=0,silentWrite=false,silentRemove=false;
   const key=k=>current+"::"+k;
   const store={
     getItem(k){if(denyRead)throw Error("SecurityError: denied read");return storage.get(key(k))??null},
-    setItem(k,v){writes++;if(denyWrite)throw Error("QuotaExceededError: denied write");storage.set(key(k),String(v))},
-    removeItem(k){if(denyRemove)throw Error("SecurityError: denied remove");storage.delete(key(k))}
+    setItem(k,v){writes++;if(denyWrite)throw Error("QuotaExceededError: denied write");if(!silentWrite)storage.set(key(k),String(v))},
+    removeItem(k){if(denyRemove)throw Error("SecurityError: denied remove");if(!silentRemove)storage.delete(key(k))}
   };
   const ctx={
     localStorage:store,console:{error(){},warn(){}},window:{},JSON,Date,Map,Set,Array,Math,Object,Number,
@@ -39,6 +39,19 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
       riskLevel:"high",riskReasons:["repeated reason","second reason"],
       iFollow:true,isFollower:i%2===0,followsBack:false
     }))};
+  ctx.loadActiveFocusBatch();silentWrite=true;
+  assert.equal(ctx.setActiveFocusBatch("main",cohort.rows,"silent save"),false);
+  assert.equal(ctx.activeFocusBatch,null);assert.equal(storage.has("A::activeFocus"),false);
+  assert.equal(seen.includes("history"),false);
+  silentWrite=false;
+  assert.equal(ctx.setActiveFocusBatch("main",cohort.rows,"verified save","",true),true);
+  const verified=storage.get("A::activeFocus"),ref=ctx.activeFocusBatch;
+  silentRemove=true;
+  assert.throws(()=>ctx.clearActiveFocusBatch(),/readback differs/);
+  assert.equal(ctx.activeFocusBatch,ref);assert.equal(storage.get("A::activeFocus"),verified);
+  approve=true;assert.equal(ctx.forceClearStuckFocusBatch(),false);
+  assert.equal(ctx.activeFocusBatch,ref);assert.equal(storage.get("A::activeFocus"),verified);
+  silentRemove=false;ctx.clearActiveFocusBatch();approve=false;seen.length=0;writes=0;
   const originalHistory="UNCHANGED-CHRONOLOGY-789",originalReviews="789-previous-decisions";
   storage.set("A::activeFocus",'{invalid-json-saved-original');
   storage.set("A::reviewed",originalReviews);

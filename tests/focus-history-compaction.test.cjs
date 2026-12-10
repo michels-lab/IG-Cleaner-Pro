@@ -24,13 +24,13 @@ history["custom.history"]={
 };
 const ledgerBefore=JSON.stringify(history);
 const stored=new Map([["history",ledgerBefore],["reviewed-ledger",'{"keep.me":{"reviewedAt":1000}}']]);
-let failWrites=false;
+let failWrites=false,silentWrites=false;
 const log=[];
 const ctx={JSON,Date,Array,Number,Object,console:{error:()=>{},warn:(...a)=>log.push(a)},
  LS_PROFILE_HISTORY:"history",profileHistory:{},igcProfileHistoryLoadError:false,
  localStorage:{
   getItem:key=>stored.get(key)||null,
-  setItem(key,value){if(failWrites)throw Error("QuotaExceededError");stored.set(key,value)},
+  setItem(key,value){if(failWrites)throw Error("QuotaExceededError");if(!silentWrites)stored.set(key,value)},
   removeItem:key=>stored.delete(key)
  }};
 vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
@@ -119,3 +119,12 @@ assert.throws(()=>ctx.recordRowsHistory([{username:"phantom"}],"open"),
 assert.equal(JSON.stringify(ctx.profileHistory),protectedBefore);
 ctx.igcProfileHistoryLoadError=false;
 console.log("PASS: production Focus history bulk writes are atomic in RAM and durable storage across quota/retry/reload");
+
+// Storage returning normally without saving is not a successful history commit.
+const exactHistoryBefore=JSON.stringify(ctx.profileHistory),exactStoredBefore=stored.get("history");
+silentWrites=true;
+assert.throws(()=>ctx.recordRowsHistory([{username:"silent.fixture"}],"open"),/readback differs/);
+assert.equal(JSON.stringify(ctx.profileHistory),exactHistoryBefore);
+assert.equal(stored.get("history"),exactStoredBefore);
+silentWrites=false;
+console.log("PASS: history readback rejects silent storage refusal and rolls RAM back");
