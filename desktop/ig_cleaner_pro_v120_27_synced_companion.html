@@ -4564,6 +4564,7 @@ function igcWriteVerifiedFocusCohort(payload,scope=igcFocusStorageScope()){
   const actual=localStorage.getItem(LS_ACTIVE_FOCUS_BATCH);
   if(igcFocusStorageScope()!==scope||actual!==payload)reject();
   globalThis.igcFocusStorageBaseline={raw:actual,scope};
+  try{if(typeof window!=='undefined')window.igcScheduleWindowsRecovery?.()}catch{}
 }
 function igcFocusStorageReady(){
   try{
@@ -5078,6 +5079,7 @@ function saveProfileHistory(){
   if(igcHistoryStorageScope()!==scope||localStorage.getItem(LS_PROFILE_HISTORY)!==value||igcHistoryStorageScope()!==scope)
     throw Error('Profile history storage readback differs');
   igcObserveProfileHistory(value,scope);
+  try{if(typeof window!=='undefined')window.igcScheduleWindowsRecovery?.()}catch{}
 }
 function loadProfileHistory(){
   try{
@@ -6241,7 +6243,9 @@ function igcCommitLedgerPlan(entries,scope=igcLocalLedgerScope()){
     for(const {key,raw} of entries){
       guard();if(localStorage.getItem(key)!==raw)throw Error('Final ledger readback differs');
     }
-    guard();return true;
+    guard();
+    if(attempted.length)try{if(typeof window!=='undefined')window.igcScheduleWindowsRecovery?.()}catch{}
+    return true;
   }catch(error){
     let incomplete=false;
     for(const {key,raw} of attempted.reverse()){
@@ -13087,6 +13091,7 @@ function igcCommitFocusDecision(batch,decision){
     if(kind!=='main'&&['keep','suspicious_keep'].includes(decision))
       protectedSet=nextProtected;
   }
+  try{window.igcScheduleWindowsRecovery?.()}catch{}
   try{window.igcQueueStateSync?.('focus-bulk-review-committed')}catch(error){
     console.warn?.('Focus: background sync scheduling unavailable',error?.name||'SyncError');
   }
@@ -16508,7 +16513,7 @@ async function pullListSnapshots(){
     if(payload.some(item=>{
       const u=String(item?.username||'').trim().replace(/^@/,'').toLowerCase();
       if(!/^[a-z0-9._]{1,30}$/.test(u)||users.has(u)||
-        (Object.hasOwn(item||{},'timestamp')&&(!Number.isFinite(Number(item.timestamp))||Number(item.timestamp)<0)))return true;
+        (Object.hasOwn(item||{},'timestamp')&&(typeof item.timestamp!=='number'||!Number.isFinite(item.timestamp)||item.timestamp<0||item.timestamp>8640000000000000)))return true;
       users.add(u);return false;
     }))continue;
     profiles+=payload.length;

@@ -569,7 +569,7 @@ WINDOWS_RECOVERY_PANEL = r"""
     const ids=(proof[auditKey]||[]).map(row=>row.id),snapshotIds=(proof[snapshotKey]||[]).map(row=>row.id);
     const measured=proof[countsKey],countsReceipt=measured?{latest:measured.latest.map(row=>row.username),history:measured.history.map(row=>[row.username,row.checked_at,row.followers,row.following])}:null;
     finishing=true;
-    const finished=await request('finish-restore',s,{generation:durableDigest,mode,revision:attemptRevision,values:mode==='full'?values:Object.fromEntries(ordinaryTarget.map(key=>[key,values[key]])),audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt,durable_readback:proof});
+    const finished=await request('finish-restore',s,{generation:durableDigest,mode,revision:attemptRevision,values:Object.fromEntries(ordinaryTarget.map(key=>[key,values[key]])),audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt,durable_readback:proof});
     if(!same(s))return;
     if(finished.generation!==durableDigest||finished.pending!==false||finished.mode!==mode||finished.revision!==attemptRevision)throw Error('Invalid completion receipt.');
     requireRestoreScope();
@@ -616,6 +616,22 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(Date.now()-lastFullCapture>=60000||JSON.stringify([s,now,window.igcWindowsSnapshotFingerprint?.()??null,window.igcWindowsCountsFingerprint?.()??null])!==lastSaved)return run('save');
   }catch(e){status.textContent='Recovery waiting: '+String(e.message||e);}
  }
+ // A verified browser commit wakes the EXISTING native capture pipeline.
+ // Coalesce synchronous ledger writes and read the final published state.
+ // The scheduled hint is account/generation-bound; it never bypasses the
+ // manual preview, in-flight restore, failed-capture backoff or native CAS.
+ let captureHint=null;
+ window.igcScheduleWindowsRecovery=function(){
+  const observed=scope();
+  if(!observed||captureHint)return;
+  const ticket={scope:observed};captureHint=ticket;
+  setTimeout(()=>{
+   if(captureHint!==ticket)return;
+   captureHint=null;
+   if(!same(ticket.scope))return;
+   return auto();
+  },250);
+ };
  // A manual preview can be opened before the delayed initial capture.
  // Respect the same selection/pending fences as recurring auto capture.
  setTimeout(function igcRecoveryStartup(){return auto()},1500);setInterval(auto,10000);

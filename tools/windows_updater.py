@@ -748,6 +748,23 @@ def _validate_recovery_ingress(parsed, previous=None):
                         raise ValueError("Invalid Pending request timestamp.")
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             raise ValueError("Invalid or duplicate recovery profile identity: " + key) from exc
+    # A correct outer checksum does not prove that a record is usable.
+    # Preserve unchanged legacy records; never introduce new scalar review
+    # metadata, impossible timestamps or nonnumeric pause deadlines.
+    for key in ("ig_v15_review_meta", "ig_v50_pending_review_meta",
+                "ig_v43_snooze_map", "ig_v50_pending_snooze_map"):
+        for user, record in parsed.get(key, {}).items():
+            previous = prior.get(key, {})
+            if user in previous and previous[user] == record:
+                continue
+            if key in ("ig_v15_review_meta", "ig_v50_pending_review_meta"):
+                if not isinstance(record, dict):
+                    raise ValueError("Invalid recovery review metadata.")
+                if "reviewedAt" in record and (type(record["reviewedAt"]) not in (int, float)
+                        or not 0 < record["reviewedAt"] <= 8640000000000000):
+                    raise ValueError("Invalid recovery review timestamp.")
+            elif type(record) not in (int, float) or not 0 <= record <= 8640000000000000:
+                raise ValueError("Invalid recovery pause deadline.")
 
 
 def _import_recovery(raw, scope):
@@ -1220,7 +1237,7 @@ class WorkspaceRecovery:
             target = _restore_mode_values(current["values"], mode)
             expected = {k:v for k,v in target.items() if k not in (RECOVERY_FOCUS, RECOVERY_AUDIT, RECOVERY_SNAPSHOTS, RECOVERY_COUNTS)}
             if (not isinstance(values, dict)
-                    or (mode != "full" and set(values) != set(expected))
+                    or set(values) != set(expected)
                     or any(values.get(k) != v for k,v in expected.items())):
                 raise ValueError("Browser recovery readback incomplete or outside selected scope.")
             if mode in ORDINARY_RESTORE_MODES and (audit_ids != [] or snapshot_ids not in (None, [])

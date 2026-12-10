@@ -32,7 +32,7 @@ const ctx={
  cleanUsername:x=>String(x).trim().toLowerCase()
 };
 vm.createContext(ctx);vm.runInContext(source,ctx,{timeout:2000});
-const list=[{list_name:"following",payload:[{username:"old-account"}],item_count:1,
+const list=[{list_name:"following",payload:[{username:"old.account"}],item_count:1,
  content_hash:"remote-original",captured_at:"2026-11-22T20:00:00Z"}];
 const cycle=[{payload:{epoch:5,seen:["old-account"]}}];
 (async()=>{

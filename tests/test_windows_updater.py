@@ -1787,6 +1787,62 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertNotEqual(new,digest)
             self.assertEqual(wu.WorkspaceRecovery(root).preview(self.OWNER,self.ACCOUNT)["generation"]["values"],updated)
 
+    def test_full_restore_requires_exact_ordinary_receipt_and_preserves_intent(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            values = self.values()
+            digest = store.capture(self.OWNER,self.ACCOUNT,values,None)["digest"]
+            self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,digest)
+            scope = wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            originals = {p.name:p.read_bytes() for p in store._generations(scope)}
+            for extra in ({"ig_v43_snooze_map":"{}"}, {"ig_v13_done":'["foreign"]'},
+                          {"unrecognized":"{}"}, {wu.RECOVERY_FOCUS:"{}"}):
+                with self.subTest(extra=extra), self.assertRaisesRegex(ValueError,"readback incomplete"):
+                    self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,{**values,**extra},[])
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
+            self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,values,[])
+            self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
+            self.assertEqual(originals,{p.name:p.read_bytes() for p in store._generations(scope)})
+
+    def test_new_recovery_review_and_pause_records_must_be_structurally_valid(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)/"app"
+            store = wu.WorkspaceRecovery(root)
+            good = self.values()
+            doc = store.export_live(self.OWNER,self.ACCOUNT,good)["generation"]
+            cases = []
+            for key in ("ig_v15_review_meta","ig_v50_pending_review_meta"):
+                for record in (None, True, 1, [], {"reviewedAt":True}, {"reviewedAt":"1"},
+                               {"reviewedAt":0}, {"reviewedAt":-1}, {"reviewedAt":8640000000000001}):
+                    cases.append((key,record))
+            for key in ("ig_v43_snooze_map","ig_v50_pending_snooze_map"):
+                for record in (None, True, "1", [], {}, -1, 8640000000000001):
+                    cases.append((key,record))
+            for key,record in cases:
+                values={**good,key:json.dumps({"fixture_1":record})}
+                forged={**doc,"values":values}
+                forged["digest"]=hashlib.sha256(wu._recovery_bytes(
+                    {k:v for k,v in forged.items() if k!="digest"})).hexdigest()
+                with self.subTest(key=key,record=record):
+                    with self.assertRaisesRegex(ValueError,"Invalid recovery"):
+                        store.capture(self.OWNER,self.ACCOUNT,values,None)
+                    with self.assertRaisesRegex(ValueError,"Invalid recovery"):
+                        store.export_live(self.OWNER,self.ACCOUNT,values)
+                    with self.assertRaisesRegex(ValueError,"Recovery import failed"):
+                        store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(forged))
+                    self.assertFalse(root.exists())
+            digest=store.capture(self.OWNER,self.ACCOUNT,good,None)["digest"]
+            scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            originals={p.name:p.read_bytes() for p in store._generations(scope)}
+            for key,record in cases:
+                with self.subTest(key=key,record=record), self.assertRaisesRegex(ValueError,"Invalid recovery"):
+                    store.capture(self.OWNER,self.ACCOUNT,{**good,key:json.dumps({"fixture_1":record})},digest)
+                self.assertEqual(originals,{p.name:p.read_bytes() for p in store._generations(scope)})
+            later={**good,"ig_v50_pending_review_meta":'{"fixture_1":{"reviewedAt":3}}',
+                   "ig_v43_snooze_map":'{"fixture_1":4}'}
+            next_digest=store.capture(self.OWNER,self.ACCOUNT,later,digest)["digest"]
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],next_digest)
+
     def test_recovery_ingress_reuses_identity_rules_for_capture_and_portable_files(self):
         # The comparison engine already rejects ambiguous identities. A
         # valid outer checksum must not turn them into restorable evidence.
