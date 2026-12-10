@@ -3,14 +3,14 @@
   "project": "IG Cleaner Pro",
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
-  "as_of": "2026-12-09",
+  "as_of": "2026-12-10",
   "scope": "P0 12 milestones; v120.83 published; five physical acceptance gates pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#463 integrated 83bd1010 exact 6/6 workflows 9/9 jobs SUCCESS. #464 staged manual backup: prior 057d4cee V8 224 assertions and Desktop contract PASS, Windows Chromium reload failed; Pending boot hydration corrected in 6de26545 (0/6 exact workflows SUCCESS at checkpoint).",
-  "last_source_merge": "83bd10102ac97747217e66400809d61c6f37da0d",
+  "phase": "#464 integrated cbbefd73, exact 6/6 workflows 9/9 jobs SUCCESS after RLS runner port retry; #465 Pending Double Check archive and portable action evidence validation, 1/4 exact workflows SUCCESS at checkpoint.",
+  "last_source_merge": "cbbefd73cdb2d355dc40245f9ed06c7e120eb710",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Check #464 exact corrected head 6de26545 including real FileReader/Storage retry, Pending reload and full installed Windows gate; merge only after all pass, no release; five physical P0 gates remain.",
+  "next_step": "Verify #465 exact CI, including installed Windows and native Vault negative tests; reconcile current main before merge. #448 and five physical P0 gates remain, v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -3745,5 +3745,70 @@
     "release_hold": true,
     "owner_physical_acceptance": false,
     "open_issues": 20
+  },
+  "granada_20261210_pending_history_portable_evidence": {
+    "date": "2026-12-10",
+    "scope": "#448 Windows-first local recovery convergence",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "integrated": {
+      "pr": 464,
+      "head": "6de265454936ff69de509443858110f8c64a84b0",
+      "merge": "cbbefd73cdb2d355dc40245f9ed06c7e120eb710",
+      "workflows": 6,
+      "jobs": 9,
+      "windows_run": 48454537318,
+      "windows_job": 148839003887,
+      "updater_tests": 63,
+      "installed_migration": "PASS 42.7s",
+      "rls_failed_job": 148839005969,
+      "rls_retry_job": 149219862769,
+      "rls_cause": "Runner port 54322 occupied before database start; targeted rerun SUCCESS",
+      "delta": "Only documentation and File Steward reports"
+    },
+    "candidate": {
+      "pr": 465,
+      "head": "76c28c7ea25a7ec963bf7fecb439f39408e9016f",
+      "branch": "granada/windows-vault-pending-history-20261210",
+      "files": 3,
+      "additions": 146,
+      "deletions": 4,
+      "features": [
+        "Pending Double Check previousReviews archive monotonic preservation and bounded rollover",
+        "Portable action log validation in export and inspect consistent with capture, without modifying legacy generations"
+      ],
+      "workflows": [
+        {
+          "id": 48566751129,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48566751128,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48566751002,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48566750931,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
+    },
+    "release": "v120.83",
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "limitations": "No live account actions; no local GitHub DNS; exact CI for #465 not yet complete. #464 compensation not crash-atomic or cross-tab ACID. Native history permits canonical bounded rollover, does not prove physical review."
   }
 }

@@ -1,6 +1,6 @@
-## Estado vigente — 9-dic-2026
+## Estado vigente — 10-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #463 integrado 6/6 workflows, 9/9 jobs; #464 commit manual verificado y corrección de hidratación Pending en revisión (6de26545, 0/6 workflows exactos SUCCESS al corte). v120.84 retenida; 58% (7/12 P0). [Progreso](docs/PROJECT_PROGRESS.md). Ninguna nueva release ni aceptación física.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #464 integrated cbbefd73, exact 6/6 workflows 9/9 jobs SUCCESS after RLS runner port retry; #465 Pending Double Check archive and portable action evidence validation, 1/4 exact workflows SUCCESS at checkpoint. 58% (7/12 P0); v120.84 retenida. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Ninguna nueva release ni aceptación física.
 
 ---
 
