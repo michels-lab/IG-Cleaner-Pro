@@ -236,3 +236,50 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   }
   console.log("PASS "+entry+": saved v3 Focus, full quota, retry, exact old reviews, durable removal and standalone browser guard");
 }
+
+
+/* Execute the real durable modal and the deferred standalone handoff. */
+{
+  for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companion.html"]){
+    const source=fs.readFileSync(path.join(__dirname,"..",entry),"utf8");
+    const begin=source.indexOf("function showSafeFocusPopup(kind,rows,label){");
+    const finish=source.indexOf("\nfunction ",begin+1);
+    const elements=new Map();
+    for(const id of ["safeFocusTitle","safeFocusText","safeFocusDecision","safeFocusConfirmBtn","safeFocusPopup"])
+      elements.set(id,{style:{},classList:{add(){}},value:"still_pending"});
+    const rows=[{username:"fixture.user"}];
+    const batch={kind:"pending",label:"Fixture",reviewMode:"double",rows,openedAt:10};
+    let recovery=null;
+    const c={activeFocusBatch:batch,activeExtraReviewBatch:null,lastPendingBatch:[],lastMutualBatch:[],
+      activeBatchRowResolved:()=>false,msg:()=>{},document:{getElementById:id=>elements.get(id)||null},
+      igcSetFocusRecoveryUI:value=>{recovery=value}};
+    vm.createContext(c);vm.runInContext(source.slice(begin,finish),c);
+    assert.equal(c.showSafeFocusPopup("pending",rows,"Fixture"),true);
+    assert.equal(elements.get("safeFocusDecision").value,"reviewed");
+    assert.equal(elements.get("safeFocusTitle").textContent,"Pending Double Check · second review");
+    assert(elements.get("safeFocusText").textContent.startsWith("Saved batch of 1 profiles."));
+    assert(elements.get("safeFocusText").textContent.includes("not yet requested"));
+    assert.equal(recovery,false);
+  }
+  const source=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+  const begin=source.indexOf("if(typeof classicShowSafeFocus==='function'){");
+  const finish=source.indexOf("// Keep the new Command Center",begin);
+  const timers=[],starts=[],rows=[{username:"fixture.user"}];
+  let scope="A",allow=false,ready=true;
+  const c={window:{},activeFocusBatch:null,activeExtraReviewBatch:null,
+    igcLocalLedgerScope:()=>scope,igcFocusStorageReady:()=>ready,
+    activeBatchRowResolved:()=>false,setTimeout:fn=>timers.push(fn),
+    igcStartFocusSession:(...args)=>starts.push(args),
+    classicShowSafeFocus:()=>{if(!allow)return false;
+      c.activeFocusBatch=c.activeExtraReviewBatch={kind:"pending",label:"Fixture",rows,openedAt:10};return true}};
+  vm.createContext(c);vm.runInContext(source.slice(begin,finish),c);
+  const show=()=>c.window.showSafeFocusPopup("pending",rows,"Fixture");
+  assert.equal(show(),false);assert.equal(timers.length,0);
+  allow=true;assert.equal(show(),true);assert.equal(timers.length,1);
+  timers.shift()();assert.equal(starts.length,1);assert.equal(starts[0][4],10);
+  assert.equal(show(),true);scope="B";timers.shift()();assert.equal(starts.length,1);
+  scope="A";assert.equal(show(),true);
+  c.activeFocusBatch=c.activeExtraReviewBatch={...c.activeFocusBatch};
+  timers.shift()();assert.equal(starts.length,1);
+  assert.equal(show(),true);ready=false;timers.shift()();assert.equal(starts.length,1);
+}

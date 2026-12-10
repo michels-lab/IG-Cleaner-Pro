@@ -12916,7 +12916,7 @@ function showSafeFocusPopup(kind,rows,label){
   if(kind==='pending')lastPendingBatch=[...(rows||[])];
   if(kind==='mutual')lastMutualBatch=[...(rows||[])];
   const title=kind==='pending'?(activeFocusBatch?.reviewMode==='double'?'Pending Double Check · second review':'Pending requests review'):(kind==='followers'?'Followers review':(kind==='mutual'?'Mutuals review':'Following review'));
-  const text=`Requested ${rows.length} profile tabs for ${kind}. Chrome may block repeated popups, especially after multiple batches. If any tab did not open, use the direct Open link beside that username below. Save the decision only after actually reviewing profiles.`;
+  const text=`Saved batch of ${rows.length} profiles. Browser tabs may be blocked or not yet requested. Use the Open link beside each profile if needed. Review the profiles and return here to confirm. Confirm only profiles you actually reviewed.`;
   const titleEl=document.getElementById('safeFocusTitle');if(titleEl)titleEl.textContent=title;
   const textEl=document.getElementById('safeFocusText');if(textEl)textEl.textContent=text;
   const decision=document.getElementById('safeFocusDecision');if(decision)decision.value='reviewed'; // Reset every batch, including Pending Requests. Selection still requires explicit owner confirmation.

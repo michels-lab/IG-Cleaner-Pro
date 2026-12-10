@@ -34,7 +34,7 @@ class GranadaRuntimeLanguageTests(unittest.TestCase):
 
     def test_batch_confirmation_and_evidence_labels_are_translated(self):
         for phrase in (
-            "Opened ${rows.length} profiles.", "<b>Batch quality:</b>",
+            "Saved batch of ${rows.length} profiles.", "<b>Batch quality:</b>",
             "<b>Why opened:</b>", "<h4>Evidence precision audit</h4>",
             "<strong>Critical priority</strong>",
             "<strong>Previously reviewed</strong>",

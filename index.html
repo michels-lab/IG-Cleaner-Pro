@@ -11995,16 +11995,17 @@ function showSafeFocusPopup(kind,rows,label){
   activeExtraReviewBatch=saved;
   if(kind==='pending')lastPendingBatch=[...(rows||[])];
   if(kind==='mutual')lastMutualBatch=[...(rows||[])];
-  const title=kind==='pending'?'Pending requests review':(kind==='followers'?'Followers review':(kind==='mutual'?'Mutual followers review':'Following review'));
-  const text=`Tanda guardada de ${rows.length} perfiles. Se solicitarán sus pestañas, pero Chrome puede bloquear algunas o todas. Usa Abrir junto a cada perfil y confirma únicamente lo que revisaste.`;
+  const title=kind==='pending'?(saved.reviewMode==='double'?'Pending Double Check · second review':'Pending requests review'):(kind==='followers'?'Followers review':(kind==='mutual'?'Mutual followers review':'Following review'));
+  const text=`Saved batch of ${rows.length} profiles. Browser tabs may be blocked or not yet requested. Use the Open link beside each profile if needed. Review the profiles and return here to confirm. Confirm only profiles you actually reviewed.`;
   const titleEl=document.getElementById('safeFocusTitle');if(titleEl)titleEl.textContent=title;
   const textEl=document.getElementById('safeFocusText');if(textEl)textEl.textContent=text;
-  const decision=document.getElementById('safeFocusDecision');if(decision)decision.value=kind==='pending'?'still_pending':'reviewed';
+  const decision=document.getElementById('safeFocusDecision');if(decision)decision.value='reviewed';
   const preview=document.getElementById('safeConfirmPreview');if(preview)preview.innerHTML=`<b>Confirmación segura:</b> esta tanda tiene ${rows.length} perfiles de ${kind==='pending'?'Pending':kind==='followers'?'Followers':kind==='mutual'?'Mutuos':'Following'}. Guardar decisión marcará todos esos perfiles con la opción elegida.`;
   const list=document.getElementById('safeFocusList');
   if(list)list.innerHTML=(rows||[]).map(r=>`<div class="safe-focus-row"><div class="igc-focus-ident"><span class="igc-avatar">${esc((r.username||'?').slice(0,1).toUpperCase())}</span><div><b>@${esc(r.username)}</b><small>${esc(focusContextText(r,kind))}</small></div></div><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></div>`).join('');
   const popup=document.getElementById('safeFocusPopup');if(!popup){msg('No se encontró el panel Reviewed. Conservé la tanda guardada.','w');return false;}
   popup.style.display='flex';popup.classList.add('show');
+  igcSetFocusRecoveryUI(false);
   return true;
 }
 function reopenSafeFocusBatch(){return igcReopenSavedFocusBatch(activeExtraReviewBatch)}
@@ -14228,7 +14229,20 @@ window.igcFocusSessionFinish=function(){if(FS.scope!==igcLocalLedgerScope())retu
 
 // Focus flows keep their original batch state and confirmation machinery; v120.19 changes only the working surface.
 if(typeof classicShowSafeFocus==='function'){
-  window.showSafeFocusPopup=function(kind,rows,label){const scope=igcLocalLedgerScope(),openedAt=activeFocusBatch?.openedAt;const result=classicShowSafeFocus.apply(this,arguments);const unresolved=(rows||[]).filter(r=>!activeBatchRowResolved(r,kind));if(unresolved.length)setTimeout(()=>igcStartFocusSession(kind,unresolved,label,scope,openedAt),0);return result};
+  window.showSafeFocusPopup=function(kind,rows,label){
+    const scope=igcLocalLedgerScope();
+    const result=classicShowSafeFocus.apply(this,arguments);
+    if(result!==true||scope!==igcLocalLedgerScope())return result;
+    const batch=activeFocusBatch;
+    if(!batch||batch!==activeExtraReviewBatch||batch.kind!==kind||batch.label!==label)return result;
+    // A queued callback cannot inherit a replacement even at the same timestamp.
+    setTimeout(()=>{
+      if(scope!==igcLocalLedgerScope()||activeFocusBatch!==batch||activeExtraReviewBatch!==batch)return;
+      if(!igcFocusStorageReady())return;
+      igcStartFocusSession(batch.kind,batch.rows,batch.label,scope,batch.openedAt);
+    },0);
+    return result;
+  };
 }
 
 // Keep the new Command Center synchronized with every existing dashboard render.
