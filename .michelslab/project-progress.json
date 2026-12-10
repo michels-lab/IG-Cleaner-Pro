@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#465 integrated 5125075b, 4/4 workflows and 6/6 jobs SUCCESS, 65 updater tests and installed migration PASS. #466 Focus durable readback/retry/history head ca0283ca: 3,774 assertions in V8 adapters PASS; actual Chromium quota step PASS on prior 60139da2, exact corrected CI 2/6 workflows SUCCESS at checkpoint.",
+  "phase": "#465 integrated 5125075b, 4/4 workflows and 6/6 jobs SUCCESS, 65 updater tests and installed migration PASS. #466 Focus durable readback/retry/history head 991dee0c: 3,833 assertions in seven V8 adapter suites PASS; real Chromium quota step PASS on prior 60139da2 and ca0283ca; corrected exact CI 0/6 workflows SUCCESS at checkpoint.",
   "last_source_merge": "5125075ba962a96110f37837bbec24ddb169f466",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -3870,14 +3870,12 @@
     },
     "candidate": {
       "pr": 466,
-      "head": "ca0283cad3c07a75a3ee7ba26cb6a2fe1ef2e57b",
+      "head": "991dee0c2058545fb9b41f10640ba50259e8e5be",
       "prior_head": "60139da2f53bb788fc92f76f2ce446e902addaf5",
       "branch": "granada/focus-durable-readback-20261210",
-      "files": 7,
-      "additions": 412,
-      "deletions": 89,
-      "v8_adapter_assertions": 3774,
-      "v8_suites": 6,
+      "files": 8,
+      "v8_adapter_assertions": 3833,
+      "v8_suites": 7,
       "prior_windows_quota_step": {
         "run": 48570482749,
         "job": 149236841581,
@@ -3890,40 +3888,40 @@
       },
       "workflows": [
         {
-          "id": 48571583502,
+          "id": 48572378624,
+          "name": "IG Cleaner Pro CI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48572378729,
+          "name": "Profile Counts feature tests",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48572378665,
           "name": "Android About rendered UI",
           "status": "in_progress",
           "conclusion": null
         },
         {
-          "id": 48571583609,
+          "id": 48572378594,
           "name": "Insta Cleaner integrated Windows app preview",
           "status": "in_progress",
           "conclusion": null
         },
         {
-          "id": 48571583615,
+          "id": 48572378540,
           "name": "Android Developer Edition runtime",
           "status": "in_progress",
           "conclusion": null
         },
         {
-          "id": 48571583468,
-          "name": "Profile Counts feature tests",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48571583527,
+          "id": 48572378539,
           "name": "Desktop rendered UI",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48571583659,
-          "name": "IG Cleaner Pro CI",
-          "status": "completed",
-          "conclusion": "failure"
+          "status": "in_progress",
+          "conclusion": null
         }
       ],
       "features": [
@@ -3932,7 +3930,18 @@
         "Unconfirmed Pending retries require exact readback and preserve new decisions/other-account writes",
         "History writes verify exact persisted bytes; failure restores RAM",
         "Actual Chromium quota fallback fixture 30/789 synthetic profiles, no live account action"
-      ]
+      ],
+      "previous_corrected_head": "ca0283cad3c07a75a3ee7ba26cb6a2fe1ef2e57b",
+      "second_general_failure": {
+        "job": 149240769316,
+        "cause": "isolated prune/clear fixture omitted new production verifier; corrected fixture loads real helper and checks silent delete refusal"
+      },
+      "second_windows_quota_step": {
+        "run": 48571583609,
+        "job": 149240767630,
+        "step": "Verify native Vault recovery in real Chromium (offline)",
+        "conclusion": "success"
+      }
     },
     "latest_stable": "v120.83",
     "release_hold": true,
