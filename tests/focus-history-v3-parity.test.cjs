@@ -143,6 +143,37 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   assert.equal(ctx.igcProfileHistoryLoadError,false);
   assert.equal(JSON.stringify(ctx.profileHistory),afterSuccess);
 
+  // A second renderer commits after our load. Normal-return Storage writes
+  // must not overwrite its evidence, even if our own new write would succeed.
+  const stableRam=JSON.stringify(ctx.profileHistory);
+  const rival={...ctx.profileHistory,"other.window":{username:"other.window",reviewed:1,events:[]}};
+  const rivalRaw=ctx.igcCompactHistoryText(rival);
+  persisted.set("A::history",rivalRaw);
+  assert.throws(()=>ctx.recordRowsHistory([{username:"late.fixture"}],"open"),
+    /Saved profile history changed/);
+  assert.equal(persisted.get("A::history"),rivalRaw);
+  assert.equal(JSON.stringify(ctx.profileHistory),stableRam);
+  assert.throws(()=>ctx.saveProfileHistory(),/Saved profile history changed/);
+  ctx.loadProfileHistory();
+  ctx.recordRowsHistory([{username:"late.fixture"}],"open");
+  assert.equal(ctx.profileHistory["other.window"].reviewed,1);
+  assert.equal(ctx.profileHistory["late.fixture"].opened,1);
+
+  // Even if the same account is selected again, a generation change rejects
+  // the previous renderer's RAM and its stale write.
+  let generation=1;
+  ctx.window={IGC_INSTAGRAM_PROFILES:{owner:"owner",active:"A",get generation(){return generation}}};
+  ctx.loadProfileHistory();
+  const beforeGeneration=persisted.get("A::history");
+  generation+=2;
+  assert.throws(()=>ctx.recordRowsHistory([{username:"aba.fixture"}],"open"),
+    /Saved profile history changed/);
+  assert.equal(persisted.get("A::history"),beforeGeneration);
+  assert.equal(ctx.profileHistory["aba.fixture"],undefined);
+  ctx.loadProfileHistory();
+  ctx.recordRowsHistory([{username:"aba.fixture"}],"open");
+  assert.equal(ctx.profileHistory["aba.fixture"].opened,1);
+
   assert(warnings.some(t=>t.includes("compaction deferred")),
     entry+": failed v2 migration needs explicit non-destructive diagnostics");
   console.log("PASS "+entry+": v3 lossless 789x25 events, prior v2 migration, quota/retry, 30-person Focus, A-B-A and invalid data protection");
