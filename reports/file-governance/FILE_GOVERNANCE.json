@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "b57a7302734150aa755f92d97d2d015078d08181204840116b9234263e112213",
-  "evidence_fingerprint": "fc56574d1a4dfeaade199caa6568801c84a2f6e39c169c4275d6e4ce00349fc2",
+  "inventory_fingerprint": "e5eed3e506799348aea48ff4c334e32423b46a7e90c3a5aed8aa874ca7cfbde7",
+  "evidence_fingerprint": "f7e9a830ddeac2845544abbc51cdbf1950ea28ebc9cd18c4241fab2c46708115",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "1451f6ad13a2a8c7e021134c12bba4c0b5539bbf"
+      "blob": "803a7c6b7e4ac923c490f2600d1a66094913c3d0"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,14 +253,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "c66bab920dee3f2a74080053f6d72192fef46273"
+      "blob": "2c91884621864f6b59f7e227132d1728d0c56c38"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "a80ec1cd30fa29403820bc0f5a5002e0ccbebdd6"
+      "blob": "c6130882570313478b64178f786b4935a37a796c"
     },
     {
       "path": "README_SYNC.md",
@@ -883,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "fdbf877f05e92477b5ec91b0b9189416fe76ebfa"
+      "blob": "9f00414004b3d2bb4a72cb7d280e8b087229716b"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -911,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "b7067fb4f6354a67ebd378f0d71bef233e34aa90"
+      "blob": "bb521a1685401ef2dfa39e2b3e12f92d0985780b"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1590,7 +1590,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "f7cb146afee01547cfcbaf337efc1210c4c6419a"
+      "blob": "a966cb1ed06aa4d8d107fa3982d4c235f0a259f7"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1639,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "6a8b1117a0556acb00ec97a4d3cfc5781d765cd1"
+      "blob": "8c7a598ab4c6ae56f8bfd2f7a6d55b5ca7fc44b7"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2087,7 +2087,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "686d50cd6ae747f987fa8f360597fe13c43457a9"
+      "blob": "87bbc2efcb56229295944be505cb8023c32c5efa"
     },
     {
       "path": "docs/audits/2026-12-09-pacing-journal-preservation.md",
@@ -3025,7 +3025,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e62fe2dbf2c17502f8428af68243b02a91987923"
+      "blob": "239ffa43c13bbd98362a1b3f74dee331b6f6188d"
     },
     {
       "path": "tests/pending-double-check.test.cjs",
@@ -3655,7 +3655,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "ef92323fffea7a0498273c8632afe8e0b8c3ab58"
+      "blob": "0ae8e12b0e1c65dc92fc83ec7ef8c9dba2209e95"
     },
     {
       "path": "tests/windows-local-recovery-ui.test.cjs",
@@ -4089,11 +4089,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "6e013d5b735f51dc",
+      "id": "37121b35a952080e",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "2 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/pending-double-check-backup.test.cjs",
+      "observation": "3 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/pending-double-check-backup.test.cjs, tests/windows-local-recovery-browser.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
