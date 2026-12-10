@@ -4648,22 +4648,17 @@ function mainNeedsAttention(row){
 }
 
 function restoreAllUnconfirmed(){
-  let restored=0;
-  if(activeFocusBatch&&activeFocusBatch.rows?.length){restored+=activeFocusBatch.rows.length;recordRowsHistory(activeFocusBatch.rows,'unconfirmed',{kind:activeFocusBatch.kind,label:activeFocusBatch.label,reason:'restore_all'});}
-  clearActiveFocusBatch();
-
-  const pendingLegacy=pendingRows().filter(r=>r.opened&&!r.reviewed);
-  pendingLegacy.forEach(r=>{pendingOpenedSet.delete(r.username);restored++;recordProfileHistory(r.username,'unconfirmed',{kind:'pending',label:'legacy_opened_restore'});});
-  savePendingOpened();
-  saveProfileHistory();
-
+  const restored=igcCommitUnconfirmedRecovery();
+  if(restored===false)return false;
+  renderActiveBatchDock();
   renderPendingRequests();
   renderFollowersMutualTab();
   applyFilters();
   renderDoubleCheckStats?.();
   renderModuleDashboard();
   runStateDiagnosis(false);
-  msg(`Restaurados ${restored} perfiles abiertos/sin confirmar. Volverán a salir en focos.`,restored?'s':'i');
+  msg('Restaurados '+restored+' perfiles abiertos/sin confirmar. Volverán a salir en focos.',restored?'s':'i');
+  return true;
 }
 function problemPendingCount(){return pendingRows().filter(pendingNeedsAttention).length}
 function problemMutualCount(){return followersMutualRows().filter(mutualNeedsAttention).length}
@@ -6863,49 +6858,112 @@ function snoozeSelectedDays(days){
   applyFilters();
   msg(`${rows.length} cuentas pausadas por ${days} días.`, 's');
 }
+function igcStageHistoryEvents(events,scope){
+  if(igcProfileHistoryLoadError)throw Error('Unreadable history');
+  const before=localStorage.getItem(LS_PROFILE_HISTORY),observed=globalThis.igcProfileHistoryBaseline;
+  if(observed&&(observed.scope!==scope||observed.raw!==before))throw Error('History changed');
+  if(!observed&&before!==null)throw Error('Load history before modifying it');
+  const ledger=profileHistory,next={...ledger};
+  for(const event of events)if(ledger[event.user])next[event.user]={...ledger[event.user]};
+  try{
+    profileHistory=next;
+    for(const event of events)recordProfileHistory(event.user,event.type,event.details);
+  }finally{if(igcLocalLedgerScope()===scope)profileHistory=ledger}
+  return {next,entry:{key:LS_PROFILE_HISTORY,expected:before,raw:igcCompactHistoryText(next)}};
+}
+function igcReadCohortForMutation(){
+  if(globalThis.igcFocusUnreadableBatch)throw Error('Unreadable Focus cohort');
+  const observed=globalThis.igcFocusStorageBaseline;
+  if(observed){igcAssertFocusStorageCurrent();return observed.raw;}
+  return localStorage.getItem(LS_ACTIVE_FOCUS_BATCH);
+}
 function igcCommitSnoozeRows(rows,kind,days,label='',finish=false){
   const scope=igcLocalLedgerScope();
   if(!['main','mutual','followers','pending'].includes(kind)||!Number.isFinite(days)||days<=0||
      !Array.isArray(rows)||!rows.length)return false;
   if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   const pending=kind==='pending',key=pending?LS_PENDING_SNOOZE:LS_SNOOZE;
-  const current=pending?pendingSnoozeMap:snoozeMap,next={...current};
-  const ledger=profileHistory,nextHistory={...ledger},seen=new Set(),until=Date.now()+days*86400000;
-  let historyRaw,cohortRaw,payload;
+  const current=pending?pendingSnoozeMap:snoozeMap,next={...current},seen=new Set(),until=Date.now()+days*86400000;
+  let history,cohortRaw;
   try{
-    if(!Number.isFinite(until)||igcProfileHistoryLoadError)throw Error('Unreadable history');
-    historyRaw=localStorage.getItem(LS_PROFILE_HISTORY);
-    const observed=globalThis.igcProfileHistoryBaseline;
-    if(observed&&(observed.scope!==scope||observed.raw!==historyRaw))throw Error('History changed');
-    if(!observed&&historyRaw!==null)throw Error('Load history before pausing');
+    if(!Number.isFinite(until))throw Error('Invalid pause deadline');
     for(const row of rows){
       const user=cleanUsername(row?.username);
       if(!user||seen.has(user))throw Error('Invalid pause cohort');
       seen.add(user);next[user]=Math.max(Number(current[user])||0,until);
-      if(ledger[user])nextHistory[user]={...ledger[user]};
     }
-    try{
-      profileHistory=nextHistory;
-      for(const user of seen)recordProfileHistory(user,'snooze',{kind,label,days});
-    }finally{if(igcLocalLedgerScope()===scope)profileHistory=ledger}
-    payload=igcCompactHistoryText(nextHistory);
     if(finish){
-      if(globalThis.igcFocusUnreadableBatch)throw Error('Unreadable Focus cohort');
-      if(globalThis.igcFocusStorageBaseline)igcAssertFocusStorageCurrent();
-      cohortRaw=localStorage.getItem(LS_ACTIVE_FOCUS_BATCH);
+      if(activeFocusBatch){
+        const existing=activeFocusBatch.rows||[];
+        if(activeFocusBatch.kind!==kind||existing.length!==seen.size||existing.some(row=>!seen.has(cleanUsername(row.username))))
+          throw Error('Active cohort differs from the pause cohort');
+      }
+      cohortRaw=igcReadCohortForMutation();
     }
+    history=igcStageHistoryEvents([...seen].map(user=>({user,type:'snooze',details:{kind,label,days}})),scope);
   }catch(error){
     msg('No se pudo preparar la pausa; conserva la tanda y recarga esta cuenta.','w');return false;
   }
-  const entries=[{key,memory:current,raw:JSON.stringify(next)},
-    {key:LS_PROFILE_HISTORY,expected:historyRaw,raw:payload}];
+  const entries=[{key,memory:current,raw:JSON.stringify(next)},history.entry];
   if(finish)entries.push({key:LS_ACTIVE_FOCUS_BATCH,expected:cohortRaw,raw:null});
   if(!igcCommitLedgerPlan(entries,scope))return false;
   if(pending)pendingSnoozeMap=next;else snoozeMap=next;
-  profileHistory=nextHistory;igcObserveProfileHistory(payload,scope);
+  profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope);
   if(finish){igcObserveFocusStorage(null);activeFocusBatch=null;activeExtraReviewBatch=null;}
   igcNotifyLedgerCommit('snooze-history-committed');
   return true;
+}
+// Restore an unconfirmed cohort and legacy Pending attempts together. A
+// failed history write or failed cohort removal must not release a profile.
+function igcCommitUnconfirmedRecovery(){
+  const scope=igcLocalLedgerScope(),active=activeFocusBatch;
+  if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
+  const events=new Map(),nextOpened=new Set(pendingOpenedSet),currentOpened=[...pendingOpenedSet];
+  const add=(row,kind,label)=>{
+    const user=cleanUsername(row?.username);
+    if(!user)throw Error('Invalid recovery identity');
+    const id=kind+':'+user;
+    if(!events.has(id))events.set(id,{user,type:'unconfirmed',details:{kind,label,reason:'restore_all'}});
+  };
+  let history,entries,cohortRaw;
+  try{
+    cohortRaw=igcReadCohortForMutation();
+    if(active){
+      if(!['main','followers','mutual','pending'].includes(active.kind)||!active.rows?.length)throw Error('Invalid recovery cohort');
+      for(const row of active.rows){
+        if(active.kind==='pending'&&active.reviewMode!=='double'&&pendingReviewedMeta?.[row.username]?.reviewedAt)continue;
+        add(row,active.kind,active.label);
+        if(active.kind==='pending'&&active.reviewMode!=='double')nextOpened.delete(row.username);
+      }
+    }
+    for(const row of pendingRows()){
+      if(!row.opened||row.reviewed||pendingReviewedMeta?.[row.username]?.reviewedAt)continue;
+      if(!pendingOpenedSet.has(row.username))continue;
+      add(row,'pending','legacy_opened_restore');nextOpened.delete(row.username);
+    }
+    if(!active&&!events.size){
+      if(cohortRaw!==null)throw Error('Saved cohort not loaded');
+      return 0;
+    }
+    const metaRaw=localStorage.getItem(LS_PENDING_REVIEW_META);
+    entries=[
+      {key:LS_PENDING_REVIEW_META,memory:pendingReviewedMeta,raw:metaRaw},
+      {key:LS_PENDING_OPENED,memory:currentOpened,set:true,raw:JSON.stringify([...nextOpened])}
+    ];
+    if(events.size){
+      history=igcStageHistoryEvents([...events.values()],scope);
+      entries.push(history.entry);
+    }
+    entries.push({key:LS_ACTIVE_FOCUS_BATCH,expected:cohortRaw,raw:null});
+  }catch(error){
+    msg('No se pudo preparar la recuperación; conserva los datos y recarga esta cuenta.','w');return false;
+  }
+  if(!igcCommitLedgerPlan(entries,scope))return false;
+  pendingOpenedSet=nextOpened;
+  if(history){profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope);}
+  activeFocusBatch=null;activeExtraReviewBatch=null;igcObserveFocusStorage(null);
+  igcNotifyLedgerCommit('unconfirmed-recovery-committed');
+  return new Set([...events.values()].map(event=>event.user)).size;
 }
 function igcPruneExpiredPauses(pending,now=Date.now()){
   const current=pending?pendingSnoozeMap:snoozeMap,next={...current};
