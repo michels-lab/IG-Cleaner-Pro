@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#465 integrated 5125075b, 4/4 workflows and 6/6 jobs SUCCESS, 65 updater tests and installed migration PASS. #466 Focus durable readback/retry/history head 991dee0c: 3,833 assertions in seven V8 adapter suites PASS; real Chromium quota step PASS on prior 60139da2 and ca0283ca; corrected exact CI 0/6 workflows SUCCESS at checkpoint.",
-  "last_source_merge": "5125075ba962a96110f37837bbec24ddb169f466",
+  "phase": "#466 integrated 03d16b3f (6/6 workflows, 9/9 jobs SUCCESS); #467 Pending archive ingress 3/4 SUCCESS; #468 stale-window history fence 3/6 SUCCESS.",
+  "last_source_merge": "03d16b3f035793186ae464e5b15f11593068b79f",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish #466 corrected exact CI, inspect any failures, reconcile main and merge only green. #448 and five physical P0 gates remain; v120.84 held.",
+  "next_step": "Finish exact CI #467/#468 and validate combined functional source before merging; #448 and five physical P0 gates remain; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -3947,5 +3947,48 @@
     "release_hold": true,
     "owner_physical_acceptance": false,
     "limitations": "V8 adapter evidence is simulated; previous Chromium step is not exact corrected head. No cross-tab ACID, no physical account or hardware acceptance, no release."
+  },
+  "granada_20261210_focus_history_convergence": {
+    "date": "2026-12-10",
+    "scope": "Windows-first Focus, Pending archive and stale-window history",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "integrated": {
+      "pr": 466,
+      "head": "991dee0c2058545fb9b41f10640ba50259e8e5be",
+      "merge": "03d16b3f035793186ae464e5b15f11593068b79f",
+      "workflows": "6/6 SUCCESS",
+      "jobs": "9/9 SUCCESS",
+      "windows_run": 48572378594,
+      "windows_job": 149243611225
+    },
+    "candidates": [
+      {
+        "pr": 467,
+        "head": "93bd997cd74e3dcbc9829723ed413bc77c6c820d",
+        "branch": "granada/pending-archive-ingress-20261210",
+        "files": 2,
+        "checks": "3/4 SUCCESS at checkpoint",
+        "pending_run": 48576261584
+      },
+      {
+        "pr": 468,
+        "head": "abcd89e1ea1d8de89138dd8164e238eaf7c13c3b",
+        "branch": "granada/history-stale-window-20261210",
+        "files": 3,
+        "checks": "3/6 SUCCESS at checkpoint",
+        "v8": "before loses competing bytes; both patched entrypoints reject and preserve bytes/RAM",
+        "pending_runs": [
+          48576997252,
+          48576997327,
+          48576997227
+        ]
+      }
+    ],
+    "physical": "pending",
+    "release": "v120.83 stable; v120.84 held",
+    "next_step": "Finish exact CI #467/#468 and validate combined functional source before merging; #448 and five physical P0 gates remain; v120.84 held."
   }
 }
