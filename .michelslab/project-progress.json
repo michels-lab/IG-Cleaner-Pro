@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#471 integrated f61d7327 (6/6 exact workflows); #470 ancestry consolidated; #472 candidate 2733c8df (309 V8 assertions, full CI pending).",
-  "last_source_merge": "f61d732759f8d6db9a10e74e39f057b51c6b0850",
+  "phase": "#472 and #473 integrated (6/6 + 5/5 exact workflows SUCCESS); #474 Pending import + native normalized ingress candidate 5ca0d0a7, full CI pending.",
+  "last_source_merge": "fd3100f21a1bb899ae0bb535fb0246c2a4df6fb2",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish exact-head #472 CI and merge if green; #448 cache-cleanup preservation and five physical Windows gates #371/#377/#360/#164/#172 remain; v120.84 held.",
+  "next_step": "Check exact #474 CI and integrate only if green; eliminate autoCleanGarbageStates evidence erasure and pre-save RAM mutation; #448 and five physical P0 gates remain.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4241,5 +4241,39 @@
     "full_ci": "pending",
     "release_hold": true,
     "physical_acceptance": false
+  },
+  "granada_20261210_vault_capture_pending_import": {
+    "date": "2026-12-10",
+    "merged_prs": [
+      {
+        "pr": 472,
+        "sha": "76cdbfd9b6d64b58e32b74bf869dec01f3bcab8d",
+        "workflows": "6/6 SUCCESS"
+      },
+      {
+        "pr": 473,
+        "sha": "fd3100f21a1bb899ae0bb535fb0246c2a4df6fb2",
+        "head": "d78181db209d16e23e395bf0861cf123ad0ea7c5",
+        "workflows": "5/5 SUCCESS"
+      }
+    ],
+    "pending_import_pr": 474,
+    "pending_import_head": "5ca0d0a778e1842f17eaf71b22132fe6637b16d4",
+    "changed_files": 9,
+    "additions": 591,
+    "deletions": 91,
+    "admission": "Initial connector failures; successor preserved and PR opened after predecessor merge",
+    "directed_v8": {
+      "vault": 314,
+      "import_write": 51,
+      "numbered_shards": 48,
+      "partial_zip": 48,
+      "completeness": 139,
+      "completeness_caveat": "PASS printed with mock open-history warning"
+    },
+    "native_ingress_tests": "written, not executed on exact successor head yet",
+    "stable": "v120.83 (9 assets)",
+    "release_hold": true,
+    "next_step": "Check exact #474 CI and integrate only if green; eliminate autoCleanGarbageStates evidence erasure and pre-save RAM mutation; #448 and five physical P0 gates remain."
   }
 }
