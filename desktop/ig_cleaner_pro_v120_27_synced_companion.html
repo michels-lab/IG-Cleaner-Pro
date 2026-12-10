@@ -8741,6 +8741,24 @@ function importFullBackup(input){
           return field==='profileHistory'?igcUnpackProfileHistory(v):v;
         });
         if(saved&&!same(saved.value,current||{}))throw Error('Saved history differs from memory; reload and reconcile before import.');
+        if(field==='pendingReviewedMeta'){
+          for(const [user,entry] of Object.entries(next)){
+            // Reject malformed newly imported evidence at the origin. Keep
+            // unchanged historical entries readable; no silent migration.
+            if(same(current?.[user],entry)||!Object.hasOwn(entry,'previousReviews'))continue;
+            const archive=entry.previousReviews,stamp=entry.reviewedAt;
+            if(!Array.isArray(archive)||archive.length>25||
+               (archive.length&&(!Number.isFinite(stamp)||stamp<=0||stamp>8640000000000000)))
+              throw Error('Invalid backup Pending review history.');
+            let last=0;
+            for(const event of archive){
+              if(!record(event)||!Number.isFinite(event.reviewedAt)||event.reviewedAt<=0||
+                 event.reviewedAt<last||event.reviewedAt>stamp)
+                throw Error('Invalid backup Pending review history.');
+              last=event.reviewedAt;
+            }
+          }
+        }
         for(const [user,entry] of Object.entries(current||{})){
           if(!Object.hasOwn(next,user))throw Error('Backup would remove saved history; export and reconcile first.');
           const incoming=next[user];
@@ -8771,7 +8789,12 @@ function importFullBackup(input){
           throw Error('Backup would replace an existing Pending snapshot; import a fresh Instagram export instead.');
       }
       // A corrupt second-pass ledger is evidence, not a new empty cycle.
-      if(Array.isArray(data.pendingDoubleCheckSeen))readSaved('igc_pending_double_check_seen_v1',asUsers);
+      const hasPendingCycle=typeof igcPendingDoubleSeen==='function';
+      if(Array.isArray(data.pendingDoubleCheckSeen)){
+        if(!hasPendingCycle&&data.pendingDoubleCheckSeen.length)
+          throw Error('This backup contains a Pending Double Check cycle; use Desktop to restore it.');
+        if(hasPendingCycle)readSaved('igc_pending_double_check_seen_v1',asUsers);
+      }
       // Prepare every write before mutating RAM, controls or storage.
       // The existing account-scoped localStorage is the only store used.
       const observedValues=JSON.parse(observed);
@@ -8818,7 +8841,7 @@ function importFullBackup(input){
         put('ig_v47_pending_opened',[...next],()=>{pendingOpenedSet=next});
       }
       if(Object.hasOwn(data,'pendingReviewedMeta'))put('ig_v50_pending_review_meta',data.pendingReviewedMeta,()=>{pendingReviewedMeta=data.pendingReviewedMeta});
-      if(Array.isArray(data.pendingDoubleCheckSeen)){
+      if(hasPendingCycle&&Array.isArray(data.pendingDoubleCheckSeen)){
         const next=new Set([...igcPendingDoubleSeen(),...asUsers(data.pendingDoubleCheckSeen)]);
         put('igc_pending_double_check_seen_v1',[...next],()=>{igcPendingDoubleSelected.clear()});
       }

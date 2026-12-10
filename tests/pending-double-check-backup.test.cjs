@@ -268,3 +268,65 @@ for(const key of failingKeys){
  assert(ctx.localStorage.getItem("ig_v68_active_focus_batch"));
 }
 console.log("PASS: staged manual backup writes, ten quota boundaries, silent readback rejection, one post-commit sync, action-history preservation, UI failure, scope-change rollback fence and Focus codec rollback/retry");
+
+ 
+// Both distributable HTML surfaces must execute the identical import engine.
+// The standalone legacy workspace formerly published RAM and ledgers before
+// checking history, quota, scope or existing Pending data.
+{
+ const standalone=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
+ const importer=source=>source.slice(source.indexOf("function importFullBackup("),source.indexOf("function renderBackupStats(",source.indexOf("function importFullBackup(")));
+ assert.equal(importer(standalone),importer(html),"Both HTML products must use the same staged import contract");
+ for(const [surface,source] of [["standalone",standalone],["desktop",html]]){
+  const raw=new Map([
+   ["ig_v13_protected",'["old.user"]'],["ig_v13_done",'["old.review"]'],
+   ["ig_v15_review_meta",'{"old.review":{"reviewedAt":10}}'],["ig_v47_pending_requests","[]"]
+  ]);
+  const notices=[];let fail=null,silent=false,sync=0,reader=null,defer=false;
+  const c={JSON,Date,Math,Map,Set,Array,Object,Number,String,
+   localStorage:{getItem:k=>raw.get(k)??null,setItem(k,v){if(k===fail){if(silent)return;throw Error("quota fixture")}raw.set(k,String(v))},removeItem:k=>raw.delete(k)},
+   protectedSet:new Set(["old.user"]),doneSet:new Set(["old.review"]),reviewedMeta:{"old.review":{reviewedAt:10}},
+   actionLog:[],snoozeMap:{},dailyGoal:0,pendingRequestsRaw:[],pendingOpenedSet:new Set(),pendingReviewedMeta:{},pendingSnoozeMap:{},
+   activeFocusBatch:null,profileHistory:{},guidedSession100:null,internalSnapshot:null,igcProfileHistoryLoadError:false,currentMode:"following",pageSize:100,
+   cleanUsername:u=>String(u||"").trim().toLowerCase(),msg:(message,level)=>notices.push({message,level}),
+   buildRows(){},applyFilters(){},renderBackupStats(){},renderActionLog(){},renderPendingRequests(){},
+   igcQueueStateSync(){sync++},FileReader:class{readAsText(file){this.result=file.text;reader=this;if(!defer)this.onload()}},
+  };
+  c.window=c;
+  if(surface==="desktop")c.IGC_INSTAGRAM_PROFILES={owner:"signed_out",active:"legacy",generation:0};
+  vm.createContext(c);vm.runInContext(importer(source),c);
+  const restore=data=>c.importFullBackup({files:[{text:JSON.stringify(data)}],value:"fixture"});
+  const snapshot=()=>JSON.stringify([...raw].sort(([a],[b])=>a.localeCompare(b)));
+  const state=()=>JSON.stringify({protected:[...c.protectedSet],done:[...c.doneSet],reviewedMeta:c.reviewedMeta,actionLog:c.actionLog});
+  const old=snapshot(),ram=state();
+  const good={version:"v13",protected:["old.user","new.user"],reviewed:["old.review","new.review"],
+   reviewedMeta:{"old.review":{reviewedAt:10},"new.review":{reviewedAt:20}}};
+  for(const bad of [
+    {...good,reviewed:["new.review"]},
+    {...good,instagramAccountKey:"ig_foreign_a"},
+    {...good,instagramOwnerFingerprint:"u_other_7"},
+    {...good,pendingRequestsRaw:[{username:"already.changed"}]},
+    {...good,pendingReviewedMeta:{"new.pending":{reviewedAt:20,previousReviews:[{reviewedAt:21}]}}},
+    {...good,pendingReviewedMeta:{"new.pending":{reviewedAt:20,previousReviews:{}}}},
+    {...good,pendingReviewedMeta:{"new.pending":{reviewedAt:20,previousReviews:[{reviewedAt:5},{reviewedAt:4}]}}},
+  ]){
+    restore(bad);assert.equal(notices.at(-1).level,"e",surface);
+    assert.equal(snapshot(),old);assert.equal(state(),ram);assert.equal(sync,0);
+  }
+  for(const key of ["ig_v13_protected","ig_v13_done","ig_v15_review_meta","ig_v39_action_log"]){
+    for(const refusal of [false,true]){
+      fail=key;silent=refusal;restore(good);fail=null;
+      assert.equal(notices.at(-1).level,"e");assert.match(notices.at(-1).message,/original written ledgers restored/);
+      assert.equal(snapshot(),old);assert.equal(state(),ram);assert.equal(sync,0);
+    }
+  }
+  defer=true;restore(good);raw.set("ig_v13_done",'["old.review","rival.review"]');reader.onload();defer=false;
+  assert.match(notices.at(-1).message,/workspace changed/);assert.equal(state(),ram);
+  assert.equal(raw.get("ig_v13_done"),'["old.review","rival.review"]');assert.equal(sync,0);
+  raw.set("ig_v13_done",'["old.review"]');
+  restore(good);
+  assert.equal(notices.at(-1).level,"s",notices.at(-1).message);
+  assert(c.doneSet.has("new.review"));assert(JSON.parse(raw.get("ig_v13_done")).includes("new.review"));assert.equal(sync,1);
+  console.log("PASS "+surface+": one backup engine, scope/stale/malformed ingress, quota and silent refusal rollback, deferred reader conflict and successful retry");
+ }
+}

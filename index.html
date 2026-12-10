@@ -7944,42 +7944,330 @@ function exportFullBackup(){
 function importFullBackup(input){
   const file=input.files&&input.files[0];
   if(!file)return;
+  const identity=()=>{
+    const p=window.IGC_INSTAGRAM_PROFILES;
+    return JSON.stringify([p?.owner??null,p?.active||'legacy',p?.generation??null,
+      typeof igcOwnerFingerprint==='function'?igcOwnerFingerprint():p?.owner??null]);
+  };
+  const durableKeys=['ig_v13_protected','ig_v13_done','ig_v15_review_meta','ig_v39_action_log',
+    'ig_v43_snooze_map','ig_v47_pending_requests','ig_v47_pending_opened','ig_v50_pending_review_meta',
+    'ig_v50_pending_snooze_map','igc_pending_double_check_seen_v1','ig_v68_active_focus_batch','ig_v69_profile_history',
+    'ig_v69_guided_session_100','ig_v17_internal_snapshot','ig_v43_daily_goal','ig_v13_config'];
+  const baseline=()=>JSON.stringify(durableKeys.map(key=>localStorage.getItem(key)));
+  let frozen,observed;
+  try{frozen=identity();observed=baseline()}catch(e){msg('No pude leer el estado actual: '+e.message,'e');input.value='';return;}
   const reader=new FileReader();
+  reader.onerror=reader.onabort=()=>{msg('No pude leer el archivo de respaldo.','e');input.value='';};
   reader.onload=()=>{
     try{
+      if(identity()!==frozen||baseline()!==observed)throw Error('Backup workspace changed while reading; nothing imported.');
+      if(typeof window.igcAutoSwitchGuard==='function'&&window.igcAutoSwitchGuard()!==true)throw Error('Stop automations before importing a backup.');
       const data=JSON.parse(reader.result);
+      if(!data||typeof data!=='object'||Array.isArray(data)||data.version!=='v13')throw Error('Unsupported full backup schema.');
+      const owner=window.IGC_INSTAGRAM_PROFILES?.owner||null;
+      if(typeof igcOwnerFingerprint==='function'&&owner&&igcOwnerFingerprint()!==owner)throw Error('Backup workspace owner changed; reload first.');
+      if(data.instagramOwnerFingerprint!=null&&data.instagramOwnerFingerprint!==owner)throw Error('Este respaldo pertenece a otro propietario.');
       if(globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch){
         if(globalThis.igcFocusUnreadableBatch)throw Error('Saved Focus cohort requires explicit recovery before importing a backup.');
         igcAssertFocusStorageCurrent();
       }
-      if(Array.isArray(data.protected))protectedSet=new Set(data.protected.map(cleanUsername).filter(Boolean));
-      if(Array.isArray(data.reviewed))doneSet=new Set(data.reviewed.map(cleanUsername).filter(Boolean));
-      reviewedMeta=(data.reviewedMeta && typeof data.reviewedMeta==='object')?data.reviewedMeta:{};
-      if(Array.isArray(data.actionLog)){actionLog=data.actionLog.slice(0,500);saveActionLog();}
-      if(data.snoozeMap && typeof data.snoozeMap==='object'){snoozeMap=data.snoozeMap;saveSnoozeMap();}
-      if(data.dailyGoal){dailyGoal=Number(data.dailyGoal)||0;localStorage.setItem(LS_DAILY_GOAL,String(dailyGoal));}
-      if(Array.isArray(data.pendingRequestsRaw)){pendingRequestsRaw=data.pendingRequestsRaw;savePendingRequests();}
-      if(Array.isArray(data.pendingOpened)){pendingOpenedSet=new Set(data.pendingOpened);savePendingOpened();}
-      if(data.pendingReviewedMeta&&typeof data.pendingReviewedMeta==='object'){pendingReviewedMeta=data.pendingReviewedMeta;savePendingReviewedMeta();}
-      if(data.pendingSnoozeMap&&typeof data.pendingSnoozeMap==='object'){pendingSnoozeMap=data.pendingSnoozeMap;savePendingSnoozeMap();}
-      if(data.activeFocusBatch&&typeof data.activeFocusBatch==='object'){activeFocusBatch=data.activeFocusBatch;saveActiveFocusBatch();}
-      if(data.profileHistory&&typeof data.profileHistory==='object'){profileHistory=data.profileHistory;saveProfileHistory();}
-      if(data.guidedSession100&&typeof data.guidedSession100==='object'){guidedSession100=data.guidedSession100;saveGuidedSession100();}
-      if(data.internalSnapshot){internalSnapshot=data.internalSnapshot;localStorage.setItem(LS_INTERNAL_SNAPSHOT,JSON.stringify(internalSnapshot));}
-      saveSet(LS_PROT,protectedSet); saveSet(LS_DONE,doneSet); localStorage.setItem(LS_REVIEW_META,JSON.stringify(reviewedMeta));
-      if(data.config){
-        if(data.config.mediumThreshold)document.getElementById('mediumThreshold').value=data.config.mediumThreshold;
-        if(data.config.highThreshold)document.getElementById('highThreshold').value=data.config.highThreshold;
-        if(data.config.pageSize){pageSize=data.config.pageSize;document.getElementById('pageSize').value=String(pageSize)}
+      const incoming=typeof data.instagramAccountKey==='string'?data.instagramAccountKey:'legacy';
+      const active=window.IGC_INSTAGRAM_PROFILES?.active||'legacy';
+      if(incoming!==active){
+        throw new Error('Este respaldo pertenece a otro Instagram ('+incoming+'), mientras tienes seleccionado '+active+'. Cambia al perfil correspondiente antes de importarlo.');
       }
-      saveConfig();
-      buildRows();applyFilters();renderBackupStats();renderActionLog();
-      logAction('import','Se importó respaldo completo',{source:'respaldo'});
-      msg('Respaldo importado.','s');
+      if(!Object.hasOwn(data,'instagramAccountKey')&&active!=='legacy'){
+        throw new Error('Este respaldo anterior no identifica un Instagram. Impórtalo primero en Datos anteriores; no puede asignarse automáticamente a otro perfil.');
+      }
+      if(owner&&owner!=='signed_out'&&data.instagramOwnerFingerprint==null){
+        const handle=window.IGC_INSTAGRAM_PROFILES?.accounts?.find(x=>x.account_key===active)?.username;
+        if(active==='legacy'||!handle||cleanUsername(handle)!==cleanUsername(data.instagramUsername)||
+           typeof confirm!=='function'||!confirm('This older backup lacks an app-owner fingerprint. Import only if you verified that it belongs to this exact Instagram account.'))throw Error('Unbound legacy backup requires a verified matching named account.');
+      }
+      if(identity()!==frozen||baseline()!==observed)throw Error('Backup workspace changed; nothing imported.');
+      // Preflight both RAM and the existing account-scoped durable bytes.
+      // An empty persisted Pending snapshot is not an absent snapshot.
+      const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+      const canonical=v=>Array.isArray(v)?v.map(canonical):record(v)?
+        Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+      const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+      const readSaved=(key,decode=v=>v)=>{
+        const raw=localStorage.getItem(key);
+        return raw===null?null:{value:decode(JSON.parse(raw))};
+      };
+      const asUsers=v=>{
+        if(!Array.isArray(v)||v.some(u=>typeof u!=='string'||!cleanUsername(u)))throw Error('Invalid backup decision ledger.');
+        return [...new Set(v.map(cleanUsername))].sort();
+      };
+      for(const [field,key,current] of [
+        ['protected','ig_v13_protected',protectedSet],
+        ['reviewed','ig_v13_done',doneSet],
+        ['pendingOpened','ig_v47_pending_opened',pendingOpenedSet]]){
+        if(!Object.hasOwn(data,field))continue;
+        const next=new Set(asUsers(data[field])),memory=asUsers([...current]);
+        if(memory.some(user=>!next.has(user)))throw Error('Backup would remove saved decision identities; export and reconcile first.');
+        const saved=readSaved(key,asUsers);
+        if(saved&&!same(saved.value,memory))throw Error('Saved decision ledger differs from memory; reload and reconcile before import.');
+      }
+      const assertHistoryRetained=(before,after,label)=>{
+        if(!Array.isArray(before))return;
+        if(!Array.isArray(after)||before.some((event,i)=>!same(event,after[i])))
+          throw Error('Backup would remove or rewrite saved '+label+'; export and reconcile first.');
+      };
+      for(const [field,key,current] of [
+        ['reviewedMeta','ig_v15_review_meta',reviewedMeta],
+        ['pendingReviewedMeta','ig_v50_pending_review_meta',pendingReviewedMeta],
+        ['profileHistory','ig_v69_profile_history',profileHistory]]){
+        if(!Object.hasOwn(data,field))continue;
+        const next=data[field];
+        if(!record(next)||Object.entries(next).some(([user,entry])=>!cleanUsername(user)||!record(entry)))
+          throw Error('Invalid backup history ledger.');
+        const saved=readSaved(key,v=>{
+          if(!record(v))throw Error('Invalid saved history ledger; preserve original bytes.');
+          return field==='profileHistory'?igcUnpackProfileHistory(v):v;
+        });
+        if(saved&&!same(saved.value,current||{}))throw Error('Saved history differs from memory; reload and reconcile before import.');
+        if(field==='pendingReviewedMeta'){
+          for(const [user,entry] of Object.entries(next)){
+            // Reject malformed newly imported evidence at the origin. Keep
+            // unchanged historical entries readable; no silent migration.
+            if(same(current?.[user],entry)||!Object.hasOwn(entry,'previousReviews'))continue;
+            const archive=entry.previousReviews,stamp=entry.reviewedAt;
+            if(!Array.isArray(archive)||archive.length>25||
+               (archive.length&&(!Number.isFinite(stamp)||stamp<=0||stamp>8640000000000000)))
+              throw Error('Invalid backup Pending review history.');
+            let last=0;
+            for(const event of archive){
+              if(!record(event)||!Number.isFinite(event.reviewedAt)||event.reviewedAt<=0||
+                 event.reviewedAt<last||event.reviewedAt>stamp)
+                throw Error('Invalid backup Pending review history.');
+              last=event.reviewedAt;
+            }
+          }
+        }
+        for(const [user,entry] of Object.entries(current||{})){
+          if(!Object.hasOwn(next,user))throw Error('Backup would remove saved history; export and reconcile first.');
+          const incoming=next[user];
+          if(field!=='profileHistory'){
+            const before=Number(entry?.reviewedAt||0),after=Number(incoming.reviewedAt||0);
+            if(!Number.isFinite(after)||before>after)throw Error('Backup would replace newer history; export and reconcile first.');
+            if(before===after&&!same(entry,incoming))throw Error('Backup would rewrite a saved decision at the same timestamp.');
+            assertHistoryRetained(entry?.previousReviews,incoming.previousReviews,'review history');
+          }else{
+            for(const name of ['opened','reopened','reviewed','unconfirmed','snoozed','lastOpened','lastReviewed']){
+              const after=Number(incoming[name]||0);
+              if(!Number.isFinite(after)||Number(entry?.[name]||0)>after)
+                throw Error('Backup would reduce saved profile history; export and reconcile first.');
+            }
+            if(entry?.lastReviewed&&Number(entry.lastReviewed)===Number(incoming.lastReviewed)&&entry.lastDecision!==incoming.lastDecision)
+              throw Error('Backup would rewrite a saved profile decision.');
+            assertHistoryRetained(entry?.events,incoming.events,'profile events');
+          }
+        }
+      }
+      if(Object.hasOwn(data,'pendingRequestsRaw')){
+        const next=data.pendingRequestsRaw;
+        if(!Array.isArray(next)||next.some(row=>!record(row)||typeof row.username!=='string'||!cleanUsername(row.username)))
+          throw Error('Invalid backup Pending snapshot.');
+        const saved=readSaved('ig_v47_pending_requests');
+        if((saved&&(!Array.isArray(saved.value)||!same(saved.value,pendingRequestsRaw)||!same(saved.value,next)))||
+           (!saved&&pendingRequestsRaw.length&&!same(pendingRequestsRaw,next)))
+          throw Error('Backup would replace an existing Pending snapshot; import a fresh Instagram export instead.');
+      }
+      // A corrupt second-pass ledger is evidence, not a new empty cycle.
+      const hasPendingCycle=typeof igcPendingDoubleSeen==='function';
+      if(Array.isArray(data.pendingDoubleCheckSeen)){
+        if(!hasPendingCycle&&data.pendingDoubleCheckSeen.length)
+          throw Error('This backup contains a Pending Double Check cycle; use Desktop to restore it.');
+        if(hasPendingCycle)readSaved('igc_pending_double_check_seen_v1',asUsers);
+      }
+      // Prepare every write before mutating RAM, controls or storage.
+      // The existing account-scoped localStorage is the only store used.
+      const observedValues=JSON.parse(observed);
+      const before=new Map(durableKeys.map((key,i)=>[key,observedValues[i]]));
+      const planned=new Map(),publish=[];
+      const stage=(key,raw,commit)=>{
+        if(!before.has(key)||planned.has(key)||typeof raw!=='string')throw Error('Invalid backup write plan.');
+        planned.set(key,raw);
+        if(commit)publish.push(commit);
+      };
+      const put=(key,value,commit)=>stage(key,JSON.stringify(value),commit);
+      const currentOrAbsent=(key,current,next)=>{
+        const saved=readSaved(key);
+        if(saved&&(!same(saved.value,current)||!same(saved.value,next)))
+          throw Error('Backup conflicts with saved '+key+'; preserve existing data and reconcile.');
+        if(!saved&&current!=null&&(!record(current)||Object.keys(current).length)&&!same(current,next))
+          throw Error('Backup conflicts with current '+key+'; reconcile first.');
+      };
+      if(Object.hasOwn(data,'protected')){
+        const next=new Set(asUsers(data.protected));
+        put('ig_v13_protected',[...next],()=>{protectedSet=next});
+      }
+      if(Object.hasOwn(data,'reviewed')){
+        const next=new Set(asUsers(data.reviewed));
+        put('ig_v13_done',[...next],()=>{doneSet=next});
+      }
+      if(Object.hasOwn(data,'reviewedMeta'))put('ig_v15_review_meta',data.reviewedMeta,()=>{reviewedMeta=data.reviewedMeta});
+      for(const [field,key,current,commit] of [
+        ['snoozeMap','ig_v43_snooze_map',snoozeMap,v=>{snoozeMap=v}],
+        ['pendingSnoozeMap','ig_v50_pending_snooze_map',pendingSnoozeMap,v=>{pendingSnoozeMap=v}]]){
+        if(!Object.hasOwn(data,field))continue;
+        if(!record(data[field]))throw Error('Invalid backup snooze ledger.');
+        currentOrAbsent(key,current,data[field]);
+        put(key,data[field],()=>commit(data[field]));
+      }
+      if(data.dailyGoal){
+        const next=Number(data.dailyGoal);
+        if(!Number.isFinite(next)||next<=0)throw Error('Invalid backup goal.');
+        stage('ig_v43_daily_goal',String(next),()=>{dailyGoal=next});
+      }
+      if(Object.hasOwn(data,'pendingRequestsRaw'))put('ig_v47_pending_requests',data.pendingRequestsRaw,()=>{pendingRequestsRaw=data.pendingRequestsRaw});
+      if(Object.hasOwn(data,'pendingOpened')){
+        const next=new Set(asUsers(data.pendingOpened));
+        put('ig_v47_pending_opened',[...next],()=>{pendingOpenedSet=next});
+      }
+      if(Object.hasOwn(data,'pendingReviewedMeta'))put('ig_v50_pending_review_meta',data.pendingReviewedMeta,()=>{pendingReviewedMeta=data.pendingReviewedMeta});
+      if(hasPendingCycle&&Array.isArray(data.pendingDoubleCheckSeen)){
+        const next=new Set([...igcPendingDoubleSeen(),...asUsers(data.pendingDoubleCheckSeen)]);
+        put('igc_pending_double_check_seen_v1',[...next],()=>{igcPendingDoubleSelected.clear()});
+      }
+      if(data.activeFocusBatch){
+        const next=igcValidateFocusCohort(data.activeFocusBatch);
+        if(activeFocusBatch&&!same(activeFocusBatch,next))throw Error('Different active Focus cohort exists; preserve it before importing.');
+        const saved=readSaved('ig_v68_active_focus_batch',v=>igcValidateFocusCohort(igcDecodeActiveFocusBatch(v)));
+        if(saved&&!same(saved.value,next))throw Error('Different persisted Focus cohort exists; preserve it before importing.');
+        // Keep existing exact bytes, or choose the smallest semantically
+        // identical existing codec before writing. Never lose explicit-null
+        // URLs or other safe-row fields merely to reduce quota pressure.
+        const usual=JSON.stringify(igcEncodeActiveFocusBatch(next));
+        const standard=igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(usual)));
+        const candidates=[usual];
+        for(const encode of [igcEncodeFocusBatchQuota,igcEncodeFocusBatchDictionary]){
+          try{
+            const compact=JSON.stringify(encode(next));
+            if(same(igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(compact))),standard))candidates.push(compact);
+          }catch(_){/* Keep the already verified standard codec. */}
+        }
+        const raw=saved?before.get('ig_v68_active_focus_batch'):candidates.reduce((best,v)=>v.length<best.length?v:best);
+        const decoded=igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(raw)));
+        stage('ig_v68_active_focus_batch',raw,()=>{activeFocusBatch=decoded;igcObserveFocusStorage(raw)});
+      }
+      if(Object.hasOwn(data,'profileHistory')){
+        if(igcProfileHistoryLoadError)throw Error('Cannot overwrite unreadable saved profile history; restore a backup first.');
+        const raw=igcCompactHistoryText(data.profileHistory);
+        if(!same(igcUnpackProfileHistory(JSON.parse(raw)),data.profileHistory))throw Error('Backup history codec readback differs.');
+        stage('ig_v69_profile_history',raw,()=>{profileHistory=data.profileHistory;if(typeof igcObserveProfileHistory==='function')igcObserveProfileHistory(raw)});
+      }
+      for(const [field,key,current,commit] of [
+        ['guidedSession100','ig_v69_guided_session_100',guidedSession100,v=>{guidedSession100=v}],
+        ['internalSnapshot','ig_v17_internal_snapshot',internalSnapshot,v=>{internalSnapshot=v}]]){
+        if(!data[field])continue;
+        if(!record(data[field]))throw Error('Invalid backup session or snapshot.');
+        currentOrAbsent(key,current,data[field]);
+        put(key,data[field],()=>commit(data[field]));
+      }
+      if(data.config){
+        if(!record(data.config))throw Error('Invalid backup configuration.');
+        const medium=data.config.mediumThreshold?Number(data.config.mediumThreshold):getMediumThreshold();
+        const high=data.config.highThreshold?Number(data.config.highThreshold):getHighThreshold();
+        const size=data.config.pageSize?Number(data.config.pageSize):pageSize;
+        if(![medium,high,size].every(n=>Number.isFinite(n)&&n>0))throw Error('Invalid backup configuration values.');
+        const controls=['mediumThreshold','highThreshold','pageSize'].map(id=>document.getElementById(id));
+        if(controls.some(el=>!el))throw Error('Backup configuration controls unavailable.');
+        put('ig_v13_config',{medium,high,pageSize:size},()=>{
+          controls[0].value=medium;controls[1].value=high;controls[2].value=String(size);pageSize=size;
+        });
+      }
+      // Preserve the existing rolling action history, including new events
+      // absent from an older export. Repeated import is a new receipt only.
+      const actionRows=rows=>{
+        if(!Array.isArray(rows))throw Error('Invalid backup action history.');
+        const ids=new Map();
+        for(const row of rows){
+          if(!record(row)||typeof row.id!=='string'||!row.id||!Number.isFinite(row.ts)||row.ts<=0||ids.has(row.id))
+            throw Error('Invalid or duplicate backup action history.');
+          ids.set(row.id,row);
+        }
+        return ids;
+      };
+      const currentLog=actionRows(actionLog);
+      const savedLog=readSaved('ig_v39_action_log');
+      if(savedLog&&!same(savedLog.value,actionLog))throw Error('Saved action history differs from memory; reload and reconcile.');
+      if(Object.hasOwn(data,'actionLog')){
+        for(const [id,row] of actionRows(data.actionLog)){
+          if(currentLog.has(id)&&!same(currentLog.get(id),row))throw Error('Backup would rewrite a saved action event.');
+          if(!currentLog.has(id))currentLog.set(id,row);
+        }
+      }
+      const combined=[...currentLog.values()].sort((a,b)=>b.ts-a.ts);
+      const retained=new Set(combined.slice(0,500).map(row=>row.id));
+      if(actionLog.some(row=>!retained.has(row.id)))
+        throw Error('Backup action history would displace existing evidence.');
+      const now=Date.now(),receipt={id:now+'_'+Math.random().toString(16).slice(2),ts:now,type:'import',
+        description:'Se importó respaldo completo',mode:currentMode,data:{source:'respaldo'}};
+      const nextLog=[receipt,...combined].slice(0,500);
+      put('ig_v39_action_log',nextLog,()=>{actionLog=nextLog});
+      const scopeGuard=()=>{
+        if(identity()!==frozen)throw Error('Backup workspace changed during commit.');
+        if(typeof window.igcAutoSwitchGuard==='function'&&window.igcAutoSwitchGuard()!==true)
+          throw Error('Automation started during backup commit.');
+      };
+      scopeGuard();
+      if(baseline()!==observed)throw Error('Backup workspace changed before commit; nothing imported.');
+      const attempted=[];
+      try{
+        for(const [key,raw] of planned){
+          scopeGuard();
+          if(localStorage.getItem(key)!==before.get(key))throw Error('Backup ledger changed before write.');
+          if(raw===before.get(key))continue;
+          attempted.push([key,raw]);
+          localStorage.setItem(key,raw);
+          scopeGuard();
+          if(localStorage.getItem(key)!==raw)throw Error('Backup storage readback differs.');
+        }
+        scopeGuard();
+        for(const key of durableKeys){
+          const expected=planned.has(key)?planned.get(key):before.get(key);
+          if(localStorage.getItem(key)!==expected)throw Error('Backup final readback differs.');
+        }
+        scopeGuard();
+      }catch(error){
+        let rollbackFailed=false;
+        for(const [key,raw] of attempted.reverse()){
+          try{
+            // Do not touch a different scope or overwrite a competing
+            // writer. A rejected setItem may have made no change at all.
+            if(identity()!==frozen){rollbackFailed=true;break}
+            const prior=before.get(key),actual=localStorage.getItem(key);
+            if(actual===prior)continue;
+            if(actual!==raw){rollbackFailed=true;continue}
+            if(prior===null)localStorage.removeItem(key);else localStorage.setItem(key,prior);
+            if(identity()!==frozen||localStorage.getItem(key)!==prior)rollbackFailed=true;
+          }catch(_){rollbackFailed=true}
+        }
+        throw Error(rollbackFailed?
+          'Backup interrupted; rollback incomplete. No review published in memory. Stop automations, preserve evidence and reload before continuing.':
+          'Backup write failed; original written ledgers restored. No review published in memory. '+String(error?.message||error));
+      }
+      // All target bytes are verified. Only now publish RAM and schedule
+      // one sync. A UI refresh failure is NOT a failed storage commit.
+      try{
+        for(const commit of publish)commit();
+        window.igcQueueStateSync?.('manual-backup-committed');
+        buildRows();applyFilters();renderBackupStats();renderActionLog();
+        renderPendingRequests?.();
+        if(typeof renderFollowersActionLog==='function')renderFollowersActionLog();
+        if(typeof renderLastActionClock==='function')renderLastActionClock();
+        if(typeof renderAdvancedDashboard==='function')renderAdvancedDashboard();
+        if(typeof renderSectionRealtimePanels==='function')renderSectionRealtimePanels();
+        msg('Respaldo importado.','s');
+      }catch(error){
+        msg('Backup saved and verified; refresh incomplete. Reload this account before continuing.','w');
+      }
     }catch(e){msg('No pude importar el respaldo: '+e.message,'e')}
     input.value='';
   };
-  reader.readAsText(file);
+  try{reader.readAsText(file)}catch(e){reader.onerror()}
 }
 
 function renderBackupStats(){
