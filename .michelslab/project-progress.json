@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#474: verified Pending opening/reopening, prompt Vault capture hints, exact native restore receipts and strict typed ingress at 82e6db98; 657 directed V8 assertions PASS; exact full CI pending.",
+  "phase": "#474: verified Pending Double Check cycle and reopen parity, durable review intent, stale overlay and ABA confirmation guards, active-cohort preservation at 3a6fef33; 58 directed V8 assertions passed across three commits; exact full CI pending.",
   "last_source_merge": "fd3100f21a1bb899ae0bb535fb0246c2a4df6fb2",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish exact #474 CI and merge only if green; #448 and five physical P0 gates remain; examine standalone Pending Double Check resolution parity.",
+  "next_step": "Complete exact #474 CI; merge only if green. #448 and five physical P0 gates remain. Verify partial-cohort recovery in installed Windows; no release until gates/hold permit.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4275,5 +4275,59 @@
     "stable": "v120.83 (9 assets)",
     "release_hold": true,
     "next_step": "Check exact #474 CI and integrate only if green; eliminate autoCleanGarbageStates evidence erasure and pre-save RAM mutation; #448 and five physical P0 gates remain."
+  },
+  "granada_20261210_focus_intent_pending": {
+    "date": "2026-12-10",
+    "pr": 474,
+    "head_sha": "3a6fef334202f0d53da50d0ff23b4d1003dda37d",
+    "source_commits": [
+      "e59375e40eee1438c2345ba19c476cbab7ec21e3",
+      "f083f5be7af20f2e7e937783c783f740c698a6c3",
+      "3a6fef334202f0d53da50d0ff23b4d1003dda37d"
+    ],
+    "directed_v8_assertions": 58,
+    "full_ci": [
+      {
+        "id": 48660351928,
+        "name": "Android Developer Edition runtime",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48660351953,
+        "name": "Android About rendered UI",
+        "status": "pending",
+        "conclusion": null
+      },
+      {
+        "id": 48660352106,
+        "name": "IG Cleaner Pro CI",
+        "status": "pending",
+        "conclusion": null
+      },
+      {
+        "id": 48660351858,
+        "name": "Profile Counts feature tests",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48660352014,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48660351799,
+        "name": "Desktop rendered UI",
+        "status": "pending",
+        "conclusion": null
+      }
+    ],
+    "progress_before": 58,
+    "progress_after": 58,
+    "merged": false,
+    "release_hold": true,
+    "physical_acceptance": false
   }
 }
