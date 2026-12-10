@@ -4575,7 +4575,7 @@ function igcFocusStorageReady(){
     return false;
   }
 }
-function saveActiveFocusBatch(){
+function saveActiveFocusBatch(batch=activeFocusBatch){
   if(typeof window!=='undefined')window.igcFocusWriteAttempt=null;
   // An unreadable persisted batch is NOT an empty queue: never overwrite it
   // during a new Focus attempt, a backup import or an implicit cleanup.
@@ -4585,14 +4585,14 @@ function saveActiveFocusBatch(){
     throw error;
   }
   igcAssertFocusStorageCurrent();
-  if(!activeFocusBatch){igcWriteVerifiedFocusCohort(null);return}
-  igcValidateFocusCohort(activeFocusBatch);
-  const usual=JSON.stringify(igcEncodeActiveFocusBatch(activeFocusBatch));
+  if(!batch){igcWriteVerifiedFocusCohort(null);return}
+  igcValidateFocusCohort(batch);
+  const usual=JSON.stringify(igcEncodeActiveFocusBatch(batch));
   // Keep only size, fixed storage key and format in volatile diagnostics;
   // never expose cohort values, profile handles, full URLs or browser secrets.
   const recordAttempt=(format,payload)=>{
     if(typeof window!=='undefined')window.igcFocusWriteAttempt={
-      key:'activeFocusBatch',format,bytes:2*(String(LS_ACTIVE_FOCUS_BATCH).length+payload.length)
+      key:'batch',format,bytes:2*(String(LS_ACTIVE_FOCUS_BATCH).length+payload.length)
     };
   };
   const clearAttempt=()=>{
@@ -4613,14 +4613,14 @@ function saveActiveFocusBatch(){
     // The alternate representation is only for exhausted storage quota.
     if(!(/quota/i.test(String(error?.name||''))||
          /quota/i.test(String(error?.message||''))))throw error;
-    const small=JSON.stringify(igcEncodeFocusBatchQuota(activeFocusBatch));
+    const small=JSON.stringify(igcEncodeFocusBatchQuota(batch));
     if(small.length>=usual.length)throw error;
     recordAttempt('v3',small);
     try{publish(small)}
     catch(compactError){
       if(!(/quota/i.test(String(compactError?.name||''))||
            /quota/i.test(String(compactError?.message||''))))throw compactError;
-      const dictionary=JSON.stringify(igcEncodeFocusBatchDictionary(activeFocusBatch));
+      const dictionary=JSON.stringify(igcEncodeFocusBatchDictionary(batch));
       if(dictionary.length>=small.length)throw compactError;
       recordAttempt('v4',dictionary);
       publish(dictionary);
@@ -4794,6 +4794,7 @@ function activeBatchRowResolved(row,kind){
 }
 function pruneResolvedActiveFocusBatch(){
   if(!activeFocusBatch||!Array.isArray(activeFocusBatch.rows)||!activeFocusBatch.rows.length)return false;
+  if(globalThis.igcFocusUnreadableBatch)return false;
   const previous=activeFocusBatch,previousExtra=activeExtraReviewBatch;
   const remaining=previous.rows.filter(r=>!activeBatchRowResolved(r,previous.kind));
   if(remaining.length===previous.rows.length)return false;
@@ -4813,15 +4814,15 @@ function pruneResolvedActiveFocusBatch(){
     activeExtraReviewBatch=null;
     return true;
   }
-  const next={...previous,rows:remaining};
-  activeFocusBatch=next;
-  try{saveActiveFocusBatch()}
+  const next={...previous,rows:remaining,count:remaining.length};
+  try{saveActiveFocusBatch(next)}
   catch(e){
     activeFocusBatch=previous;
     activeExtraReviewBatch=previousExtra;
     console.error('Focus: cannot persist resolved-row cleanup',e);
     return false;
   }
+  activeFocusBatch=next;
   activeExtraReviewBatch=next;
   return true;
 }
@@ -4865,6 +4866,9 @@ function forceClearStuckFocusBatch(){
 }
 function recoverActiveFocusBatch(){
   if(cleanupResolvedActiveBatch('recover'))return;
+  if(activeFocusBatch?.rows?.length && activeBatchPendingRows(activeFocusBatch).length!==activeFocusBatch.rows.length){
+    msg('No se guardó la limpieza de la tanda. Conserva el estado y recarga antes de recuperar.','w');return;
+  }
   if(!activeFocusBatch||!activeFocusBatch.rows?.length){msg('No active batch to recover.','w');return;}
   activeExtraReviewBatch=activeFocusBatch;
   if(typeof showSafeFocusPopup==='function')showSafeFocusPopup(activeFocusBatch.kind,activeFocusBatch.rows,activeFocusBatch.label);
@@ -8467,51 +8471,12 @@ function autoCleanGarbageStates(show=true){
   let cleaned=0;
   const now=Date.now();
 
-  // Clean resolved/stale active batches.
-  if(typeof cleanupResolvedActiveBatch==='function'){
-    const before=activeFocusBatch&&activeFocusBatch.rows?activeFocusBatch.rows.length:0;
-    const did=cleanupResolvedActiveBatch('auto-clean');
-    if(did)cleaned+=before||1;
-  }else if(activeFocusBatch && activeFocusBatch.rows?.length){
-    const pending=activeFocusBatch.rows.filter(r=>!activeBatchRowResolved(r,activeFocusBatch.kind));
-    if(!pending.length){
-      clearActiveFocusBatch();
-      cleaned++;
-    }else if(pending.length<activeFocusBatch.rows.length){
-      cleaned+=activeFocusBatch.rows.length-pending.length;
-      activeFocusBatch.rows=pending;
-      activeFocusBatch.count=pending.length;
-      saveActiveFocusBatch?.();
-    }
-  }
-
-  // Remove expired pauses through the verified shared writer.
+  // Maintenance prunes derived state, never historical evidence.
+  // Pending opened, lastOpened and unconfirmed are observations, not caches.
+  const before=activeFocusBatch?.rows?.length||0;
+  cleanupResolvedActiveBatch('auto-clean');
+  cleaned+=Math.max(0,before-(activeFocusBatch?.rows?.length||0));
   cleaned+=igcPruneExpiredPauses(false,now)+igcPruneExpiredPauses(true,now);
-
-  // Remove stale "opened" pending when already reviewed/snoozed.
-  try{
-    pendingRows().forEach(r=>{
-      if(pendingOpenedSet&&pendingOpenedSet.has(r.username)&&(r.reviewed||r.snoozed)){
-        pendingOpenedSet.delete(r.username);
-        cleaned++;
-      }
-    });
-    savePendingOpened?.();
-  }catch(e){}
-
-  // Clear profile-history temporary blocks when relationship changed and no longer has valid review.
-  try{
-    withTempMode('following',()=>buildRowsForMode('following')).forEach(r=>{
-      const changedOld=doneSet.has(r.username)&&!isDoneValidForMode(r,'following');
-      const noMeSigue=!r.followsBack&&!r.relationGood;
-      if(noMeSigue && changedOld && profileHistory&&profileHistory[r.username]){
-        profileHistory[r.username].unconfirmed=0;
-        profileHistory[r.username].lastOpened=0;
-        cleaned++;
-      }
-    });
-    saveProfileHistory?.();
-  }catch(e){}
 
   buildRows?.();
   applyFilters?.();
@@ -10776,29 +10741,18 @@ function activeBatchPendingRows(batch=activeFocusBatch){
 }
 
 function cleanupResolvedActiveBatch(reason='auto'){
-  if(!activeFocusBatch || !Array.isArray(activeFocusBatch.rows) || !activeFocusBatch.rows.length)return false;
-
-  const total=activeFocusBatch.rows.length;
-  const pending=activeBatchPendingRows(activeFocusBatch);
-  const resolved=total-pending.length;
-
-  if(pending.length===0){
-    const label=activeFocusBatch.label||'tanda activa';
-    clearActiveFocusBatch();
+  if(!activeFocusBatch?.rows?.length)return false;
+  const total=activeFocusBatch.rows.length,label=activeFocusBatch.label||'tanda activa';
+  // All automatic entry points share the verified durable pruning path.
+  if(!pruneResolvedActiveFocusBatch())return false;
+  if(!activeFocusBatch){
     closeSafeFocusPopup?.();
     closeFocusDialogAfterDecision?.();
     forceLiveRefresh?.(`Tanda limpia automáticamente: ${label}`);
-    msg(`Tanda activa limpiada: ${resolved}/${total} perfiles ya estaban resueltos.`, 's');
+    msg(`Tanda activa limpiada: ${total}/${total} perfiles ya estaban resueltos.`,'s');
     return true;
   }
-
-  if(resolved>0){
-    activeFocusBatch.rows=pending;
-    activeFocusBatch.count=pending.length;
-    saveActiveFocusBatch?.();
-    forceLiveRefresh?.(`Tanda activa actualizada: quedan ${pending.length} sin confirmar`);
-  }
-
+  forceLiveRefresh?.(`Tanda activa actualizada: quedan ${activeFocusBatch.rows.length} sin confirmar`);
   return false;
 }
 
@@ -16553,8 +16507,17 @@ async function pullListSnapshots(){
   for(const r of rows||[]){
     const name=r.list_name;
     if(!['following','followers','pending'].includes(name))continue;
-    const payload=Array.isArray(r.payload)?r.payload:[];
-    profiles+=Number(r.item_count||payload.length||0);
+    // A malformed or truncated remote response is unknown, not an empty import.
+    if(!Array.isArray(r.payload)||!Number.isInteger(r.item_count)||r.item_count!==r.payload.length)continue;
+    const payload=r.payload;
+    const users=new Set();
+    if(payload.some(item=>{
+      const u=String(item?.username||'').trim().replace(/^@/,'').toLowerCase();
+      if(!/^[a-z0-9._]{1,30}$/.test(u)||users.has(u)||
+        (Object.hasOwn(item||{},'timestamp')&&(!Number.isFinite(Number(item.timestamp))||Number(item.timestamp)<0)))return true;
+      users.add(u);return false;
+    }))continue;
+    profiles+=payload.length;
     const current=listPayload(name),currentHash=hash(JSON.stringify(current));
     const remoteAt=ms(r.captured_at||r.updated_at);
     const meta=dataMeta?.[name]||{},localAt=Number(meta.capturedAt||0);

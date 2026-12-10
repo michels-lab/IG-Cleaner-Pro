@@ -15,7 +15,10 @@ const row=username=>({username,href:"https://www.instagram.com/"+username+"/",ti
 const ago=ms=>new Date(Date.now()-ms).toISOString();
 function harness(account,deviceType='desktop'){
  const store=new Map(),remote=new Map(),writes=[],renders=[];
+ let denyPending=false;
  const ctx={console,Date,Number,String,Math,JSON,Set,Map,Array,
+  LS_PENDING_REQUESTS:"pending",msg:()=>{},
+  localStorage:{getItem:k=>store.get(k)??null,setItem(k,v){if(k==="pending"&&denyPending)return;store.set(k,v)},removeItem:k=>store.delete(k)},
   window:{},followingRaw:[row("old")],followersRaw:[],pendingRequestsRaw:[],
   followingMap:new Map(),followersMap:new Map(),dataMeta:{},S:{stats:{}},
   currentDevice:()=>({type:deviceType,id:"test-device"}),
@@ -39,6 +42,13 @@ function harness(account,deviceType='desktop'){
  };
  ctx.account=account;
  vm.createContext(ctx);
+ // Exercise actual account-scoped writer, not a mocked successful return.
+ function sourceSlice(start,end){
+   const a=html.indexOf(start),b=html.indexOf(end,a+start.length);
+   assert(a>=0&&b>a,"Missing production ledger "+start);return html.slice(a,b);
+ }
+ vm.runInContext(sourceSlice("function igcLocalLedgerScope(){","// Stage protection"),ctx);
+ vm.runInContext(sourceSlice("function igcPendingImportScope(){","function pendingLabelMap("),ctx);
  // The production pushListSnapshots function now requires the real shared
  // owner/account/generation fence. Keep this offline list-fixture scoped to
  // a single stable legacy workspace; test its real helper, not a no-op mock.
@@ -46,7 +56,7 @@ function harness(account,deviceType='desktop'){
  vm.runInContext(slice("function igcCaptureSyncScope(){","async function rest(path,opt={}){"),ctx);
  vm.runInContext(slice("function hash(s){","function renderSyncedLists(changed){"),ctx);
  vm.runInContext(slice("window.igcMarkLocalSnapshotsDirty=function(kinds){","async function pushPreparedBatches(){"),ctx);
- return {ctx,remote,writes,renders,store};
+ return {ctx,remote,writes,renders,store,denyPending:v=>{denyPending=v}};
 }
 const snapshot=(x,name,source,capturedAt)=>{
  const payload=source.map(u=>({...row(u),name:"",url:"",fbid:"",source:"",method:""}));
@@ -136,6 +146,30 @@ const snapshot=(x,name,source,capturedAt)=>{
  assert.equal(noPendingImport.ctx.pendingRequestsRaw.length,52,
    "A missing export must not erase the last known Pending snapshot");
 
+ // Invalid remote shape/count/identity and silent storage denial preserve evidence.
+ const invalid=harness("invalid");
+ invalid.ctx.pendingRequestsRaw=[row("keep.pending")];
+ invalid.store.set("pending",JSON.stringify(invalid.ctx.pendingRequestsRaw));
+ const original=invalid.store.get("pending");
+ for(const bad of [{payload:null,item_count:0},{payload:[],item_count:1},
+    {payload:[row("dup"),row("DUP")],item_count:2}]){
+   invalid.remote.set("pending",{...snapshot(invalid,"pending",[],ago(1000)),...bad});
+   await invalid.ctx.pullListSnapshots();
+   assert.equal(invalid.store.get("pending"),original);
+   assert.equal(invalid.ctx.pendingRequestsRaw[0].username,"keep.pending");
+   assert.equal(invalid.ctx.dataMeta.pending,undefined);
+ }
+ invalid.remote.set("pending",snapshot(invalid,"pending",["new.pending"],ago(100)));
+ invalid.denyPending(true);
+ await invalid.ctx.pullListSnapshots();
+ assert.equal(invalid.store.get("pending"),original);
+ assert.equal(invalid.ctx.pendingRequestsRaw[0].username,"keep.pending");
+ assert.equal(invalid.ctx.dataMeta.pending,undefined);
+ invalid.denyPending(false);
+ await invalid.ctx.pullListSnapshots();
+ assert.equal(invalid.ctx.pendingRequestsRaw[0].username,"new.pending");
+ assert.equal(JSON.parse(invalid.store.get("pending"))[0].username,"new.pending");
+ assert(invalid.ctx.dataMeta.pending);
  // Native Android Advanced Workspace must never upload stale caches; only
  // explicit imports may travel from Android to Desktop and back.
  const android=harness("android-a","android");

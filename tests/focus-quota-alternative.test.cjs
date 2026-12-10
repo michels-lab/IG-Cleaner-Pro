@@ -113,17 +113,18 @@ const pruneCtx={
    getItem:key=>durable.get(key)??null,
    removeItem(key){if(failPruneRemove)throw Error("Storage denied");if(!silentPruneRemove)durable.delete(key)}
  },
- saveActiveFocusBatch(){
+ saveActiveFocusBatch(next){
    if(failPruneWrite)throw Error("QuotaExceededError");
-   durable.set("focus-cohort",JSON.stringify(pruneCtx.activeFocusBatch));
+   durable.set("focus-cohort",JSON.stringify(next));
  }
 };
 vm.createContext(pruneCtx);
 vm.runInContext(html.slice(begin,end),pruneCtx);
 // Use the real verified cohort helper; only the storage failure is simulated.
-pruneCtx.saveActiveFocusBatch=()=>{
+pruneCtx.saveActiveFocusBatch=next=>{
   if(failPruneWrite)throw Error("QuotaExceededError");
-  durable.set("focus-cohort",JSON.stringify(pruneCtx.activeFocusBatch));
+  assert.equal(pruneCtx.activeFocusBatch,initialPrune,"Do not publish RAM before persistence");
+  durable.set("focus-cohort",JSON.stringify(next));
 };
 vm.runInContext(html.slice(pruneStart,pruneEnd),pruneCtx);
 assert.equal(pruneCtx.pruneResolvedActiveFocusBatch(),false,
