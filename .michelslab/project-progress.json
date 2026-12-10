@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#468 integrated 6e72a733, #469 integrated d4766654 (6/6 exact workflows each); #470 4/4 SUCCESS in #471 ancestry; #471 shared review/pause/recovery 0/6 SUCCESS.",
-  "last_source_merge": "d47666544b6225c21a757252038308d33dc1f2c4",
+  "phase": "#471 integrated f61d7327 (6/6 exact workflows); #470 ancestry consolidated; #472 candidate 2733c8df (309 V8 assertions, full CI pending).",
+  "last_source_merge": "f61d732759f8d6db9a10e74e39f057b51c6b0850",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish exact-head #471 CI and verify combined runtime before merge, then confirm #470 ancestry integration. Five physical P0 gates and #448 remain; v120.84 held.",
+  "next_step": "Finish exact-head #472 CI and merge if green; #448 cache-cleanup preservation and five physical Windows gates #371/#377/#360/#164/#172 remain; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4225,5 +4225,21 @@
     },
     "limitations": "V8 adapter is not full Node/Chromium CI; compensating localStorage writes are not ACID across tabs/processes; #471 exact CI pending; no live account actions or release",
     "next_step": "Finish exact-head #471 CI and verify combined runtime before merge, then confirm #470 ancestry integration. Five physical P0 gates and #448 remain; v120.84 held."
+  },
+  "granada_20261210_protection_pending_single_focus": {
+    "date": "2026-12-10",
+    "before": 58,
+    "after": 58,
+    "merge_pr": 471,
+    "merge_sha": "f61d732759f8d6db9a10e74e39f057b51c6b0850",
+    "verified_head": "d3376ec1c574ea2298801d50237625473a6e9f59",
+    "exact_workflows": "6/6 success",
+    "consolidated_pr": 470,
+    "candidate_pr": 472,
+    "candidate_sha": "2733c8df1659265d8b0b4c777832e0aa6aee8ecf",
+    "v8_assertions": 309,
+    "full_ci": "pending",
+    "release_hold": true,
+    "physical_acceptance": false
   }
 }
