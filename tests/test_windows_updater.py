@@ -739,9 +739,24 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 self.assertEqual(post("capture", {**scope, "values": self.values(), "expected": None}, token="wrong")[0], 403)
                 self.assertEqual(post("capture", {**scope, "values": self.values(), "expected": None}, origin="https://example.invalid")[0], 403)
                 self.assertIsNone(updater.recovery.preview(self.OWNER, self.ACCOUNT)["generation"])
-                status, receipt = post("capture", {**scope, "values": self.values(), "expected": None, "workspace": "primary"})
+                initial_revision = post("capture-status", scope)[1]["restore_revision"]
+                self.assertEqual(post("capture", {**scope, "values": self.values(), "expected": None})[0], 400)
+                self.assertIsNone(updater.recovery.preview(self.OWNER, self.ACCOUNT)["generation"])
+                status, receipt = post("capture", {**scope, "values": self.values(), "expected": None, "workspace": "primary", "revision": initial_revision})
                 self.assertEqual(status, 200)
+                self.assertEqual(receipt["scope"], scope)
+                self.assertEqual(receipt["revision"], initial_revision)
+                self.assertIsNone(receipt["expected"])
                 self.assertEqual(post("preview", scope)[1]["generation"]["digest"], receipt["digest"])
+                begun = post("begin-restore", {**scope, "generation":receipt["digest"], "revision":initial_revision})[1]
+                self.assertEqual(post("abandon-restore", {**scope, "generation":receipt["digest"],
+                    "revision":begun["revision"], "confirmation":"abandon_restore_intent"})[0],200)
+                stale = {**scope, "values":self.values(2), "expected":receipt["digest"], "revision":initial_revision}
+                self.assertEqual(post("capture", stale)[0],400)
+                self.assertEqual(post("preview", scope)[1]["generation"]["values"],self.values())
+                fresh = post("capture-status", scope)[1]["restore_revision"]
+                self.assertNotEqual(initial_revision,fresh)
+                self.assertTrue(post("capture", {**stale, "values":self.values(), "revision":fresh})[1]["unchanged"])
                 inventory=post("generations",scope)
                 self.assertEqual(inventory[0],200)
                 self.assertEqual(inventory[1]["entries"][0]["digest"],receipt["digest"])
@@ -1187,6 +1202,31 @@ class WorkspaceRecoveryTests(unittest.TestCase):
         self.assertEqual(wu._restore_mode_values({"ig_v47_pending_opened":'["fixture_1"]',
             "ig_v50_pending_review_meta":"{}","ig_v47_pending_requests":'["old"]'},"pending-review-only"),
             {"ig_v47_pending_opened":'["fixture_1"]',"ig_v50_pending_review_meta":"{}"})
+
+    def test_observed_capture_rejects_restore_aba_and_wrong_scope_without_rotation(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            store=wu.WorkspaceRecovery(root)
+            digest=store.capture(self.OWNER,self.ACCOUNT,self.values(),None)["digest"]
+            scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            before={p.name:p.read_bytes() for p in store._generations(scope)}
+            observed=store.capture_status(self.OWNER,self.ACCOUNT)["restore_revision"]
+            active=store.begin_restore(self.OWNER,self.ACCOUNT,digest,revision=observed)["revision"]
+            store.abandon_restore(self.OWNER,self.ACCOUNT,digest,"abandon_restore_intent",revision=active)
+            reopened=wu.WorkspaceRecovery(root)
+            wrong_account=reopened.preview(self.OWNER,"ig_fixture_b")["restore_revision"]
+            wrong_slot=wu.WorkspaceRecovery(root,"secondary").preview(self.OWNER,self.ACCOUNT)["restore_revision"]
+            for revision in (None,observed,active,wrong_account,wrong_slot):
+                with self.subTest(revision=revision), self.assertRaisesRegex(ValueError,"revision changed"):
+                    reopened.capture_observed(self.OWNER,self.ACCOUNT,self.values(2),digest,revision=revision)
+                self.assertEqual({p.name:p.read_bytes() for p in reopened._generations(scope)},before)
+            current=reopened.capture_status(self.OWNER,self.ACCOUNT)["restore_revision"]
+            receipt=reopened.capture_observed(self.OWNER,self.ACCOUNT,self.values(2),digest,revision=current)
+            self.assertEqual(receipt["scope"],scope)
+            self.assertEqual(receipt["expected"],digest)
+            self.assertEqual(receipt["revision"],current)
+            self.assertNotEqual(receipt["digest"],digest)
+            self.assertEqual(reopened.preview(self.OWNER,self.ACCOUNT)["generation"]["values"],self.values(2))
 
     def test_restore_revision_rejects_all_stale_lifecycle_requests(self):
         with TemporaryDirectory() as tmp:

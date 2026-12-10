@@ -1117,8 +1117,8 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                         elif self.path == "/api/recovery/abandon-restore":
                             result = recovery.abandon_restore(data.get("owner"), data.get("account"), data.get("generation"), data.get("confirmation"), data.get("mode","full"), revision=data.get("revision"))
                         else:
-                            result = recovery.capture(data.get("owner"), data.get("account"),
-                                                      data.get("values"), data.get("expected"))
+                            result = recovery.capture_observed(data.get("owner"), data.get("account"),
+                                                      data.get("values"), data.get("expected"), revision=data.get("revision"))
                     except OSError as exc:
                         raise ValueError("Local recovery storage failed; inspect preserved generations.") from exc
                 elif self.path.startswith("/api/update/"):
