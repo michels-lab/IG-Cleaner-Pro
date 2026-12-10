@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#467 integrated 471ecbf6 (4/4 exact workflows SUCCESS); #468 combined 5/6 SUCCESS; #469 shared backup/identity 0/6 SUCCESS; #470 native ingress 0/4 SUCCESS.",
-  "last_source_merge": "471ecbf6f2dff4cc12edb0bc003c2b53215fb53e",
+  "phase": "#468 integrated 6e72a733, #469 integrated d4766654 (6/6 exact workflows each); #470 4/4 SUCCESS in #471 ancestry; #471 shared review/pause/recovery 0/6 SUCCESS.",
+  "last_source_merge": "d47666544b6225c21a757252038308d33dc1f2c4",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish #468 combined Windows CI; #469 includes exact #468 ancestry, reconcile before merging; #470 independent native ingress, verify exact combined runtime after integration. #448 and five physical P0 gates remain; v120.84 held.",
+  "next_step": "Finish exact-head #471 CI and verify combined runtime before merge, then confirm #470 ancestry integration. Five physical P0 gates and #448 remain; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4139,5 +4139,91 @@
     },
     "limitations": "V8 directed extraction not full browser/Node CI, no cross-tab ACID, native Python tests pending exact CI, DNS local GitHub failed, no Instagram live actions, no release, no new Android functionality",
     "next_step": "Finish #468 combined Windows CI; #469 includes exact #468 ancestry, reconcile before merging; #470 independent native ingress, verify exact combined runtime after integration. #448 and five physical P0 gates remain; v120.84 held."
+  },
+  "granada_20261210_review_pause_recovery_convergence": {
+    "date": "2026-12-10",
+    "scope": "Windows-first verified review, pause and unconfirmed recovery convergence",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "integrated": [
+      {
+        "pr": 468,
+        "head": "584635e9583094e92ed62526681282e90aad65d3",
+        "merge": "6e72a73334831f9694b931e2f7bc45922576cf09",
+        "workflows": "6/6 SUCCESS",
+        "windows_job": 149289349450
+      },
+      {
+        "pr": 469,
+        "head": "93e228204f2ddae182cb24e0117455843ac5cd72",
+        "merge": "d47666544b6225c21a757252038308d33dc1f2c4",
+        "workflows": "6/6 SUCCESS",
+        "windows_job": 149295271522
+      }
+    ],
+    "native": {
+      "pr": 470,
+      "head": "744576a37286b67715e2ce4c291d7b855668bee0",
+      "workflows": "4/4 SUCCESS",
+      "windows_job": 149293659283,
+      "disposition": "included in #471 ancestry for exact combined validation; no separate merge"
+    },
+    "candidate": {
+      "pr": 471,
+      "head": "6a8e3707efc0e97054bcd9d3ef13d6496435fb83",
+      "branch": "granada/review-pause-recovery-convergence-20261210",
+      "files": 5,
+      "additions": 689,
+      "deletions": 187,
+      "workflows": [
+        {
+          "id": 48591039669,
+          "name": "Android Developer Edition runtime",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48591039689,
+          "name": "Desktop rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48591039686,
+          "name": "Android About rendered UI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48591039651,
+          "name": "Profile Counts feature tests",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48591039725,
+          "name": "IG Cleaner Pro CI",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48591039652,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "queued",
+          "conclusion": null
+        }
+      ],
+      "checks": "0/6 SUCCESS"
+    },
+    "regression": {
+      "v8_adapter_assertions": 167,
+      "old_manual_silent_refusal": "returned true, metadata added but done key unchanged",
+      "new_manual": "both HTML return false, original bytes preserved",
+      "new_tests": "30 review quota/retry, stale manual ledger, silent write refusal, main pause history/cohort rollback, unrelated cohort refusal, Pending overlap dedupe, preserved prior confirmed decisions, retry"
+    },
+    "limitations": "V8 adapter is not full Node/Chromium CI; compensating localStorage writes are not ACID across tabs/processes; #471 exact CI pending; no live account actions or release",
+    "next_step": "Finish exact-head #471 CI and verify combined runtime before merge, then confirm #470 ancestry integration. Five physical P0 gates and #448 remain; v120.84 held."
   }
 }
