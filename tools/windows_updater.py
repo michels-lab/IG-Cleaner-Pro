@@ -437,7 +437,52 @@ def _history_records(value):
 
 
 
-def _protect_review_metadata(old, new):
+def _protect_pending_review_history(previous, current):
+    """Preserve Pending Double Check evidence across native Vault rotation.
+
+    The workspace appends archived decisions and keeps the last 25. Normal
+    reviews may leave the archive unchanged. A newer current review alone
+    cannot prove that old archived decisions were intentionally removed.
+    """
+    before = previous.get("previousReviews", [])
+    after = current.get("previousReviews", [])
+    if before == after:
+        return
+    error = "Recovery would lose or change saved Pending review history."
+    if (not isinstance(before, list) or not isinstance(after, list)
+            or not after or len(after) > 25):
+        raise ValueError(error)
+
+    def stamps(rows):
+        result = []
+        for row in rows:
+            stamp = row.get("reviewedAt") if isinstance(row, dict) else None
+            if type(stamp) not in (int, float) or not 0 < stamp <= 8640000000000000:
+                raise ValueError(error)
+            result.append(stamp)
+        if result != sorted(result):
+            raise ValueError(error)
+        return result
+
+    old_times, new_times = stamps(before), stamps(after)
+    now = current.get("reviewedAt")
+    if type(now) not in (int, float) or not 0 < now <= 8640000000000000 or new_times[-1] > now:
+        raise ValueError(error)
+    prior = [_recovery_bytes(row) for row in before]
+    incoming = [_recovery_bytes(row) for row in after]
+    if len(incoming) > len(prior) and incoming[:len(prior)] == prior:
+        return
+    if len(incoming) == 25 and prior:
+        overlap = next((n for n in range(min(len(prior), len(incoming)), 0, -1)
+                        if prior[-n:] == incoming[:n]), 0)
+        if overlap and overlap < len(incoming) and min(new_times[overlap:]) >= max(old_times):
+            return
+        if not overlap and min(new_times) > max(old_times):
+            return
+    raise ValueError(error)
+
+
+def _protect_review_metadata(old, new, *, pending=False):
     # Identity alone is insufficient: stale sync can retain every username
     # while replacing a later confirmed review with older metadata.
     for user, previous in old.items():
@@ -445,10 +490,15 @@ def _protect_review_metadata(old, new):
             if new[user] != previous:
                 raise ValueError("Recovery would change unrecognized review evidence.")
             continue
+        current = new[user]
+        if pending:
+            if isinstance(current, dict):
+                _protect_pending_review_history(previous, current)
+            elif previous.get("previousReviews"):
+                raise ValueError("Recovery would lose saved Pending review history.")
         stamp = previous.get("reviewedAt")
         if type(stamp) not in (int, float) or stamp <= 0:
             continue
-        current = new[user]
         now = current.get("reviewedAt") if isinstance(current, dict) else None
         if type(now) not in (int, float) or now < stamp:
             raise ValueError("Recovery would downgrade saved review timestamp.")
@@ -652,7 +702,12 @@ def _import_recovery(raw, scope):
         # Existing Desktop downloadFile emits UTF-8 BOM for compatibility.
         # Strip only one leading marker, never change ledger/digest content.
         doc = json.loads(raw.removeprefix("\ufeff"), object_pairs_hook=_unique_json)
-        return _validate_recovery_doc(doc, scope)
+        _validate_recovery_doc(doc, scope)
+        # Portable inspection must reject evidence that a first capture
+        # would reject. Existing historical generations remain readable.
+        if "ig_v39_action_log" in doc["values"]:
+            _protect_action_log(None, json.loads(doc["values"]["ig_v39_action_log"]))
+        return doc
     except (TypeError, KeyError, AttributeError, RecursionError, ValueError) as exc:
         raise ValueError("Recovery import failed schema, scope or checksum verification.") from exc
 
@@ -1239,6 +1294,8 @@ class WorkspaceRecovery:
         """
         scope = _recovery_scope(owner, account)
         parsed = _recovery_values(values)
+        if "ig_v39_action_log" in parsed:
+            _protect_action_log(None, parsed["ig_v39_action_log"])
         if not _recovery_has_evidence(parsed):
             raise ValueError("No current evidence to export.")
         created = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S%f")
@@ -1321,7 +1378,8 @@ class WorkspaceRecovery:
                     if key == "ig_v69_profile_history":
                         _protect_profile_history(_history_records(old[key]), _history_records(parsed[key]))
                     elif key in ("ig_v15_review_meta", "ig_v50_pending_review_meta"):
-                        _protect_review_metadata(old[key], parsed[key])
+                        _protect_review_metadata(old[key], parsed[key],
+                                                 pending=key == "ig_v50_pending_review_meta")
                 if RECOVERY_AUDIT in old:
                     prior_audit = {r["id"]: _recovery_bytes(r) for r in old[RECOVERY_AUDIT]}
                     current_audit = {r["id"]: _recovery_bytes(r) for r in parsed[RECOVERY_AUDIT]}

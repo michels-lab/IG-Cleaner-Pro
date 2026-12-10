@@ -1663,6 +1663,85 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             receipt = store.capture(self.OWNER,self.ACCOUNT,later,digest)
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],receipt["digest"])
 
+    def test_pending_double_check_archive_rotation_preserves_exact_review_evidence(self):
+        key = "ig_v50_pending_review_meta"
+
+        def event(n):
+            return {"reviewedAt":n,"decision":"still_pending","label":"Pending Double Check","riskScore":1}
+
+        def values(now, history):
+            return {**self.values(), key:json.dumps({"fixture_1":{
+                **event(now),"previousReviews":history}})}
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = wu.WorkspaceRecovery(root)
+            other = store.capture(self.OWNER,"ig_fixture_b",self.values(),None)["digest"]
+            old = [event(n) for n in range(1,25)]
+            digest = store.capture(self.OWNER,self.ACCOUNT,values(25,old),None)["digest"]
+            scope = wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            paths = {p.name:p.read_bytes() for p in store._generations(scope)}
+            bad = [[], old[1:], [{**old[0],"decision":"cancelled"}]+old[1:],
+                   list(reversed(old)), old+[event(27)], old+[{"reviewedAt":0}],
+                   old+[event(25),event(26)]]
+            # Newer current decision is insufficient to overwrite old archive.
+            for history in bad:
+                with self.subTest(history=history), self.assertRaisesRegex(ValueError,"Pending review history"):
+                    store.capture(self.OWNER,self.ACCOUNT,values(26,history),digest)
+                self.assertEqual({p.name:p.read_bytes() for p in store._generations(scope)},paths)
+            # Normal review keeps the archive; Double Check adds one exact event.
+            digest = store.capture(self.OWNER,self.ACCOUNT,values(26,old),digest)["digest"]
+            full = old+[event(26)]
+            digest = store.capture(self.OWNER,self.ACCOUNT,values(27,full),digest)["digest"]
+            # Restart and roll the bounded archive, with exact retained overlap.
+            store = wu.WorkspaceRecovery(root)
+            rolled = full[1:]+[event(27)]
+            digest = store.capture(self.OWNER,self.ACCOUNT,values(28,rolled),digest)["digest"]
+            changed = [{**row,"label":"rewritten"} for row in rolled]
+            with self.assertRaisesRegex(ValueError,"Pending review history"):
+                store.capture(self.OWNER,self.ACCOUNT,values(29,changed),digest)
+            # A wholly newer full window is legitimate; a partial newer one is not.
+            newer = [event(n) for n in range(29,54)]
+            with self.assertRaisesRegex(ValueError,"Pending review history"):
+                store.capture(self.OWNER,self.ACCOUNT,values(54,newer[:-1]),digest)
+            digest = store.capture(self.OWNER,self.ACCOUNT,values(54,newer),digest)["digest"]
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
+            self.assertEqual(store.preview(self.OWNER,"ig_fixture_b")["generation"]["digest"],other)
+
+    def test_portable_action_log_validation_matches_first_capture_without_mutation(self):
+        key = "ig_v39_action_log"
+
+        def event(n):
+            return {"id":"portable_"+str(n),"ts":n,"type":"verify","description":"fixture","mode":"main","data":{}}
+
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)/"app"
+            store = wu.WorkspaceRecovery(root)
+            valid = {**self.values(),key:json.dumps([event(2),event(1)])}
+            doc = store.export_live(self.OWNER,self.ACCOUNT,valid)["generation"]
+            self.assertEqual(store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(doc))["generation"],doc)
+            self.assertFalse(root.exists())
+            for rows in ([event(1),event(1)],[event(1),event(2)],[event(0)],
+                         [{**event(1),"id":" "}],[event(n) for n in range(501,0,-1)]):
+                values = {**valid,key:json.dumps(rows)}
+                # A self-consistent checksum cannot turn invalid records into
+                # valid evidence. Export and inspect must both fail closed.
+                forged = {**doc,"values":values}
+                forged["digest"] = hashlib.sha256(wu._recovery_bytes(
+                    {k:v for k,v in forged.items() if k!="digest"})).hexdigest()
+                with self.subTest(rows=len(rows)), self.assertRaisesRegex(ValueError,"rolling action history"):
+                    store.export_live(self.OWNER,self.ACCOUNT,values)
+                with self.assertRaisesRegex(ValueError,"Recovery import failed"):
+                    store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(forged))
+                self.assertFalse(root.exists())
+            digest = store.capture(self.OWNER,self.ACCOUNT,valid,None)["digest"]
+            scope = wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            originals = {p.name:p.read_bytes() for p in store._generations(scope)}
+            with self.assertRaises(ValueError):
+                store.export_live(self.OWNER,self.ACCOUNT,{**valid,key:json.dumps([event(1),event(1)])})
+            self.assertEqual({p.name:p.read_bytes() for p in store._generations(scope)},originals)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
+
     def test_history_same_identity_preserves_counters_dates_and_rolling_events(self):
         with TemporaryDirectory() as tmp:
             store = wu.WorkspaceRecovery(Path(tmp))
