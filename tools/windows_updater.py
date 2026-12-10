@@ -1386,6 +1386,21 @@ class WorkspaceRecovery:
             return self.capture(owner, account, checked["generation"]["values"], expected)
 
 
+    def capture_observed(self, owner, account, values, expected, *, revision=None):
+        """Renderer capture admission shares the restore lifecycle CAS.
+
+        The digest alone cannot detect begin/finish/abandon with no generation
+        rotation. Require the exact observed revision under the same lock as
+        the actual capture, not a separate bridge-side check.
+        """
+        scope = _recovery_scope(owner, account)
+        with self.lock:
+            if revision != self._revision(scope, self._state(scope)):
+                raise ValueError("Recovery revision changed; collect fresh evidence.")
+            receipt = self.capture(owner, account, values, expected)
+            return {**receipt, "scope": scope, "revision": revision,
+                    "expected": expected}
+
     def capture(self, owner, account, values, expected):
         scope = _recovery_scope(owner, account)
         parsed = _recovery_values(values)

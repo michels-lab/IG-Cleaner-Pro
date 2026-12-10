@@ -17,12 +17,13 @@ function harness(initial={},generation=null){
    fetch:async(url,opt)=>{
      const body=JSON.parse(opt.body);state.requests.push({url,body});
      if(state.pending){const callback=state.pending;state.pending=null;await callback();}
-     if(/\/(begin-restore|finish-restore|abandon-restore|adopt-import)$/.test(url)&&body.revision!==state.revision)return {ok:false,json:async()=>({error:'Restore revision changed; preview again.'})};
+     if(/\/(capture|begin-restore|finish-restore|abandon-restore|adopt-import)$/.test(url)&&body.revision!==state.revision)return {ok:false,json:async()=>({error:'Restore revision changed; preview again.'})};
      if(url.endsWith('/adopt-import')){generation={...JSON.parse(body.raw),digest:'adopted'};return {ok:true,json:async()=>({digest:generation.digest})};}
+     if(url.endsWith('/capture')&&state.beforeCaptureReceipt){const callback=state.beforeCaptureReceipt;state.beforeCaptureReceipt=null;callback();}
      if(url.endsWith('/capture-status')&&state.beforeActiveCheck){const callback=state.beforeActiveCheck;state.beforeActiveCheck=null;callback();}
      if(state.failRequest&&url.endsWith(state.failRequest))throw Error('fixture network failure');
      if(url.endsWith('/finish-restore')&&state.failFinish){state.restorePending=null;state.revision='d'.repeat(64);throw Error('fixture lost response');}
-     return {ok:true,json:async()=>state.blocked&&(url.endsWith('/preview')||url.endsWith('/capture-status'))?{generation:null,corrupt_newer:1,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null,restore_blocked:true}:url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/compare-live')?state.comparison:url.endsWith('/export-live')?{generation:state.liveReceipt||{schema:1,scope:{owner:body.owner,account:body.account},created:'20261209123456000000',digest:'d'.repeat(64),values:body.values}}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null,restore_revision:state.revision}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/begin-restore')?(state.revision=state.reuseBeginRevision?state.revision:(state.revision==='b'.repeat(64)?'c':'b').repeat(64),state.restorePending=body.generation,state.restoreMode=body.mode,{generation:body.generation,pending:true,mode:state.badBegin?'wrong':body.mode,revision:state.revision}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,state.restoreMode=null,state.revision='d'.repeat(64),{generation:body.generation,pending:false,mode:state.badFinish?'wrong':body.mode,revision:body.revision}):{digest:'saved',created:'20261209123456000000'}};
+     return {ok:true,json:async()=>state.blocked&&(url.endsWith('/preview')||url.endsWith('/capture-status'))?{generation:null,corrupt_newer:1,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null,restore_blocked:true}:url.endsWith('/generations')?{entries:state.inventory}:url.endsWith('/export-generation')?{generation:state.historical}:url.endsWith('/compare-live')?state.comparison:url.endsWith('/export-live')?{generation:state.liveReceipt||{schema:1,scope:{owner:body.owner,account:body.account},created:'20261209123456000000',digest:'d'.repeat(64),values:body.values}}:url.endsWith('/inspect-import')?{generation:JSON.parse(body.raw),local_digest:generation?.digest||null,restore_revision:state.revision}:url.endsWith('/preview')?{generation,corrupt_newer:0,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/capture-status')?{generation:generation&&{digest:generation.digest,created:generation.created,values:Object.fromEntries(Object.entries(generation.values).filter(([k])=>k==='igc_recovery_focus_evidence_v1')),has_counts:Object.hasOwn(generation.values,'igc_recovery_profile_counts_v1')},corrupt_newer:0,restore_pending:state.restorePending,restore_revision:state.revision,restore_mode:state.restorePending?(state.restoreMode||'full'):null}:url.endsWith('/begin-restore')?(state.revision=state.reuseBeginRevision?state.revision:(state.revision==='b'.repeat(64)?'c':'b').repeat(64),state.restorePending=body.generation,state.restoreMode=body.mode,{generation:body.generation,pending:true,mode:state.badBegin?'wrong':body.mode,revision:state.revision}):url.endsWith('/finish-restore')||url.endsWith('/abandon-restore')?(state.restorePending=null,state.restoreMode=null,state.revision='d'.repeat(64),{generation:body.generation,pending:false,mode:state.badFinish?'wrong':body.mode,revision:body.revision}):state.captureReceipt||{digest:'e'.repeat(64),created:'20261209123456000000',scope:{owner:body.owner,account:body.account},revision:body.revision,expected:body.expected,unchanged:false}};
    }
  };
  vm.runInNewContext(script,context);
@@ -36,6 +37,28 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  assert.equal(h.state.requests[0].url.endsWith('/capture-status'),true);
  assert.equal(h.state.requests[1].body.expected,null);
  assert.deepEqual(h.state.requests[1].body.values,doc.values);
+ assert.equal(h.state.requests[1].body.revision,'a'.repeat(64));
+ assert.match(h.nodes.status.textContent,/Verified Windows recovery saved/);
+ // Native restore revision changes while the renderer reads durable stores.
+ const restoreAba=harness(doc.values);
+ restoreAba.context.window.igcWindowsReadDurableSnapshots=async()=>{restoreAba.state.revision='b'.repeat(64);return [];};
+ await restoreAba.nodes.save.onclick();
+ assert.match(restoreAba.nodes.status.textContent,/revision changed/i);
+ assert.equal(restoreAba.state.requests[1].body.revision,'a'.repeat(64));
+ // A native response is not permission to claim the current browser state
+ // was captured when local bytes changed while the request was in flight.
+ const changed=harness(doc.values);
+ changed.state.beforeCaptureReceipt=()=>changed.data.set(protectedKey,'["newer"]');
+ await changed.nodes.save.onclick();
+ assert.match(changed.nodes.status.textContent,/evidence changed/i);
+ assert.equal(changed.data.get(protectedKey),'["newer"]');
+ for(const receipt of [{digest:'bad'}, {digest:'e'.repeat(64),created:'20261209123456000000',scope:{owner:scope.owner,account:'ig_fixture_b'},revision:'a'.repeat(64),expected:null,unchanged:false}]){
+  const bad=harness(doc.values);bad.state.captureReceipt=receipt;await bad.nodes.save.onclick();
+  assert.match(bad.nodes.status.textContent,/Unverified capture receipt/);
+ }
+ const badRevision=harness(doc.values);badRevision.state.revision='invalid';
+ await badRevision.nodes.save.onclick();assert.equal(badRevision.state.requests.length,1);
+ assert.match(badRevision.nodes.status.textContent,/Invalid recovery revision/);
  const empty=harness({},doc);
  await empty.nodes.preview.onclick();
  empty.nodes.export.onclick();

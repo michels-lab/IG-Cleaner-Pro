@@ -413,14 +413,25 @@ WINDOWS_RECOVERY_PANEL = r"""
     return;
    }
    if(result.corrupt_newer)throw Error('Corrupt recovery requires inspection; no automatic replacement.');
+   const revision=result.restore_revision,expected=result.generation?.digest||null;
+   if(!validRevision(revision))throw Error('Invalid recovery revision; collect fresh evidence.');
    const {values,live,snapshotFingerprint,countsFingerprint,check}=await collectDurable(s,result.generation);
    check();
    if(!Object.keys(values).length||Object.values(values).every(empty)){
     status.textContent=result.generation?'Browser ledgers are empty; saved recovery retained. Open Preview recovery.':'No saved decisions yet.';lastFullCapture=Date.now();return;
    }
    check();
-   const receipt=await request('capture',s,{values,expected:result.generation?.digest||null});
+   const receipt=await request('capture',s,{values,expected,revision});
    if(!same(s))return;
+   if(!receipt||receipt.scope?.owner!==s.owner||receipt.scope?.account!==s.account||
+      receipt.revision!==revision||receipt.expected!==expected||
+      typeof receipt.digest!=='string'||!/^[0-9a-f]{64}$/.test(receipt.digest)||
+      typeof receipt.created!=='string'||!/^\d{20}$/.test(receipt.created)||
+      typeof receipt.unchanged!=='boolean'||(receipt.unchanged&&receipt.digest!==expected))
+    throw Error('Unverified capture receipt; inspect saved recovery before retrying.');
+   // The acknowledged snapshot may be valid, but it is not proof that the
+   // browser still contains those bytes after the network round trip.
+   check();
    lastSaved=JSON.stringify([s,live,snapshotFingerprint,countsFingerprint]);lastFullCapture=Date.now();lastFailedAt=0;status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
   }catch(e){lastFailedAt=Date.now();if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);else status.textContent='Workspace changed during recovery; original retained.';}
   finally{lock(false);}
