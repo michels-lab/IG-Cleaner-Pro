@@ -8632,7 +8632,8 @@ function importFullBackup(input){
   };
   const durableKeys=['ig_v13_protected','ig_v13_done','ig_v15_review_meta','ig_v39_action_log',
     'ig_v43_snooze_map','ig_v47_pending_requests','ig_v47_pending_opened','ig_v50_pending_review_meta',
-    'ig_v50_pending_snooze_map','igc_pending_double_check_seen_v1','ig_v68_active_focus_batch','ig_v69_profile_history'];
+    'ig_v50_pending_snooze_map','igc_pending_double_check_seen_v1','ig_v68_active_focus_batch','ig_v69_profile_history',
+    'ig_v69_guided_session_100','ig_v17_internal_snapshot','ig_v43_daily_goal','ig_v13_config'];
   const baseline=()=>JSON.stringify(durableKeys.map(key=>localStorage.getItem(key)));
   let frozen,observed;
   try{frozen=identity();observed=baseline()}catch(e){msg('No pude leer el estado actual: '+e.message,'e');input.value='';return;}
@@ -8665,23 +8666,79 @@ function importFullBackup(input){
            typeof confirm!=='function'||!confirm('This older backup lacks an app-owner fingerprint. Import only if you verified that it belongs to this exact Instagram account.'))throw Error('Unbound legacy backup requires a verified matching named account.');
       }
       if(identity()!==frozen||baseline()!==observed)throw Error('Backup workspace changed; nothing imported.');
-      // Preflight durable decisions before any writer is called. An older
-      // manual backup must not discard a newer protected/review identity.
-      for(const [field,current] of [['protected',protectedSet],['reviewed',doneSet]]){
+      // Preflight both RAM and the existing account-scoped durable bytes.
+      // An empty persisted Pending snapshot is not an absent snapshot.
+      const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+      const canonical=v=>Array.isArray(v)?v.map(canonical):record(v)?
+        Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+      const same=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
+      const readSaved=(key,decode=v=>v)=>{
+        const raw=localStorage.getItem(key);
+        return raw===null?null:{value:decode(JSON.parse(raw))};
+      };
+      const asUsers=v=>{
+        if(!Array.isArray(v)||v.some(u=>typeof u!=='string'||!cleanUsername(u)))throw Error('Invalid backup decision ledger.');
+        return [...new Set(v.map(cleanUsername))].sort();
+      };
+      for(const [field,key,current] of [
+        ['protected','ig_v13_protected',protectedSet],
+        ['reviewed','ig_v13_done',doneSet],
+        ['pendingOpened','ig_v47_pending_opened',pendingOpenedSet]]){
         if(!Object.hasOwn(data,field))continue;
-        if(!Array.isArray(data[field]))throw Error('Invalid backup decision ledger.');
-        const incomingSet=new Set(data[field].map(cleanUsername).filter(Boolean));
-        if([...current].some(user=>!incomingSet.has(user)))throw Error('Backup would remove saved decision identities; export and reconcile first.');
+        const next=new Set(asUsers(data[field])),memory=asUsers([...current]);
+        if(memory.some(user=>!next.has(user)))throw Error('Backup would remove saved decision identities; export and reconcile first.');
+        const saved=readSaved(key,asUsers);
+        if(saved&&!same(saved.value,memory))throw Error('Saved decision ledger differs from memory; reload and reconcile before import.');
       }
-      for(const [field,current] of [['reviewedMeta',reviewedMeta],['pendingReviewedMeta',pendingReviewedMeta],['profileHistory',profileHistory]]){
+      const assertHistoryRetained=(before,after,label)=>{
+        if(!Array.isArray(before))return;
+        if(!Array.isArray(after)||before.some((event,i)=>!same(event,after[i])))
+          throw Error('Backup would remove or rewrite saved '+label+'; export and reconcile first.');
+      };
+      for(const [field,key,current] of [
+        ['reviewedMeta','ig_v15_review_meta',reviewedMeta],
+        ['pendingReviewedMeta','ig_v50_pending_review_meta',pendingReviewedMeta],
+        ['profileHistory','ig_v69_profile_history',profileHistory]]){
         if(!Object.hasOwn(data,field))continue;
-        const incoming=data[field];
-        if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))throw Error('Invalid backup history ledger.');
+        const next=data[field];
+        if(!record(next)||Object.entries(next).some(([user,entry])=>!cleanUsername(user)||!record(entry)))
+          throw Error('Invalid backup history ledger.');
+        const saved=readSaved(key,v=>{
+          if(!record(v))throw Error('Invalid saved history ledger; preserve original bytes.');
+          return field==='profileHistory'?igcUnpackProfileHistory(v):v;
+        });
+        if(saved&&!same(saved.value,current||{}))throw Error('Saved history differs from memory; reload and reconcile before import.');
         for(const [user,entry] of Object.entries(current||{})){
-          if(!Object.hasOwn(incoming,user))throw Error('Backup would remove saved history; export and reconcile first.');
-          if(Number(entry?.reviewedAt||entry?.lastReviewed||0)>Number(incoming[user]?.reviewedAt||incoming[user]?.lastReviewed||0))throw Error('Backup would replace newer history; export and reconcile first.');
+          if(!Object.hasOwn(next,user))throw Error('Backup would remove saved history; export and reconcile first.');
+          const incoming=next[user];
+          if(field!=='profileHistory'){
+            const before=Number(entry?.reviewedAt||0),after=Number(incoming.reviewedAt||0);
+            if(!Number.isFinite(after)||before>after)throw Error('Backup would replace newer history; export and reconcile first.');
+            if(before===after&&!same(entry,incoming))throw Error('Backup would rewrite a saved decision at the same timestamp.');
+            assertHistoryRetained(entry?.previousReviews,incoming.previousReviews,'review history');
+          }else{
+            for(const name of ['opened','reopened','reviewed','unconfirmed','snoozed','lastOpened','lastReviewed']){
+              const after=Number(incoming[name]||0);
+              if(!Number.isFinite(after)||Number(entry?.[name]||0)>after)
+                throw Error('Backup would reduce saved profile history; export and reconcile first.');
+            }
+            if(entry?.lastReviewed&&Number(entry.lastReviewed)===Number(incoming.lastReviewed)&&entry.lastDecision!==incoming.lastDecision)
+              throw Error('Backup would rewrite a saved profile decision.');
+            assertHistoryRetained(entry?.events,incoming.events,'profile events');
+          }
         }
       }
+      if(Object.hasOwn(data,'pendingRequestsRaw')){
+        const next=data.pendingRequestsRaw;
+        if(!Array.isArray(next)||next.some(row=>!record(row)||typeof row.username!=='string'||!cleanUsername(row.username)))
+          throw Error('Invalid backup Pending snapshot.');
+        const saved=readSaved('ig_v47_pending_requests');
+        if((saved&&(!Array.isArray(saved.value)||!same(saved.value,pendingRequestsRaw)||!same(saved.value,next)))||
+           (!saved&&pendingRequestsRaw.length&&!same(pendingRequestsRaw,next)))
+          throw Error('Backup would replace an existing Pending snapshot; import a fresh Instagram export instead.');
+      }
+      // A corrupt second-pass ledger is evidence, not a new empty cycle.
+      if(Array.isArray(data.pendingDoubleCheckSeen))readSaved('igc_pending_double_check_seen_v1',asUsers);
       if(data.activeFocusBatch){
         if(typeof igcValidateFocusCohort==='function')igcValidateFocusCohort(data.activeFocusBatch);
         if(activeFocusBatch&&JSON.stringify(activeFocusBatch)!==JSON.stringify(data.activeFocusBatch))throw Error('Different active Focus cohort exists; preserve it before importing.');
@@ -8709,13 +8766,15 @@ function importFullBackup(input){
       if(data.profileHistory&&typeof data.profileHistory==='object'){profileHistory=data.profileHistory;saveProfileHistory();}
       if(data.guidedSession100&&typeof data.guidedSession100==='object'){guidedSession100=data.guidedSession100;saveGuidedSession100();}
       if(data.internalSnapshot){internalSnapshot=data.internalSnapshot;localStorage.setItem(LS_INTERNAL_SNAPSHOT,JSON.stringify(internalSnapshot));}
-      saveSet(LS_PROT,protectedSet); saveSet(LS_DONE,doneSet); localStorage.setItem(LS_REVIEW_META,JSON.stringify(reviewedMeta));
+      if(Object.hasOwn(data,'protected'))saveSet(LS_PROT,protectedSet);
+      if(Object.hasOwn(data,'reviewed'))saveSet(LS_DONE,doneSet);
+      if(Object.hasOwn(data,'reviewedMeta'))localStorage.setItem(LS_REVIEW_META,JSON.stringify(reviewedMeta));
       if(data.config){
         if(data.config.mediumThreshold)document.getElementById('mediumThreshold').value=data.config.mediumThreshold;
         if(data.config.highThreshold)document.getElementById('highThreshold').value=data.config.highThreshold;
         if(data.config.pageSize){pageSize=data.config.pageSize;document.getElementById('pageSize').value=String(pageSize)}
+        saveConfig();
       }
-      saveConfig();
       buildRows();applyFilters();renderBackupStats();renderActionLog();
       renderPendingRequests?.();
       logAction('import','Se importó respaldo completo',{source:'respaldo'});
