@@ -4648,22 +4648,17 @@ function mainNeedsAttention(row){
 }
 
 function restoreAllUnconfirmed(){
-  let restored=0;
-  if(activeFocusBatch&&activeFocusBatch.rows?.length){restored+=activeFocusBatch.rows.length;recordRowsHistory(activeFocusBatch.rows,'unconfirmed',{kind:activeFocusBatch.kind,label:activeFocusBatch.label,reason:'restore_all'});}
-  clearActiveFocusBatch();
-
-  const pendingLegacy=pendingRows().filter(r=>r.opened&&!r.reviewed);
-  pendingLegacy.forEach(r=>{pendingOpenedSet.delete(r.username);restored++;recordProfileHistory(r.username,'unconfirmed',{kind:'pending',label:'legacy_opened_restore'});});
-  savePendingOpened();
-  saveProfileHistory();
-
+  const restored=igcCommitUnconfirmedRecovery();
+  if(restored===false)return false;
+  renderActiveBatchDock();
   renderPendingRequests();
   renderFollowersMutualTab();
   applyFilters();
   renderDoubleCheckStats?.();
   renderModuleDashboard();
   runStateDiagnosis(false);
-  msg(`Restaurados ${restored} perfiles abiertos/sin confirmar. Volverán a salir en focos.`,restored?'s':'i');
+  msg('Restaurados '+restored+' perfiles abiertos/sin confirmar. Volverán a salir en focos.',restored?'s':'i');
+  return true;
 }
 function problemPendingCount(){return pendingRows().filter(pendingNeedsAttention).length}
 function problemMutualCount(){return followersMutualRows().filter(mutualNeedsAttention).length}
@@ -5524,12 +5519,96 @@ function reviewChanged(row){
   return doneSet.has(row.username) && !isDoneValid(row);
 }
 
-function saveReviewedState(){
-  saveSet(LS_DONE,doneSet);
-  localStorage.setItem(LS_REVIEW_META,JSON.stringify(reviewedMeta));
+function saveReviewedState(mutate){
+  if(typeof mutate!=='function')throw Error('Reviewed update requires a mutation');
+  const scope=igcLocalLedgerScope(),originalDone=doneSet,originalMeta=reviewedMeta;
+  let nextDone,nextMeta;
+  // Stage the decision on private copies. The existing ledger remains the
+  // authority until all bytes have been written and verified.
+  try{
+    doneSet=new Set(originalDone);
+    reviewedMeta=JSON.parse(JSON.stringify(originalMeta||{}));
+    mutate();
+    nextDone=doneSet;nextMeta=reviewedMeta;
+  }catch(error){
+    msg('No se pudo preparar Reviewed; historial anterior intacto.','w');return false;
+  }finally{
+    if(igcLocalLedgerScope()===scope){doneSet=originalDone;reviewedMeta=originalMeta;}
+  }
+  if(!igcCommitLedgerPlan([
+    {key:LS_REVIEW_META,memory:originalMeta,raw:JSON.stringify(nextMeta)},
+    {key:LS_DONE,memory:[...originalDone],set:true,raw:JSON.stringify([...nextDone])}
+  ],scope))return false;
+  originalDone.clear();for(const user of nextDone)originalDone.add(user);
+  for(const user of Object.keys(originalMeta))delete originalMeta[user];
+  Object.assign(originalMeta,nextMeta);
+  igcNotifyLedgerCommit('review-state');
+  return true;
 }
-
-
+function igcLocalLedgerScope(){
+  const p=typeof window==='undefined'?null:window.IGC_INSTAGRAM_PROFILES;
+  return JSON.stringify([p?.owner??null,p?.active??null,p?.generation??null]);
+}
+function igcNotifyLedgerCommit(reason){
+  try{if(typeof window!=='undefined')window.igcQueueStateSync?.(reason)}
+  catch(error){console.warn?.('Verified local commit: sync unavailable',error?.name||'SyncError')}
+}
+// Single account-scoped ledger plan: validate, persist, read back and
+// conditionally compensate. This does not claim cross-tab ACID.
+function igcCommitLedgerPlan(entries,scope=igcLocalLedgerScope()){
+  const guard=()=>{if(igcLocalLedgerScope()!==scope)throw Error('Workspace changed')};
+  const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?
+    Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+  const matches=(entry,raw)=>{
+    if(Object.hasOwn(entry,'expected'))return raw===entry.expected;
+    const saved=JSON.parse(raw??(entry.set?'[]':'{}'));
+    if(entry.set){
+      if(!Array.isArray(saved)||saved.some(v=>typeof v!=='string')||new Set(saved).size!==saved.length)return false;
+      return JSON.stringify([...saved].sort())===JSON.stringify([...entry.memory].sort());
+    }
+    return saved&&typeof saved==='object'&&!Array.isArray(saved)&&
+      JSON.stringify(canonical(saved))===JSON.stringify(canonical(entry.memory||{}));
+  };
+  const before=new Map(),attempted=[];
+  try{
+    guard();
+    for(const entry of entries){
+      if(before.has(entry.key))throw Error('Duplicate ledger plan key');
+      const raw=localStorage.getItem(entry.key);guard();
+      if(!matches(entry,raw))throw Error('Saved ledger changed or is unreadable');
+      before.set(entry.key,raw);
+    }
+    guard();
+    for(const {key,raw} of entries){
+      guard();
+      if(localStorage.getItem(key)!==before.get(key))throw Error('Ledger changed before write');
+      guard();
+      if(raw===before.get(key))continue;
+      attempted.push({key,raw});
+      if(raw===null)localStorage.removeItem(key);else localStorage.setItem(key,raw);
+      guard();
+      if(localStorage.getItem(key)!==raw)throw Error('Ledger readback differs');
+    }
+    for(const {key,raw} of entries){
+      guard();if(localStorage.getItem(key)!==raw)throw Error('Final ledger readback differs');
+    }
+    guard();return true;
+  }catch(error){
+    let incomplete=false;
+    for(const {key,raw} of attempted.reverse()){
+      try{
+        guard();const previous=before.get(key),actual=localStorage.getItem(key);guard();
+        if(actual===previous)continue;
+        if(actual!==raw){incomplete=true;continue}
+        if(previous===null)localStorage.removeItem(key);else localStorage.setItem(key,previous);
+        guard();if(localStorage.getItem(key)!==previous)incomplete=true;
+      }catch(_){incomplete=true}
+    }
+    msg(incomplete?'Almacenamiento inconsistente: conserva el respaldo y recarga antes de continuar.':
+      'No se guardó el cambio; historial anterior conservado. Recarga esta cuenta si cambió otra ventana.','w');
+    return false;
+  }
+}
 
 function clearHiddenSelection(){
   const visibleSet=new Set(filteredRows.map(r=>r.username));
@@ -6763,7 +6842,7 @@ function isSnoozed(rowOrUsername){
   if(!username)return false;
   const until=snoozeUntil(username);
   if(!until)return false;
-  if(until<=Date.now()){delete snoozeMap[username];saveSnoozeMap();return false;}
+  if(until<=Date.now())return false;
   return true;
 }
 function snoozeLabel(row){
@@ -6773,17 +6852,141 @@ function snoozeLabel(row){
 function snoozeSelectedDays(days){
   const rows=visibleSelectedRows();
   if(!rows.length){msg('No hay seleccionados visibles para pausar.','w');return;}
-  const until=Date.now()+days*24*60*60*1000;
-  rows.forEach(r=>{snoozeMap[r.username]=until;selected.delete(r.username);});
-  saveSnoozeMap();
+  if(!igcCommitSnoozeRows(rows,currentMode==='following'?'main':'followers',days,'manual'))return;
+  rows.forEach(r=>selected.delete(r.username));
   logAction('session',`Se pausaron ${rows.length} cuentas por ${days} días`,{count:rows.length,source:`pausa ${days} días`});
   applyFilters();
   msg(`${rows.length} cuentas pausadas por ${days} días.`, 's');
 }
+function igcStageHistoryEvents(events,scope){
+  if(igcProfileHistoryLoadError)throw Error('Unreadable history');
+  const before=localStorage.getItem(LS_PROFILE_HISTORY),observed=globalThis.igcProfileHistoryBaseline;
+  if(observed&&(observed.scope!==scope||observed.raw!==before))throw Error('History changed');
+  if(!observed&&before!==null)throw Error('Load history before modifying it');
+  const ledger=profileHistory,next={...ledger};
+  for(const event of events)if(ledger[event.user])next[event.user]={...ledger[event.user]};
+  try{
+    profileHistory=next;
+    for(const event of events)recordProfileHistory(event.user,event.type,event.details);
+  }finally{if(igcLocalLedgerScope()===scope)profileHistory=ledger}
+  return {next,entry:{key:LS_PROFILE_HISTORY,expected:before,raw:igcCompactHistoryText(next)}};
+}
+function igcReadCohortForMutation(){
+  if(globalThis.igcFocusUnreadableBatch)throw Error('Unreadable Focus cohort');
+  const observed=globalThis.igcFocusStorageBaseline;
+  if(observed){igcAssertFocusStorageCurrent();return observed.raw;}
+  return localStorage.getItem(LS_ACTIVE_FOCUS_BATCH);
+}
+function igcCommitSnoozeRows(rows,kind,days,label='',finish=false){
+  const scope=igcLocalLedgerScope();
+  if(!['main','mutual','followers','pending'].includes(kind)||!Number.isFinite(days)||days<=0||
+     !Array.isArray(rows)||!rows.length)return false;
+  if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
+  const pending=kind==='pending',key=pending?LS_PENDING_SNOOZE:LS_SNOOZE;
+  const current=pending?pendingSnoozeMap:snoozeMap,next={...current},seen=new Set(),until=Date.now()+days*86400000;
+  let history,cohortRaw;
+  try{
+    if(!Number.isFinite(until))throw Error('Invalid pause deadline');
+    for(const row of rows){
+      const user=cleanUsername(row?.username);
+      if(!user||seen.has(user))throw Error('Invalid pause cohort');
+      seen.add(user);next[user]=Math.max(Number(current[user])||0,until);
+    }
+    if(finish){
+      if(activeFocusBatch){
+        const existing=activeFocusBatch.rows||[];
+        if(activeFocusBatch.kind!==kind||existing.length!==seen.size||existing.some(row=>!seen.has(cleanUsername(row.username))))
+          throw Error('Active cohort differs from the pause cohort');
+      }
+      cohortRaw=igcReadCohortForMutation();
+      if(!activeFocusBatch&&cohortRaw!==null)throw Error('Saved cohort not loaded');
+    }
+    history=igcStageHistoryEvents([...seen].map(user=>({user,type:'snooze',details:{kind,label,days}})),scope);
+  }catch(error){
+    msg('No se pudo preparar la pausa; conserva la tanda y recarga esta cuenta.','w');return false;
+  }
+  const entries=[{key,memory:current,raw:JSON.stringify(next)},history.entry];
+  if(finish)entries.push({key:LS_ACTIVE_FOCUS_BATCH,expected:cohortRaw,raw:null});
+  if(!igcCommitLedgerPlan(entries,scope))return false;
+  if(pending)pendingSnoozeMap=next;else snoozeMap=next;
+  profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope);
+  if(finish){igcObserveFocusStorage(null);activeFocusBatch=null;activeExtraReviewBatch=null;}
+  igcNotifyLedgerCommit('snooze-history-committed');
+  return true;
+}
+// Restore an unconfirmed cohort and legacy Pending attempts together. A
+// failed history write or failed cohort removal must not release a profile.
+function igcCommitUnconfirmedRecovery(){
+  const scope=igcLocalLedgerScope(),active=activeFocusBatch||activeExtraReviewBatch;
+  if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
+  const events=new Map(),nextOpened=new Set(pendingOpenedSet),currentOpened=[...pendingOpenedSet];
+  const add=(row,kind,label)=>{
+    const user=cleanUsername(row?.username);
+    if(!user)throw Error('Invalid recovery identity');
+    const id=kind+':'+user;
+    if(!events.has(id))events.set(id,{user,type:'unconfirmed',details:{kind,label,reason:'restore_all'}});
+  };
+  let history,entries,cohortRaw;
+  try{
+    cohortRaw=igcReadCohortForMutation();
+    if(!activeFocusBatch&&cohortRaw!==null)throw Error('Saved cohort not loaded');
+    if(activeFocusBatch&&activeExtraReviewBatch){
+      const extra=activeExtraReviewBatch,users=new Set((active.rows||[]).map(row=>cleanUsername(row.username)));
+      if(extra.kind!==active.kind||extra.rows?.length!==users.size||extra.rows.some(row=>!users.has(cleanUsername(row.username))))
+        throw Error('Active recovery cohorts differ');
+    }
+    if(active){
+      if(!['main','followers','mutual','pending'].includes(active.kind)||!active.rows?.length)throw Error('Invalid recovery cohort');
+      for(const row of active.rows){
+        if(active.kind==='pending'&&active.reviewMode!=='double'&&pendingReviewedMeta?.[row.username]?.reviewedAt)continue;
+        add(row,active.kind,active.label);
+        if(active.kind==='pending'&&active.reviewMode!=='double')nextOpened.delete(row.username);
+      }
+    }
+    for(const row of pendingRows()){
+      if(!row.opened||row.reviewed||pendingReviewedMeta?.[row.username]?.reviewedAt)continue;
+      if(!pendingOpenedSet.has(row.username))continue;
+      add(row,'pending','legacy_opened_restore');nextOpened.delete(row.username);
+    }
+    if(!active&&!events.size){
+      if(cohortRaw!==null)throw Error('Saved cohort not loaded');
+      return 0;
+    }
+    const metaRaw=localStorage.getItem(LS_PENDING_REVIEW_META);
+    entries=[
+      {key:LS_PENDING_REVIEW_META,memory:pendingReviewedMeta,raw:metaRaw},
+      {key:LS_PENDING_OPENED,memory:currentOpened,set:true,raw:JSON.stringify([...nextOpened])}
+    ];
+    if(events.size){
+      history=igcStageHistoryEvents([...events.values()],scope);
+      entries.push(history.entry);
+    }
+    entries.push({key:LS_ACTIVE_FOCUS_BATCH,expected:cohortRaw,raw:null});
+  }catch(error){
+    msg('No se pudo preparar la recuperación; conserva los datos y recarga esta cuenta.','w');return false;
+  }
+  if(!igcCommitLedgerPlan(entries,scope))return false;
+  pendingOpenedSet=nextOpened;
+  if(history){profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope);}
+  activeFocusBatch=null;activeExtraReviewBatch=null;igcObserveFocusStorage(null);
+  igcNotifyLedgerCommit('unconfirmed-recovery-committed');
+  return new Set([...events.values()].map(event=>event.user)).size;
+}
+function igcPruneExpiredPauses(pending,now=Date.now()){
+  const current=pending?pendingSnoozeMap:snoozeMap,next={...current};
+  let count=0;
+  for(const user of Object.keys(next)){
+    if(Number(next[user])>0&&Number(next[user])<=now){delete next[user];count++}
+  }
+  if(!count)return 0;
+  if(!igcCommitLedgerPlan([{key:pending?LS_PENDING_SNOOZE:LS_SNOOZE,memory:current,raw:JSON.stringify(next)}]))return 0;
+  if(pending)pendingSnoozeMap=next;else snoozeMap=next;
+  igcNotifyLedgerCommit('snooze-expired');
+  return count;
+}
 function clearExpiredSnoozes(){
-  let c=0;
-  Object.keys(snoozeMap||{}).forEach(u=>{if(Number(snoozeMap[u])<=Date.now()){delete snoozeMap[u];c++;}});
-  saveSnoozeMap();applyFilters();msg(`${c} pausas vencidas limpiadas.`, 'i');
+  const c=igcPruneExpiredPauses(false);
+  applyFilters();msg(c+' pausas vencidas limpiadas.', 'i');
 }
 function setSnoozeQuickFilter(value){
   if(value==='snoozed'){const f=document.getElementById('filterSelect'); if(f)f.value='snoozed'; applyFilters();}
@@ -7082,6 +7285,7 @@ function confirmOpenedVerified(){
 
   const reason=document.getElementById('verifyReasonSelect')?.value || '';
   let c=0, good=0, bad=0;
+  if(!saveReviewedState(()=>{
   lastOpenedBatch.forEach(username=>{
     const row=rowByUsername(username);
     if(row){
@@ -7095,7 +7299,7 @@ function confirmOpenedVerified(){
     }
   });
 
-  saveReviewedState();
+  }))return;
   sessionStats.reviewed+=c;
   sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+good;
   sessionStats.reviewedBad=(sessionStats.reviewedBad||0)+bad;
@@ -7568,20 +7772,8 @@ function autoCleanGarbageStates(show=true){
     }
   }
 
-  // Remove expired pauses.
-  Object.keys(snoozeMap||{}).forEach(u=>{
-    if(Number(snoozeMap[u]||0)>0 && Number(snoozeMap[u]||0)<=now){
-      delete snoozeMap[u]; cleaned++;
-    }
-  });
-  saveSnoozeMap?.();
-
-  Object.keys(pendingSnoozeMap||{}).forEach(u=>{
-    if(Number(pendingSnoozeMap[u]||0)>0 && Number(pendingSnoozeMap[u]||0)<=now){
-      delete pendingSnoozeMap[u]; cleaned++;
-    }
-  });
-  savePendingSnoozeMap?.();
+  // Remove expired pauses through the verified shared writer.
+  cleaned+=igcPruneExpiredPauses(false,now)+igcPruneExpiredPauses(true,now);
 
   // Remove stale "opened" pending when already reviewed/snoozed.
   try{
@@ -7751,6 +7943,7 @@ function undoLastVerificationBatch(){
     return;
   }
   let c=0;
+  if(!saveReviewedState(()=>{
   lastVerifiedBatchForUndo.forEach(username=>{
     if(doneSet.has(username)){
       doneSet.delete(username);
@@ -7758,7 +7951,7 @@ function undoLastVerificationBatch(){
       c++;
     }
   });
-  saveReviewedState();
+  }))return;
   lastVerifiedBatchForUndo=[];
   logAction('undo',`Se deshizo la última verificación: ${c} cuentas`,{count:c,source:'deshacer'});
   renderAll();
@@ -7823,37 +8016,37 @@ function rowByUsername(username){return allRows.find(r=>r.username===username)||
 
 function toggleDone(username,on){
   const row=rowByUsername(username);
-  if(on){
-    const wasValid=row?isDoneValid(row):doneSet.has(username);
-    doneSet.add(username);
-    if(row)reviewedMeta[username]=makeReviewMeta(row,document.getElementById('manualReviewReasonSelect')?.value || '','checkbox');
-    if(!wasValid){
-      sessionStats.reviewed+=1;
-      // Verificado = resuelto, por eso suma a bueno/resuelto aunque la relación real fuera "no me sigue".
-      sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+1;
+  let earnedReview=false;
+  if(!saveReviewedState(()=>{
+    if(on){
+      const wasValid=row?isDoneValid(row):doneSet.has(username);
+      doneSet.add(username);
+      if(row)reviewedMeta[username]=makeReviewMeta(row,document.getElementById('manualReviewReasonSelect')?.value || '','checkbox');
+      earnedReview=!wasValid;
+    }else{
+      doneSet.delete(username);
+      delete reviewedMeta[username];
     }
-  }else{
-    doneSet.delete(username);
-    delete reviewedMeta[username];
+  }))return;
+  if(earnedReview){
+    sessionStats.reviewed+=1;
+    sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+1;
   }
-  saveReviewedState();
   renderAll();
 }
 
 function markSelectedDone(){
   const reason=document.getElementById('manualReviewReasonSelect')?.value || '';
   let c=0, good=0, bad=0;
-  visibleSelectedRows().forEach(row=>{
-    const u=row.username;
-    const wasValid=isDoneValid(row);
-    doneSet.add(u);
-    reviewedMeta[u]=makeReviewMeta(row,reason,'manual');
-    if(!wasValid){
-      c++;
-      good++; // verificado = resuelto/bueno para estadísticas de limpieza
-    }
-  });
-  saveReviewedState();
+  if(!saveReviewedState(()=>{
+    visibleSelectedRows().forEach(row=>{
+      const u=row.username;
+      const wasValid=isDoneValid(row);
+      doneSet.add(u);
+      reviewedMeta[u]=makeReviewMeta(row,reason,'manual');
+      if(!wasValid){c++;good++;}
+    });
+  }))return;
   sessionStats.reviewed+=c;
   sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+good;
   sessionStats.reviewedBad=(sessionStats.reviewedBad||0)+bad;
@@ -7866,8 +8059,9 @@ function markSelectedDone(){
 }
 
 function unmarkSelectedDone(){
-  visibleSelectedRows().forEach(row=>{doneSet.delete(row.username);delete reviewedMeta[row.username];});
-  saveReviewedState();
+  if(!saveReviewedState(()=>{
+    visibleSelectedRows().forEach(row=>{doneSet.delete(row.username);delete reviewedMeta[row.username];});
+  }))return;
   renderAll();
   msg('Marcas de verificado quitadas a los seleccionados visibles.','i');
 }
@@ -9197,7 +9391,7 @@ function pendingDecisionLabel(decision){
 function isPendingReviewed(row){return !!pendingReviewedAt(row.username)}
 function pendingSnoozeUntil(row){return pendingSnoozeMap?.[row.username]||0}
 function isPendingSnoozed(row){const t=pendingSnoozeUntil(row);return t&&t>Date.now()}
-function clearExpiredPendingSnoozes(){let changed=false;Object.keys(pendingSnoozeMap||{}).forEach(k=>{if(pendingSnoozeMap[k]&&pendingSnoozeMap[k]<=Date.now()){delete pendingSnoozeMap[k];changed=true}});if(changed)savePendingSnoozeMap()}
+function clearExpiredPendingSnoozes(){return igcPruneExpiredPauses(true)}
 function pendingLabelMap(item){const m={};(item.label_values||[]).forEach(v=>{if(v&&typeof v==='object'){m[String(v.label||'').toLowerCase().trim()]=v.value||''}});return m}
 function extractPendingRequestsFromJSON(data,source){const out=[];function push(entry){if(!entry||typeof entry!=='object')return;const labels=pendingLabelMap(entry);const rawUsername=labels.username||entry.username||entry.user||entry.value||entry.name||'';const url=labels.url||entry.url||entry.href||'';const name=labels.name||entry.name||'';let username=cleanUsername(rawUsername);if(!username&&url)username=cleanUsername(url);if(!username)return;out.push({username,href:profileUrl(username,url),name:String(name||''),url:String(url||''),timestamp:parseTimestamp(entry.timestamp||entry.created_at||entry.date||0),source,fbid:entry.fbid||''})}function walk(node){if(!node)return;if(Array.isArray(node)){node.forEach(walk);return}if(typeof node!=='object')return;if(Array.isArray(node.label_values))push(node);Object.values(node).forEach(v=>{if(v&&(Array.isArray(v)||typeof v==='object'))walk(v)})}walk(data);return dedupePending(out)}
 function extractPendingRequestsFromRaw(text,source){let out=[];try{out=out.concat(extractPendingRequestsFromJSON(JSON.parse(text),source))}catch{}const raw=decodeText(text);const re=/"label"\s*:\s*"Username"[\s\S]{0,120}?"value"\s*:\s*"([A-Za-z0-9._]{1,30})"/g;let m;while((m=re.exec(raw))!==null){const username=cleanUsername(m[1]);if(username)out.push({username,href:profileUrl(username,''),name:'',url:'',timestamp:0,source,fbid:''})}return dedupePending(out)}
@@ -10669,22 +10863,13 @@ function confirmExtraFocusReviewed(){
   msg('Tanda guardada: '+b.rows.length+' perfiles · '+pendingDecisionLabel(decision)+'.','s');
   return true;
 }
-function snoozeExtraFocusBatch(days){if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
-  
+function snoozeExtraFocusBatch(days){
   const b=activeExtraReviewBatch;
-  if(!b||!b.rows||!b.rows.length){msg('No hay tanda activa.','w');return}
-  const until=Date.now()+days*86400000;
-  if(b.kind==='pending'){
-    b.rows.forEach(r=>{pendingSnoozeMap[r.username]=until;recordProfileHistory(r.username,'snooze',{kind:'pending',label:b.label,days})});
-    savePendingSnoozeMap();saveProfileHistory();renderPendingRequests();
-    logAction('snooze',`Pending pausados ${days} días: ${b.rows.length}`,{count:b.rows.length,source:'pending',days});
-  }else if(b.kind==='mutual'){
-    b.rows.forEach(r=>{snoozeMap[r.username]=until;recordProfileHistory(r.username,'snooze',{kind:b.kind,label:b.label,days})});
-    saveSnoozeMap();saveProfileHistory();buildRows();applyFilters();renderFollowersMutualTab();
-    logAction('snooze',`Seguidores que sigo pausados ${days} días: ${b.rows.length}`,{count:b.rows.length,source:'followers_mutual',days});
-  }
-  closeExtraFocusModal();
-  msg(`Tanda pausada ${days} días.`,'s');
+  if(!b?.rows?.length){msg('No active batch.','w');return false}
+  if(!igcCommitSnoozeRows(b.rows,b.kind,days,b.label,true))return false;
+  logAction('snooze','Tanda pausada '+days+' días: '+b.rows.length,{count:b.rows.length,source:b.kind,days});
+  if(b.kind==='pending')renderPendingRequests();else{buildRows();applyFilters();renderFollowersMutualTab();}
+  closeExtraFocusModal();msg('Tanda pausada '+days+' días.','s');return true;
 }
 
 
@@ -11755,13 +11940,13 @@ function confirmSafeFocusReviewed(){
   return true;
 }
 function snoozeSafeFocusBatch(days){
-  if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
-  const b=activeExtraReviewBatch||activeFocusBatch;if(!b||!b.rows||!b.rows.length){forceClearStuckFocusBatch();msg('No hay tanda activa real; limpié el estado atorado.','w');return}
-  const until=Date.now()+days*86400000;
-  if(b.kind==='pending'){b.rows.forEach(r=>pendingSnoozeMap[r.username]=until);savePendingSnoozeMap();renderPendingRequests();logAction('snooze',`Pending pausados ${days} días: ${b.rows.length}`,{count:b.rows.length,source:'pending',days})}
-  else if(b.kind==='followers'){b.rows.forEach(r=>snoozeMap[r.username]=until);saveSnoozeMap();buildRows();applyFilters();renderFollowersAllWorkspace?.();logAction('snooze',`Followers pausados ${days} días: ${b.rows.length}`,{count:b.rows.length,source:'followers',days})}
-  else if(b.kind==='mutual'){b.rows.forEach(r=>snoozeMap[r.username]=until);saveSnoozeMap();buildRows();applyFilters();renderFollowersMutualTab();logAction('snooze',`Mutuos pausados ${days} días: ${b.rows.length}`,{count:b.rows.length,source:'followers_mutual',days})}
-  renderModuleDashboard();clearActiveFocusBatch();closeSafeFocusPopup();msg(`Tanda pausada ${days} días.`,'s');
+  const b=activeExtraReviewBatch||activeFocusBatch;
+  if(!b?.rows?.length){msg('No active batch.','w');return false}
+  if(!igcCommitSnoozeRows(b.rows,b.kind,days,b.label,true))return false;
+  logAction('snooze','Tanda pausada '+days+' días: '+b.rows.length,{count:b.rows.length,source:b.kind,days});
+  closeSafeFocusPopup();renderActiveBatchDock();renderModuleDashboard();
+  if(b.kind==='pending')renderPendingRequests();else{buildRows();applyFilters();renderFollowersAllWorkspace?.();renderFollowersMutualTab();}
+  msg('Tanda pausada '+days+' días.','s');return true;
 }
 
 function closeFocusDialogAfterDecision(){
@@ -13598,7 +13783,7 @@ function saveSingleReview(row,decision){
   saveProfileHistory();logAction('verify',`Focus Session · ${moduleLabel19(kind)} · @${row.username} · ${decision}`,{count:1,source:`focus_session_${kind}`,decision});
 }
 function protectSingle(row){if(FS.kind==='pending')return false;protectedSet.add(row.username);saveSet(LS_PROT,protectedSet);recordProfileHistory(row.username,'review',{kind:FS.kind,decision:'protected',label:FS.label});saveProfileHistory();logAction('protect',`Focus Session · protegido @${row.username}`,{count:1,source:FS.kind});return true}
-function pauseSingle(row,days=7){const until=Date.now()+days*86400000;if(FS.kind==='pending'){pendingSnoozeMap[row.username]=until;savePendingSnoozeMap()}else{snoozeMap[row.username]=until;saveSnoozeMap()}recordProfileHistory(row.username,'snooze',{kind:FS.kind,label:FS.label,days});saveProfileHistory();logAction('snooze',`Focus Session · @${row.username} pausado ${days} días`,{count:1,source:FS.kind,days})}
+function pauseSingle(row,days=7){if(!igcCommitSnoozeRows([row],FS.kind,days,FS.label,false))return false;logAction('snooze','Focus Session · @'+row.username+' pausado '+days+' días',{count:1,source:FS.kind,days});return true}
 function refreshAfterSingle(){
   pruneResolvedActiveFocusBatch?.();
   try{buildRows?.();applyFilters?.()}catch{}
@@ -13606,7 +13791,7 @@ function refreshAfterSingle(){
 }
 window.igcFocusResolve=function(action){
   const row=fsCurrent();if(!row||FS.results[row.username])return;
-  if(action==='paused')pauseSingle(row,7);else if(action==='protected'){if(!protectSingle(row)){msg?.('Pending no usa protección; elige una decisión o pausa.','w');return}}else saveSingleReview(row,action);
+  if(action==='paused'){if(!pauseSingle(row,7))return;}else if(action==='protected'){if(!protectSingle(row)){msg?.('Pending no usa protección; elige una decisión o pausa.','w');return}}else saveSingleReview(row,action);
   FS.results[row.username]={action,ts:Date.now()};refreshAfterSingle();
   const next=fsNextUnresolved(FS.index,1);if(next>=0)FS.index=next;renderFs();
 };

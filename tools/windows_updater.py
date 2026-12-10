@@ -723,6 +723,26 @@ def _validate_recovery_doc(doc, scope):
     return doc
 
 
+def _validate_recovery_ingress(parsed, previous=None):
+    """One admission contract for new captures and portable evidence.
+
+    The legacy decoder stays read-only and permissive for existing evidence.
+    Reuse the established comparison identity rules; do not normalize,
+    collapse or silently rewrite two ambiguous identities.
+    """
+    prior = previous or {}
+    _validate_pending_review_archives(parsed, prior)
+    if "ig_v39_action_log" in parsed:
+        _protect_action_log(prior.get("ig_v39_action_log"), parsed["ig_v39_action_log"])
+    for key in _COMPARISON_PROFILE_SETS | _COMPARISON_PROFILE_MAPS:
+        if key not in parsed or (key in prior and prior[key] == parsed[key]):
+            continue
+        try:
+            _comparison_collections(key, parsed[key])
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            raise ValueError("Invalid or duplicate recovery profile identity: " + key) from exc
+
+
 def _import_recovery(raw, scope):
     if not isinstance(raw, str) or len(raw.encode("utf-8")) > RECOVERY_DOCUMENT_LIMIT:
         raise ValueError("Invalid or oversized recovery document.")
@@ -731,11 +751,9 @@ def _import_recovery(raw, scope):
         # Strip only one leading marker, never change ledger/digest content.
         doc = json.loads(raw.removeprefix("\ufeff"), object_pairs_hook=_unique_json)
         _validate_recovery_doc(doc, scope)
-        _validate_pending_review_archives(_recovery_values(doc["values"]))
-        # Portable inspection must reject evidence that a first capture
-        # would reject. Existing historical generations remain readable.
-        if "ig_v39_action_log" in doc["values"]:
-            _protect_action_log(None, json.loads(doc["values"]["ig_v39_action_log"]))
+        # Portable inspection and first capture use the same admission
+        # contract; historical generation reads intentionally do not.
+        _validate_recovery_ingress(_recovery_values(doc["values"]))
         return doc
     except (TypeError, KeyError, AttributeError, RecursionError, ValueError) as exc:
         raise ValueError("Recovery import failed schema, scope or checksum verification.") from exc
@@ -1323,9 +1341,7 @@ class WorkspaceRecovery:
         """
         scope = _recovery_scope(owner, account)
         parsed = _recovery_values(values)
-        _validate_pending_review_archives(parsed)
-        if "ig_v39_action_log" in parsed:
-            _protect_action_log(None, parsed["ig_v39_action_log"])
+        _validate_recovery_ingress(parsed)
         if not _recovery_has_evidence(parsed):
             raise ValueError("No current evidence to export.")
         created = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S%f")
@@ -1385,9 +1401,7 @@ class WorkspaceRecovery:
             if expected != (previous["digest"] if previous else None):
                 raise ValueError("Recovery changed; refresh before saving.")
             old = _recovery_values(previous["values"]) if previous else {}
-            _validate_pending_review_archives(parsed, old)
-            if "ig_v39_action_log" in parsed:
-                _protect_action_log(old.get("ig_v39_action_log"), parsed["ig_v39_action_log"])
+            _validate_recovery_ingress(parsed, old)
             if previous:
                 if not set(old) <= set(parsed) or any(v and not parsed[k] for k,v in old.items()):
                     raise ValueError("Recovery would discard a populated ledger; inspect saved data first.")

@@ -1708,6 +1708,83 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
             self.assertEqual(store.preview(self.OWNER,"ig_fixture_b")["generation"]["digest"],other)
 
+    def test_recovery_ingress_reuses_identity_rules_for_capture_and_portable_files(self):
+        # The comparison engine already rejects ambiguous identities. A
+        # valid outer checksum must not turn them into restorable evidence.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)/"app"
+            store = wu.WorkspaceRecovery(root)
+            valid = self.values()
+            doc = store.export_live(self.OWNER,self.ACCOUNT,valid)["generation"]
+            self.assertEqual(store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(doc))["generation"],doc)
+            bad = []
+            for key in wu._COMPARISON_PROFILE_SETS:
+                bad.extend((key, json.dumps(rows)) for rows in (
+                    ["fixture_1","FIXTURE_1"], ["fixture_1","fixture_1"], [None],
+                    ["invalid user"], ["x"*31], [""]))
+            for key in wu._COMPARISON_PROFILE_MAPS:
+                bad.extend((key,json.dumps(rows)) for rows in (
+                    {"fixture_1":1,"FIXTURE_1":2}, {"invalid user":1}, {"":1}))
+            for key, raw in bad:
+                values = {**valid,key:raw}
+                forged = {**doc,"values":values}
+                forged["digest"] = hashlib.sha256(wu._recovery_bytes(
+                    {k:v for k,v in forged.items() if k!="digest"})).hexdigest()
+                with self.subTest(key=key, raw=raw):
+                    with self.assertRaisesRegex(ValueError,"recovery profile identity"):
+                        store.capture(self.OWNER,self.ACCOUNT,values,None)
+                    with self.assertRaisesRegex(ValueError,"recovery profile identity"):
+                        store.export_live(self.OWNER,self.ACCOUNT,values)
+                    with self.assertRaisesRegex(ValueError,"Recovery import failed"):
+                        store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(forged))
+                    self.assertFalse(root.exists())
+            digest = store.capture(self.OWNER,self.ACCOUNT,valid,None)["digest"]
+            other = store.capture(self.OWNER,"ig_fixture_b",valid,None)["digest"]
+            scope = wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            originals = {p.name:p.read_bytes() for p in store._generations(scope)}
+            for key, raw in bad:
+                with self.subTest(key=key,raw=raw), self.assertRaisesRegex(ValueError,"recovery profile identity"):
+                    store.capture(self.OWNER,self.ACCOUNT,{**valid,key:raw},digest)
+                self.assertEqual({p.name:p.read_bytes() for p in store._generations(scope)},originals)
+            # Case is preserved, not normalized or silently merged.
+            expanded = {**valid,"ig_v13_done":'["Mixed.Case"]'}
+            next_digest = store.capture(self.OWNER,self.ACCOUNT,expanded,digest)["digest"]
+            reopened = wu.WorkspaceRecovery(root)
+            self.assertEqual(reopened.preview(self.OWNER,self.ACCOUNT)["generation"]["values"],expanded)
+            self.assertEqual(reopened.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],next_digest)
+            self.assertEqual(reopened.preview(self.OWNER,"ig_fixture_b")["generation"]["digest"],other)
+
+    def test_ambiguous_legacy_identity_remains_readable_without_silent_rewrite(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = wu.WorkspaceRecovery(root)
+            scope = wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            old = {**self.values(),self.PROTECTED:'["fixture_1","FIXTURE_1"]'}
+            doc = {"schema":1,"scope":scope,"created":"20260101000000000000","values":old}
+            doc["digest"] = hashlib.sha256(wu._recovery_bytes(doc)).hexdigest()
+            folder = store._directory(scope,create=True)
+            target = folder/("generation-"+doc["created"]+"-"+doc["digest"]+".json")
+            target.write_bytes(wu._recovery_bytes(doc))
+            original = target.read_bytes()
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"],doc)
+            self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,doc["digest"])["generation"],doc)
+            result = store.compare_live(self.OWNER,self.ACCOUNT,old,doc["digest"])
+            self.assertEqual(next(row for row in result["rows"] if row["ledger"]==self.PROTECTED)["mode"],"unrecognized")
+            # A changed ambiguous ledger must not rotate the recovery.
+            invalid = {**old,self.PROTECTED:'["fixture_1","FIXTURE_1","bad user"]'}
+            with self.assertRaisesRegex(ValueError,"recovery profile identity"):
+                store.capture(self.OWNER,self.ACCOUNT,invalid,doc["digest"])
+            self.assertEqual(target.read_bytes(),original)
+            # An unrelated valid ledger can advance without rewriting the
+            # old ambiguous bytes. A verified portable export is stricter.
+            updated = {**old,"ig_v13_done":'["new.review"]'}
+            receipt = store.capture(self.OWNER,self.ACCOUNT,updated,doc["digest"])
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["values"],updated)
+            self.assertEqual(target.read_bytes(),original)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],receipt["digest"])
+            with self.assertRaisesRegex(ValueError,"recovery profile identity"):
+                store.export_live(self.OWNER,self.ACCOUNT,updated)
+
     def test_pending_archive_first_capture_and_portable_roundtrip_validate_structure(self):
         key = "ig_v50_pending_review_meta"
         def event(n):
