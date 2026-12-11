@@ -12,7 +12,7 @@ function harness(initial={},generation=null){
    location:{hash:'#igc-robot=12345.fixture_capability_token_12345',reload:()=>state.reload++},
    document:{querySelector:()=>({append(){}}),createElement:()=>({querySelector:key=>nodes[key.slice(6,-1)]}),addEventListener(){}},
    localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>{if(k===state.failKey)throw Error('fixture quota');data.set(k,v)},removeItem:k=>data.delete(k)},
-   setTimeout(fn,ms){if(ms===1500)state.timers.push(fn)},setInterval(fn){state.intervals.push(fn)},clearTimeout(){},AbortController:class{constructor(){this.signal={}}abort(){}},confirm:()=>{state.confirm++;return true;},
+   setTimeout(fn,ms){if(ms===1500||ms===250)state.timers.push(fn)},setInterval(fn){state.intervals.push(fn)},clearTimeout(){},AbortController:class{constructor(){this.signal={}}abort(){}},confirm:()=>{state.confirm++;return true;},
    downloadFile:(name,body)=>state.exported=JSON.parse(body),
    fetch:async(url,opt)=>{
      const body=JSON.parse(opt.body);state.requests.push({url,body});
@@ -599,6 +599,72 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  assert.equal(close.nodes['close-preview'].disabled,false);
  close.nodes['close-preview'].onclick();assert.equal(close.nodes.restore.disabled,true);
  await close.state.intervals[0]();assert.equal(close.state.requests.at(-1).url.endsWith('/capture'),true);
+ // A verified commit requests the existing native capture promptly; repeated
+ // hints coalesce, and an A-B-A transition invalidates the queued callback.
+ const hinted=harness(doc.values);
+ hinted.context.window.igcScheduleWindowsRecovery();
+ hinted.context.window.igcScheduleWindowsRecovery();
+ assert.equal(hinted.state.timers.length,2);
+ await hinted.state.timers[1]();
+ assert.equal(hinted.state.requests.at(-1).url.endsWith('/capture'),true);
+ assert.equal(hinted.state.requests.length,2);
+ const abaHint=harness(doc.values);
+ abaHint.context.window.igcScheduleWindowsRecovery();
+ abaHint.p.generation+=2;
+ await abaHint.state.timers[1]();
+ assert.equal(abaHint.state.requests.length,0);
+ const switchedHint=harness(doc.values);
+ switchedHint.context.window.igcScheduleWindowsRecovery();
+ switchedHint.p.accounts.push({account_key:'ig_fixture_b'});
+ switchedHint.p.active='ig_fixture_b';switchedHint.p.generation++;
+ switchedHint.context.window.igcScheduleWindowsRecovery();
+ assert.equal(switchedHint.state.timers.length,3,"A stale A hint must not swallow the B commit");
+ await switchedHint.state.timers[1]();
+ assert.equal(switchedHint.state.requests.length,0,"Old account callback is inert");
+ await switchedHint.state.timers[2]();
+ assert.equal(switchedHint.state.requests.length,2);
+ assert(switchedHint.state.requests.every(x=>x.body.account==='ig_fixture_b'));
+ const abaReplacement=harness(doc.values);
+ abaReplacement.context.window.igcScheduleWindowsRecovery();
+ abaReplacement.p.generation+=2;
+ abaReplacement.context.window.igcScheduleWindowsRecovery();
+ assert.equal(abaReplacement.state.timers.length,3);
+ await abaReplacement.state.timers[1]();
+ assert.equal(abaReplacement.state.requests.length,0);
+ await abaReplacement.state.timers[2]();
+ assert.equal(abaReplacement.state.requests.length,2,"Fresh A generation gets its own capture");
+ // A read-only native export is in flight when a verified local commit
+ // wakes recovery. The wakeup must survive busy, but not a scope change.
+ for(const changeScope of [false,true]){
+  const during=harness(doc.values);
+  during.state.pending=async()=>{
+   during.context.window.igcScheduleWindowsRecovery();
+   await during.state.timers[1]();
+   assert.equal(during.state.requests.length,1,"No concurrent native capture while export is locked");
+  };
+  await during.nodes['export-live'].onclick();
+  assert.equal(during.state.requests.length,1);
+  assert.equal(during.state.timers.length,3,"Busy commit is rescheduled when the lock releases");
+  if(changeScope)during.p.generation+=2;
+  await during.state.timers[2]();
+  assert.equal(during.state.requests.length,changeScope?1:3);
+  if(!changeScope)assert(during.state.requests.at(-1).url.endsWith('/capture'));
+ }
+ const previewHint=harness(doc.values,doc);
+ await previewHint.nodes.preview.onclick();
+ previewHint.context.window.igcScheduleWindowsRecovery();
+ await previewHint.state.timers[1]();
+ assert.equal(previewHint.state.requests.length,1);
+ assert.equal(previewHint.nodes.restore.disabled,false);
+ // Full restore receipt must be confined to the ordinary target, not every
+ // key currently in the browser (an empty unrelated ledger is not restored).
+ const scopedReceipt=harness({ig_v43_snooze_map:'{}'},doc);
+ await scopedReceipt.nodes.preview.onclick();
+ await scopedReceipt.nodes.restore.onclick();
+ assert.equal(scopedReceipt.state.reload,1,scopedReceipt.nodes.status.textContent);
+ const finish=scopedReceipt.state.requests.find(x=>x.url.endsWith('/finish-restore'));
+ assert.deepEqual(finish.body.values,doc.values);
+ assert.equal(scopedReceipt.data.get('ig_v43_snooze_map'),'{}');
  const legacy=harness(doc.values);legacy.p.active='legacy';
  await legacy.nodes.save.onclick();assert.equal(legacy.state.requests.length,0);
  console.log('PASS: native recovery capture, verified export, explicit restore, conflict, quota rollback, stale A-B-A, legacy fence');

@@ -189,10 +189,14 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     state.pendingOpenedSet=new Set(existingPending);
     memory.set("pending-opened",JSON.stringify(existingPending));
     let rejectPendingLedger=true;
-    state.savePendingOpened=()=>{
-      if(rejectPendingLedger){const e=Error("quota");e.name="QuotaExceededError";throw e}
-      localStorage.setItem("pending-opened",JSON.stringify([...state.pendingOpenedSet]));
+    state.LS_PENDING_OPENED="pending-opened";
+    const setItem=localStorage.setItem.bind(localStorage);
+    localStorage.setItem=(key,value)=>{
+      if(key==="pending-opened"&&rejectPendingLedger)throw Error("QuotaExceededError");
+      setItem(key,value);
     };
+    vm.runInContext(extract("function igcLocalLedgerScope(){","// Stage protection"),state);
+    state.activeBatchRowResolved=()=>false;
     state.pendingAnyFocusCandidates=()=>rows;
     state.focusBatchFill=selected=>selected;
     const opensBeforePending=opens,historyBefore=memory.get("history");
@@ -212,7 +216,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     // The older modal and toolbar Reopen handlers must not bypass the
     // secondary Pending ledger check while that storage key is rejected.
     const safeReopen=extract("function reopenSafeFocusBatch(", "function markSafeFocusNotReviewed(");
-    const toolbarReopen=extract("function reopenActiveFocusBatch(", "function markActiveFocusNotReviewed(");
+    const toolbarReopen=extract("function igcReopenSavedFocusBatch(", "function markActiveFocusNotReviewed(");
     vm.runInContext(safeReopen+"\n"+toolbarReopen,state,{timeout:3000});
     state.activeExtraReviewBatch=state.activeFocusBatch;
     assert.equal(state.reopenSafeFocusBatch(),false,
@@ -231,4 +235,94 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
       "Pending opening must not mutate Reviewed confirmations");
   }
   console.log("PASS "+entry+": saved v3 Focus, full quota, retry, exact old reviews, durable removal and standalone browser guard");
+}
+
+
+/* Execute the real durable modal and the deferred standalone handoff. */
+{
+  for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companion.html"]){
+    const source=fs.readFileSync(path.join(__dirname,"..",entry),"utf8");
+    const begin=source.indexOf("function showSafeFocusPopup(kind,rows,label){");
+    const finish=source.indexOf("\nfunction ",begin+1);
+    const elements=new Map();
+    for(const id of ["safeFocusTitle","safeFocusText","safeFocusDecision","safeFocusConfirmBtn","safeFocusPopup"])
+      elements.set(id,{style:{},classList:{add(){}},value:"still_pending"});
+    const rows=[{username:"fixture.user"}];
+    const batch={kind:"pending",label:"Fixture",reviewMode:"double",rows,openedAt:10};
+    let recovery=null;
+    const c={activeFocusBatch:batch,activeExtraReviewBatch:null,lastPendingBatch:[],lastMutualBatch:[],
+      activeBatchRowResolved:()=>false,msg:()=>{},document:{getElementById:id=>elements.get(id)||null},
+      igcSetFocusRecoveryUI:value=>{recovery=value}};
+    vm.createContext(c);vm.runInContext(source.slice(begin,finish),c);
+    assert.equal(c.showSafeFocusPopup("pending",rows,"Fixture"),true);
+    assert.equal(elements.get("safeFocusDecision").value,"reviewed");
+    assert.equal(elements.get("safeFocusTitle").textContent,"Pending Double Check · second review");
+    assert(elements.get("safeFocusText").textContent.startsWith("Saved batch of 1 profiles."));
+    assert(elements.get("safeFocusText").textContent.includes("not yet requested"));
+    assert.equal(recovery,false);
+  }
+  const source=fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8");
+  const begin=source.indexOf("if(typeof classicShowSafeFocus==='function'){");
+  const finish=source.indexOf("// Keep the new Command Center",begin);
+  const timers=[],starts=[],rows=[{username:"fixture.user"}];
+  let scope="A",allow=false,ready=true;
+  const c={window:{},activeFocusBatch:null,activeExtraReviewBatch:null,
+    igcLocalLedgerScope:()=>scope,igcFocusStorageReady:()=>ready,
+    activeBatchRowResolved:()=>false,setTimeout:fn=>timers.push(fn),
+    igcStartFocusSession:(...args)=>starts.push(args),
+    classicShowSafeFocus:()=>{if(!allow)return false;
+      c.activeFocusBatch=c.activeExtraReviewBatch={kind:"pending",label:"Fixture",rows,openedAt:10};return true}};
+  vm.createContext(c);vm.runInContext(source.slice(begin,finish),c);
+  const show=()=>c.window.showSafeFocusPopup("pending",rows,"Fixture");
+  assert.equal(show(),false);assert.equal(timers.length,0);
+  allow=true;assert.equal(show(),true);assert.equal(timers.length,1);
+  timers.shift()();assert.equal(starts.length,1);assert.equal(starts[0][4],10);
+  assert.equal(show(),true);scope="B";timers.shift()();assert.equal(starts.length,1);
+  scope="A";assert.equal(show(),true);
+  c.activeFocusBatch=c.activeExtraReviewBatch={...c.activeFocusBatch};
+  timers.shift()();assert.equal(starts.length,1);
+  assert.equal(show(),true);ready=false;timers.shift()();assert.equal(starts.length,1);
+}
+
+
+/* Individual decisions must reduce the saved cohort in the same verified
+ * transaction. Test final-key refusal, retry and exact compact row survival. */
+{
+  for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companion.html"]){
+    const src=fs.readFileSync(path.join(__dirname,"..",entry),"utf8");
+    const cut=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i+a.length);assert(i>=0&&j>i);return src.slice(i,j)};
+    const code=cut("function safeBatchRow(","function activeBatchUserSet(")+"\n"+
+      cut("function igcCommitLedgerPlan(","// The second-pass visit ledger")+"\n"+
+      cut("function igcCommitFocusDecision(","\nfunction ");
+    const memory=new Map();let deny=false,scope="A";
+    const c={window:{},LS_ACTIVE_FOCUS_BATCH:"cohort",LS_REVIEW_META:"meta",LS_DONE:"done",LS_PROT:"prot",
+      LS_PENDING_REVIEW_META:"pending",LS_PENDING_OPENED:"opened",activeFocusBatch:null,activeExtraReviewBatch:null,
+      reviewedMeta:{},doneSet:new Set(),protectedSet:new Set(),pendingReviewedMeta:{},pendingOpenedSet:new Set(),profileHistory:{},
+      msg:()=>{},igcLocalLedgerScope:()=>scope,
+      localStorage:{getItem:k=>memory.get(k)??null,setItem(k,v){if(deny&&k==="cohort")throw Error("quota");memory.set(k,v)},
+        removeItem(k){if(deny&&k==="cohort")throw Error("security");memory.delete(k)}},
+      igcReadCohortForMutation:()=>memory.get("cohort")??null,
+      igcStageHistoryEvents:(events)=>({next:{events},entry:{key:"history",expected:memory.get("history")??null,raw:JSON.stringify(events)}}),
+      igcObserveProfileHistory:()=>{},igcNotifyLedgerCommit:()=>{},
+      makeReviewMeta:(row,decision,source)=>({decision,source,iFollow:true})};
+    vm.createContext(c);vm.runInContext(code,c);
+    const rows=["fixture.one","fixture.two"].map(username=>c.safeBatchRow({username,href:"https://www.instagram.com/"+username+"/",iFollow:false}));
+    const cohort={kind:"followers",label:"Fixture",openedAt:10,count:2,rows};
+    c.activeFocusBatch=c.activeExtraReviewBatch=cohort;
+    const raw=JSON.stringify(c.igcEncodeFocusBatchQuota(cohort));memory.set("cohort",raw);
+    deny=true;assert.equal(c.igcCommitFocusDecision(cohort,"reviewed",true,"fixture.one"),false);
+    assert.equal(memory.get("cohort"),raw);assert.equal(memory.has("meta"),false);assert.equal(memory.has("done"),false);
+    assert.equal(memory.has("history"),false);assert.equal(c.activeFocusBatch,cohort);assert.equal(c.doneSet.size,0);
+    deny=false;assert.equal(c.igcCommitFocusDecision(cohort,"reviewed",true,"fixture.one"),true);
+    assert.equal(c.doneSet.size,1);assert.equal(c.reviewedMeta["fixture.one"].iFollow,false);
+    assert.equal(c.activeFocusBatch.rows.length,1);assert.equal(c.activeFocusBatch.rows[0].username,"fixture.two");
+    assert.equal(JSON.parse(memory.get("cohort")).storageFormat,3);
+    assert.equal(JSON.stringify(JSON.parse(memory.get("cohort")).rows[0]),JSON.stringify(JSON.parse(raw).rows[1]));
+    assert.equal(c.igcCommitFocusDecision(cohort,"reviewed",true,"fixture.two"),false);
+    const remaining=c.activeFocusBatch;
+    deny=true;assert.equal(c.igcCommitFocusDecision(remaining,"reviewed",true,"fixture.two"),false);
+    assert.equal(c.doneSet.size,1);assert.equal(c.activeFocusBatch,remaining);assert.equal(memory.has("cohort"),true);
+    deny=false;assert.equal(c.igcCommitFocusDecision(remaining,"reviewed",true,"fixture.two"),true);
+    assert.equal(c.doneSet.size,2);assert.equal(c.activeFocusBatch,null);assert.equal(memory.has("cohort"),false);
+  }
 }

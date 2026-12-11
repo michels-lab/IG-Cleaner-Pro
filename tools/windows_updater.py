@@ -443,7 +443,7 @@ def _validate_pending_review_archives(parsed, previous=None):
     prior = (previous or {}).get("ig_v50_pending_review_meta", {})
     error = "Invalid Pending review history."
     for user, entry in incoming.items():
-        if user in prior and prior[user] == entry:
+        if user in prior and _recovery_bytes(prior[user]) == _recovery_bytes(entry):
             continue
         if not isinstance(entry, dict) or "previousReviews" not in entry:
             continue
@@ -734,13 +734,37 @@ def _validate_recovery_ingress(parsed, previous=None):
     _validate_pending_review_archives(parsed, prior)
     if "ig_v39_action_log" in parsed:
         _protect_action_log(prior.get("ig_v39_action_log"), parsed["ig_v39_action_log"])
-    for key in _COMPARISON_PROFILE_SETS | _COMPARISON_PROFILE_MAPS:
-        if key not in parsed or (key in prior and prior[key] == parsed[key]):
+    for key in _COMPARISON_PROFILE_SETS | _COMPARISON_PROFILE_MAPS | {"ig_v47_pending_requests"}:
+        if key not in parsed or (key in prior and _recovery_bytes(prior[key]) == _recovery_bytes(parsed[key])):
             continue
         try:
             _comparison_collections(key, parsed[key])
+            if key == "ig_v47_pending_requests":
+                # A normalized import row may lack a date, but a supplied
+                # date cannot be a boolean, string, negative or impossible.
+                for row in parsed[key]:
+                    if "timestamp" in row and (type(row["timestamp"]) not in (int,float)
+                            or not 0 <= row["timestamp"] <= 8640000000000000):
+                        raise ValueError("Invalid Pending request timestamp.")
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             raise ValueError("Invalid or duplicate recovery profile identity: " + key) from exc
+    # A correct outer checksum does not prove that a record is usable.
+    # Preserve unchanged legacy records; never introduce new scalar review
+    # metadata, impossible timestamps or nonnumeric pause deadlines.
+    for key in ("ig_v15_review_meta", "ig_v50_pending_review_meta",
+                "ig_v43_snooze_map", "ig_v50_pending_snooze_map"):
+        for user, record in parsed.get(key, {}).items():
+            previous = prior.get(key, {})
+            if user in previous and _recovery_bytes(previous[user]) == _recovery_bytes(record):
+                continue
+            if key in ("ig_v15_review_meta", "ig_v50_pending_review_meta"):
+                if not isinstance(record, dict):
+                    raise ValueError("Invalid recovery review metadata.")
+                if "reviewedAt" in record and (type(record["reviewedAt"]) not in (int, float)
+                        or not 0 < record["reviewedAt"] <= 8640000000000000):
+                    raise ValueError("Invalid recovery review timestamp.")
+            elif type(record) not in (int, float) or not 0 <= record <= 8640000000000000:
+                raise ValueError("Invalid recovery pause deadline.")
 
 
 def _import_recovery(raw, scope):
@@ -1213,7 +1237,7 @@ class WorkspaceRecovery:
             target = _restore_mode_values(current["values"], mode)
             expected = {k:v for k,v in target.items() if k not in (RECOVERY_FOCUS, RECOVERY_AUDIT, RECOVERY_SNAPSHOTS, RECOVERY_COUNTS)}
             if (not isinstance(values, dict)
-                    or (mode != "full" and set(values) != set(expected))
+                    or set(values) != set(expected)
                     or any(values.get(k) != v for k,v in expected.items())):
                 raise ValueError("Browser recovery readback incomplete or outside selected scope.")
             if mode in ORDINARY_RESTORE_MODES and (audit_ids != [] or snapshot_ids not in (None, [])

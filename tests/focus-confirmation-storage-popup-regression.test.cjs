@@ -12,12 +12,14 @@ function section(start,end){
 const src=[
   section("function setActiveFocusBatch(","function clearActiveFocusBatch()"),
   section("function showSafeFocusPopup(","function reopenSafeFocusBatch()"),
-  section("function openConfirmedFocusRows(","\n</script>")
+  section("function igcLocalLedgerScope(){","// Stage protection"),
+  section("function igcEnsurePendingOpenedBeforeTabs(","\n</script>")
 ].join("\n");
 new vm.Script(src);
 function scenario({quota=false,historyQuota=false,openThrows=false,pendingOpenedQuota=false}={}){
   const trace=[],messages=[],nodes=new Map();
   let storageUnavailable=quota,openedLedgerUnavailable=pendingOpenedQuota,storedCohort=null;
+  let pendingBytes='["prior.pending"]';
   const node=id=>{
     if(!nodes.has(id))nodes.set(id,{
       id,textContent:"",innerHTML:"",value:"",disabled:false,style:{display:"none"},
@@ -47,7 +49,8 @@ function scenario({quota=false,historyQuota=false,openThrows=false,pendingOpened
     igcConfirmBatchQuality(){trace.push("quality");return true},
     msg(txt){messages.push(String(txt))},
     logAction(){},forceLiveRefresh(){},
-    pendingOpenedSet:new Set(['prior.pending']),savePendingOpened(){if(openedLedgerUnavailable)throw Error('QuotaExceededError')},
+    pendingOpenedSet:new Set(['prior.pending']),LS_PENDING_OPENED:"pending-opened",
+    localStorage:{getItem:k=>k==="pending-opened"?pendingBytes:null,setItem(k,v){if(openedLedgerUnavailable)throw Error("QuotaExceededError");pendingBytes=v},removeItem(){pendingBytes=null}},
     window:{IGC_INSTAGRAM_PROFILES:{active:'first'},open(){trace.push("window.open");if(openThrows)throw Error("BrowserDenied")}},
     lastPendingBatch:[],lastMutualBatch:[]
   };
@@ -165,6 +168,12 @@ function scenario({quota=false,historyQuota=false,openThrows=false,pendingOpened
   assert.equal(x.trace.filter(t=>t==="window.open").length,2);
   assert.equal(x.node("safeFocusPopup").style.display,"flex");
   assert.equal(x.node("safeFocusConfirmBtn").disabled,false);
+  const prior=x.ctx.activeFocusBatch,bytes=JSON.stringify(x.savedCohort()),opens=x.trace.filter(t=>t==="window.open").length;
+  assert.equal(x.ctx.openConfirmedFocusRows([{username:"different",href:"https://www.instagram.com/different/"}],"another focus","main",1),false);
+  assert.equal(x.ctx.setActiveFocusBatch("main",x.rows,"replacement"),false);
+  assert.equal(x.ctx.activeFocusBatch,prior);
+  assert.equal(JSON.stringify(x.savedCohort()),bytes);
+  assert.equal(x.trace.filter(t=>t==="window.open").length,opens);
 }
 
 // Regression #371/#360: the PRIMARY unconfirmed cohort may save successfully
@@ -201,3 +210,30 @@ function scenario({quota=false,historyQuota=false,openThrows=false,pendingOpened
 }
 
 console.log("PASS: Focus confirms recoverably under quota failure, browser popup exceptions, and normal batches");
+
+// Actual Pending opening ledger: silent refusal, stale persisted state,
+// and retry with durable bytes. A failed attempt cannot consume profiles.
+for(const file of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","index.html"]){
+ const source=fs.readFileSync(path.join(__dirname,"..",file),"utf8");
+ const take=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i+a.length);assert(i>=0&&j>i);return source.slice(i,j)};
+ const registry={owner:"u_fixture_1",active:"ig_fixture_a",generation:1},original=new Set(["prior.pending"]);
+ let bytes='["prior.pending"]',deny=true,writes=0;
+ const ctx={window:{IGC_INSTAGRAM_PROFILES:registry},console,LS_PENDING_OPENED:"opened",pendingOpenedSet:original,msg:()=>{},
+  localStorage:{getItem:()=>bytes,setItem:(_,value)=>{writes++;if(!deny)bytes=value},removeItem:()=>{bytes=null}}};
+ vm.createContext(ctx);
+ vm.runInContext(take("function igcLocalLedgerScope(){","// Stage protection"),ctx);
+ const a=source.indexOf("function igcEnsurePendingOpenedBeforeTabs(");
+ const b=source.indexOf("\nfunction ",a+1);
+ vm.runInContext(source.slice(a,b),ctx);
+ const batch={kind:"pending",rows:[{username:"fixture.new"}]};
+ assert.equal(ctx.igcEnsurePendingOpenedBeforeTabs(batch),false);
+ assert.equal(ctx.pendingOpenedSet,original);assert.equal(bytes,'["prior.pending"]');
+ deny=false;bytes='["prior.pending","other.window"]';const before=writes;
+ assert.equal(ctx.igcEnsurePendingOpenedBeforeTabs(batch),false);assert.equal(writes,before);
+ assert.equal(ctx.pendingOpenedSet,original);assert.equal(bytes,'["prior.pending","other.window"]');
+ bytes='["prior.pending"]';
+ assert.equal(ctx.igcEnsurePendingOpenedBeforeTabs(batch),true);
+ assert.deepEqual([...ctx.pendingOpenedSet],["prior.pending","fixture.new"]);
+ assert.equal(bytes,'["prior.pending","fixture.new"]');
+}
+console.log("PASS: Pending opening ledger in both surfaces rejects silent refusal and stale persisted bytes");

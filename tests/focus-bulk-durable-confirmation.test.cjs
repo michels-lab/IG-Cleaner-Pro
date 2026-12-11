@@ -31,7 +31,7 @@ for(const entry of [
       if(writeHook?.(k,String(v))===false)return;
       raw.set(fullKey(k),String(v));
     },
-    removeItem(k){raw.delete(fullKey(k))}
+    removeItem(k){if(k===failKey)throw Error("quota");if(writeHook?.(k,null)===false)return;raw.delete(fullKey(k))}
   };
   let cleared=0,hidden=0;
   const priorUsers=Array.from({length:789},(_,i)=>"prior."+i);
@@ -41,7 +41,12 @@ for(const entry of [
     localStorage,window:{igcQueueStateSync:k=>sync.push(k),IGC_INSTAGRAM_PROFILES:{
       owner:"fixture_owner",get active(){return active},get generation(){return generation}}},
     LS_REVIEW_META:"review-meta",LS_DONE:"done",LS_PROT:"protected",
-    LS_PENDING_REVIEW_META:"pending-meta",LS_PENDING_OPENED:"pending-opened",
+    LS_PENDING_REVIEW_META:"pending-meta",LS_PENDING_OPENED:"pending-opened",LS_PROFILE_HISTORY:"history",LS_ACTIVE_FOCUS_BATCH:"cohort",
+    profileHistory:{},igcProfileHistoryLoadError:false,
+    igcCompactHistoryText:v=>JSON.stringify(v),
+    igcObserveProfileHistory:(raw,scope)=>{state.igcProfileHistoryBaseline={raw,scope}},
+    igcObserveFocusStorage:()=>{cleared++},
+    recordProfileHistory(u,event,details){const h=state.profileHistory[u]||{};state.profileHistory[u]={...h,events:[...(h.events||[]),{event,details}]}},
     reviewedMeta:{...originalReviewed},doneSet:new Set(priorUsers),
     protectedSet:new Set(["protected.old"]),pendingReviewedMeta:{},
     pendingOpenedSet:new Set(),activeFocusBatch:null,activeExtraReviewBatch:null,
@@ -62,6 +67,8 @@ for(const entry of [
   };
   vm.createContext(state);
   vm.runInContext(helpers,state);
+  vm.runInContext(extract("function igcLocalLedgerScope(){","// Stage protection"),state);
+  vm.runInContext(extract("function igcStageHistoryEvents(","function igcCommitSnoozeRows("),state);
   vm.runInContext(confirmed,state);
   function seed(){
     raw.set(fullKey("review-meta"),JSON.stringify(state.reviewedMeta));
@@ -74,7 +81,18 @@ for(const entry of [
   const rows=Array.from({length:30},(_,n)=>({username:"target."+n,riskScore:n,riskLevel:"alto"}));
   const batch={kind:"main",label:"Focus 30",rows};
   state.activeFocusBatch=batch;state.activeExtraReviewBatch=batch;
+  raw.set(fullKey("cohort"),JSON.stringify(batch));
   const before=Object.fromEntries([...raw].filter(([k])=>k.startsWith("A::")));
+  // A stale overlay or ABA transition inside the native confirmation must not commit.
+  state.activeExtraReviewBatch={...batch};
+  assert.equal(state.confirmSafeFocusReviewed(),false);
+  assert.deepEqual(Object.fromEntries([...raw].filter(([k])=>k.startsWith("A::"))),before);
+  state.activeExtraReviewBatch=batch;
+  state.confirm=()=>{generation+=2;return true};
+  assert.equal(state.confirmSafeFocusReviewed(),false);
+  assert.deepEqual(Object.fromEntries([...raw].filter(([k])=>k.startsWith("A::"))),before);
+  assert.equal(sync.length,0);assert.equal(cleared,0);
+  state.confirm=()=>true;
   failKey="done";
   assert.equal(state.confirmSafeFocusReviewed(),false,entry+": failure must not announce confirmation");
   assert.equal(cleared,0,entry+": never clear cohort on failed second write");
@@ -107,11 +125,23 @@ for(const entry of [
   assert.equal(state.confirmSafeFocusReviewed(),false);
   assert.equal(raw.get("A::done"),external);assert.equal(state.doneSet.size,789);
   raw.set("A::done",before["A::done"]);state.igcFocusStorageBaseline=null;
+  for(const key of ["history","cohort"]){
+    for(const silent of [false,true]){
+      failKey=silent?"":key;writeHook=silent?k=>k!==key:null;
+      assert.equal(state.confirmSafeFocusReviewed(),false,entry+" "+key+" "+silent);
+      assert.deepEqual(Object.fromEntries([...raw].filter(([k])=>k.startsWith("A::"))),before);
+      assert.equal(state.doneSet.size,789);assert.equal(state.activeFocusBatch,batch);
+      assert.equal(Object.keys(state.profileHistory).length,0);assert.equal(cleared,0);
+    }
+  }
+  failKey="";writeHook=null;
   assert.equal(state.confirmSafeFocusReviewed(),true,entry+": retry successfully commits exact 30");
   assert.equal(state.doneSet.size,819);
   assert.equal(JSON.parse(raw.get("A::done")).length,819);
   assert.equal(Object.keys(JSON.parse(raw.get("A::review-meta"))).length,819);
   assert.equal(cleared,1);
+  assert.equal(raw.has("A::cohort"),false);
+  assert.equal(JSON.parse(raw.get("A::history"))["target.0"].events.length,1);
   assert.equal(sync.length,1);
   assert.equal(state.reviewedMeta["target.0"].mode,"following");
   assert.equal(state.reviewedMeta["target.0"].iFollow,true);
@@ -169,6 +199,7 @@ for(const entry of [
   // Legacy "Couldn't review yet" must not ERASE prior reviewed/follow decisions.
   state.pendingOpenedSet.add("fresh.unreviewed");
   state.pendingReviewedMeta["pending.old"]={reviewedAt:99,decision:"keep"};
+  seed();
   const decisionBefore=JSON.stringify(state.pendingReviewedMeta);
   state.igcCommitFocusUnconfirmed({kind:"pending",label:"Focus",rows:[
     {username:"pending.old"},{username:"fresh.unreviewed"}]});
@@ -179,31 +210,30 @@ for(const entry of [
   state.pendingOpenedSet.add("retry.target");seed();
   const retry={kind:"pending",label:"Focus",rows:[{username:"retry.target"}]};
   const originalRetry=raw.get("A::pending-opened");
-  let historyCalls=0;state.recordRowsHistory=()=>{historyCalls++};
+  const historyBefore=JSON.stringify(state.profileHistory);
   writeHook=k=>k==="pending-opened"?false:undefined;
   assert.equal(state.igcCommitFocusUnconfirmed(retry),false);
-  assert.equal(historyCalls,0);assert(state.pendingOpenedSet.has("retry.target"));
+  assert.equal(JSON.stringify(state.profileHistory),historyBefore);assert(state.pendingOpenedSet.has("retry.target"));
   assert.equal(raw.get("A::pending-opened"),originalRetry);
-  writeHook=null;
-  state.recordRowsHistory=()=>{raw.set("A::pending-opened",JSON.stringify(["new.window"]));throw Error("history failed")};
+  writeHook=k=>{if(k==="history"){raw.set("A::pending-opened",JSON.stringify(["new.window"]));return false}};
   assert.equal(state.igcCommitFocusUnconfirmed(retry),false);
   assert.deepEqual(JSON.parse(raw.get("A::pending-opened")),["new.window"]);
   assert(state.pendingOpenedSet.has("retry.target"));
   raw.set("A::pending-opened",originalRetry);
-  state.recordRowsHistory=()=>{active="B";generation++;throw Error("account switched")};
+  writeHook=k=>{if(k==="history"){active="B";generation++;return false}};
   const bBefore=raw.get("B::pending-opened");
   assert.equal(state.igcCommitFocusUnconfirmed(retry),false);
   assert.equal(raw.get("B::pending-opened"),bBefore);
-  active="A";generation++;raw.set("A::pending-opened",originalRetry);
+  active="A";generation++;raw.set("A::pending-opened",originalRetry);writeHook=null;
+  state.igcProfileHistoryBaseline={raw:raw.get("A::history"),scope:state.igcLocalLedgerScope()};
   state.igcFocusStorageBaseline={raw:"fixture"};
   raw.set("A::pending-meta",JSON.stringify({...state.pendingReviewedMeta,"retry.target":{reviewedAt:999}}));
-  state.recordRowsHistory=()=>{historyCalls++};
   assert.equal(state.igcCommitFocusUnconfirmed(retry),false);
-  assert.equal(raw.get("A::pending-opened"),originalRetry);assert.equal(historyCalls,0);
+  assert.equal(raw.get("A::pending-opened"),originalRetry);assert.equal(JSON.stringify(state.profileHistory),historyBefore);
   seed();state.igcFocusStorageBaseline=null;
   assert.equal(state.igcCommitFocusUnconfirmed(retry),true);
   assert(!state.pendingOpenedSet.has("retry.target"));
-  assert.equal(historyCalls,1);state.recordRowsHistory=()=>{};
+  assert.equal(state.profileHistory["retry.target"].events.length,1);
   // The older extra Focus dialog delegates, never reimplements destructive deletions.
   vm.runInContext(markedExtra,state);
   let delegated=0;

@@ -165,7 +165,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   // any other ledger changes; reloading explicitly admits the new cohort.
   vm.runInContext(part("function pruneResolvedActiveFocusBatch(","function forceClearStuckFocusBatch("),ctx);
   ctx.activeBatchRowResolved=()=>true;
-  vm.runInContext(part("function igcCommitFocusDecision(","function igcRecordCommittedFocusHistory("),ctx);
+  vm.runInContext(part("function igcCommitFocusDecision(","function igcCommitFocusUnconfirmed("),ctx);
   const oldBatch=ctx.activeFocusBatch;
   const replaced={...cohort,openedAt:7777,label:"restored-new-cohort"};
   const replacedBytes=JSON.stringify(replaced);
@@ -223,6 +223,10 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     assert.equal(ctx.A.batchCtx,null);
     assert.equal(original.auditBatchId,undefined);
     denyWrite=false;
+    assert.equal(ctx.window.setActiveFocusBatch("main",cohort.rows,"replacement"),false);
+    assert.equal(ctx.activeFocusBatch,original);assert.equal(storage.get("A::activeFocus"),bytes);
+    assert.equal(events.length,0);
+    ctx.clearActiveFocusBatch();
     const beforeWrites=writes;
     assert.equal(ctx.window.setActiveFocusBatch("main",cohort.rows,"saved"),true);
     assert.equal(writes-beforeWrites,1,"audit identity must be part of first write");

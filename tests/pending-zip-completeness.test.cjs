@@ -13,8 +13,14 @@ function element(id){if(!nodes.has(id))nodes.set(id,{innerHTML:"",textContent:""
 const ctx={console,URL,Date,Math,JSON,Map,Set,Array,Object,String,Number,
  window:null,document:{getElementById:element},
  pendingRequestsRaw:[],pendingOpenedSet:new Set(),pendingReviewedMeta:{},pendingSnoozeMap:{},
+ activeFocusBatch:null,activeExtraReviewBatch:null,
  diagData:[],q:element,basename:p=>String(p).split("/").pop(),
- msg:m=>messages.push(m),logAction:()=>{},savePendingRequests:()=>saved.push(ctx.pendingRequestsRaw.map(x=>x.username)),
+ msg:m=>messages.push(m),logAction:()=>{},// Parser tests isolate storage admission; the real ledger is exercised separately.
+ igcLocalLedgerScope:()=>JSON.stringify([ctx.IGC_INSTAGRAM_PROFILES?.owner??null,ctx.IGC_INSTAGRAM_PROFILES?.active??null,ctx.IGC_INSTAGRAM_PROFILES?.generation??null]),
+ igcPendingImportScope:()=>{const p=ctx.IGC_INSTAGRAM_PROFILES;if(p?.active&&p.active!=='legacy'&&!p.verified)throw Error('Cambió la cuenta o el perfil de Instagram');return ctx.igcLocalLedgerScope()},
+ igcCapturePendingSnapshot:()=>({scope:ctx.igcPendingImportScope(),raw:JSON.stringify(ctx.pendingRequestsRaw)}),
+ igcAssertPendingSnapshot:observed=>{if(!observed||observed.scope!==ctx.igcPendingImportScope())throw Error('Cambió la cuenta o el perfil de Instagram');if(observed.raw!==JSON.stringify(ctx.pendingRequestsRaw))throw Error('Pending cambió durante la importación')},
+ igcCommitPendingSnapshot:(rows,observed)=>{ctx.igcAssertPendingSnapshot(observed);ctx.pendingRequestsRaw=rows;saved.push(rows.map(x=>x.username));return true},
  renderPendingSessionPanel:()=>{},renderPendingRealtimePanel:()=>{},renderActiveBatchDock:()=>{},
  pendingCrossStatus:()=>({inFollowing:false}),pendingCrossBadge:()=>"—",
  formatDateFromTs:()=>"—",pendingAgeDays:()=>10,esc:s=>String(s),
@@ -41,7 +47,9 @@ vm.runInContext(
  section("function pendingCandidateRows(){","function focusBatchFill(primaryRows, fallbackRows, n, kind){")+
  section("function focusBatchFill(primaryRows, fallbackRows, n, kind){","function followersMutualAnyFocusCandidates(){")+
  section("let pendingTableLimit=300;","function pendingOldestFirstSort(a,b){")+
- section("async function parseZipPending(items,zipName=''){","async function parseZipExtras(groups){")+
+ section("async function parseZipPending(items,zipName=","async function parseZipExtras(groups){")+
+ section("function igcCommitLedgerPlan(","// Stage protection and optional review history")+
+ section("function igcEnsurePendingOpenedBeforeTabs(","function openConfirmedFocusRows(")+
  section("function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){","</script>"),ctx,{timeout:4000});
 
 // Official fixture is string_list_data, NOT label_values.
@@ -183,13 +191,23 @@ ctx.pendingRequestsRaw=[{username:"old.saved",timestamp:1}];
  // inventing a completed review, cancellation or window.open success.
  const beforeReview=Object.keys(ctx.pendingReviewedMeta).length;
  const selected=eligible.slice(0,2).map(x=>x.username);
- const recorded=[];
+ const recorded=[], ledger=new Map();
+ let silent=false,requests=0;
+ ctx.LS_PENDING_OPENED="pending-opened";
+ ctx.localStorage={getItem:k=>ledger.get(k)??null,setItem(k,v){if(silent)return;ledger.set(k,String(v));recorded.push(JSON.parse(v))},removeItem:k=>ledger.delete(k)};
  ctx.igcConfirmBatchQuality=()=>true;
- ctx.setActiveFocusBatch=(kind,rows)=>{ctx.activeFocusBatch={kind,rows}};
- ctx.savePendingOpened=()=>recorded.push([...ctx.pendingOpenedSet]);
+ ctx.setActiveFocusBatch=(kind,rows)=>{ctx.activeFocusBatch={kind,rows};ctx.activeExtraReviewBatch=ctx.activeFocusBatch;return true};
+ ctx.recordRowsHistory=()=>{};
  ctx.showSafeFocusPopup=()=>{};
  ctx.forceLiveRefresh=()=>{};
- ctx.open=()=>null; // Chrome blocked popup, no confirmed browser opening.
+ ctx.open=()=>{requests++;return null}; // Synthetic tab request, no browser acceptance.
+ silent=true;
+ assert.equal(ctx.openConfirmedFocusRows(eligible.slice(0,2),"Pending · Foco 2","pending",2,{exact:true}),false);
+ assert.equal(requests,0);assert.equal(recorded.length,0);assert.equal(ctx.pendingOpenedSet.size,0);
+ silent=false;
+ // The first durable cohort survived the second-ledger refusal. Explicitly
+ // simulate the owner cancelling it before creating a fresh cohort.
+ ctx.activeFocusBatch=null;ctx.activeExtraReviewBatch=null;
  assert.equal(ctx.openConfirmedFocusRows(eligible.slice(0,2),"Pending · Foco 2","pending",2,{exact:true}),true);
  assert(selected.every(u=>ctx.pendingOpenedSet.has(u)));
  assert.equal(Object.keys(ctx.pendingReviewedMeta).length,beforeReview,

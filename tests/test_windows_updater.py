@@ -1136,7 +1136,7 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                     opened:'["fixture_pending","fixture_unconfirmed"]',
                     pending_meta:'{"fixture_pending":{"reviewedAt":1,"decision":"keep"}}',
                     history:'{"fixture_1":{"opened":2,"reviewed":1}}',
-                    "ig_v47_pending_requests":'[["fixture_old",1]]',
+                    "ig_v47_pending_requests":'[{"username":"fixture_old","timestamp":1}]',
                     "ig_cleaner_v96_double_check_seen":'["fixture_old"]',
                     "ig_v50_pending_snooze_map":'{"fixture_old":1}',
                     wu.RECOVERY_AUDIT:'[{"id":"audit1","action":"reviewed","ts":1}]'}
@@ -1747,6 +1747,114 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             digest = store.capture(self.OWNER,self.ACCOUNT,values(54,newer),digest)["digest"]
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
             self.assertEqual(store.preview(self.OWNER,"ig_fixture_b")["generation"]["digest"],other)
+
+    def test_pending_snapshot_ingress_rejects_ambiguous_or_invalid_records(self):
+        key="ig_v47_pending_requests"
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)/"app"
+            store=wu.WorkspaceRecovery(root)
+            valid={**self.values(),key:'[{"username":"first","timestamp":0},{"username":"second","timestamp":12}]'}
+            doc=store.export_live(self.OWNER,self.ACCOUNT,valid)["generation"]
+            self.assertEqual(store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(doc))["generation"],doc)
+            bad=[
+                [{"username":"first"},{"username":"FIRST"}],
+                [{"username":"first"},{"username":"first"}],
+                [{"username":"invalid user"}], [{"name":"display name"}],
+                [["first",1]], [None], [{"username":"first","timestamp":True}],
+                [{"username":"first","timestamp":"1"}], [{"username":"first","timestamp":-1}],
+            ]
+            for rows in bad:
+                values={**valid,key:json.dumps(rows)}
+                forged={**doc,"values":values}
+                forged["digest"]=hashlib.sha256(wu._recovery_bytes({k:v for k,v in forged.items() if k!="digest"})).hexdigest()
+                with self.subTest(rows=rows):
+                    with self.assertRaisesRegex(ValueError,"recovery profile identity"):
+                        store.capture(self.OWNER,self.ACCOUNT,values,None)
+                    with self.assertRaisesRegex(ValueError,"recovery profile identity"):
+                        store.export_live(self.OWNER,self.ACCOUNT,values)
+                    with self.assertRaisesRegex(ValueError,"Recovery import failed"):
+                        store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(forged))
+                    self.assertFalse(root.exists())
+            digest=store.capture(self.OWNER,self.ACCOUNT,valid,None)["digest"]
+            scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            before={p.name:p.read_bytes() for p in store._generations(scope)}
+            for rows in bad:
+                with self.assertRaisesRegex(ValueError,"recovery profile identity"):
+                    store.capture(self.OWNER,self.ACCOUNT,{**valid,key:json.dumps(rows)},digest)
+                self.assertEqual({p.name:p.read_bytes() for p in store._generations(scope)},before)
+            updated={**valid,key:'[{"username":"third","timestamp":13}]'}
+            new=store.capture(self.OWNER,self.ACCOUNT,updated,digest)["digest"]
+            self.assertNotEqual(new,digest)
+            self.assertEqual(wu.WorkspaceRecovery(root).preview(self.OWNER,self.ACCOUNT)["generation"]["values"],updated)
+
+    def test_full_restore_requires_exact_ordinary_receipt_and_preserves_intent(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            values = self.values()
+            digest = store.capture(self.OWNER,self.ACCOUNT,values,None)["digest"]
+            self._observed(store,"begin_restore",self.OWNER,self.ACCOUNT,digest)
+            scope = wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            originals = {p.name:p.read_bytes() for p in store._generations(scope)}
+            for extra in ({"ig_v43_snooze_map":"{}"}, {"ig_v13_done":'["foreign"]'},
+                          {"unrecognized":"{}"}, {wu.RECOVERY_FOCUS:"{}"}):
+                with self.subTest(extra=extra), self.assertRaisesRegex(ValueError,"readback incomplete"):
+                    self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,{**values,**extra},[])
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"],digest)
+            self._observed(store,"finish_restore",self.OWNER,self.ACCOUNT,digest,values,[])
+            self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
+            self.assertEqual(originals,{p.name:p.read_bytes() for p in store._generations(scope)})
+
+    def test_new_recovery_review_and_pause_records_must_be_structurally_valid(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)/"app"
+            store = wu.WorkspaceRecovery(root)
+            good = self.values()
+            doc = store.export_live(self.OWNER,self.ACCOUNT,good)["generation"]
+            cases = []
+            for key in ("ig_v15_review_meta","ig_v50_pending_review_meta"):
+                for record in (None, True, 1, [], {"reviewedAt":True}, {"reviewedAt":"1"},
+                               {"reviewedAt":0}, {"reviewedAt":-1}, {"reviewedAt":8640000000000001}):
+                    cases.append((key,record))
+            for key in ("ig_v43_snooze_map","ig_v50_pending_snooze_map"):
+                for record in (None, True, "1", [], {}, -1, 8640000000000001):
+                    cases.append((key,record))
+            for key,record in cases:
+                values={**good,key:json.dumps({"fixture_1":record})}
+                forged={**doc,"values":values}
+                forged["digest"]=hashlib.sha256(wu._recovery_bytes(
+                    {k:v for k,v in forged.items() if k!="digest"})).hexdigest()
+                with self.subTest(key=key,record=record):
+                    with self.assertRaisesRegex(ValueError,"Invalid recovery"):
+                        store.capture(self.OWNER,self.ACCOUNT,values,None)
+                    with self.assertRaisesRegex(ValueError,"Invalid recovery"):
+                        store.export_live(self.OWNER,self.ACCOUNT,values)
+                    with self.assertRaisesRegex(ValueError,"Recovery import failed"):
+                        store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(forged))
+                    self.assertFalse(root.exists())
+            digest=store.capture(self.OWNER,self.ACCOUNT,good,None)["digest"]
+            scope=wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            originals={p.name:p.read_bytes() for p in store._generations(scope)}
+            for key,record in cases:
+                with self.subTest(key=key,record=record), self.assertRaisesRegex(ValueError,"Invalid recovery"):
+                    store.capture(self.OWNER,self.ACCOUNT,{**good,key:json.dumps({"fixture_1":record})},digest)
+                self.assertEqual(originals,{p.name:p.read_bytes() for p in store._generations(scope)})
+            later={**good,"ig_v50_pending_review_meta":'{"fixture_1":{"reviewedAt":3}}',
+                   "ig_v43_snooze_map":'{"fixture_1":4}'}
+            next_digest=store.capture(self.OWNER,self.ACCOUNT,later,digest)["digest"]
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],next_digest)
+
+    def test_legacy_equality_cannot_hide_invalid_boolean_replacement(self):
+        with TemporaryDirectory() as tmp:
+            store=wu.WorkspaceRecovery(Path(tmp))
+            good={**self.values(),"ig_v43_snooze_map":'{"fixture_1":1}',
+                  "ig_v47_pending_requests":'[{"username":"fixture_1","timestamp":1}]'}
+            digest=store.capture(self.OWNER,self.ACCOUNT,good,None)["digest"]
+            for key,raw in (("ig_v43_snooze_map",'{"fixture_1":true}'),
+                            ("ig_v47_pending_requests",'[{"username":"fixture_1","timestamp":true}]'),
+                            (self.REVIEW,'{"fixture_1":{"reviewedAt":true}}')):
+                with self.subTest(key=key),self.assertRaises(ValueError):
+                    store.capture(self.OWNER,self.ACCOUNT,{**good,key:raw},digest)
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
 
     def test_recovery_ingress_reuses_identity_rules_for_capture_and_portable_files(self):
         # The comparison engine already rejects ambiguous identities. A

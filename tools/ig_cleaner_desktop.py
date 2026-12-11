@@ -198,7 +198,7 @@ WINDOWS_RECOVERY_PANEL = r"""
   exportHistory.disabled=busy||!valid||!historyEntries.has(generationSelect.value);
  }
  function clearLive(){liveScope=null;liveStatus.textContent='Export current evidence for this account; no saved generation is replaced.';}
- function lock(value){busy=value;exportLive.disabled=value;compare.disabled=value;if(!value&&comparisonScope&&!same(comparisonScope))clearComparison();if(!value&&liveScope&&!same(liveScope))clearLive();if(!value&&selectedScope&&!same(selectedScope)){reset();status.textContent='Workspace changed; preview this account again.';}if(!value&&historyScope&&!same(historyScope))clearHistory();save.disabled=value;preview.disabled=value;input.disabled=value;restore.disabled=value||!selected;exp.disabled=value||!selected;abandon.disabled=value||!pending;restoreMode.disabled=value||!selected||!!pending||!!imported;closePreview.disabled=value||!selected||!!pending;historyControls();}
+ function lock(value){busy=value;exportLive.disabled=value;compare.disabled=value;if(!value&&comparisonScope&&!same(comparisonScope))clearComparison();if(!value&&liveScope&&!same(liveScope))clearLive();if(!value&&selectedScope&&!same(selectedScope)){reset();status.textContent='Workspace changed; preview this account again.';}if(!value&&historyScope&&!same(historyScope))clearHistory();save.disabled=value;preview.disabled=value;input.disabled=value;restore.disabled=value||!selected;exp.disabled=value||!selected;abandon.disabled=value||!pending;restoreMode.disabled=value||!selected||!!pending||!!imported;closePreview.disabled=value||!selected||!!pending;historyControls();if(!value)resumeCaptureHint();}
  generationSelect.onchange=()=>{clearComparison();historyControls();};
  history.onclick=async()=>{
   if(busy)return;
@@ -569,7 +569,7 @@ WINDOWS_RECOVERY_PANEL = r"""
     const ids=(proof[auditKey]||[]).map(row=>row.id),snapshotIds=(proof[snapshotKey]||[]).map(row=>row.id);
     const measured=proof[countsKey],countsReceipt=measured?{latest:measured.latest.map(row=>row.username),history:measured.history.map(row=>[row.username,row.checked_at,row.followers,row.following])}:null;
     finishing=true;
-    const finished=await request('finish-restore',s,{generation:durableDigest,mode,revision:attemptRevision,values:mode==='full'?values:Object.fromEntries(ordinaryTarget.map(key=>[key,values[key]])),audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt,durable_readback:proof});
+    const finished=await request('finish-restore',s,{generation:durableDigest,mode,revision:attemptRevision,values:Object.fromEntries(ordinaryTarget.map(key=>[key,values[key]])),audit_ids:ids,snapshot_ids:snapshotIds,counts_receipt:countsReceipt,durable_readback:proof});
     if(!same(s))return;
     if(finished.generation!==durableDigest||finished.pending!==false||finished.mode!==mode||finished.revision!==attemptRevision)throw Error('Invalid completion receipt.');
     requireRestoreScope();
@@ -616,6 +616,35 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(Date.now()-lastFullCapture>=60000||JSON.stringify([s,now,window.igcWindowsSnapshotFingerprint?.()??null,window.igcWindowsCountsFingerprint?.()??null])!==lastSaved)return run('save');
   }catch(e){status.textContent='Recovery waiting: '+String(e.message||e);}
  }
+ // A verified browser commit wakes the EXISTING native capture pipeline.
+ // Coalesce synchronous ledger writes and read the final published state.
+ // The scheduled hint is account/generation-bound; it never bypasses the
+ // manual preview, in-flight restore, failed-capture backoff or native CAS.
+ let captureHint=null;
+ function dispatchCaptureHint(ticket){
+  if(captureHint!==ticket)return;
+  if(!same(ticket.scope)){captureHint=null;return;}
+  // A local commit while a read/export/capture is in flight is not lost.
+  // Wait for the existing UI lock to release, not a repeating busy timer.
+  if(busy){ticket.waiting=true;return;}
+  captureHint=null;
+  return auto();
+ }
+ function resumeCaptureHint(){
+  const ticket=captureHint;
+  if(!ticket?.waiting)return;
+  ticket.waiting=false;
+  setTimeout(()=>dispatchCaptureHint(ticket),250);
+ }
+ window.igcScheduleWindowsRecovery=function(){
+  const observed=scope();
+  if(!observed)return;
+  // Coalesce only the same identity/generation. A verified commit from
+  // another scope must not be swallowed by an obsolete queued callback.
+  if(captureHint&&same(captureHint.scope))return;
+  const ticket={scope:observed,waiting:false};captureHint=ticket;
+  setTimeout(()=>dispatchCaptureHint(ticket),250);
+ };
  // A manual preview can be opened before the delayed initial capture.
  // Respect the same selection/pending fences as recurring auto capture.
  setTimeout(function igcRecoveryStartup(){return auto()},1500);setInterval(auto,10000);

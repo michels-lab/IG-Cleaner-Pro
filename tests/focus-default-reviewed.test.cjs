@@ -31,6 +31,7 @@ vm.runInContext(body("function showExtraFocusModal(","function reopenExtraFocusB
 vm.runInContext(body("function showSafeFocusPopup(","function reopenSafeFocusBatch()"),ctx);
 const rows=[{username:"only.fictional",href:"https://www.instagram.com/only.fictional/",relation:"No me sigue"}];
 for(const kind of ["main","mutual","followers","pending"]){
+ ctx.activeFocusBatch=null;ctx.activeExtraReviewBatch=null;
  node("extraFocusDecision").value="still_pending";
  ctx.showExtraFocusModal(kind,rows,"focus-"+kind);
  assert.equal(node("extraFocusDecision").value,"reviewed",
@@ -41,6 +42,14 @@ for(const kind of ["main","mutual","followers","pending"]){
  assert.equal(node("safeFocusDecision").value,"reviewed",
   "Safe Focus "+kind+" must reset to Reviewed before manual confirmation");
 }
+const saved=ctx.activeFocusBatch;
+assert.equal(ctx.showSafeFocusPopup("main",rows,"different"),false);
+assert.equal(ctx.activeFocusBatch,saved);
+assert.equal(ctx.showExtraFocusModal("main",rows,"different"),false);
+assert.equal(ctx.activeFocusBatch,saved);
+ctx.activeBatchRowResolved=()=>true;
+assert.equal(ctx.showSafeFocusPopup(saved.kind,rows,saved.label),false);
+assert.equal(ctx.activeFocusBatch,saved,"A stale modal must not erase the durable batch");
 assert(src.includes('<option value="reviewed">Reviewed / verified</option>'));
 assert(src.includes('<option value="still_pending">Still pending</option>'),
  "Still Pending must remain an explicit user-selectable decision");
