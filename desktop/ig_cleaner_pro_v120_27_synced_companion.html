@@ -15486,18 +15486,54 @@ async function dbDelete(id){
   else if(inPrimary)await snapshotWritePrimary(ledger,id,null);
  });
 }
+function snapshotRelationshipEvidence(row){
+ return snapshotLedgerCanonical({following:row.following,followers:row.followers,pending:row.pending});
+}
+function snapshotResolveIdentity(row,ledger){
+ snapshotLedgerRows([row]);
+ const base=row.id,evidence=snapshotRelationshipEvidence(row),same=row=>snapshotRelationshipEvidence(row)===evidence;
+ const direct=ledger.rows.find(item=>item.id===base);
+ if(direct&&same(direct))return row;
+ // The historical short FNV signature is a lookup hint, not proof that
+ // relationship arrays are equal. Never overwrite a different observation.
+ const collisionPrefix=base+'collision',offlinePrefix=base+'offline';
+ const alias=ledger.rows.find(item=>
+  ((item.id.startsWith(collisionPrefix)&&/^\d+$/.test(item.id.slice(collisionPrefix.length)))||
+   (item.id.startsWith(offlinePrefix)&&/^[a-f0-9]{32}$/.test(item.id.slice(offlinePrefix.length))))&&same(item));
+ if(alias)return {...row,id:alias.id};
+ if(!direct&&!ledger.partial)return row;
+ let id;
+ if(ledger.partial){
+  // The primary identity set is unknown. Use an independent observation
+  // ID so a same-signature primary snapshot cannot become a conflicting
+  // copy when IndexedDB returns. Subsequent local repeats find this alias.
+  if(typeof crypto?.getRandomValues!=='function')throw Error('Cannot establish an independent offline snapshot identity.');
+  do{id=offlinePrefix+Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')}
+  while(ledger.rows.some(item=>item.id===id));
+ }else{
+  let index=1;
+  do{id=collisionPrefix+index++}while(ledger.rows.some(item=>item.id===id));
+ }
+ return {...row,id};
+}
 async function saveSnap(s){
  if(!s||!(s.following?.length||s.followers?.length||s.pending?.length))return null;
  return snapshotLedgerJob(async scope=>{
   const ledger=await snapshotReadLedger(true);snapshotLedgerCheck(scope,ledger.raw);
-  const primary=ledger.primary.find(row=>row.id===s.id),fallback=ledger.fallback.find(row=>row.id===s.id),existing=primary||fallback;
+  const resolved=snapshotResolveIdentity(s,ledger);
+  const primary=ledger.primary.find(row=>row.id===resolved.id),fallback=ledger.fallback.find(row=>row.id===resolved.id),existing=primary||fallback;
   // Do not turn identical copies into conflicting evidence to increment a
   // counter. During an outage a second copy cannot be ruled out either.
   if((primary&&fallback)||(ledger.partial&&fallback)){
    await refreshSnaps();snapshotLedgerCheck(scope);return existing;
   }
-  const next={...s,importCount:existing?(existing.importCount||1)+1:s.importCount||1};
-  if(existing)next.savedAt=existing.savedAt||s.savedAt;
+  if(existing&&typeof existing.lastImportedAt==='string'&&
+    (!Number.isFinite(Date.parse(resolved.lastImportedAt))||Date.parse(resolved.lastImportedAt)<Date.parse(existing.lastImportedAt)))
+   throw Error('Snapshot import date would regress; original preserved.');
+  if(existing&&existing.importCount!==undefined&&(!Number.isSafeInteger(existing.importCount)||existing.importCount<1||existing.importCount===Number.MAX_SAFE_INTEGER))
+   throw Error('Invalid saved snapshot import count; original preserved.');
+  const next={...resolved,importCount:existing?(existing.importCount||1)+1:Number.isSafeInteger(resolved.importCount)&&resolved.importCount>0?resolved.importCount:1};
+  if(existing)next.savedAt=existing.savedAt;
   snapshotLedgerRows([next]);
   if(fallback||ledger.partial){
    snapshotWriteFallback(ledger,[next,...ledger.fallback.filter(row=>row.id!==next.id)]);

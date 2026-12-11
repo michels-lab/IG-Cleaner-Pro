@@ -235,7 +235,8 @@ async function testLocalSnapshotLedger(html){
    return tx;
   }};
   const openDb=async()=>{if(state.failOpen)throw Error('fixture IndexedDB unavailable');return db};
-  const api=new Function('window','igcOwnerFingerprint','localStorage','openDb','H','SNAP_STORE','SNAP_FALLBACK','refreshSnaps',source+';return {dbAll,dbDelete,saveSnap,snapshotReadLedger}')({IGC_INSTAGRAM_PROFILES:p},()=>state.owner,localStorage,openDb,H,'snapshots','fallback',async()=>{});
+  let nonce=0;const crypto={getRandomValues(bytes){bytes.fill(0);bytes[15]=++nonce;return bytes}};
+  const api=new Function('window','igcOwnerFingerprint','localStorage','openDb','H','SNAP_STORE','SNAP_FALLBACK','refreshSnaps','crypto',source+';return {dbAll,dbDelete,saveSnap,snapshotReadLedger}')({IGC_INSTAGRAM_PROFILES:p},()=>state.owner,localStorage,openDb,H,'snapshots','fallback',async()=>{},crypto);
   return {api,p,state,data,H};
  }
  const a=row('a'),b=row('b');
@@ -274,7 +275,7 @@ async function testLocalSnapshotLedger(html){
  same(JSON.parse(outage.state.raw),[saved,...seven],'No silent six-snapshot eviction');
  same(await outage.api.saveSnap(a),saved,'No divergent repeat while IndexedDB is unavailable');
  outage.state.failOpen=false;
- same((await outage.api.dbAll()).map(x=>x.id),[a.id,...seven.map(x=>x.id)],'Fallback history still visible after recovery');
+ same((await outage.api.dbAll()).map(x=>x.id),[saved.id,...seven.map(x=>x.id)],'Fallback history still visible after recovery');
  check(outage.H.dbFailed===false,'Healthy DB marks full merged view');
  const refusal=fixture([],seven);refusal.state.failOpen=true;refusal.state.silent=true;
  await rejects(()=>refusal.api.saveSnap(a),/fallback changed/);
@@ -302,6 +303,39 @@ async function testLocalSnapshotLedger(html){
  const owner=fixture([a],[b]);owner.state.owner='u_other';
  await rejects(()=>owner.api.saveSnap(b),/owner changed/);
  same([...owner.data.values()],[a],'Owner mismatch cannot write primary');
+ const hashCollision=fixture([a],[]);
+ const other=row('a',9),persisted=await hashCollision.api.saveSnap(other);
+ same(hashCollision.data.get(a.id),a,'A short-signature collision must not replace previous relationship evidence');
+ check(persisted.id!==a.id&&persisted.id.startsWith(a.id+'collision'),'Distinct evidence has its own stable identity');
+ same(hashCollision.data.get(persisted.id),persisted,'Collision observation is durably stored');
+ const repeatedCollision=await hashCollision.api.saveSnap(other);
+ check(repeatedCollision.id===persisted.id&&repeatedCollision.importCount===2,'Same collision observation reuses its identity');
+ check(hashCollision.data.size===2,'Repeated collision does not create duplicates');
+ const collidingFallback=fixture([], [a]);
+ const nextFallbackCollision=await collidingFallback.api.saveSnap(other);
+ same(JSON.parse(collidingFallback.state.raw),[a],'Collision cannot replace fallback evidence');
+ check(nextFallbackCollision.id!==a.id&&collidingFallback.data.has(nextFallbackCollision.id),'Collision against fallback is a separate record');
+ const offlineExisting=fixture([a],[]);
+ offlineExisting.state.failOpen=true;
+ const observation=await offlineExisting.api.saveSnap(a);
+ check(observation.id!==a.id&&observation.id.startsWith(a.id+'offline'),'Unavailable primary requires independent observation identity');
+ same(await offlineExisting.api.saveSnap(a),observation,'Offline repeat must not produce another record');
+ offlineExisting.state.failOpen=false;
+ same((await offlineExisting.api.dbAll()).map(x=>x.id),[a.id,observation.id],'Recovery shows both independent observations without conflict');
+ same(offlineExisting.data.get(a.id),a,'Offline observation preserves primary evidence');
+ const missingPrimary=fixture([],[]);missingPrimary.state.failOpen=true;
+ const missingObservation=await missingPrimary.api.saveSnap(a);
+ missingPrimary.state.failOpen=false;
+ const nowAvailable=await missingPrimary.api.saveSnap(a);
+ check(nowAvailable.id===missingObservation.id&&nowAvailable.importCount===2,'Healthy reimport reuses the offline identity when no primary exists');
+ const dateRow={...a,lastImportedAt:'2026-12-10T00:00:00Z'};
+ const dateGuard=fixture([dateRow],[]);
+ await rejects(()=>dateGuard.api.saveSnap({...a,lastImportedAt:'2026-12-09T00:00:00Z'}),/date would regress/);
+ same(dateGuard.data.get(a.id),dateRow,'Regressed clock cannot rewrite import provenance');
+ const countRow={...a,importCount:'corrupt'};
+ const countGuard=fixture([countRow],[]);
+ await rejects(()=>countGuard.api.saveSnap(a),/Invalid saved snapshot import count/);
+ same(countGuard.data.get(a.id),countRow,'Malformed count remains available for owner reconciliation');
  console.log('PASS: shared local snapshot ledger, '+checks+' directed assertions');
  return checks;
 }
