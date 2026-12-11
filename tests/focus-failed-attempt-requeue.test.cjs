@@ -3,7 +3,8 @@
 // EXPLICITLY selects "Couldn't review yet", only that unconfirmed set may be
 // retried. Real reviews and completed/previously-opened rows stay excluded.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
-const html=fs.readFileSync(path.join(__dirname,"../desktop/ig_cleaner_pro_v120_27_synced_companion.html"),"utf8");
+for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","index.html"]){
+const html=fs.readFileSync(path.join(__dirname,"..",entry),"utf8");
 const begin=html.indexOf("function isPreviouslyHandledForNormalFocus(");
 const end=html.indexOf("function isMainFocusOpenable(",begin);
 assert(begin!==-1&&end>begin,"Normal Focus history guard missing");
@@ -24,6 +25,10 @@ assert.equal(run([ev("open"),ev("unconfirmed")]),false);
 assert.equal(run([ev("open"),ev("unconfirmed"),ev("open")]),true,
  "Once a real new attempt happens, don't automatically repeat it");
 assert.equal(run([ev("open"),ev("unconfirmed"),ev("review")]),true);
+// A durable scoped review remains evidence even if its separate metadata is absent.
+assert.equal(run([ev("review"),ev("open"),ev("unconfirmed")]),true);
+assert.equal(run([ev("review","followers"),ev("open"),ev("unconfirmed")]),false,
+ "History from another module must not consume an unreviewed main attempt");
 // Unconfirmed in unrelated module cannot release a main attempt.
 assert.equal(run([ev("open"),ev("unconfirmed","pending")]),true);
 // Saved review wins even if an explicit unconfirmed event follows.
@@ -35,45 +40,53 @@ ctx.reviewedMeta={};
 // Legacy opened rows without events remain blocked from normal Focus.
 assert.equal(run([]),true);
 
-const unconfirmedStart=html.indexOf("function igcPersistUnconfirmedAttempt(");
-const unconfirmedEnd=html.indexOf("function confirmSafeFocusReviewed(",unconfirmedStart);
-assert(unconfirmedStart!==-1&&unconfirmedEnd>unconfirmedStart);
-const unconfirmedSource=html.slice(unconfirmedStart,unconfirmedEnd);
+const take=(a,b)=>{
+ const start=html.indexOf(a),end=html.indexOf(b,start+a.length);
+ assert(start>=0&&end>start,entry+": missing "+a);
+ return html.slice(start,end);
+};
+const unconfirmedSource=take("function igcLocalLedgerScope(){","// Stage protection")+
+ take("function igcStageHistoryEvents(","function igcCommitSnoozeRows(")+
+ take("function markSafeFocusNotReviewed(","function confirmSafeFocusReviewed(");
 function checkRetrySaveFailure(fail){
- let closed=false;
  const messages=[],user="pending.alpha",prior={username:user,opened:1,events:[{event:"open",details:{kind:"main"}}]};
  const batch={kind:"main",rows:[{username:user}],label:"foco 30",openedAt:Date.now()};
+ const raw=new Map([["history",JSON.stringify({[user]:prior})],["cohort",JSON.stringify(batch)]]);
+ const before=[...raw],sync=[];
  const q={
   profileHistory:{[user]:JSON.parse(JSON.stringify(prior))},
-  activeExtraReviewBatch:batch,activeFocusBatch:batch,Date,JSON,console:{error(){}},
-  recordProfileHistory(u,event,details){q.profileHistory[u].events.push({event,details})},
-  saveProfileHistory(){if(fail)throw Error("QuotaExceededError")},
-  recordRowsHistory(rows,event,details){
-   // Production history writer restores RAM if the browser rejects the write.
-   const original=JSON.stringify(q.profileHistory);
-   try{rows.forEach(row=>q.recordProfileHistory(row.username,event,details));q.saveProfileHistory();}
-   catch(error){q.profileHistory=JSON.parse(original);throw error;}
-  },
-  msg:m=>messages.push(String(m)),
+  activeExtraReviewBatch:batch,activeFocusBatch:batch,Date,JSON,console:{error(){},warn(){}},
+  LS_PROFILE_HISTORY:"history",LS_ACTIVE_FOCUS_BATCH:"cohort",igcProfileHistoryLoadError:false,
+  igcCompactHistoryText:JSON.stringify,
+  localStorage:{getItem:k=>raw.get(k)??null,setItem(k,v){if(fail==="history")throw Error("QuotaExceededError");if(fail==="silent-history")return;raw.set(k,String(v))},removeItem(k){if(fail==="cohort")return;raw.delete(k)}},
+  recordProfileHistory(u,event,details){const h=q.profileHistory[u];h.events=[...h.events,{event,details}]},
+  igcObserveProfileHistory(raw,scope){q.igcProfileHistoryBaseline={raw,scope}},
+  igcObserveFocusStorage(){},msg:m=>messages.push(String(m)),
   logAction(){},buildRows(){},applyFilters(){},renderModuleDashboard(){},
-  clearActiveFocusBatch(){closed=true;q.activeExtraReviewBatch=null;q.activeFocusBatch=null},
   closeSafeFocusPopup(){},closeExtraFocusModal(){},maybeContinueGuidedSession(){}
  };
+ q.window={igcQueueStateSync:reason=>sync.push(reason)};
+ q.igcProfileHistoryBaseline={raw:raw.get("history"),scope:JSON.stringify([null,null,null])};
  vm.createContext(q);vm.runInContext(unconfirmedSource,q);
- assert.doesNotThrow(()=>q.markSafeFocusNotReviewed());
- return {closed,messages,prior,history:q.profileHistory[user],batch:q.activeFocusBatch};
+ const result=q.markSafeFocusNotReviewed();
+ if(fail){
+  assert.equal(result,false);
+  assert.equal(q.activeFocusBatch,batch,"If requeue cannot persist, keep batch recoverable");
+  assert.equal(q.activeExtraReviewBatch,batch);
+  assert.equal(JSON.stringify(q.profileHistory[user]),JSON.stringify(prior),"Rollback RAM on failed save");
+  assert.deepEqual([...raw],before,"Preserve all durable bytes on failed release");
+  assert.equal(sync.length,0);
+  assert(messages.some(m=>/almacenamiento|guardar|storage/i.test(m)),"Explain storage issue to owner");
+ }else{
+  assert.equal(result,true);
+  assert.equal(q.activeFocusBatch,null);
+  assert.equal(q.activeExtraReviewBatch,null);
+  assert.equal(raw.has("cohort"),false);
+  assert.equal(q.profileHistory[user].events.at(-1).event,"unconfirmed");
+  assert.equal(JSON.parse(raw.get("history"))[user].events.at(-1).event,"unconfirmed");
+  assert.equal(sync.length,1);
+ }
 }
-{
- const failure=checkRetrySaveFailure(true);
- assert.equal(failure.closed,false,"If requeue cannot persist, keep batch recoverable");
- assert.equal(JSON.stringify(failure.history),JSON.stringify(failure.prior),"Rollback in-memory unconfirmed event on failed save");
- assert(failure.batch,"Do not discard unconfirmed batch when save failed");
- assert(failure.messages.some(m=>/almacenamiento|guardar|storage/i.test(m)),"Explain storage issue to owner");
+for(const fail of ["history","silent-history","cohort",null])checkRetrySaveFailure(fail);
+console.log("PASS "+entry+": owner-confirmed failed attempt can be retried; durable rollback preserves reviewed and unrelated profiles");
 }
-{
- const success=checkRetrySaveFailure(false);
- assert.equal(success.closed,true,"Persisted explicit owner release clears batch");
- assert.equal(success.history.events.at(-1).event,"unconfirmed");
-}
-
-console.log("PASS: a failed owner-confirmed Focus attempt can be retried without recycling reviewed or unrelated profiles");

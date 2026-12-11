@@ -8108,7 +8108,10 @@ function isPreviouslyHandledForNormalFocus(row,kind='main'){
   // A genuine owner "Couldn't review yet" releases ONLY that unconfirmed
   // attempt back to Focus. The old open event remains as historical evidence,
   // but is not a review and must not permanently consume an unvisited profile.
-  // Saved reviewedMeta/doneSet above always wins and cannot be reopened.
+  // A confirmed review in the durable scoped journal also wins if separate
+  // Reviewed metadata is missing (e.g. partial recovery). An unconfirmed
+  // later attempt cannot undo it or recycle the profile in ordinary Focus.
+  if(scopedEvents.some(e=>e.event==='review'))return true;
   if(scopedEvents.length && scopedEvents[scopedEvents.length-1].event==='unconfirmed')return false;
   if(scopedEvents.some(e=>['open','reopen','review'].includes(e.event)))return true;
   // Legacy history lacks event arrays; use the saved last section, not another
