@@ -27,7 +27,7 @@
     "BROKEN_RELATIVE_LINK": 8
   },
   "finding_total": 8,
-  "inventory_fingerprint": "214f8309c5449c1b8c812b8c75bbe20545afbd4e021c60c91a2978db062b50ce",
+  "inventory_fingerprint": "2ece941fa20456970c0c3bcdec96a64108343c74f7917dd41241b873890bb21c",
   "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
   "files": [
     {
@@ -210,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "7a6e875edcb45cacdcad379916d79b699d336bfc"
+      "blob": "31930a74c07fac4c42375c6384b2e976bd8d7a71"
     },
     {
       "path": ".michelslab/project.yml",
@@ -252,14 +252,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "b9b02fd6b997b1256cc9ed067abe6de009c43957"
+      "blob": "42e8376c2f9132b518036e7ee944ae4292f0802e"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "15273c3bda61879f70e82269f62f4bacc2848a69"
+      "blob": "d0ddca7e69868aa8249c7ca3d289466e5dcaa6c7"
     },
     {
       "path": "README_SYNC.md",
@@ -882,7 +882,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "f474586e713b56707e027d642d3e69de5948c438"
+      "blob": "7114977558493da33f7104c4763dbe7bed17e58d"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -910,7 +910,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "9b286b903d07a1f71e0b4fb1deaf73cd4e95e7cd"
+      "blob": "c332202647730db26abceb8e70ac54f30a4f6a9d"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1589,7 +1589,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "db5a92e23fbb71118ffa4b8d44ddc9abda082e98"
+      "blob": "4761b13647fd0a0b9b5f3521f370950b3c2669ed"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1638,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "7fad82a14c19354e1e2e329f554a768447ad46a9"
+      "blob": "7714997fff8c0b7870ece6c63c92d70501c5e3f1"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2289,7 +2289,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "ed74c9af6c1b08b5a1e5a130967b3c5473de720a"
+      "blob": "07cd80ce511f1f1e95a4a28f14d23ea7ff640d73"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2996,7 +2996,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "621b53d54777d345c8c2df65383b5460a5ba116b"
+      "blob": "935c5e3e16f83976fc6b600e0613ac400e1a6e23"
     },
     {
       "path": "tests/multi-instagram-contract.test.cjs",
@@ -3052,7 +3052,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "27e7ce869cfd7dceec2b92c2c7ef62f1b33082b7"
+      "blob": "4826c42a5e40e7148496876b4bed57f7f6da5d94"
     },
     {
       "path": "tests/pending-zip-completeness.test.cjs",
@@ -3633,7 +3633,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4e1db39cb5ee48d33bb145c2bba571a5de0c11de"
+      "blob": "a8a9b754a259f694d5a1e42df46df6e2d96c5364"
     },
     {
       "path": "tests/windows-automations-owner-contract.py",
@@ -3668,7 +3668,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c6a57ae79bd3e746cfa183fc7074addcb628a8a0"
+      "blob": "2138a64a1c6dd7ef8556c4330b28f327d776a7f2"
     },
     {
       "path": "tests/windows-updater-ui.test.cjs",
@@ -3815,7 +3815,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f0af74fea741f3573bab7ce1f26844f79c3ef85c"
+      "blob": "0953386c1f070e0dfa712495028ae5b6e4fb8fb0"
     },
     {
       "path": "tools/ig_structured_probe.py",
@@ -3871,7 +3871,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "d6ee4605f258ad4a4a26af9ec84c9cc7d0e4878c"
+      "blob": "0f3837009a28d266bf26c192133c6111a0f9bd2a"
     },
     {
       "path": "tools/profile_counts_instagram.py",
@@ -4011,7 +4011,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "b22377044df1125062f7ec021db5decb1b0afd2a"
+      "blob": "638262cfc77418a65d3a3171a77a6a34ee1c39b0"
     },
     {
       "path": "tools/windows_workspace_picker.py",

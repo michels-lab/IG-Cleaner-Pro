@@ -2484,3 +2484,54 @@ Automatic evidence deltas, pending human triage. No deletion authority.
 - All tracked 574; findings 8; inventory 214f8309c544; evidence fe1c7b0554b6. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
 - Finding changes: 0 NEW; 1 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 0 new paths, 0 removed paths, 0 reclassified paths.
 - NO_LONGER_DETECTED — POTENTIAL_UNLOGGED_CHANGES at `PROJECT_LOG.md` (ID 06375f386f77b8ec).
+
+## 2026-12-10 16:48 UTC
+
+- All tracked 574; findings 9; inventory 916c5263bc0e; evidence 9dd2f2f385de. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+- Finding changes: 1 NEW; 0 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 0 new paths, 0 removed paths, 0 reclassified paths.
+- NEW — POTENTIAL_UNLOGGED_CHANGES at `PROJECT_LOG.md` (ID 1b88d8efe4004470).
+
+## 2026-12-10 16:52 UTC
+
+- All tracked 574; findings 8; inventory d172505e5e16; evidence fe1c7b0554b6. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+- Finding changes: 0 NEW; 1 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 0 new paths, 0 removed paths, 0 reclassified paths.
+- NO_LONGER_DETECTED — POTENTIAL_UNLOGGED_CHANGES at `PROJECT_LOG.md` (ID 1b88d8efe4004470).
+
+## 2026-12-10 17:04 UTC
+
+- All tracked 574; findings 9; inventory 0ab718ec3833; evidence f09859f0a5b4. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+- Finding changes: 1 NEW; 0 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 0 new paths, 0 removed paths, 0 reclassified paths.
+- NEW — POTENTIAL_UNLOGGED_CHANGES at `PROJECT_LOG.md` (ID 8f6bc99c004ae795).
+
+## 2026-12-10 17:18 UTC
+
+- All tracked 574; findings 9; inventory cec7139e824b; evidence 0c01459507ad. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+- Finding changes: 1 NEW; 1 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 0 new paths, 0 removed paths, 0 reclassified paths.
+- NEW — POTENTIAL_UNLOGGED_CHANGES at `PROJECT_LOG.md` (ID 2c6198f50556c9ef).
+- NO_LONGER_DETECTED — POTENTIAL_UNLOGGED_CHANGES at `PROJECT_LOG.md` (ID 8f6bc99c004ae795).
+
+## 2026-12-10 17:20 UTC
+
+- All tracked 574; findings 8; inventory 5a036fe6bd60; evidence fe1c7b0554b6. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+- Finding changes: 0 NEW; 1 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 0 new paths, 0 removed paths, 0 reclassified paths.
+- NO_LONGER_DETECTED — POTENTIAL_UNLOGGED_CHANGES at `PROJECT_LOG.md` (ID 2c6198f50556c9ef).
+
+## 2026-12-10 22:21 UTC
+
+- All tracked 574; findings 8; inventory 48cf8963f1d1; evidence fe1c7b0554b6. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+- Finding changes: 0 NEW; 0 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 0 new paths, 0 removed paths, 0 reclassified paths.
+
+## 2026-12-10 22:42 UTC
+
+- All tracked 574; findings 8; inventory e6fcf32e409e; evidence fe1c7b0554b6. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+- Finding changes: 0 NEW; 0 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 0 new paths, 0 removed paths, 0 reclassified paths.
+
+## 2026-12-10 23:10 UTC
+
+- All tracked 574; findings 8; inventory 8e85ad025b0f; evidence fe1c7b0554b6. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+- Finding changes: 0 NEW; 0 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 0 new paths, 0 removed paths, 0 reclassified paths.
+
+## 2026-12-11 17:42 UTC
+
+- All tracked 574; findings 8; inventory 2ece941fa204; evidence fe1c7b0554b6. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+- Finding changes: 0 NEW; 0 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 0 new paths, 0 removed paths, 0 reclassified paths.
