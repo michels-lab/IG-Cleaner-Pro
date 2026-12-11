@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "eea435e871e293ee6d4e731fbc71f17080d1eb11d85791f16e29839be63372eb",
-  "evidence_fingerprint": "786c57e3957c744e91acf2b9e387303400e3ab2b0dbe2a0d3cb86901d233d0cb",
+  "inventory_fingerprint": "c7556e2775438e33a5f43034579d0ba503bc556af0daf4c42c5649b3c8e11f00",
+  "evidence_fingerprint": "3cdca73fd3f4602cd43a7c10f3ceac8dcedffce77221e111a01746ed613c731f",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "c6132d65216b244de12803e944e362f0d39c8129"
+      "blob": "381efa4dc86e0588aa2824448c27577bc21a6e05"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,7 +253,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "242ed7d154cf478b0659d84cd937da18b482aa9c"
+      "blob": "f9f5add25c11a33e219713743ee00dc08f51a85b"
     },
     {
       "path": "README.md",
@@ -883,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "24419b386fb56f4081d50a19cb1322b3f00cfb9c"
+      "blob": "4d08e74d05a8ee8995bbc5cc59d4a67bcff0edd1"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -911,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "4d0db175cac6444a0a00de6c81e75ad431b24db1"
+      "blob": "6109fc2ff760489ecfd7ebef3996e2adeeea1093"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1590,7 +1590,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "2d2357a3786ebedaae752f989da50d313670e00e"
+      "blob": "b916f2fd152ae6b3ed1b7ea78a7e9b5795d6c014"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1639,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "b077cf6775d6faa55010b70f8660e3c05ab8112e"
+      "blob": "63a1aa2d149998b61cd6a9d62f1bec8dc62bb1ae"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2290,7 +2290,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "cd84bda1eddc7af2f080143a4a24c3acc21fcb8d"
+      "blob": "90ba0d1ea30ece2304474e5d0f47d3fb06b1e6a6"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2892,7 +2892,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3786b46cfba546860264486ff9db2926d699e046"
+      "blob": "6023c58b6cb0e062256eccfb65b5b723a3e7f547"
     },
     {
       "path": "tests/focus-dictionary-quota-recovery.test.cjs",
@@ -2948,7 +2948,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "333399cc41a0165f2065c46e6f8d8ef4e0e1c0f4"
+      "blob": "8ef7b83f61d07e9657555b39f892988c445a4407"
     },
     {
       "path": "tests/focus-storage-all-modes.test.cjs",
@@ -3011,7 +3011,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "32edde653cb8d125e970c2cf00ba37d75a58057d"
+      "blob": "41e47bfe5adfdf7098773feb0467419708f9834d"
     },
     {
       "path": "tests/multi-instagram-contract.test.cjs",
@@ -4110,11 +4110,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "ae08122c7111773e",
+      "id": "8c90f8e1509d2bfd",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "29 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/cloud-list-snapshot-freshness.test.cjs, tests/cloud-stale-list-cycle-aba.test.cjs, tests/focus-bulk-durable-confirmation.test.cjs",
+      "observation": "5 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/focus-default-reviewed.test.cjs, tests/focus-standalone-cohort-recovery.test.cjs, tests/manual-reviewed-atomic-storage.test.cjs",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
