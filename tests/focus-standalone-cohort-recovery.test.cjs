@@ -245,14 +245,15 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     const begin=source.indexOf("function showSafeFocusPopup(kind,rows,label){");
     const finish=source.indexOf("\nfunction ",begin+1);
     const elements=new Map();
-    for(const id of ["safeFocusTitle","safeFocusText","safeFocusDecision","safeFocusConfirmBtn","safeFocusPopup"])
+    for(const id of ["safeFocusTitle","safeFocusText","safeFocusDecision","safeFocusConfirmBtn","safeFocusPopup","safeFocusList"])
       elements.set(id,{style:{},classList:{add(){}},value:"still_pending"});
     const rows=[{username:"fixture.user"}];
     const batch={kind:"pending",label:"Fixture",reviewMode:"double",rows,openedAt:10};
     let recovery=null;
     const c={activeFocusBatch:batch,activeExtraReviewBatch:null,lastPendingBatch:[],lastMutualBatch:[],
       activeBatchRowResolved:()=>false,msg:()=>{},document:{getElementById:id=>elements.get(id)||null},
-      igcSetFocusRecoveryUI:value=>{recovery=value}};
+      igcSetFocusRecoveryUI:value=>{recovery=value},esc:String,focusContextText:()=>'',focusContextHtml:()=>'',
+      igcWhyOpened:()=>'',igcProfileHistoryText:()=>'',igcReviewChangeInfo:()=>({text:''}),igcStableRelationInfo:()=>({stable:false})};
     vm.createContext(c);vm.runInContext(source.slice(begin,finish),c);
     assert.equal(c.showSafeFocusPopup("pending",rows,"Fixture"),true);
     assert.equal(elements.get("safeFocusDecision").value,"reviewed");

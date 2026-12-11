@@ -149,14 +149,28 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
   assert.equal(c.profileHistory.pending.snoozed,1);
   // Recover a pending cohort and legacy opened attempts; overlap is one
   // history event, prior confirmed reviews must not be undone.
-  c.activeFocusBatch={kind:"pending",rows:[{username:"legacy"},{username:"confirmed"}],label:"Focus"};
+  vm.runInContext(part(src,"function safeBatchRow(","// The saved raw cohort is the last version"),c);
+  c.activeFocusBatch={kind:"pending",rows:[{username:"legacy"},{username:"confirmed"}],label:"Focus",openedAt:10};
+  const actual=c.activeFocusBatch;
+  // A stale displayed modal after partial pruning is not a second ledger.
+  const staleModal={...actual,rows:[...actual.rows,{username:"stale.modal"}]};
   c.pendingOpenedSet=new Set(["legacy","confirmed","another"]);
   c.pendingReviewedMeta={confirmed:{reviewedAt:30}};
   c.pendingRows=()=>[{username:"legacy",opened:true},{username:"confirmed",opened:true,reviewed:true},{username:"another",opened:true}];
-  store.set("cohort",'{"pending":true}');
+  store.set("cohort",JSON.stringify(c.igcEncodeActiveFocusBatch(actual)));
   store.set("pendingOpened",'["legacy","confirmed","another"]');
   store.set("pendingMeta",'{"confirmed":{"reviewedAt":30}}');
-  const recoveryBefore=bytes(),historyBefore=c.profileHistory;
+  const recoveryBefore=bytes(),historyBefore=c.profileHistory,priorWrites=writes;
+  // Same usernames and label but a different saved session must not be deleted.
+  for(const change of [{openedAt:11},{reviewMode:"double"},{rows:[{username:"rival"}]}]){
+    store.set("cohort",JSON.stringify(c.igcEncodeActiveFocusBatch({...actual,...change})));
+    const rivalBytes=bytes();assert.equal(c.igcCommitUnconfirmedRecovery(),false);
+    assert.equal(bytes(),rivalBytes);assert.equal(c.activeFocusBatch,actual);assert.equal(writes,priorWrites);
+  }
+  store.delete("cohort");assert.equal(c.igcCommitUnconfirmedRecovery(),false);assert.equal(writes,priorWrites);
+  store.set("cohort",JSON.stringify(c.igcEncodeActiveFocusBatch(actual)));
+  assert.equal(bytes(),recoveryBefore);
+  c.activeExtraReviewBatch=staleModal;
   reject="cohort";silent=true;
   assert.equal(c.igcCommitUnconfirmedRecovery(),false);
   assert.equal(bytes(),recoveryBefore);assert.equal(c.profileHistory,historyBefore);assert.equal(c.pendingOpenedSet.size,3);
@@ -166,7 +180,11 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
   assert.equal(c.profileHistory.legacy.unconfirmed,1);
   assert.equal(c.profileHistory.another.unconfirmed,1);
   assert.equal(c.profileHistory.confirmed,undefined);
-  assert.equal(c.igcCommitUnconfirmedRecovery(),0);
+  assert.equal(c.profileHistory["stale.modal"],undefined);
+  // A leftover modal alone cannot invent an unconfirmed event.
+  c.activeExtraReviewBatch=staleModal;
+  const afterRecovery=bytes();assert.equal(c.igcCommitUnconfirmedRecovery(),0);
+  assert.equal(bytes(),afterRecovery);assert.equal(c.profileHistory["stale.modal"],undefined);
   console.log("PASS "+surface+": stale/manual rejection, pause and recovery history/cohort compensation, deduplicated Pending restoration");
  }
 }
@@ -215,11 +233,27 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
   c.protectSelected();assert.deepEqual([...c.protectedSet],["historic","one","two"]);assert.equal(c.selected.size,0);assert.equal(c.sessionStats.protected,2);assert.equal(sync,1);
   c.unprotectSelected();assert.deepEqual([...c.protectedSet],["historic"]);assert.equal(c.sessionStats.unprotected,2);
   const b=c.activeFocusBatch;
+  vm.runInContext(part(src,"function safeBatchRow(","// The saved raw cohort is the last version"),c);
+  const durableMain=JSON.stringify(c.igcEncodeActiveFocusBatch(b));store.set("cohort",durableMain);
+  c.activeExtraReviewBatch={...b,rows:[{username:"obsolete"}]};
+  vm.runInContext(part(src,"function clearPendingOpened(){","function exportPendingCSV("),c);
+  const identity=c.IGC_INSTAGRAM_PROFILES;
+  const preConfirm=bytes();c.confirm=()=>{identity.active="b";identity.generation++;return true};
+  assert.equal(c.clearPendingOpened(),false,"Account changed while owner confirmed");assert.equal(bytes(),preConfirm);
+  identity.active="a";identity.generation=1;
+  c.confirm=()=>{store.set("opened",'["old","confirmed","rival"]');return true};
+  assert.equal(c.clearPendingOpened(),false,"A competing Pending writer invalidates confirmation");
+  assert.equal(store.get("opened"),'["old","confirmed","rival"]');assert(c.pendingOpenedSet.has("old"));
+  store.set("opened",'["old","confirmed"]');c.confirm=()=>true;
   const pBefore=bytes();reject="history";silent=true;
   assert.equal(c.igcCommitPendingOpenedReset(),false);assert.equal(bytes(),pBefore);assert.equal(c.activeFocusBatch,b);
   reject=null;assert.equal(c.igcCommitPendingOpenedReset(),true);assert.deepEqual([...c.pendingOpenedSet],["confirmed"]);assert.equal(c.activeFocusBatch,b);assert.equal(c.profileHistory.old.unconfirmed,1);
   c.activeFocusBatch={kind:"pending",rows:[{username:"new"}],label:"pending",openedAt:6};
   c.pendingOpenedSet.add("new");store.set("opened",'["confirmed","new"]');
+  const pending=c.activeFocusBatch;
+  store.set("cohort",JSON.stringify(c.igcEncodeActiveFocusBatch({...pending,openedAt:7})));
+  const rival=bytes();assert.equal(c.igcCommitPendingOpenedReset(),false,"Do not delete a replacement cohort");assert.equal(bytes(),rival);
+  store.set("cohort",JSON.stringify(c.igcEncodeActiveFocusBatch(pending)));
   const p2=bytes();reject="cohort";silent=true;
   assert.equal(c.igcCommitPendingOpenedReset(),false);assert.equal(bytes(),p2);assert(c.pendingOpenedSet.has("new"));assert(c.activeFocusBatch);
   reject=null;assert.equal(c.igcCommitPendingOpenedReset(),true);assert.equal(c.activeFocusBatch,null);assert.deepEqual([...c.pendingOpenedSet],["confirmed"]);
@@ -227,7 +261,6 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
   vm.runInContext(u,c);c.pendingOpenedSet.add("opened");c.unlockModule("pending");assert(c.pendingOpenedSet.has("opened"));
   if(surface==="standalone"){
    vm.runInContext(part(src,"function fsCurrentCohort(row){","function pauseSingle(row,days=7)"),c);
-   vm.runInContext(part(src,"function safeBatchRow(","// The saved raw cohort is the last version"),c);
    vm.runInContext(part(src,"function igcCommitFocusDecision(","function confirmSafeFocusReviewed("),c);
    c.activeBatchRowResolved=()=>false;
    c.activeFocusBatch=b;c.activeExtraReviewBatch=b;c.FS.cohort=b;

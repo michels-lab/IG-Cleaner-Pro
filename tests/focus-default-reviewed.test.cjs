@@ -58,3 +58,42 @@ assert(src.includes("const decision=document.getElementById('safeFocusDecision')
 assert(src.includes("const decision=document.getElementById('extraFocusDecision')?.value||'reviewed'"),
  "Secondary confirmation must also respect owner-selected decision");
 console.log("PASS: all Review/Followers/Mutuals/Pending confirmation popups default to Reviewed and retain explicit choice");
+
+/* A render failure must not authorize an invisible or stale cohort. */
+for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companion.html"]){
+ const html=fs.readFileSync(path.join(__dirname,"..",entry),"utf8");
+ const fn=name=>{const i=html.lastIndexOf("function "+name+"("),j=html.indexOf("\nfunction ",i+1);assert(i>=0&&j>i,name);return html.slice(i,j)};
+ for(const mode of ["safe","extra"]){
+  const prefix=mode==="safe"?"safeFocus":"extraFocus",popupId=mode==="safe"?"safeFocusPopup":"extraFocusModal",show=mode==="safe"?"showSafeFocusPopup":"showExtraFocusModal";
+  const rows=[{username:"fixture.new",href:"https://www.instagram.com/fixture.new/"}],batch={kind:"pending",label:"Fixture",openedAt:10,rows},old={...batch,rows:[{username:"fixture.old"}]};
+  const elements=new Map(),warnings=[];let missing="",failure="",scope="A";
+  function element(id){
+    if(id===missing)return null;
+    if(!elements.has(id))elements.set(id,{value:"still_pending",textContent:"",style:{display:"flex"},classList:{add(){},remove(){}},
+      set innerHTML(v){if(id===prefix+"List"&&failure==="render")throw Error("Fixture render failure");if(id===prefix+"List"&&failure==="scope")scope="B";this.html=v},get innerHTML(){return this.html||""}});
+    return elements.get(id);
+  }
+  const c={document:{getElementById:element},activeFocusBatch:batch,activeExtraReviewBatch:old,
+    lastPendingBatch:old.rows,lastMutualBatch:[],activeBatchRowResolved:()=>false,igcLocalLedgerScope:()=>scope,
+    igcSetFocusRecoveryUI:()=>{},msg:m=>warnings.push(m),esc:String,focusContextText:()=>"",focusContextHtml:()=>"",
+    igcBatchQuality:()=>({total:1,confirmed:1,changes:0,historical:0,unverifiable:0,stable:0}),igcWhyOpened:()=>"",
+    igcProfileHistoryText:()=>"",igcReviewChangeInfo:()=>({text:""}),igcStableRelationInfo:()=>({stable:false})};
+  vm.createContext(c);vm.runInContext(fn(show),c);
+  missing=prefix+"List";assert.equal(c[show]("pending",rows,"Fixture"),false,"No list means no confirmation authority");
+  assert.equal(c.activeFocusBatch,batch);assert.equal(c.activeExtraReviewBatch,null);assert.equal(element(popupId).style.display,"none");assert.equal(c.lastPendingBatch,old.rows);
+  missing="";failure="render";assert.equal(c[show]("pending",rows,"Fixture"),false);assert.equal(c.activeExtraReviewBatch,null);assert.equal(c.activeFocusBatch,batch);
+  failure="scope";assert.equal(c[show]("pending",rows,"Fixture"),false);assert.equal(c.activeExtraReviewBatch,null);assert.equal(element(popupId).style.display,"none");
+  scope="A";failure="";assert.equal(c[show]("pending",rows,"Fixture"),true);
+  assert.equal(c.activeExtraReviewBatch,batch);assert.equal(element(popupId).style.display,"flex");assert.equal(element(prefix+"Decision").value,"reviewed");
+  assert(element(prefix+"List").innerHTML.includes("fixture.new"));assert(!element(prefix+"List").innerHTML.includes("fixture.old"));
+  assert.equal(element(mode==="safe"?"extraFocusModal":"safeFocusPopup").style.display,"none");assert.equal(warnings.length,3);
+ }
+ const batch={kind:"main",label:"Fixture",rows:[{username:"fixture.new"}]},old={...batch,rows:[{username:"fixture.old"}]};
+ let destructive=0,confirmed=0;
+ const c={activeFocusBatch:batch,activeExtraReviewBatch:old,cleanupResolvedActiveBatch:()=>false,activeBatchPendingRows:b=>b.rows,showSafeFocusPopup:()=>false,msg(){},forceClearStuckFocusBatch:()=>destructive++,igcCommitFocusDecision:()=>{confirmed++;return true}};
+ vm.createContext(c);vm.runInContext(fn("recoverActiveFocusBatch"),c);
+ assert.equal(c.recoverActiveFocusBatch(),false);assert.equal(c.activeExtraReviewBatch,old,"Recovery request cannot pre-bind a failed view");
+ c.activeExtraReviewBatch=null;vm.runInContext(fn("confirmSafeFocusReviewed"),c);vm.runInContext(fn("markSafeFocusNotReviewed"),c);
+ assert.equal(c.confirmSafeFocusReviewed(),false);assert.equal(c.markSafeFocusNotReviewed(),false);assert.equal(destructive,0,"An absent view cannot invoke destructive recovery");assert.equal(confirmed,0);assert.equal(c.activeFocusBatch,batch);
+ console.log("PASS "+entry+": review display, render/scope failure and legacy modal parity");
+}
