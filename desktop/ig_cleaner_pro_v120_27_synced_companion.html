@@ -7734,12 +7734,7 @@ function igcCommitPendingOpenedReset(){
   let raw,history;
   const next=new Set([...current].filter(user=>pendingReviewedMeta?.[user]?.reviewedAt)),cancel=active?.kind==='pending',entries=[];
   try{
-    raw=igcReadCohortForMutation();
-    if(!active&&raw!==null)throw Error('Saved cohort not loaded');
-    if(activeExtraReviewBatch&&(!active||activeExtraReviewBatch.kind!==active.kind||
-      activeExtraReviewBatch.rows?.length!==active.rows?.length||
-      activeExtraReviewBatch.rows.some(row=>!active.rows.some(r=>r.username===row.username))))
-      throw Error('Active cohorts differ');
+    raw=igcReadCohortForMutation(active);
     if(cancel&&(!active.rows?.length||raw===null))throw Error('Pending cohort not durable');
     const users=new Set([...current].filter(user=>!next.has(user)));
     if(cancel)for(const row of active.rows)if(!pendingReviewedMeta?.[row.username]?.reviewedAt)users.add(row.username);
@@ -11620,11 +11615,24 @@ function pendingFocusN(n){const prepared=igcTryOpenPreparedFocus('pending',n);if
 function pendingFocusOldestN(n){const rows=focusBatchFill(pendingCandidateRows(),pendingAnyFocusCandidates(),n,'pending');if(!rows.length){offerAlternativeFocus('pending',n,`pending antiguas ${n}`);renderPendingRequests();return;}openConfirmedFocusRows(rows,`pending antiguas ${n}`,'pending',n);renderPendingRequests()}
 function pendingFocusRiskN(n){const primary=pendingCandidateRows().filter(r=>['alto','medio'].includes(r.riskLevel)).sort(pendingOldestFirstSort);const rows=focusBatchFill(primary,pendingAnyFocusCandidates(),n,'pending');if(!rows.length){offerAlternativeFocus('pending',n,`pending riesgo ${n}`);renderPendingRequests();return;}openConfirmedFocusRows(rows,`pending riesgo ${n}`,'pending',n);renderPendingRequests()}
 function clearPendingOpened(){
-  const hasActive=activeFocusBatch&&activeFocusBatch.kind==='pending'&&activeFocusBatch.rows?.length;
+  const scope=igcLocalLedgerScope(),cohort=activeFocusBatch;
+  let openedRaw,metaRaw;
+  try{
+    openedRaw=localStorage.getItem(LS_PENDING_OPENED);
+    metaRaw=localStorage.getItem(LS_PENDING_REVIEW_META);
+  }catch(error){msg('No pude leer Pending; no reinicié ningún intento.','w');return false;}
+  const hasActive=cohort&&cohort.kind==='pending'&&cohort.rows?.length;
   const text=hasActive
     ? '¿REINICIAR historial de abiertos Pending y cancelar tanda activa? Los perfiles abiertos sin revisar podrán volver a salir en nuevos Focus. Para evitar repeticiones, usa «Destrabar tanda · sin repetir» en su lugar. No borra revisiones confirmadas.'
     : '¿REINICIAR historial de abiertos Pending? Los perfiles abiertos sin revisar podrán volver a salir en nuevos Focus. Si solo quieres destrabar una tanda, usa «Destrabar tanda · sin repetir».';
   if(!confirm(text))return;
+  try{
+    if(scope!==igcLocalLedgerScope()||cohort!==activeFocusBatch||
+       openedRaw!==localStorage.getItem(LS_PENDING_OPENED)||metaRaw!==localStorage.getItem(LS_PENDING_REVIEW_META)||
+       scope!==igcLocalLedgerScope()){
+      msg('La cuenta o los intentos Pending cambiaron durante la confirmación. No reinicié nada.','w');return false;
+    }
+  }catch(error){msg('No pude verificar Pending; no reinicié ningún intento.','w');return false;}
   if(!igcCommitPendingOpenedReset())return;
   if(hasActive)closeFocusDialogAfterDecision();
   renderActiveBatchDock();
