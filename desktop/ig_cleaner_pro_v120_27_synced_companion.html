@@ -15377,20 +15377,171 @@ function snapLabel(s){const d=new Date(s.savedAt||Date.now());const dt=Number.is
 function currentSnapshot(zipName='',source='zip'){const sig=relationSignature();return {id:'rel_'+sig,signature:sig,version:V,savedAt:new Date().toISOString(),lastImportedAt:new Date().toISOString(),source,zipName:String(zipName||''),followersEvidence:window.V119_HTML?.active?(window.V119_HTML?.partial?'html_partial':'html'):'complete_or_json',following:compact(followingRaw),followers:compact(followersRaw),pending:compact(pendingRequestsRaw),counts:{following:followingRaw.length,followers:followersRaw.length,pending:pendingRequestsRaw.length}}}
 function legacySnapshot(obj,source='legacy'){if(!obj)return null;const fw=obj.following||[],fr=obj.followers||[],pe=obj.pending||[];let h=2166136261>>>0;for(const arr of [fw,fr,pe])for(const x of arr||[]){h=hashSeed(h,x?.username);h=hashSeed(h,x?.timestamp||0)}const sig=(h>>>0).toString(36);return {id:'legacy_'+sig,signature:sig,version:obj.version||'legacy',savedAt:obj.savedAt||new Date().toISOString(),lastImportedAt:obj.savedAt||new Date().toISOString(),source,zipName:obj.zipName||'',followersEvidence:'legacy',following:compact(fw),followers:compact(fr),pending:compact(pe),counts:{following:fw.length,followers:fr.length,pending:pe.length}}}
 function openDb(){return new Promise((resolve,reject)=>{try{const req=indexedDB.open(SNAP_DB,1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(SNAP_STORE)){const st=db.createObjectStore(SNAP_STORE,{keyPath:'id'});st.createIndex('savedAt','savedAt',{unique:false})}};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)}catch(err){reject(err)}})}
-async function dbPut(s){try{const db=await openDb();await new Promise((res,rej)=>{const tx=db.transaction(SNAP_STORE,'readwrite');tx.objectStore(SNAP_STORE).put(s);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});db.close();return true}catch(err){H.dbFailed=true;return false}}
-async function dbAll(){try{const db=await openDb();const out=await new Promise((res,rej)=>{const tx=db.transaction(SNAP_STORE,'readonly');const rq=tx.objectStore(SNAP_STORE).getAll();rq.onsuccess=()=>res(rq.result||[]);rq.onerror=()=>rej(rq.error)});db.close();return out}catch(err){H.dbFailed=true;try{return JSON.parse(localStorage.getItem(SNAP_FALLBACK)||'[]')||[]}catch{return []}}}
-async function dbDelete(id){try{const db=await openDb();await new Promise((res,rej)=>{const tx=db.transaction(SNAP_STORE,'readwrite');tx.objectStore(SNAP_STORE).delete(id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});db.close()}catch{let a=[];try{a=JSON.parse(localStorage.getItem(SNAP_FALLBACK)||'[]')||[]}catch{}localStorage.setItem(SNAP_FALLBACK,JSON.stringify(a.filter(x=>x.id!==id)))} }
-async function saveSnap(s){if(!s||!(s.following?.length||s.followers?.length||s.pending?.length))return null;const existing=(await dbAll()).find(x=>x.id===s.id);if(existing){s.savedAt=existing.savedAt||s.savedAt;s.importCount=(existing.importCount||1)+1}s.importCount=s.importCount||1;const ok=await dbPut(s);if(!ok){let a=[];try{a=JSON.parse(localStorage.getItem(SNAP_FALLBACK)||'[]')||[]}catch{}a=a.filter(x=>x.id!==s.id);a.unshift(s);a=a.slice(0,6);try{localStorage.setItem(SNAP_FALLBACK,JSON.stringify(a))}catch{}}await refreshSnaps();return s}
+// One snapshot ledger contract for the workspace and native Vault.
+function snapshotLedgerScope(){
+ const p=window.IGC_INSTAGRAM_PROFILES;
+ if(!p||igcOwnerFingerprint()!==p.owner)throw Error('Snapshot workspace owner changed.');
+ return JSON.stringify([p.owner,p.active,p.generation]);
+}
+function snapshotLedgerCheck(scope,raw){
+ if(snapshotLedgerScope()!==scope)throw Error('Snapshot workspace changed.');
+ if(arguments.length>1&&localStorage.getItem(SNAP_FALLBACK)!==raw)throw Error('Snapshot fallback changed; retry.');
+}
+function snapshotLedgerCanonical(value){
+ if(Array.isArray(value))return '['+value.map(snapshotLedgerCanonical).join(',')+']';
+ if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+snapshotLedgerCanonical(value[k])).join(',')+'}';
+ return JSON.stringify(value);
+}
+function snapshotLedgerRows(rows){
+ if(!Array.isArray(rows))throw Error('Invalid snapshot history array; original preserved.');
+ const ids=new Set();
+ for(const row of rows){
+  if(!row||typeof row!=='object'||Array.isArray(row)||typeof row.id!=='string'||!/^(rel_|legacy_)[a-z0-9]+$/.test(row.id)||ids.has(row.id)||typeof row.savedAt!=='string'||!Number.isFinite(Date.parse(row.savedAt)))throw Error('Invalid or duplicate snapshot identity; original preserved.');
+  ids.add(row.id);
+  for(const kind of ['following','followers','pending']){
+   if(!Array.isArray(row[kind])||row[kind].some(x=>!Array.isArray(x)||x.length!==2||typeof x[0]!=='string'||!/^[a-z0-9._]{1,30}$/i.test(x[0])||(x[1]!==null&&!Number.isFinite(x[1]))))throw Error('Invalid snapshot relationship evidence; original preserved.');
+  }
+ }
+ return rows;
+}
+async function snapshotReadLedger(allowFallback=false){
+ const scope=snapshotLedgerScope(),raw=localStorage.getItem(SNAP_FALLBACK);
+ const fallback=snapshotLedgerRows(JSON.parse(raw===null?'[]':raw));
+ let primary,partial=false,db;
+ try{
+  db=await openDb();
+  snapshotLedgerCheck(scope,raw);
+  primary=await new Promise((resolve,reject)=>{
+   const tx=db.transaction(SNAP_STORE,'readonly'),q=tx.objectStore(SNAP_STORE).getAll();
+   let records;
+   q.onsuccess=()=>records=q.result;
+   tx.oncomplete=()=>resolve(records);
+   tx.onerror=()=>reject(tx.error||Error('Snapshot database read failed.'));
+   tx.onabort=()=>reject(tx.error||Error('Snapshot database read aborted.'));
+  });
+ }catch(e){
+  snapshotLedgerCheck(scope,raw);
+  if(!allowFallback)throw e;
+  primary=[];partial=true;
+ }finally{if(db)db.close();}
+ snapshotLedgerCheck(scope,raw);
+ primary=snapshotLedgerRows(primary);
+ const known=new Map(primary.map(row=>[row.id,row]));
+ for(const row of fallback){
+  if(known.has(row.id)&&snapshotLedgerCanonical(known.get(row.id))!==snapshotLedgerCanonical(row))throw Error('Conflicting snapshot copies; original preserved.');
+  if(!known.has(row.id))known.set(row.id,row);
+ }
+ return {scope,raw,primary,fallback,rows:[...known.values()],partial};
+}
+async function dbAll(){const ledger=await snapshotReadLedger(true);H.dbFailed=ledger.partial;return ledger.rows;}
+function snapshotWriteFallback(ledger,rows){
+ snapshotLedgerRows(rows);
+ snapshotLedgerCheck(ledger.scope,ledger.raw);
+ const next=JSON.stringify(rows);
+ localStorage.setItem(SNAP_FALLBACK,next);
+ snapshotLedgerCheck(ledger.scope,next);
+}
+async function snapshotWritePrimary(ledger,id,next){
+ const expected=ledger.primary.find(row=>row.id===id),db=await openDb();
+ try{
+  snapshotLedgerCheck(ledger.scope,ledger.raw);
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(SNAP_STORE,'readwrite'),store=tx.objectStore(SNAP_STORE);
+   const abort=e=>{try{tx.abort()}catch{}reject(e)};
+   tx.oncomplete=resolve;
+   tx.onerror=()=>reject(tx.error||Error('Snapshot write failed.'));
+   tx.onabort=()=>reject(tx.error||Error('Snapshot write aborted.'));
+   try{
+    const q=store.get(id);
+    q.onsuccess=()=>{try{
+     snapshotLedgerCheck(ledger.scope,ledger.raw);
+     if(snapshotLedgerCanonical(q.result)!==snapshotLedgerCanonical(expected))throw Error('Snapshot changed before write; original preserved.');
+     if(next===null)store.delete(id);
+     else if(expected===undefined)store.add(next);
+     else store.put(next);
+    }catch(e){abort(e)}};
+    q.onerror=()=>abort(q.error||Error('Snapshot identity read failed.'));
+   }catch(e){abort(e)}
+  });
+ }finally{db.close();}
+ snapshotLedgerCheck(ledger.scope,ledger.raw);
+ const after=await snapshotReadLedger(false),stored=after.primary.find(row=>row.id===id);
+ if(snapshotLedgerCanonical(stored)!==snapshotLedgerCanonical(next===null?undefined:next))throw Error('Snapshot write readback differs.');
+ snapshotLedgerCheck(ledger.scope,ledger.raw);
+}
+let snapshotLedgerTail=Promise.resolve();
+function snapshotLedgerJob(work){
+ const scope=snapshotLedgerScope();
+ const result=snapshotLedgerTail.then(()=>{snapshotLedgerCheck(scope);return work(scope)});
+ snapshotLedgerTail=result.catch(()=>{});
+ return result;
+}
+async function dbDelete(id){
+ return snapshotLedgerJob(async scope=>{
+  const ledger=await snapshotReadLedger(false);snapshotLedgerCheck(scope,ledger.raw);
+  const inPrimary=ledger.primary.some(row=>row.id===id),inFallback=ledger.fallback.some(row=>row.id===id);
+  // Never delete half of a duplicate or guess which copy is authoritative.
+  if(inPrimary&&inFallback)throw Error('Snapshot exists in both stores; export and reconcile before deleting.');
+  if(inFallback)snapshotWriteFallback(ledger,ledger.fallback.filter(row=>row.id!==id));
+  else if(inPrimary)await snapshotWritePrimary(ledger,id,null);
+ });
+}
+async function saveSnap(s){
+ if(!s||!(s.following?.length||s.followers?.length||s.pending?.length))return null;
+ return snapshotLedgerJob(async scope=>{
+  const ledger=await snapshotReadLedger(true);snapshotLedgerCheck(scope,ledger.raw);
+  const primary=ledger.primary.find(row=>row.id===s.id),fallback=ledger.fallback.find(row=>row.id===s.id),existing=primary||fallback;
+  // Do not turn identical copies into conflicting evidence to increment a
+  // counter. During an outage a second copy cannot be ruled out either.
+  if((primary&&fallback)||(ledger.partial&&fallback)){
+   await refreshSnaps();snapshotLedgerCheck(scope);return existing;
+  }
+  const next={...s,importCount:existing?(existing.importCount||1)+1:s.importCount||1};
+  if(existing)next.savedAt=existing.savedAt||s.savedAt;
+  snapshotLedgerRows([next]);
+  if(fallback||ledger.partial){
+   snapshotWriteFallback(ledger,[next,...ledger.fallback.filter(row=>row.id!==next.id)]);
+  }else{
+   // No second write on an uncertain transaction or changed existing row.
+   // For a genuinely new record, a fresh complete read can establish that
+   // the failed primary write did not commit, before preserving it locally.
+   try{await snapshotWritePrimary(ledger,next.id,next)}
+   catch(e){
+    snapshotLedgerCheck(scope,ledger.raw);
+    if(existing)throw e;
+    const verified=await snapshotReadLedger(false);snapshotLedgerCheck(scope,ledger.raw);
+    if(verified.rows.some(row=>row.id===next.id))throw e;
+    snapshotWriteFallback(verified,[next,...verified.fallback]);
+   }
+  }
+  await refreshSnaps();snapshotLedgerCheck(scope);return next;
+ });
+}
 async function saveCurrent(zipName='',source='zip'){if(!(followingRaw.length||followersRaw.length||pendingRequestsRaw.length))return null;return saveSnap(currentSnapshot(zipName,source))}
-async function refreshSnaps(){H.snapshots=(await dbAll()).sort((a,b)=>new Date(b.savedAt)-new Date(a.savedAt));renderSnapshotPanel();return H.snapshots}
-window.igcV125SaveCurrentSnapshot=async()=>{const s=await saveCurrent('','manual');msg(s?'Snapshot actual guardado en historial.':'No hay datos actuales para guardar.',s?'s':'w')};
-window.igcV125DeleteSnapshot=async id=>{if(!confirm('Delete this snapshot from history?'))return;await dbDelete(id);await refreshSnaps()};
+let snapshotReadEpoch=0;
+async function refreshSnaps(){
+ const ticket=++snapshotReadEpoch;
+ try{
+  const ledger=await snapshotReadLedger(true);
+  snapshotLedgerCheck(ledger.scope,ledger.raw);
+  if(ticket!==snapshotReadEpoch)return H.snapshots;
+  H.snapshots=ledger.rows.sort((a,b)=>new Date(b.savedAt)-new Date(a.savedAt));
+  H.dbFailed=ledger.partial;H.snapshotError='';
+ }catch(e){
+  if(ticket!==snapshotReadEpoch)return H.snapshots;
+  // Only the unverified in-memory projection is cleared, never saved bytes.
+  H.snapshots=[];H.comparison=null;H.dbFailed=false;H.snapshotError=String(e.message||e);
+ }
+ renderSnapshotPanel();return H.snapshots;
+}
+window.igcV125SaveCurrentSnapshot=async()=>{try{const s=await saveCurrent('','manual');msg(s?'Snapshot actual disponible en historial.':'No hay datos actuales para guardar.',s?'s':'w')}catch(e){msg('Snapshot no guardado: '+String(e.message||e),'w')}};
+window.igcV125DeleteSnapshot=async id=>{if(!confirm('Delete this snapshot from history?'))return;try{await dbDelete(id);await refreshSnaps()}catch(e){msg('Snapshot no eliminado: '+String(e.message||e),'w')}};
 function ensurePanels(){
   const compare=document.querySelector('#page-compare .igc-page-flow');if(compare&&!document.getElementById('igcV125SnapshotPanel')){const sec=document.createElement('section');sec.id='igcV125SnapshotPanel';sec.className='panel igc-v125-panel';sec.innerHTML=`<div class="igc-v125-panel-head"><div><h3>🕓 Historial real de snapshots</h3><p>Cada ZIP queda como un estado consultable. Puedes comparar cualquier par sin limitarte al “anterior vs actual”.</p></div><span class="igc-v125-perf-badge" id="igcV125StorageBadge">IndexedDB</span></div><div class="igc-v125-controls"><label>Snapshot anterior<select id="igcV125SnapA"></select></label><label>Snapshot posterior<select id="igcV125SnapB"></select></label><button class="btn primary" type="button" onclick="igcV125CompareSelected()">Comparar snapshots</button><button class="btn" type="button" onclick="igcV125SaveCurrentSnapshot()">Guardar estado actual</button></div><div id="igcV125CompareResults"></div><div class="igc-v125-history" id="igcV125SnapshotHistory"></div>`;const first=compare.querySelector('.panel');first?first.insertAdjacentElement('beforebegin',sec):compare.appendChild(sec)}
   const diag=document.querySelector('#page-diag .igc-page-flow');if(diag&&!document.getElementById('igcV125AuditPanel')){const sec=document.createElement('section');sec.id='igcV125AuditPanel';sec.className='panel igc-v125-panel';sec.innerHTML=`<div class="igc-v125-panel-head"><div><h3>🧪 Auditoría de contradicciones</h3><p>Busca estados incompatibles: perfiles resueltos dentro de tandas, protegidos que siguen preparados, metadata huérfana y relaciones no verificables que llegaron a Focus.</p></div><span class="igc-v125-perf-badge" id="igcV125PerfBadge">Performance mode</span></div><div class="btnrow"><button class="btn primary" onclick="igcV125RunAudit()">Auditar estado</button><button class="btn" onclick="igcV125RepairSafe()">Auto-reparar casos seguros</button></div><div class="igc-v125-grid" id="igcV125AuditStats"></div><div class="igc-v125-audit-list" id="igcV125AuditList"></div>`;diag.insertAdjacentElement('afterbegin',sec)}
   const up=document.querySelector('#page-upload .igc-page-flow');if(up&&!document.getElementById('igcV125ImportDelta')){const sec=document.createElement('section');sec.id='igcV125ImportDelta';sec.className='igc-v125-delta';sec.style.display='none';const audit=document.getElementById('igcPrecisionAudit');audit?.insertAdjacentElement('afterend',sec);if(!sec.isConnected)up.appendChild(sec)}
 }
-function renderSnapshotPanel(){ensurePanels();const a=document.getElementById('igcV125SnapA'),b=document.getElementById('igcV125SnapB'),hist=document.getElementById('igcV125SnapshotHistory'),badge=document.getElementById('igcV125StorageBadge');if(badge)badge.textContent=H.dbFailed?'fallback local · últimos 6':'IndexedDB · historial persistente';if(!a||!b||!hist)return;const opts=H.snapshots.map(s=>`<option value="${e(s.id)}">${e(snapLabel(s))} · ${s.counts?.following??names(s.following).length}/${s.counts?.followers??names(s.followers).length}</option>`).join('');a.innerHTML=opts||'<option value="">Sin snapshots</option>';b.innerHTML=opts||'<option value="">Sin snapshots</option>';if(H.snapshots.length>1){a.value=H.snapshots[1].id;b.value=H.snapshots[0].id}else if(H.snapshots.length===1){a.value=b.value=H.snapshots[0].id}hist.innerHTML=H.snapshots.slice(0,12).map(s=>`<div class="igc-v125-history-row"><div><b>${e(snapLabel(s))}</b><small>${names(s.following).length} following · ${names(s.followers).length} followers · ${names(s.pending).length} pending · fuente ${e(s.source||'zip')}${s.importCount>1?` · importado ${s.importCount} veces`:''}</small></div><button class="btn red" style="min-height:30px;padding:5px 8px;font-size:9px" onclick="igcV125DeleteSnapshot('${e(s.id)}')">Eliminar</button></div>`).join('')||'<div class="igc-portable-report-empty">Aún no hay snapshots en el historial. Importa un ZIP.</div>'}
+function renderSnapshotPanel(){ensurePanels();const a=document.getElementById('igcV125SnapA'),b=document.getElementById('igcV125SnapB'),hist=document.getElementById('igcV125SnapshotHistory'),badge=document.getElementById('igcV125StorageBadge');if(badge)badge.textContent=H.snapshotError?'Historial no disponible':H.dbFailed?'IndexedDB no disponible · respaldo local parcial':'IndexedDB + respaldo local · historial persistente';if(!a||!b||!hist)return;a.disabled=b.disabled=!!H.snapshotError;if(H.snapshotError){a.innerHTML=b.innerHTML='<option value="">Historial no disponible</option>';hist.textContent=H.snapshotError;return;}const opts=H.snapshots.map(s=>`<option value="${e(s.id)}">${e(snapLabel(s))} · ${s.counts?.following??names(s.following).length}/${s.counts?.followers??names(s.followers).length}</option>`).join('');a.innerHTML=opts||'<option value="">Sin snapshots</option>';b.innerHTML=opts||'<option value="">Sin snapshots</option>';if(H.snapshots.length>1){a.value=H.snapshots[1].id;b.value=H.snapshots[0].id}else if(H.snapshots.length===1){a.value=b.value=H.snapshots[0].id}hist.innerHTML=H.snapshots.slice(0,12).map(s=>`<div class="igc-v125-history-row"><div><b>${e(snapLabel(s))}</b><small>${names(s.following).length} following · ${names(s.followers).length} followers · ${names(s.pending).length} pending · fuente ${e(s.source||'zip')}${s.importCount>1?` · importado ${s.importCount} veces`:''}</small></div><button class="btn red" style="min-height:30px;padding:5px 8px;font-size:9px" onclick="igcV125DeleteSnapshot('${e(s.id)}')">Eliminar</button></div>`).join('')||(H.dbFailed?'<div class="igc-portable-report-empty">Respaldo local vacío; historial de IndexedDB no disponible.</div>':'<div class="igc-portable-report-empty">Aún no hay snapshots en el historial. Importa un ZIP.</div>')}
 function workerCompare(a,b){return new Promise(resolve=>{const src=`self.onmessage=e=>{const a=e.data.a,b=e.data.b,n=x=>(x||[]).map(v=>Array.isArray(v)?String(v[0]).toLowerCase():String(v.username||'').toLowerCase()).filter(Boolean),S=x=>new Set(n(x)),diff=(x,y)=>[...x].filter(v=>!y.has(v)).sort(),A={f:S(a.followers),w:S(a.following),p:S(a.pending)},B={f:S(b.followers),w:S(b.following),p:S(b.pending)},am=new Set([...A.f].filter(x=>A.w.has(x))),bm=new Set([...B.f].filter(x=>B.w.has(x)));postMessage({followersGained:diff(B.f,A.f),followersLost:diff(A.f,B.f),followingAdded:diff(B.w,A.w),followingRemoved:diff(A.w,B.w),pendingAdded:diff(B.p,A.p),pendingResolved:diff(A.p,B.p),mutualsAdded:diff(bm,am),mutualsLost:diff(am,bm),noBackAdded:[...B.w].filter(x=>!B.f.has(x)&&A.f.has(x)).sort()})}`;let settled=false,timer=null,w=null;const done=v=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);try{w?.terminate()}catch{}resolve(v)};try{w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));H.perf.worker=true;w.onmessage=ev=>done(ev.data);w.onerror=()=>done(syncCompare(a,b));timer=setTimeout(()=>done(syncCompare(a,b)),1500);w.postMessage({a,b})}catch{done(syncCompare(a,b))}})}
 function syncCompare(a,b){const S=x=>new Set(names(x)),A={f:S(a.followers),w:S(a.following),p:S(a.pending)},B={f:S(b.followers),w:S(b.following),p:S(b.pending)},diff=(x,y)=>[...x].filter(v=>!y.has(v)).sort(),am=new Set([...A.f].filter(x=>A.w.has(x))),bm=new Set([...B.f].filter(x=>B.w.has(x)));return {followersGained:diff(B.f,A.f),followersLost:diff(A.f,B.f),followingAdded:diff(B.w,A.w),followingRemoved:diff(A.w,B.w),pendingAdded:diff(B.p,A.p),pendingResolved:diff(A.p,B.p),mutualsAdded:diff(bm,am),mutualsLost:diff(am,bm),noBackAdded:[...B.w].filter(x=>!B.f.has(x)&&A.f.has(x)).sort()}}
 const compareLabels={followersGained:'Nuevos followers',followersLost:'Followers ausentes/perdidos',followingAdded:'Nuevo following',followingRemoved:'Ya no sigues',pendingAdded:'Pending nuevos',pendingResolved:'Pending resueltos',mutualsAdded:'Nuevos mutuals',mutualsLost:'Mutuals perdidos',noBackAdded:'Nuevos no-followbacks'};
@@ -15404,7 +15555,7 @@ function rowFor(u){u=clean(u);let main=null,followers=null,pending=null;try{main
 function fmtMs(ms){if(!ms)return '—';try{return new Date(ms).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'})}catch{return '—'}}
 function decisionText(u){const m=reviewedMeta?.[u]||pendingReviewedMeta?.[u];return m?.decision||m?.reviewReason||'—'}
 async function profileTimeline(u){const snaps=H.snapshots.length?H.snapshots:await refreshSnaps();return snaps.slice().sort((a,b)=>new Date(a.savedAt)-new Date(b.savedAt)).map(s=>{const f=new Set(names(s.followers)),w=new Set(names(s.following)),p=new Set(names(s.pending));let state=w.has(u)&&f.has(u)?'Mutual':w.has(u)?'Lo sigues · no follower en snapshot':f.has(u)?'Follower · tú no lo sigues':p.has(u)?'Pending':'Sin relación en snapshot';return {ts:s.savedAt,label:snapLabel(s),state,partial:String(s.followersEvidence||'').includes('partial')}})}
-window.igcOpenProfileDossier=async username=>{const u=clean(username);if(!u)return;const {row,kind,main,followers,pending}=rowFor(u),h=profileHistory?.[u]||{},meta=reviewedMeta?.[u]||pendingReviewedMeta?.[u]||{},overlay=document.getElementById('igcV125ProfileOverlay'),title=document.getElementById('igcV125ProfileTitle'),body=document.getElementById('igcV125ProfileBody');title.textContent='@'+u;overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');body.innerHTML='<div class="igc-portable-report-empty">Construyendo historial…</div>';const tl=await profileTimeline(u),ctx=focusContextText?.(row,kind)||'',ev=(h.events||[]).slice().reverse();body.innerHTML=`<div class="igc-v125-section"><h4>Estado actual</h4><div class="igc-v125-grid"><div class="igc-v125-card"><b>${main?'Sí':'No'}</b><span>lo sigues</span></div><div class="igc-v125-card"><b>${followers?'Sí':'No'}</b><span>te sigue</span></div><div class="igc-v125-card"><b>${pending?'Sí':'No'}</b><span>pending</span></div><div class="igc-v125-card"><b>${meta.reviewedAt?'Sí':'No'}</b><span>revisado</span></div></div><div class="note">${e(ctx||'Sin contexto de relación disponible.')}</div><a class="igc-v125-profile-link" href="${e(row.href||profileUrl(u,''))}" target="_blank" rel="noopener">↗ Abrir @${e(u)} en Instagram</a></div><div class="igc-v125-section"><h4>Historial dentro de IG Cleaner</h4><div class="igc-v125-grid"><div class="igc-v125-card"><b>${h.opened||0}</b><span>abierto</span></div><div class="igc-v125-card"><b>${h.reopened||0}</b><span>reabierto</span></div><div class="igc-v125-card"><b>${h.reviewed||0}</b><span>revisiones</span></div><div class="igc-v125-card"><b>${e(decisionText(u))}</b><span>última decisión</span></div></div><div class="igc-v125-timeline">${ev.length?ev.map(x=>`<div class="igc-v125-event"><b>${e(x.event)} · ${e(fmtMs(x.ts))}</b><small>${e(x.details?.label||x.details?.decision||x.details?.kind||'')}</small></div>`).join(''):'<div class="igc-portable-report-empty">Sin eventos guardados para este perfil.</div>'}</div></div><div class="igc-v125-section"><h4>Línea de tiempo entre snapshots</h4><div class="igc-v125-timeline">${tl.length?tl.map(x=>`<div class="igc-v125-event"><b>${e(x.state)}</b><small>${e(x.label)}${x.partial?' · follower HTML parcial':''}</small></div>`).join(''):'<div class="igc-portable-report-empty">Aún no hay snapshots históricos.</div>'}</div></div>`};
+window.igcOpenProfileDossier=async username=>{const u=clean(username);if(!u)return;const {row,kind,main,followers,pending}=rowFor(u),h=profileHistory?.[u]||{},meta=reviewedMeta?.[u]||pendingReviewedMeta?.[u]||{},overlay=document.getElementById('igcV125ProfileOverlay'),title=document.getElementById('igcV125ProfileTitle'),body=document.getElementById('igcV125ProfileBody');title.textContent='@'+u;overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');body.innerHTML='<div class="igc-portable-report-empty">Construyendo historial…</div>';const tl=await profileTimeline(u),ctx=focusContextText?.(row,kind)||'',ev=(h.events||[]).slice().reverse();body.innerHTML=`<div class="igc-v125-section"><h4>Estado actual</h4><div class="igc-v125-grid"><div class="igc-v125-card"><b>${main?'Sí':'No'}</b><span>lo sigues</span></div><div class="igc-v125-card"><b>${followers?'Sí':'No'}</b><span>te sigue</span></div><div class="igc-v125-card"><b>${pending?'Sí':'No'}</b><span>pending</span></div><div class="igc-v125-card"><b>${meta.reviewedAt?'Sí':'No'}</b><span>revisado</span></div></div><div class="note">${e(ctx||'Sin contexto de relación disponible.')}</div><a class="igc-v125-profile-link" href="${e(row.href||profileUrl(u,''))}" target="_blank" rel="noopener">↗ Abrir @${e(u)} en Instagram</a></div><div class="igc-v125-section"><h4>Historial dentro de IG Cleaner</h4><div class="igc-v125-grid"><div class="igc-v125-card"><b>${h.opened||0}</b><span>abierto</span></div><div class="igc-v125-card"><b>${h.reopened||0}</b><span>reabierto</span></div><div class="igc-v125-card"><b>${h.reviewed||0}</b><span>revisiones</span></div><div class="igc-v125-card"><b>${e(decisionText(u))}</b><span>última decisión</span></div></div><div class="igc-v125-timeline">${ev.length?ev.map(x=>`<div class="igc-v125-event"><b>${e(x.event)} · ${e(fmtMs(x.ts))}</b><small>${e(x.details?.label||x.details?.decision||x.details?.kind||'')}</small></div>`).join(''):'<div class="igc-portable-report-empty">Sin eventos guardados para este perfil.</div>'}</div></div><div class="igc-v125-section"><h4>Línea de tiempo entre snapshots</h4>${H.snapshotError?`<div class="note">${e(H.snapshotError)}</div>`:H.dbFailed?'<div class="note">Historial parcial: IndexedDB no disponible.</div>':''}<div class="igc-v125-timeline">${tl.length?tl.map(x=>`<div class="igc-v125-event"><b>${e(x.state)}</b><small>${e(x.label)}${x.partial?' · follower HTML parcial':''}</small></div>`).join(''):(H.snapshotError||H.dbFailed?'':'<div class="igc-portable-report-empty">Aún no hay snapshots históricos.</div>')}</div></div>`};
 window.igcCloseProfileDossier=()=>{const o=document.getElementById('igcV125ProfileOverlay');o?.classList.remove('open');o?.setAttribute('aria-hidden','true')};
 document.addEventListener('click',ev=>{const el=ev.target.closest?.('.username,.igc-focus-preview-user>b');if(!el||ev.target.closest('a,button,input,label,select'))return;const u=clean(el.textContent);if(u)igcOpenProfileDossier(u)});
 // Editable frozen Focus preview: removing is local to this prepared batch and refills from the next candidate.
@@ -15440,10 +15591,10 @@ function renderImportDelta(){ensurePanels();const host=document.getElementById('
 window.igcV125ShowImportDelta=k=>{if(!H.importDelta)return;const label=compareLabels[k]||k;showList(label,H.importDelta[k]||[],H.importDelta.partial&&['followersLost','noBackAdded','mutualsLost'].includes(k)?'Ausencia no concluyente por HTML parcial':'Cambio desde el ZIP anterior')};
 // Keep profile/audit/snapshot UI fresh on navigation and import without changing parser behavior.
 const oldShow=window.showPage;if(typeof oldShow==='function')window.showPage=function(id){const r=oldShow.apply(this,arguments);if(id==='compare')setTimeout(refreshSnaps,0);if(id==='diag')setTimeout(()=>igcV125RunAudit(),0);if(id==='upload')setTimeout(renderImportDelta,0);return r};
-const oldZip=window.igcHandleZipInput;if(typeof oldZip==='function')window.igcHandleZipInput=async function(file){const r=await oldZip.apply(this,arguments);if(r===false)return false;await saveCurrent(file?.name||'','zip');renderImportDelta();igcV125RunAudit();perfStatus();return r};
+const oldZip=window.igcHandleZipInput;if(typeof oldZip==='function')window.igcHandleZipInput=async function(file){const r=await oldZip.apply(this,arguments);if(r===false)return false;try{await saveCurrent(file?.name||'','zip')}catch(e){msg('ZIP importado; snapshot histórico no guardado: '+String(e.message||e),'w')}renderImportDelta();igcV125RunAudit();perfStatus();return r};
 const oldManual=window.processFiles;if(typeof oldManual==='function')window.processFiles=async function(){const r=await oldManual.apply(this,arguments);perfStatus();igcV125RunAudit();return r};
-const oldSaveInternal=window.saveInternalSnapshot;if(typeof oldSaveInternal==='function')window.saveInternalSnapshot=function(){const r=oldSaveInternal.apply(this,arguments);setTimeout(()=>{const s=legacySnapshot(internalSnapshot,'manual snapshot');if(s)saveSnap(s)},0);return r};
-async function migrate(){try{const all=await dbAll();if(!all.length){const seeds=[];if(internalSnapshot)seeds.push(legacySnapshot(internalSnapshot,'legacy internal'));if(lastZipRelationSnapshot)seeds.push(legacySnapshot(lastZipRelationSnapshot,'legacy last ZIP'));for(const s of seeds.filter(Boolean))await saveSnap(s)}}catch{}await refreshSnaps()}
+const oldSaveInternal=window.saveInternalSnapshot;if(typeof oldSaveInternal==='function')window.saveInternalSnapshot=function(){const r=oldSaveInternal.apply(this,arguments);setTimeout(()=>{const s=legacySnapshot(internalSnapshot,'manual snapshot');if(s)saveSnap(s).catch(e=>msg('Snapshot histórico no guardado: '+String(e.message||e),'w'))},0);return r};
+async function migrate(){try{const all=await dbAll();if(!all.length&&!H.dbFailed){const seeds=[];if(internalSnapshot)seeds.push(legacySnapshot(internalSnapshot,'legacy internal'));if(lastZipRelationSnapshot)seeds.push(legacySnapshot(lastZipRelationSnapshot,'legacy last ZIP'));for(const s of seeds.filter(Boolean))await saveSnap(s)}}catch{}await refreshSnaps()}
 function init(){ensurePanels();migrate();perfStatus();setTimeout(()=>igcV125RunAudit(),300);setTimeout(renderImportDelta,350);document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){igcCloseProfileDossier();igcV125CloseList()}})}
 setTimeout(init,0);
 })();

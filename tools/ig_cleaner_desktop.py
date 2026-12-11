@@ -677,65 +677,21 @@ WINDOWS_DURABLE_SNAPSHOT_HOOK = r"""
 
 // Reuse the actual scoped relationship snapshot database. Never restore an
 // import queue, current relationship state, or a raw Instagram archive.
-function windowsSnapshotScope(){
- const p=window.IGC_INSTAGRAM_PROFILES;
- if(!p||igcOwnerFingerprint()!==p.owner)throw Error('Snapshot recovery owner changed.');
- return JSON.stringify([p.owner,p.active,p.generation]);
-}
-function windowsSnapshotCheck(scope){
- if(windowsSnapshotScope()!==scope)throw Error('Snapshot recovery workspace changed.');
-}
-function windowsSnapshotCanonical(value){
- if(Array.isArray(value))return '['+value.map(windowsSnapshotCanonical).join(',')+']';
- if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+windowsSnapshotCanonical(value[k])).join(',')+'}';
- return JSON.stringify(value);
-}
-function windowsSnapshotRows(rows){
- if(!Array.isArray(rows))throw Error('Invalid snapshot recovery array.');
- const ids=new Set();
- for(const row of rows){
-  if(!row||typeof row!=='object'||Array.isArray(row)||typeof row.id!=='string'||!/^(rel_|legacy_)[a-z0-9]+$/.test(row.id)||ids.has(row.id)||typeof row.savedAt!=='string'||!Number.isFinite(Date.parse(row.savedAt)))throw Error('Invalid snapshot recovery identity.');
-  ids.add(row.id);
-  for(const kind of ['following','followers','pending']){
-   if(!Array.isArray(row[kind])||row[kind].some(x=>!Array.isArray(x)||x.length!==2||typeof x[0]!=='string'||!/^[a-z0-9._]{1,30}$/i.test(x[0])||(x[1]!==null&&!Number.isFinite(x[1]))))throw Error('Invalid snapshot relationship evidence.');
-  }
- }
- return rows;
-}
 window.igcWindowsSnapshotFingerprint=()=>JSON.stringify(H.snapshots);
 window.igcWindowsReadDurableSnapshots=async function(){
- const scope=windowsSnapshotScope(),raw=localStorage.getItem(SNAP_FALLBACK);
- const fallback=windowsSnapshotRows(JSON.parse(raw===null?'[]':raw)),db=await openDb();
- try{
-  windowsSnapshotCheck(scope);
-  const rows=await new Promise((resolve,reject)=>{
-   const tx=db.transaction(SNAP_STORE,'readonly'),q=tx.objectStore(SNAP_STORE).getAll();
-   let records;
-   q.onsuccess=()=>records=q.result;
-   tx.oncomplete=()=>resolve(records);
-   tx.onerror=()=>reject(tx.error||Error('Snapshot read failed.'));
-   tx.onabort=()=>reject(tx.error||Error('Snapshot read aborted.'));
-  });
-  windowsSnapshotCheck(scope);
-  if(localStorage.getItem(SNAP_FALLBACK)!==raw)throw Error('Snapshot fallback changed during recovery.');
-  const known=new Map(windowsSnapshotRows(rows).map(x=>[x.id,x]));
-  for(const row of fallback){
-   if(known.has(row.id)&&windowsSnapshotCanonical(known.get(row.id))!==windowsSnapshotCanonical(row))throw Error('Conflicting snapshot fallback; original preserved.');
-   if(!known.has(row.id))known.set(row.id,row);
-  }
-  return [...known.values()].sort((a,b)=>a.id.localeCompare(b.id));
- }finally{db.close();}
+ const ledger=await snapshotReadLedger(false);
+ return ledger.rows.sort((a,b)=>a.id.localeCompare(b.id));
 };
 window.igcWindowsMergeSnapshots=async function(rows){
- rows=windowsSnapshotRows(rows);
- const scope=windowsSnapshotScope(),raw=localStorage.getItem(SNAP_FALLBACK),existing=await window.igcWindowsReadDurableSnapshots();
- windowsSnapshotCheck(scope);
+ rows=snapshotLedgerRows(rows);
+ const scope=snapshotLedgerScope(),raw=localStorage.getItem(SNAP_FALLBACK),existing=await window.igcWindowsReadDurableSnapshots();
+ snapshotLedgerCheck(scope);
  if(localStorage.getItem(SNAP_FALLBACK)!==raw)throw Error('Snapshot fallback changed before restore.');
  const known=new Map(existing.map(x=>[x.id,x]));
- for(const row of rows)if(known.has(row.id)&&windowsSnapshotCanonical(known.get(row.id))!==windowsSnapshotCanonical(row))throw Error('Conflicting snapshot identity; nothing replaced.');
+ for(const row of rows)if(known.has(row.id)&&snapshotLedgerCanonical(known.get(row.id))!==snapshotLedgerCanonical(row))throw Error('Conflicting snapshot identity; nothing replaced.');
  const db=await openDb();
  try{
-  windowsSnapshotCheck(scope);
+  snapshotLedgerCheck(scope);
   await new Promise((resolve,reject)=>{
    const tx=db.transaction(SNAP_STORE,'readwrite'),store=tx.objectStore(SNAP_STORE);
    const abort=e=>{try{tx.abort()}catch{}reject(e)};
@@ -745,20 +701,20 @@ window.igcWindowsMergeSnapshots=async function(rows){
    try{for(const row of rows){
     const q=store.get(row.id);
     q.onsuccess=()=>{try{
-     windowsSnapshotCheck(scope);
+     snapshotLedgerCheck(scope);
      if(localStorage.getItem(SNAP_FALLBACK)!==raw)throw Error('Snapshot fallback changed.');
      if(q.result!==undefined){
-      if(windowsSnapshotCanonical(q.result)!==windowsSnapshotCanonical(row))throw Error('Snapshot changed; original preserved.');
+      if(snapshotLedgerCanonical(q.result)!==snapshotLedgerCanonical(row))throw Error('Snapshot changed; original preserved.');
      }else store.add(row);
     }catch(e){abort(e)}};
     q.onerror=()=>abort(q.error||Error('Snapshot identity read failed.'));
    }}catch(e){abort(e)}
   });
  }finally{db.close();}
- windowsSnapshotCheck(scope);
- const after=await window.igcWindowsReadDurableSnapshots(),ids=new Map(after.map(x=>[x.id,windowsSnapshotCanonical(x)]));
- if(rows.some(x=>ids.get(x.id)!==windowsSnapshotCanonical(x)))throw Error('Snapshot recovery readback failed.');
- windowsSnapshotCheck(scope);
+ snapshotLedgerCheck(scope);
+ const after=await window.igcWindowsReadDurableSnapshots(),ids=new Map(after.map(x=>[x.id,snapshotLedgerCanonical(x)]));
+ if(rows.some(x=>ids.get(x.id)!==snapshotLedgerCanonical(x)))throw Error('Snapshot recovery readback failed.');
+ snapshotLedgerCheck(scope);
  H.snapshots=after.sort((a,b)=>new Date(b.savedAt)-new Date(a.savedAt));
  renderSnapshotPanel();
  return rows.map(x=>x.id);
