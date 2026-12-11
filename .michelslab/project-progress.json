@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#474: history-backed review exclusion, scoped Windows recovery wakeups and actual cohort/session regression fixtures at 46a49d7; exact CI pending.",
+  "phase": "#474 reconciled with main; quota and maintenance stale-modal regressions corrected in both HTML surfaces; exact ee687af1 CI 3/6 success at checkpoint.",
   "last_source_merge": "fd3100f21a1bb899ae0bb535fb0246c2a4df6fb2",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish exact-head #474 CI and reconcile main delta before merge. #448 and five physical P0 gates remain; v120.84 held.",
+  "next_step": "Finish exact-head #474 CI; verify main delta and merge when all required checks pass. #448 and five physical P0 gates remain; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4456,5 +4456,67 @@
     "merged": false,
     "release_hold": true,
     "physical_acceptance": false
+  },
+  "granada_20261211_exact_candidate_convergence": {
+    "date": "2026-12-11",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "pr": 474,
+    "head_sha": "ee687af1beed39b7a5cb26ee5522f39c4b29f722",
+    "base_main_sha": "4b0b25bff6b1cca18ae611c9e36efeece51753d0",
+    "commits": [
+      "2eeb8da03aecc4637e9bdf4d41848a9471162b38",
+      "d9e118f099f3632d4372b251a47153821a007984",
+      "ee687af1beed39b7a5cb26ee5522f39c4b29f722"
+    ],
+    "candidate_files": 29,
+    "conflicts": 0,
+    "verified_tree_entries": 576,
+    "adapter_assertions": 944,
+    "adapter_suites": 10,
+    "exact_workflows": [
+      {
+        "id": 48876339720,
+        "name": "Android Developer Edition runtime",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48876339735,
+        "name": "Android About rendered UI",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48876339732,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48876339776,
+        "name": "Desktop rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48876339695,
+        "name": "Profile Counts feature tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48876339762,
+        "name": "IG Cleaner Pro CI",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "merged": false,
+    "release_hold": true,
+    "physical_acceptance": false,
+    "limitations": "No new product logic; test and integration convergence. Pending ZIP adapter incomplete; full exact CI required. No native user device or account access."
   }
 }
