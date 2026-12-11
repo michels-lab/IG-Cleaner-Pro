@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 574,
-  "classified_files_total": 570,
+  "tracked_files_total": 576,
+  "classified_files_total": 572,
   "docs_content_inspected": 204,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
@@ -18,17 +18,18 @@
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
-    "test": 166,
+    "test": 168,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 8
+    "BROKEN_RELATIVE_LINK": 8,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "2ece941fa20456970c0c3bcdec96a64108343c74f7917dd41241b873890bb21c",
-  "evidence_fingerprint": "fe1c7b0554b66865f10016746c7fd9ed2e4f4c5d30835e1c3a00f44f35b889a4",
+  "finding_total": 9,
+  "inventory_fingerprint": "eea435e871e293ee6d4e731fbc71f17080d1eb11d85791f16e29839be63372eb",
+  "evidence_fingerprint": "786c57e3957c744e91acf2b9e387303400e3ab2b0dbe2a0d3cb86901d233d0cb",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -98,7 +99,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "9c4265732c85b2864cb174a702f56dfcd802a59e"
+      "blob": "5e92f8e66dd43c2b91b3a9ce2a287f13a99a710c"
     },
     {
       "path": ".github/workflows/desktop-rendered-ui.yml",
@@ -210,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "31930a74c07fac4c42375c6384b2e976bd8d7a71"
+      "blob": "c6132d65216b244de12803e944e362f0d39c8129"
     },
     {
       "path": ".michelslab/project.yml",
@@ -252,7 +253,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "42e8376c2f9132b518036e7ee944ae4292f0802e"
+      "blob": "242ed7d154cf478b0659d84cd937da18b482aa9c"
     },
     {
       "path": "README.md",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "7114977558493da33f7104c4763dbe7bed17e58d"
+      "blob": "24419b386fb56f4081d50a19cb1322b3f00cfb9c"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -910,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "c332202647730db26abceb8e70ac54f30a4f6a9d"
+      "blob": "4d0db175cac6444a0a00de6c81e75ad431b24db1"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1589,7 +1590,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "4761b13647fd0a0b9b5f3521f370950b3c2669ed"
+      "blob": "2d2357a3786ebedaae752f989da50d313670e00e"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1638,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "7714997fff8c0b7870ece6c63c92d70501c5e3f1"
+      "blob": "b077cf6775d6faa55010b70f8660e3c05ab8112e"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2289,7 +2290,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "07cd80ce511f1f1e95a4a28f14d23ea7ff640d73"
+      "blob": "cd84bda1eddc7af2f080143a4a24c3acc21fcb8d"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2618,7 +2619,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6a3ac8d0c0f5093ba114fbaf87e1a0b7c83c6ea2"
+      "blob": "24e559ee103be8c2119a77d340235140550eb305"
     },
     {
       "path": "tests/cloud-owner-global-lifecycle-aba.test.cjs",
@@ -2667,7 +2668,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "374aaf9ab86a1cc9be406e32d4149e6f56153761"
+      "blob": "dfe0ca8cf4d33fc8d40d0653327ac8581acab899"
     },
     {
       "path": "tests/cloud-write-preauth-aba.test.cjs",
@@ -2856,7 +2857,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "530a6c4dc4bf8786ee91b1e21af40ad8d4c2e851"
+      "blob": "0746db6ee8347d6a8f2718c4446118bfa0dd81fd"
     },
     {
       "path": "tests/focus-compact-persistence.test.cjs",
@@ -2870,14 +2871,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "7e376964284eb44bf6e9cddb37c5fd9e98c57699"
+      "blob": "300b74b75e9b4ff5d654833d997d647b5d3c425b"
     },
     {
       "path": "tests/focus-corrupt-cohort-guard.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3b893801412e9656db318ece3d15088dfae61171"
+      "blob": "0ad30df28c82c9b2c0ee30f063202a3ae7ca7a85"
     },
     {
       "path": "tests/focus-counters-no-rebound.test.cjs",
@@ -2891,7 +2892,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "5ee6777ad0bca6e5ee9c5166406a9075f7adcce8"
+      "blob": "3786b46cfba546860264486ff9db2926d699e046"
     },
     {
       "path": "tests/focus-dictionary-quota-recovery.test.cjs",
@@ -2901,11 +2902,18 @@
       "blob": "ca8925999e0f43421dd55e05471e4b158a80d469"
     },
     {
+      "path": "tests/focus-eligibility-parity.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "9882aa5c8bed2bc1e4925e1431edb501bbd82711"
+    },
+    {
       "path": "tests/focus-failed-attempt-requeue.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "163999a6a0e49bd1d342459b314312de95a17530"
+      "blob": "b3c765be3802050ff8ce936bb0c2e7aa26699abd"
     },
     {
       "path": "tests/focus-history-compaction.test.cjs",
@@ -2926,28 +2934,28 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a2fbf8fc7c5b27d2a6d46090feee6fc5f6019cfd"
+      "blob": "f2f334ffe082d4e34ead72ba269e35022d6a2cff"
     },
     {
       "path": "tests/focus-reopen-recovery.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "45f31ebf64f11259a712ea286b9d4f0116337991"
+      "blob": "e495078b8eb5ae4bb2aab3af462181c0bc4445c7"
     },
     {
       "path": "tests/focus-standalone-cohort-recovery.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e3fc6809b70c0e57d197c62dfb5c9a5b1a0a90a1"
+      "blob": "333399cc41a0165f2065c46e6f8d8ef4e0e1c0f4"
     },
     {
       "path": "tests/focus-storage-all-modes.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a7ef551d3bcac63912bc5994a03cf744b42e9cd4"
+      "blob": "7a7bdec3c39dedfdaf5bc1120986a5f6c82a1156"
     },
     {
       "path": "tests/focus-storage-diagnostic.test.cjs",
@@ -2961,7 +2969,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e804ba8aeb2adaf427eaad0ee77a2f05155fc63c"
+      "blob": "8d43e7b32467816027407bd4f2370b653bd2d415"
     },
     {
       "path": "tests/java/ExportTransactionTest.java",
@@ -2985,6 +2993,13 @@
       "blob": "f752ca07a3f794d15626832a8bd2e12b6562a914"
     },
     {
+      "path": "tests/maintenance-preserve-evidence.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "17c28993a1c4fdb34ec02b829c0c2bb06cd89292"
+    },
+    {
       "path": "tests/manual-batches-no-repeat.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
@@ -2996,7 +3011,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "935c5e3e16f83976fc6b600e0613ac400e1a6e23"
+      "blob": "32edde653cb8d125e970c2cf00ba37d75a58057d"
     },
     {
       "path": "tests/multi-instagram-contract.test.cjs",
@@ -3031,14 +3046,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0ec3d59f1ce68f63ab14b7c0ecbbacc2caaabdcd"
+      "blob": "2bf5e1141c3a121a002b89c01e53c6299c3addb4"
     },
     {
       "path": "tests/pending-double-check.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "b19d1578f7813331025a3b6accf32ab0eb1980cd"
+      "blob": "29306c27745292929502ee0a1912c7d719e75668"
     },
     {
       "path": "tests/pending-focus-reimport.test.cjs",
@@ -3059,14 +3074,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "91ead4ec7cf48add071b7e1717aeb08888fdc513"
+      "blob": "c38eecfb43d648988f1d6d72a6202c5bc9432dc3"
     },
     {
       "path": "tests/pending-zip-shards-runtime.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "25cdce5a110faf48ef70c68bd89f1d0e13e6984f"
+      "blob": "77a159ec01c46b92665e89c7ebd62cda577aa824"
     },
     {
       "path": "tests/premium-visual-contract.py",
@@ -3430,7 +3445,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "ed4ff98526349becdba09a281834cfe05b4d8a36"
+      "blob": "acc8675ad6f0707436115a3743d29d253c7dbddb"
     },
     {
       "path": "tests/test_granada_false_success_resume.py",
@@ -3633,7 +3648,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a8a9b754a259f694d5a1e42df46df6e2d96c5364"
+      "blob": "b25c0ee82f9c99de7c3d0cb4482970f1b666dc1f"
     },
     {
       "path": "tests/windows-automations-owner-contract.py",
@@ -3661,14 +3676,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "8357dfd2d565fa016c888e3505979af59c746132"
+      "blob": "ea50444feb7271c73102c61ffc0033c9e2bf0baa"
     },
     {
       "path": "tests/windows-local-recovery-ui.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "2138a64a1c6dd7ef8556c4330b28f327d776a7f2"
+      "blob": "941f309b05b8ed493fc55eea482dc32bb3542b04"
     },
     {
       "path": "tests/windows-updater-ui.test.cjs",
@@ -3689,7 +3704,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3ac26fa27c855074d014bb437ae2d91337930c69"
+      "blob": "960dcf54a3bec2b3b8f2924e4e9e0fd05af7f720"
     },
     {
       "path": "tools/action_chrome_profiles.py",
@@ -3815,7 +3830,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0953386c1f070e0dfa712495028ae5b6e4fb8fb0"
+      "blob": "bee9bd7459407f217c97f387c436d756d7ba3436"
     },
     {
       "path": "tools/ig_structured_probe.py",
@@ -4011,7 +4026,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "638262cfc77418a65d3a3171a77a6a34ee1c39b0"
+      "blob": "4687b14c7a437f839e897ad12ee70a57f86dac0e"
     },
     {
       "path": "tools/windows_workspace_picker.py",
@@ -4092,6 +4107,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "ae08122c7111773e",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "29 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/cloud-list-snapshot-freshness.test.cjs, tests/cloud-stale-list-cycle-aba.test.cjs, tests/focus-bulk-durable-confirmation.test.cjs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
