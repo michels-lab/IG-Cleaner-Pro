@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#474 merged (6/6 exact workflows, installed Windows PASS); #475 fixes rendered-review authority, exact unconfirmed recovery and Pending reset scope; dd03ba7e 2/6 exact workflows SUCCESS at checkpoint.",
+  "phase": "#474 integrated and 5/5 postmerge SUCCESS; #475 5/6 exact workflows SUCCESS; Windows Vault snapshot-only navigation timeout, targeted retry.",
   "last_source_merge": "01f1b0b9fc15bedb37289128746f6353f9e62a22",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -4589,16 +4589,16 @@
       "negative_regressions": "old source failed at assertion 22 / 61 / 31 respectively",
       "exact_workflows": [
         {
-          "id": 48881117522,
-          "name": "IG Cleaner Pro CI",
-          "status": "in_progress",
-          "conclusion": null
+          "id": 48881117510,
+          "name": "Profile Counts feature tests",
+          "status": "completed",
+          "conclusion": "success"
         },
         {
-          "id": 48881117719,
-          "name": "Android About rendered UI",
-          "status": "in_progress",
-          "conclusion": null
+          "id": 48881117522,
+          "name": "IG Cleaner Pro CI",
+          "status": "completed",
+          "conclusion": "success"
         },
         {
           "id": 48881117556,
@@ -4607,29 +4607,46 @@
           "conclusion": "success"
         },
         {
+          "id": 48881117512,
+          "name": "Android Developer Edition runtime",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48881117719,
+          "name": "Android About rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
           "id": 48881117499,
           "name": "Insta Cleaner integrated Windows app preview",
           "status": "in_progress",
           "conclusion": null
-        },
-        {
-          "id": 48881117512,
-          "name": "Android Developer Edition runtime",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 48881117510,
-          "name": "Profile Counts feature tests",
-          "status": "completed",
-          "conclusion": "success"
         }
       ],
-      "merged": false
+      "merged": false,
+      "native_core_job": 150322628615,
+      "windows_first_failure": {
+        "run": 48881117499,
+        "job": 150322627222,
+        "step": "Verify native Vault recovery in real Chromium (offline)",
+        "cause_observed": "snapshot-only restore expect_navigation timed out at test line 227 after independent audit recovery succeeded; root cause not established",
+        "retry_job": 150324857412,
+        "previous_head_vault": "PASS at 243936f job 150321709195",
+        "no_gate_weakened": true
+      }
     },
     "release_hold": true,
     "physical_acceptance": false,
     "latest_stable": "v120.83",
-    "limitations": "Adapter executed extracted production JavaScript and simulated DOM/storage; not native Windows/Node or physical owner account evidence. Native local git unavailable (DNS), GitHub connector and hosted Actions used."
+    "limitations": "Adapter executed extracted production JavaScript and simulated DOM/storage; not native Windows/Node or physical owner account evidence. Native local git unavailable (DNS), GitHub connector and hosted Actions used.",
+    "master_sync": {
+      "pr": 239,
+      "merge": "7015b0f7b3fb0f7b55d818aea0072082550c9e57",
+      "validation_run": 48881524124,
+      "status": "merged",
+      "scope": "checkpoint source and unchanged 7/12 P0; latest live candidate CI available on linked run"
+    }
   }
 }
