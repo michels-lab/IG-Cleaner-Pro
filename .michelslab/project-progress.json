@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#474 reconciled with main; quota and maintenance stale-modal regressions corrected in both HTML surfaces; exact ee687af1 CI 3/6 success at checkpoint.",
-  "last_source_merge": "fd3100f21a1bb899ae0bb535fb0246c2a4df6fb2",
+  "phase": "#474 merged (6/6 exact workflows, installed Windows PASS); #475 fixes rendered-review authority, exact unconfirmed recovery and Pending reset scope; dd03ba7e 2/6 exact workflows SUCCESS at checkpoint.",
+  "last_source_merge": "01f1b0b9fc15bedb37289128746f6353f9e62a22",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish exact-head #474 CI; verify main delta and merge when all required checks pass. #448 and five physical P0 gates remain; v120.84 held.",
+  "next_step": "Finish exact #475 CI, reconcile current main and merge only after required checks; #448/#416 and five physical P0 gates remain. v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4518,5 +4518,118 @@
     "release_hold": true,
     "physical_acceptance": false,
     "limitations": "No new product logic; test and integration convergence. Pending ZIP adapter incomplete; full exact CI required. No native user device or account access."
+  },
+  "granada_20261211_rendered_review_recovery": {
+    "date": "2026-12-11",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "integrated": {
+      "pr": 474,
+      "head": "ee687af1beed39b7a5cb26ee5522f39c4b29f722",
+      "merge": "01f1b0b9fc15bedb37289128746f6353f9e62a22",
+      "workflows": "6/6 SUCCESS",
+      "windows_run": 48876339732,
+      "windows_job": 150305954224,
+      "merge_delta": "documentation/progress only",
+      "postmerge_workflows": [
+        {
+          "id": 48879666989,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48879667025,
+          "name": "Android About rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48879666699,
+          "name": "File Steward - tracked-tree audit",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48879666705,
+          "name": "IG Cleaner Pro CI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48879666717,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "candidate": {
+      "pr": 475,
+      "head": "dd03ba7e449e64fda5066dc10bb981c4c2edee12",
+      "branch": "granada/focus-rendered-authority-20261211",
+      "commits": [
+        "44d9bc32ff40c1a74a8cb64b985106ca6edc2799",
+        "243936fd464226d4344e8723d341fe60f47eca7a",
+        "dd03ba7e449e64fda5066dc10bb981c4c2edee12"
+      ],
+      "features": [
+        "Bind modal authority only after exact rendered list and workspace checks; failed rendering retains durable cohort; no implicit destructive clear; parity for Pending Reviewed",
+        "Explicit recovery uses only the persisted current session, validates codec and rejects replacement session or phantom dialog",
+        "Explicit Pending reset fences owner/account generation, cohort identity and durable opened/review bytes during owner confirmation; validates exact persisted cohort and preserves confirmed reviews"
+      ],
+      "directed_v8_assertions": [
+        120,
+        173,
+        120
+      ],
+      "total": 413,
+      "negative_regressions": "old source failed at assertion 22 / 61 / 31 respectively",
+      "exact_workflows": [
+        {
+          "id": 48881117522,
+          "name": "IG Cleaner Pro CI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48881117719,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48881117556,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48881117499,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48881117512,
+          "name": "Android Developer Edition runtime",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48881117510,
+          "name": "Profile Counts feature tests",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "merged": false
+    },
+    "release_hold": true,
+    "physical_acceptance": false,
+    "latest_stable": "v120.83",
+    "limitations": "Adapter executed extracted production JavaScript and simulated DOM/storage; not native Windows/Node or physical owner account evidence. Native local git unavailable (DNS), GitHub connector and hosted Actions used."
   }
 }
