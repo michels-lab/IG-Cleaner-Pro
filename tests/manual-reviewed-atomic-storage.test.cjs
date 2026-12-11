@@ -227,13 +227,18 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
   vm.runInContext(u,c);c.pendingOpenedSet.add("opened");c.unlockModule("pending");assert(c.pendingOpenedSet.has("opened"));
   if(surface==="standalone"){
    vm.runInContext(part(src,"function fsCurrentCohort(row){","function pauseSingle(row,days=7)"),c);
-   c.activeFocusBatch=b;store.set("cohort",'{"fixture":true}');c.FS.scope=c.igcLocalLedgerScope();
+   vm.runInContext(part(src,"function safeBatchRow(","// The saved raw cohort is the last version"),c);
+   vm.runInContext(part(src,"function igcCommitFocusDecision(","function confirmSafeFocusReviewed("),c);
+   c.activeBatchRowResolved=()=>false;
+   c.activeFocusBatch=b;c.activeExtraReviewBatch=b;c.FS.cohort=b;
+   const encoded=c.igcEncodeFocusBatchDictionary(b);store.set("cohort",JSON.stringify(encoded));c.FS.scope=c.igcLocalLedgerScope();
    const sBefore=bytes();reject="history";silent=true;
    assert.equal(c.saveSingleReview(rows[0],"keep"),false);assert.equal(bytes(),sBefore);assert(!c.doneSet.has("one"));assert(!c.protectedSet.has("one"));
    reject=null;c.IGC_INSTAGRAM_PROFILES.generation=3;
    assert.equal(c.saveSingleReview(rows[0],"keep"),false);assert.equal(bytes(),sBefore);
    c.FS.scope=c.igcLocalLedgerScope();c.igcProfileHistoryBaseline.scope=c.FS.scope;
-   assert.equal(c.saveSingleReview(rows[0],"keep"),true);assert(c.doneSet.has("one"));assert(c.protectedSet.has("one"));assert.equal(c.profileHistory.one.review,1);
+   c.FS.cohort={...b};assert.equal(c.saveSingleReview(rows[0],"keep"),false);assert.equal(bytes(),sBefore);
+   c.FS.cohort=b;assert.equal(c.saveSingleReview(rows[0],"keep"),true);assert(c.doneSet.has("one"));assert(c.protectedSet.has("one"));assert.equal(c.profileHistory.one.review,1);
   }
   console.log("PASS "+surface+": durable protection, scoped Pending reset, non-destructive Unlock, individual Focus");
  }
@@ -246,13 +251,13 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
  const row={username:"fixture",href:"https://www.instagram.com/fixture/"};
  const other={username:"other",href:"https://www.instagram.com/other/"};
  let opened=0,rendered=0,scheduled=null;
- const c={Set,Map,Date,JSON,FS:{active:false,results:{}},activeFocusBatch:{kind:"main",openedAt:42,rows:[row]},
+ const c={Set,Map,Date,JSON,FS:{active:false,results:{}},activeFocusBatch:{kind:"main",label:"fixture",openedAt:42,rows:[row]},
   IGC_INSTAGRAM_PROFILES:{owner:"owner",active:"a",generation:1},
   igcLocalLedgerScope(){return JSON.stringify(c.IGC_INSTAGRAM_PROFILES)},
   igcFocusStorageReady:()=>true,activeBatchRowResolved:()=>false,closeSafeFocusPopup(){},
   document:{getElementById:()=>null},renderFs(){rendered++},fsCurrent(){return c.FS.rows[c.FS.index]},
   recordProfileHistory(){},saveProfileHistory(){},logAction(){},recordRowsHistory(){},msg(){},
-  open(){opened++},setTimeout(fn){scheduled=fn},classicShowSafeFocus(){return true}
+  open(){opened++},setTimeout(fn){scheduled=fn},classicShowSafeFocus(){c.activeExtraReviewBatch=c.activeFocusBatch;return true}
  };
  c.window=c;vm.createContext(c);
  vm.runInContext(part("window.igcStartFocusSession=function","function saveSingleReview("),c);
@@ -260,6 +265,8 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
  const scope=c.igcLocalLedgerScope();
  c.showSafeFocusPopup("main",[row],"fixture");
  c.IGC_INSTAGRAM_PROFILES.generation=3; // A→B→A
+ scheduled();assert.equal(c.FS.active,false);assert.equal(rendered,0);
+ c.showSafeFocusPopup("main",[row],"fixture");c.activeFocusBatch={...c.activeFocusBatch};c.activeExtraReviewBatch=c.activeFocusBatch;
  scheduled();assert.equal(c.FS.active,false);assert.equal(rendered,0);
  assert.equal(c.igcStartFocusSession("main",[row],"fixture",scope,42),false);
  assert.equal(c.igcStartFocusSession("main",[other],"fixture"),false);
