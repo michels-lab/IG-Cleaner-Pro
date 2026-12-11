@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#474 integrated and 5/5 postmerge SUCCESS; #475 5/6 exact workflows SUCCESS; Windows Vault snapshot-only navigation timeout, targeted retry.",
-  "last_source_merge": "01f1b0b9fc15bedb37289128746f6353f9e62a22",
+  "phase": "#475 merged; 6/6 exact and 5/5 postmerge workflows SUCCESS. #476 snapshot ledger + identity recovery candidate 1bc7e494, 0/6 exact workflows successful at checkpoint.",
+  "last_source_merge": "84921b0539fdb927dafca5d28f5f738c3967c1e6",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish exact #475 CI, reconcile current main and merge only after required checks; #448/#416 and five physical P0 gates remain. v120.84 held.",
+  "next_step": "Complete #476 exact CI and reconcile current main before merge. #448/#416 and five physical P0 gates remain; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4648,5 +4648,62 @@
       "status": "merged",
       "scope": "checkpoint source and unchanged 7/12 P0; latest live candidate CI available on linked run"
     }
+  },
+  "granada_20261211_snapshot_ledger": {
+    "date": "2026-12-11",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "source_merge": "84921b0539fdb927dafca5d28f5f738c3967c1e6",
+    "merged_pr": 475,
+    "merged_exact_ci": "6/6 SUCCESS",
+    "postmerge_ci": "5/5 SUCCESS",
+    "candidate_pr": 476,
+    "candidate_sha": "1bc7e494e8c86c1a23bb8f53ee4b3181af06c7fb",
+    "candidate_exact_runs": [
+      {
+        "name": "Profile Counts feature tests",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48885372252",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "IG Cleaner Pro CI",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48885372197",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "Desktop rendered UI",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48885372258",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "Android Developer Edition runtime",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48885372397",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "Android About rendered UI",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48885372268",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "Insta Cleaner integrated Windows app preview",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48885372236",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "directed_v8_assertions": 58,
+    "previous_directed_v8_assertions": 42,
+    "scope": "Unified snapshot history, conditional persistence, collision and offline identity preservation",
+    "release": "v120.83 stable; v120.84 held",
+    "physical_owner_acceptance": "pending",
+    "limitations": "V8 mocked persistence only; full exact-head candidate CI pending; original intermittent timeout cause not established."
   }
 }
