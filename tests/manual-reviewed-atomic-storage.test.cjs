@@ -149,14 +149,28 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
   assert.equal(c.profileHistory.pending.snoozed,1);
   // Recover a pending cohort and legacy opened attempts; overlap is one
   // history event, prior confirmed reviews must not be undone.
-  c.activeFocusBatch={kind:"pending",rows:[{username:"legacy"},{username:"confirmed"}],label:"Focus"};
+  vm.runInContext(part(src,"function safeBatchRow(","// The saved raw cohort is the last version"),c);
+  c.activeFocusBatch={kind:"pending",rows:[{username:"legacy"},{username:"confirmed"}],label:"Focus",openedAt:10};
+  const actual=c.activeFocusBatch;
+  // A stale displayed modal after partial pruning is not a second ledger.
+  const staleModal={...actual,rows:[...actual.rows,{username:"stale.modal"}]};
   c.pendingOpenedSet=new Set(["legacy","confirmed","another"]);
   c.pendingReviewedMeta={confirmed:{reviewedAt:30}};
   c.pendingRows=()=>[{username:"legacy",opened:true},{username:"confirmed",opened:true,reviewed:true},{username:"another",opened:true}];
-  store.set("cohort",'{"pending":true}');
+  store.set("cohort",JSON.stringify(c.igcEncodeActiveFocusBatch(actual)));
   store.set("pendingOpened",'["legacy","confirmed","another"]');
   store.set("pendingMeta",'{"confirmed":{"reviewedAt":30}}');
-  const recoveryBefore=bytes(),historyBefore=c.profileHistory;
+  const recoveryBefore=bytes(),historyBefore=c.profileHistory,priorWrites=writes;
+  // Same usernames and label but a different saved session must not be deleted.
+  for(const change of [{openedAt:11},{reviewMode:"double"},{rows:[{username:"rival"}]}]){
+    store.set("cohort",JSON.stringify(c.igcEncodeActiveFocusBatch({...actual,...change})));
+    const rivalBytes=bytes();assert.equal(c.igcCommitUnconfirmedRecovery(),false);
+    assert.equal(bytes(),rivalBytes);assert.equal(c.activeFocusBatch,actual);assert.equal(writes,priorWrites);
+  }
+  store.delete("cohort");assert.equal(c.igcCommitUnconfirmedRecovery(),false);assert.equal(writes,priorWrites);
+  store.set("cohort",JSON.stringify(c.igcEncodeActiveFocusBatch(actual)));
+  assert.equal(bytes(),recoveryBefore);
+  c.activeExtraReviewBatch=staleModal;
   reject="cohort";silent=true;
   assert.equal(c.igcCommitUnconfirmedRecovery(),false);
   assert.equal(bytes(),recoveryBefore);assert.equal(c.profileHistory,historyBefore);assert.equal(c.pendingOpenedSet.size,3);
@@ -166,7 +180,11 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
   assert.equal(c.profileHistory.legacy.unconfirmed,1);
   assert.equal(c.profileHistory.another.unconfirmed,1);
   assert.equal(c.profileHistory.confirmed,undefined);
-  assert.equal(c.igcCommitUnconfirmedRecovery(),0);
+  assert.equal(c.profileHistory["stale.modal"],undefined);
+  // A leftover modal alone cannot invent an unconfirmed event.
+  c.activeExtraReviewBatch=staleModal;
+  const afterRecovery=bytes();assert.equal(c.igcCommitUnconfirmedRecovery(),0);
+  assert.equal(bytes(),afterRecovery);assert.equal(c.profileHistory["stale.modal"],undefined);
   console.log("PASS "+surface+": stale/manual rejection, pause and recovery history/cohort compensation, deduplicated Pending restoration");
  }
 }

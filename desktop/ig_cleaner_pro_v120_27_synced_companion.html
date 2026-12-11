@@ -5309,6 +5309,9 @@ function mainNeedsAttention(row){
 function restoreAllUnconfirmed(){
   const restored=igcCommitUnconfirmedRecovery();
   if(restored===false)return false;
+  // The previous rendered controls cannot survive an explicit restoration.
+  if(typeof closeSafeFocusPopup==='function')closeSafeFocusPopup();
+  if(typeof closeExtraFocusModal==='function')closeExtraFocusModal();
   renderActiveBatchDock();
   renderPendingRequests();
   renderFollowersMutualTab();
@@ -7604,11 +7607,24 @@ function igcStageHistoryEvents(events,scope){
   }finally{if(igcLocalLedgerScope()===scope)profileHistory=ledger}
   return {next,entry:{key:LS_PROFILE_HISTORY,expected:before,raw:igcCompactHistoryText(next)}};
 }
-function igcReadCohortForMutation(){
+function igcReadCohortForMutation(expectedBatch){
   if(globalThis.igcFocusUnreadableBatch)throw Error('Unreadable Focus cohort');
   const observed=globalThis.igcFocusStorageBaseline;
-  if(observed){igcAssertFocusStorageCurrent();return observed.raw;}
-  return localStorage.getItem(LS_ACTIVE_FOCUS_BATCH);
+  if(observed)igcAssertFocusStorageCurrent();
+  const raw=observed?observed.raw:localStorage.getItem(LS_ACTIVE_FOCUS_BATCH);
+  if(arguments.length){
+    // The current durable cohort, not any previously rendered modal, owns
+    // restoration. A missing/mismatched session is not an empty queue.
+    if((raw===null)!==(expectedBatch===null))throw Error('Saved Focus cohort not loaded');
+    if(expectedBatch!==null){
+      const saved=igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(raw)));
+      if(['kind','label','openedAt','reviewMode','reviewCycleEpoch','auditBatchId'].some(key=>saved[key]!==expectedBatch[key])||
+         saved.rows.length!==expectedBatch.rows?.length||
+         saved.rows.some((row,i)=>row.username!==expectedBatch.rows[i]?.username))
+        throw Error('Saved Focus cohort differs from active session');
+    }
+  }
+  return raw;
 }
 function igcCommitSnoozeRows(rows,kind,days,label='',finish=false){
   const scope=igcLocalLedgerScope();
@@ -7650,7 +7666,7 @@ function igcCommitSnoozeRows(rows,kind,days,label='',finish=false){
 // Restore an unconfirmed cohort and legacy Pending attempts together. A
 // failed history write or failed cohort removal must not release a profile.
 function igcCommitUnconfirmedRecovery(){
-  const scope=igcLocalLedgerScope(),active=activeFocusBatch||activeExtraReviewBatch;
+  const scope=igcLocalLedgerScope(),active=activeFocusBatch;
   if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   const events=new Map(),nextOpened=new Set(pendingOpenedSet),currentOpened=[...pendingOpenedSet];
   const add=(row,kind,label)=>{
@@ -7661,13 +7677,7 @@ function igcCommitUnconfirmedRecovery(){
   };
   let history,entries,cohortRaw;
   try{
-    cohortRaw=igcReadCohortForMutation();
-    if(!activeFocusBatch&&cohortRaw!==null)throw Error('Saved cohort not loaded');
-    if(activeFocusBatch&&activeExtraReviewBatch){
-      const extra=activeExtraReviewBatch,users=new Set((active.rows||[]).map(row=>cleanUsername(row.username)));
-      if(extra.kind!==active.kind||extra.rows?.length!==users.size||extra.rows.some(row=>!users.has(cleanUsername(row.username))))
-        throw Error('Active recovery cohorts differ');
-    }
+    cohortRaw=igcReadCohortForMutation(active);
     if(active){
       if(!['main','followers','mutual','pending'].includes(active.kind)||!active.rows?.length)throw Error('Invalid recovery cohort');
       for(const row of active.rows){
