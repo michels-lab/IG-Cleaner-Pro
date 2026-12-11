@@ -623,7 +623,10 @@ WINDOWS_RECOVERY_PANEL = r"""
  let captureHint=null;
  window.igcScheduleWindowsRecovery=function(){
   const observed=scope();
-  if(!observed||captureHint)return;
+  if(!observed)return;
+  // Coalesce only the same identity/generation. A verified commit from
+  // another scope must not be swallowed by an obsolete queued callback.
+  if(captureHint&&same(captureHint.scope))return;
   const ticket={scope:observed};captureHint=ticket;
   setTimeout(()=>{
    if(captureHint!==ticket)return;
