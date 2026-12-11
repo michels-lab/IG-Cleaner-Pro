@@ -633,6 +633,23 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  assert.equal(abaReplacement.state.requests.length,0);
  await abaReplacement.state.timers[2]();
  assert.equal(abaReplacement.state.requests.length,2,"Fresh A generation gets its own capture");
+ // A read-only native export is in flight when a verified local commit
+ // wakes recovery. The wakeup must survive busy, but not a scope change.
+ for(const changeScope of [false,true]){
+  const during=harness(doc.values);
+  during.state.pending=async()=>{
+   during.context.window.igcScheduleWindowsRecovery();
+   await during.state.timers[1]();
+   assert.equal(during.state.requests.length,1,"No concurrent native capture while export is locked");
+  };
+  await during.nodes['export-live'].onclick();
+  assert.equal(during.state.requests.length,1);
+  assert.equal(during.state.timers.length,3,"Busy commit is rescheduled when the lock releases");
+  if(changeScope)during.p.generation+=2;
+  await during.state.timers[2]();
+  assert.equal(during.state.requests.length,changeScope?1:3);
+  if(!changeScope)assert(during.state.requests.at(-1).url.endsWith('/capture'));
+ }
  const previewHint=harness(doc.values,doc);
  await previewHint.nodes.preview.onclick();
  previewHint.context.window.igcScheduleWindowsRecovery();
