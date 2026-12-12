@@ -124,6 +124,25 @@ const {chromium}=require("playwright");
   assert.deepEqual(migrated.map(r=>r.followers).sort(),["81","92"],"Migration archives displaced primary and new legacy before latest replacement");
   assert(migrated.every(r=>r.source==="legacy_unspecified"),"Unknown legacy source cannot become a browser observation");
   assert.equal(await page.evaluate(scope=>localStorage.getItem(scope),key),legacyBytes,"Original legacy blob unchanged");
+  // Reverse migration: a legacy measurement older than primary must be
+  // archived too, without replacing the newer primary or touching legacy bytes.
+  const reverseBytes=await page.evaluate(async scope=>{
+   const newer={username:"legacy.older",followers:"92",following:"7",checked_at:"2026-11-01T00:00:00Z",status:"ok",source:"fixture",approximate:false};
+   const db=await new Promise((res,rej)=>{const q=indexedDB.open("ig_cleaner_profile_counts_v2",1);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
+   try{await new Promise((res,rej)=>{const tx=db.transaction("records","readwrite");
+    tx.objectStore("records").put({id:scope+String.fromCharCode(0)+newer.username,scope,username:newer.username,record:newer});
+    tx.oncomplete=res;tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error);
+   })}finally{db.close()}
+   const doc=JSON.parse(localStorage.getItem(scope));
+   doc.records[newer.username]={...newer,followers:"81",checked_at:"2026-10-01T00:00:00Z"};
+   const raw=JSON.stringify(doc);localStorage.setItem(scope,raw);return raw;
+  },key);
+  for(let attempt=0;attempt<2;attempt++){
+   await page.evaluate(()=>window.igcCountsRefresh());
+   assert.equal((await idbRecord("legacy.older"))?.followers,"92","Older legacy evidence must never downgrade primary");
+   assert.deepEqual((await historyFor("legacy.older")).map(r=>r.followers).sort(),["81","92"],"Both successful observations must be archived exactly once");
+   assert.equal(await page.evaluate(scope=>localStorage.getItem(scope),key),reverseBytes,"Legacy bytes remain untouched");
+  }
   const newHistory=await historyFor("new.user");
   assert.equal(newHistory.length,3,
     "Initial count + older snapshot + newer snapshot must all persist independently");

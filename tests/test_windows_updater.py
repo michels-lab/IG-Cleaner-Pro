@@ -2119,6 +2119,29 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
 
 
+    def test_profile_counts_native_timestamp_matches_browser_contract(self):
+        base = {"username":"fixture_a","followers":"42","following":"3",
+                "status":"ok","source":"fixture","approximate":False}
+        for stamp in ("2026-12-09T12:00:00.1234567Z",
+                      "2026-12-09T12:00:00,1Z",
+                      "2026-12-09T12:00:00+00:00:01",
+                      "2026-12-09T12:00:00+01:60",
+                      "2026-12-09T12:00:00+24:00",
+                      "2026-02-29T12:00:00Z",
+                      "2026-12-09T12:00:00"):
+            with self.subTest(stamp=stamp), self.assertRaisesRegex(ValueError,"timestamp"):
+                row = {**base,"checked_at":stamp}
+                wu._counts_records({"latest":[row],"history":[row]})
+        for stamp in ("2026-12-09T12:00Z",
+                      "2026-12-09T12:00:00.123456Z",
+                      "2024-02-29T12:00:00-06:00",
+                      "2026-12-09T12:00:00+05:30"):
+            with self.subTest(stamp=stamp):
+                row = {**base,"checked_at":stamp}
+                latest, history = wu._counts_records({"latest":[row],"history":[row]})
+                self.assertEqual(latest["fixture_a"][0],row)
+                self.assertEqual(len(history),1)
+
     def test_profile_counts_first_success_can_replace_a_newer_failed_attempt(self):
         with TemporaryDirectory() as tmp:
             store = wu.WorkspaceRecovery(Path(tmp))

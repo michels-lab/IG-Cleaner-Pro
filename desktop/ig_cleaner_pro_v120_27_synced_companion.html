@@ -18204,17 +18204,19 @@ async function countsHydrate(s=captureCountsScope()){
     const prior=stored[u];
     if(countsEqualMomentConflict(prior,r))
      throw Error('Conflicting legacy and primary latest count; original records preserved.');
-    if(!countsPrefer(r,prior))continue;
-    // Before replacing a primary record, preserve both successful
-    // observations in the dated ledger. Never claim an unknown source.
+    const upgrade=countsPrefer(r,prior);
+    // Legacy and primary are independent evidence stores. An older
+    // successful legacy observation must enter the dated ledger even
+    // when it cannot advance the latest projection.
+    if(!upgrade&&(!historyValid(r)||countsHistoryEvidence(r)===countsHistoryEvidence(prior)))continue;
     if(historyValid(prior))archive.push(prior);
     if(historyValid(r))archive.push(r);
-    upgrades.push([u,r]);
+    if(upgrade)upgrades.push([u,r]);
    }
    if(archive.length){await historyPersist(archive,s,{guard,requireDb:true});guard()}
    await countsPersist(db,s,upgrades,stored,guard);guard();
-   const verified=upgrades.length?await countsRows(db,scope):stored;guard();
-   countsCache.set(scope,verified);if(upgrades.length)countsCommitHint(s);return true;
+   const verified=upgrades.length||archive.length?await countsRows(db,scope):stored;guard();
+   countsCache.set(scope,verified);if(upgrades.length||archive.length)countsCommitHint(s);return true;
   }finally{if(db)db.close()}
  })();
  hydration.set(s.identity,task);
