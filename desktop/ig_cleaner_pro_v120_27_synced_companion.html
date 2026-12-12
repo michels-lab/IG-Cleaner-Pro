@@ -18028,13 +18028,21 @@ function countsRecordValid(r,historical=false,legacy=false){
 function historyValid(r){return countsRecordValid(r,true,true)}
 // The latest column is the last successful measurement when any exists;
 // a more recent failed attempt cannot erase or conceal measured counts.
+// Python's archive timestamps retain microseconds. Date.parse only keeps
+// milliseconds; compare the residual digits as well to avoid false ties.
+function countsTimeCompare(a,b){
+ const ms=Date.parse(a)-Date.parse(b);
+ if(ms!==0)return ms;
+ const tail=value=>Number(((/\.(\d{1,6})(?:Z|[+-]\d\d:\d\d)$/.exec(value)?.[1]||'')+'000000').slice(3,6));
+ return tail(a)-tail(b);
+}
 function countsPrefer(next,prior){
  if(!prior)return true;
  if((next.status==='ok')!==(prior.status==='ok'))return next.status==='ok';
- return Date.parse(next.checked_at)>Date.parse(prior.checked_at);
+ return countsTimeCompare(next.checked_at,prior.checked_at)>0;
 }
 function countsEqualMomentConflict(a,b){
- return !!a&&!!b&&(a.status==='ok')===(b.status==='ok')&&Date.parse(a.checked_at)===Date.parse(b.checked_at)&&countsHistoryEvidence(a)!==countsHistoryEvidence(b);
+ return !!a&&!!b&&(a.status==='ok')===(b.status==='ok')&&countsTimeCompare(a.checked_at,b.checked_at)===0&&countsHistoryEvidence(a)!==countsHistoryEvidence(b);
 }
 function historyDb(){
  if(typeof indexedDB==='undefined')return Promise.resolve(null);
@@ -18129,7 +18137,7 @@ async function historyRead(username,s=captureCountsScope(),requireDb=false){
   });
   countsScopeCheck(s);
   if(window.localStorage.getItem(name)!==raw)throw Error('Dated measurement fallback changed during read.');
-  return [...countsHistoryIndex([...rows,...fallback.values()],s).values()].filter(row=>!u||row.username===u).sort((a,b)=>Date.parse(a.checked_at)-Date.parse(b.checked_at));
+  return [...countsHistoryIndex([...rows,...fallback.values()],s).values()].filter(row=>!u||row.username===u).sort((a,b)=>countsTimeCompare(a.checked_at,b.checked_at));
  }finally{if(db)db.close()}
 }
 function countsCompleteHistory(rows,latest,s){
@@ -18140,7 +18148,7 @@ function countsCompleteHistory(rows,latest,s){
 }
 async function profileTimeline(u,s=captureCountsScope()){
  const rows=await historyRead(u,s);countsScopeCheck(s);
- return countsCompleteHistory(rows,[read()[u]],s).sort((a,b)=>Date.parse(a.checked_at)-Date.parse(b.checked_at));
+ return countsCompleteHistory(rows,[read()[u]],s).sort((a,b)=>countsTimeCompare(a.checked_at,b.checked_at));
 }
 let countsHistoryViewEpoch=0;
 window.igcCountsViewHistory=async function(){
@@ -18172,7 +18180,7 @@ window.igcCountsExportHistory=async function(){
   const s=captureCountsScope(),all=await countsReload(s),durable=await historyRead(undefined,s);countsScopeCheck(s);
   const rows=countsCompleteHistory(durable,Object.values(all),s);
   rows.sort((a,b)=>a.username.localeCompare(b.username)||
-   Date.parse(a.checked_at)-Date.parse(b.checked_at));
+   countsTimeCompare(a.checked_at,b.checked_at));
   await downloadLargeCSV(filename('historical-measurements'),function*(){
    yield COLUMNS;
    for(const r of rows)if(historyValid(r))
@@ -18556,20 +18564,32 @@ window.igcCountsRobotSyncHistory=async function(){
  try{
   const ctx=captureCountsScope(),state=await bridgeRequest('status');countsEvidenceScope(ctx,state);
   await countsHydrate(ctx);countsScopeCheck(ctx);
-  let offset=0,total=0;
+  let offset=0,total=0,unverifiable=0;
   const seen=new Set();
   while(true){
    countsScopeCheck(ctx);
    const page=await bridgeRequest('history?offset='+offset+'&size=1000');countsEvidenceScope(ctx,page);
-   if(!Array.isArray(page.rows)||page.rows.some(row=>!countsRecordValid(row,true)))throw Error('Windows returned invalid dated history; page not written.');
-   if(page.rows.length){const archived=await countsIngest(ctx,()=>historyPersist(page.rows,ctx));countsScopeCheck(ctx);if(archived)countsCommitHint(ctx);total+=archived}
-   robotStatus('Synchronizing Windows dated measurements: '+total+' rows saved.');
+   if(!Array.isArray(page.rows))throw Error('Windows returned invalid dated history; page not written.');
+   // The native archive explicitly marks older unverifiable records. Keep
+   // those bytes in Windows, import only the verified subset and disclose
+   // the partial result. Any unexpected malformed row rejects the page.
+   const valid=[];
+   let unknown=0;
+   for(const row of page.rows){
+    if(row?.status==='invalid_evidence'&&typeof row.evidence_warning==='string'&&row.evidence_warning){unknown++;continue}
+    if(!countsRecordValid(row,true))throw Error('Windows returned invalid dated history; page not written.');
+    valid.push(row);
+   }
+   if(valid.length){const archived=await countsIngest(ctx,()=>historyPersist(valid,ctx));countsScopeCheck(ctx);if(archived)countsCommitHint(ctx);total+=archived}
+   unverifiable+=unknown;
+   robotStatus('Synchronizing Windows dated measurements: '+total+' verified rows; '+unverifiable+' unverifiable retained in native archive.',unverifiable>0);
    if(page.next_offset==null)break;
    if(!Number.isSafeInteger(page.next_offset)||page.next_offset<=offset||seen.has(page.next_offset))
     throw Error('Windows returned a repeated or invalid history cursor.');
    seen.add(page.next_offset);offset=page.next_offset;
   }
-  robotStatus('Synchronized '+total+' dated Windows measurements; previous history preserved.');
+  if(unverifiable)robotStatus('Partial synchronization: '+total+' verified dated Windows measurements; '+unverifiable+' unverifiable retained in the native archive. Recheck those measurements before use.',true);
+  else robotStatus('Synchronized '+total+' dated Windows measurements; previous history preserved.');
  }catch(e){countsStorageError(e)}
 };
 window.igcCountsRobotConnect=async function(){

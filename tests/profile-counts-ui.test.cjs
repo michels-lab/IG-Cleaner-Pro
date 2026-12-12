@@ -186,6 +186,12 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert.equal(clicked,beforeExport,'Contradictory history may not be exported as complete');
  assert.match(elements.igcCountsFootnote.textContent,/conflicting dated measurement/i);
  store.set(onlyKey,rawBeforeConflict);await ctx.window.igcCountsRefresh();
+ // Native Python writes microsecond timestamps, including different
+ // observations within one JavaScript millisecond.
+ const micro='username,followers,following,checked_at,source,status,approximate\nsecond.user,32,4,2026-11-03T00:00:00.123101Z,fixture,ok,false\nsecond.user,33,4,2026-11-03T00:00:00.123999Z,fixture,ok,false\nsecond.user,31,4,2026-11-03T00:00:00.123001Z,fixture,ok,false\n';
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>micro}],value:'micro'});
+ assert.equal(ctx.window.igcCountsGetRecord('second.user').followers,'33','Microsecond precision selects actual latest');
+ assert.equal(JSON.parse(store.get(initialHistoryKey)).filter(row=>row.username==='second.user'&&row.checked_at.includes('.123')).length,3,'Distinct sub-millisecond measurements preserved');
  // Simulate the actual local control protocol, including account-scoped sync.
  const bridgeStore=new Map(),requests=[];
  let staged=null;
@@ -400,6 +406,13 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  await bridgeCtx.window.igcCountsRobotSyncHistory();
  assert.equal(JSON.stringify([...bridgeStore.entries()]),beforeBadPage,'A malformed dated bridge page is not partially admitted');
  assert.match(robotElements.igcCountsRobotStatus.textContent,/invalid dated history/i);
+ responseOverride=async(action,value)=>action.startsWith('history?')?{...value,rows:[
+  {...value.rows[0],followers:'7777',checked_at:'2026-12-01T00:00:00Z'},
+  {...value.rows[0],status:'invalid_evidence',checked_at:'2026-12-02T00:00:00',evidence_warning:'Historical evidence incomplete.'}
+ ]}:value;
+ await bridgeCtx.window.igcCountsRobotSyncHistory();
+ assert(JSON.parse(bridgeStore.get(robotHistoryKey)).some(row=>row.followers==='7777'),'Explicitly unverifiable legacy row does not block unrelated verified history');
+ assert.match(robotElements.igcCountsRobotStatus.textContent,/Partial synchronization: 1 verified.*1 unverifiable retained/i);
  responseOverride=null;
  console.log('Profile Counts local bridge Start/Poll, token and account isolation: PASS');
  console.log('Profile Counts UI source parsing, CSV, and owner/profile isolation: PASS');

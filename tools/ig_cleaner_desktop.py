@@ -714,11 +714,18 @@ async function windowsCountsLedger(s){
   countsLegacyCheck(s,legacy.raw);
   if(window.localStorage.getItem(historyName)!==fallbackRaw)throw Error('Counts fallback changed during read or restore.');
  };
- const db=await countsDb();if(!db)throw Error('Counts IndexedDB unavailable.');
- let stored;
- try{guard();stored=await countsRows(db,s.key);}finally{db.close();}
- guard();
+ async function readPrimary(){
+  const db=await countsDb();if(!db)throw Error('Counts IndexedDB unavailable.');
+  try{guard();const rows=await countsRows(db,s.key);guard();return rows;}finally{db.close();}
+ }
+ const stored=await readPrimary();
  const dated=await historyRead(undefined,s,true);guard();
+ // The history read can yield to another window's latest transaction.
+ // Refuse a mixed-time capture instead of presenting stale latest as
+ // verified. This is a stability check, not cross-database ACID.
+ const verifiedPrimary=await readPrimary();
+ if(!countsSame(stored,verifiedPrimary))throw Error('Latest Profile Counts changed during durable read; retry.');
+ guard();
  const latest=new Map(),history=new Map(),projection=Object.create(null);
  function addHistory(raw,legacyRow=false){
   const row=windowsCountRecord(raw,true,legacyRow),id=windowsCountId(row);

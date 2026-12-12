@@ -126,6 +126,42 @@ def main():
                         legacy_counts=mixed_page.evaluate("window.igcWindowsReadDurableCounts()")
                         assert legacy_counts["latest"][0]["source"] == "legacy_unspecified"
                         assert any(row["username"]=="legacy_count" and row["source"]=="legacy_unspecified" for row in legacy_counts["history"])
+                        # Reproduce a different writer's primary update during
+                        # the native history read with actual Chromium IndexedDB.
+                        result=mixed_page.evaluate("""async()=>{
+                            const p=window.IGC_INSTAGRAM_PROFILES;
+                            const scope='igc_profile_counts_v1__'+encodeURIComponent(p.owner)+'__'+encodeURIComponent(p.active);
+                            const db=await new Promise((resolve,reject)=>{
+                              const q=indexedDB.open('ig_cleaner_profile_counts_v2',1);
+                              q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
+                            });
+                            const original=IDBDatabase.prototype.transaction;
+                            let wrote=false,committed;
+                            IDBDatabase.prototype.transaction=function(names,mode,...rest){
+                              if(!wrote&&this.name==='ig_cleaner_profile_counts_history_v1'&&mode==='readonly'){
+                                wrote=true;
+                                committed=new Promise((resolve,reject)=>{
+                                  const tx=original.call(db,'records','readwrite');
+                                  const row={username:'concurrent_count',followers:'77',following:'8',checked_at:'2026-12-01T00:00:00Z',status:'ok',source:'fixture',approximate:false};
+                                  tx.objectStore('records').put({id:scope+String.fromCharCode(0)+row.username,scope,username:row.username,record:row});
+                                  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+                                });
+                              }
+                              return original.call(this,names,mode,...rest);
+                            };
+                            try{
+                              try{await window.igcWindowsReadDurableCounts();return {wrote,error:null};}
+                              catch(e){return {wrote,error:String(e.message||e)};}
+                            }finally{
+                              IDBDatabase.prototype.transaction=original;
+                              if(committed)await committed;
+                              db.close();
+                            }
+                        }""")
+                        assert result["wrote"] and "changed during durable read" in (result["error"] or ""), result
+                        retry_counts=mixed_page.evaluate("window.igcWindowsReadDurableCounts()")
+                        assert any(row["username"]=="concurrent_count" and row["followers"]=="77" for row in retry_counts["latest"])
+                        print("PASS: native capture refuses concurrent latest change, retry reads actual durable rows.")
                         print("PASS: native Counts fallback-only restore does not duplicate primary; legacy unknown provenance preserved.")
                         print("PASS: real Chromium timeline reads primary and fallback together without moving/deleting evidence.")
                     finally:
