@@ -68,6 +68,28 @@ def main():
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(headless=True, args=["--no-sandbox"])
                 try:
+                    # Timeline reads valid fallback-only history even while
+                    # IndexedDB is healthy, without migrating/deleting it.
+                    mixed, mixed_page = open_page(browser, url, origin)
+                    try:
+                        fallback_snapshot = {**SNAPSHOT, "id": "rel_fallback"}
+                        fallback_key = "ig_v12025_snapshot_history_fallback"
+                        mixed_page.evaluate(
+                            """async ({primary, fallback, key})=>{
+                                await window.igcWindowsMergeSnapshots([primary]);
+                                localStorage.setItem(key, JSON.stringify([fallback]));
+                                window.showPage('compare');
+                            }""", {"primary": SNAPSHOT, "fallback": fallback_snapshot, "key": fallback_key})
+                        mixed_page.wait_for_function(
+                            """()=>{const s=document.querySelector('#igcV125SnapA');
+                            return !!s&&[...s.options].some(o=>o.value==='rel_fixture')&&[...s.options].some(o=>o.value==='rel_fallback')}""",
+                            timeout=60000)
+                        assert mixed_page.evaluate("(key)=>JSON.parse(localStorage.getItem(key))", fallback_key) == [fallback_snapshot]
+                        assert {row["id"] for row in mixed_page.evaluate("window.igcWindowsReadDurableSnapshots()")} == {"rel_fixture", "rel_fallback"}
+                        assert updater.recovery.preview(OWNER, ACCOUNT)["generation"] is None
+                        print("PASS: real Chromium timeline reads primary and fallback together without moving/deleting evidence.")
+                    finally:
+                        mixed.close()
                     old, page = open_page(browser, url, origin)
                     page.evaluate("""async ({protectedKey, reviewedKey, focusKey, cohort, event, snapshot, counts})=>{
                       localStorage.setItem(protectedKey, JSON.stringify(['fixture_a']));

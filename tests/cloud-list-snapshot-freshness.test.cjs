@@ -201,3 +201,142 @@ const snapshot=(x,name,source,capturedAt)=>{
  assert(html.includes("...(newFollowing!==null?['following']:[])"));
  console.log("PASS: no stale list republish; newer imports, independent Pending and Instagram account isolation");
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Regression: one logical history, even when a temporary IndexedDB outage
+// left valid records in the existing fallback key. Execute production code.
+async function testLocalSnapshotLedger(html){
+ const start=html.indexOf('function snapshotLedgerScope(){'),end=html.indexOf('async function saveCurrent(',start);
+ if(start<0||end<0)throw Error('Missing canonical local snapshot ledger');
+ const source=html.slice(start,end);
+ let checks=0;
+ const check=(ok,message)=>{checks++;if(!ok)throw Error(message)};
+ const same=(a,b,message)=>check(JSON.stringify(a)===JSON.stringify(b),message);
+ const rejects=async(fn,match)=>{let error;try{await fn()}catch(e){error=e}check(!!error&&match.test(String(error.message)), 'Expected rejection '+match+'; got '+String(error?.message))};
+ const row=(id,n=1)=>({id:'rel_'+id,savedAt:'2026-12-01T00:00:00Z',following:[['fixture_'+id,n]],followers:[],pending:[],importCount:1});
+ function fixture(primary=[],fallback=[]){
+  const data=new Map(primary.map(v=>[v.id,v])),p={owner:'u_fixture',active:'ig_fixture_a',generation:1};
+  const state={raw:JSON.stringify(fallback),failOpen:false,failWrite:false,silent:false,quota:false,readHook:null,putHook:null,owner:p.owner,closed:0};
+  const H={};
+  const localStorage={getItem:()=>state.raw,setItem(k,v){if(state.quota)throw Error('fixture quota');if(!state.silent)state.raw=v}};
+  const db={close(){state.closed++},transaction(name,mode){
+   let aborted=false;
+   const tx={abort(){aborted=true;Promise.resolve().then(()=>tx.onabort?.())}};
+   function req(read){const q={};Promise.resolve().then(()=>{
+    if(aborted)return;
+    q.result=read();q.onsuccess?.();
+    Promise.resolve().then(()=>{if(!aborted)tx.oncomplete?.()});
+   });return q}
+   function write(fn){if(state.failWrite){aborted=true;tx.error=Error('fixture transaction refusal');Promise.resolve().then(()=>tx.onerror?.());return}fn()}
+   tx.objectStore=()=>({
+    getAll:()=>req(()=>{if(state.readHook){const fn=state.readHook;state.readHook=null;fn()}return [...data.values()]}),
+    get:id=>req(()=>{if(state.putHook){const fn=state.putHook;state.putHook=null;fn()}return data.get(id)}),
+    add:v=>write(()=>data.set(v.id,v)),put:v=>write(()=>data.set(v.id,v)),delete:id=>write(()=>data.delete(id))
+   });
+   return tx;
+  }};
+  const openDb=async()=>{if(state.failOpen)throw Error('fixture IndexedDB unavailable');return db};
+  let nonce=0;const crypto={getRandomValues(bytes){bytes.fill(0);bytes[15]=++nonce;return bytes}};
+  const api=new Function('window','igcOwnerFingerprint','localStorage','openDb','H','SNAP_STORE','SNAP_FALLBACK','refreshSnaps','crypto',source+';return {dbAll,dbDelete,saveSnap,snapshotReadLedger}')({IGC_INSTAGRAM_PROFILES:p},()=>state.owner,localStorage,openDb,H,'snapshots','fallback',async()=>{},crypto);
+  return {api,p,state,data,H};
+ }
+ const a=row('a'),b=row('b');
+ const both=fixture([a],[b]);
+ same((await both.api.dbAll()).map(x=>x.id),[a.id,b.id],'Fallback must remain visible after DB recovery');
+ same(JSON.parse(both.state.raw),[b],'Read must not rewrite fallback');
+ const dup=fixture([a],[a]);
+ same(await dup.api.dbAll(),[a],'Identical copies deduplicate');
+ same(await dup.api.saveSnap(a),a,'Duplicate import must not diverge copies');
+ same(JSON.parse(dup.state.raw),[a],'Duplicate fallback unchanged');
+ same([...dup.data.values()],[a],'Duplicate primary unchanged');
+ await rejects(()=>dup.api.dbDelete(a.id),/both stores/);
+ same([...dup.data.values()],[a],'No partial deletion of duplicate');
+ const conflict=fixture([a],[row('a',2)]);
+ await rejects(()=>conflict.api.dbAll(),/Conflicting snapshot/);
+ await rejects(()=>conflict.api.saveSnap(b),/Conflicting snapshot/);
+ same([...conflict.data.values()],[a],'Conflict preserves primary');
+ same(JSON.parse(conflict.state.raw),[row('a',2)],'Conflict preserves fallback');
+ const malformed=fixture([a],[]);malformed.state.raw='not JSON';
+ await rejects(()=>malformed.api.dbAll(),/JSON|Unexpected/);
+ check(malformed.state.raw==='not JSON','Do not overwrite malformed fallback');
+ const repeated=fixture([a],[b]);
+ const updated=await repeated.api.saveSnap(b);
+ check(updated.importCount===2,'Fallback-only import count increases in original store');
+ same([...repeated.data.values()],[a],'Fallback-only write must not create divergent primary copy');
+ same(JSON.parse(repeated.state.raw),[updated],'Fallback update verified');
+ await repeated.api.dbDelete(b.id);
+ same(JSON.parse(repeated.state.raw),[],'Explicit fallback-only delete targets actual store');
+ same([...repeated.data.values()],[a],'Explicit fallback delete does not affect primary');
+ const seven=Array.from({length:7},(_,i)=>row('f'+i));
+ const outage=fixture([],seven);outage.state.failOpen=true;
+ same(await outage.api.dbAll(),seven,'Fallback remains available during outage');
+ check(outage.H.dbFailed===true,'Outage is explicitly partial, not a complete history');
+ await rejects(()=>outage.api.snapshotReadLedger(false),/IndexedDB unavailable/);
+ const saved=await outage.api.saveSnap(a);
+ same(JSON.parse(outage.state.raw),[saved,...seven],'No silent six-snapshot eviction');
+ same(await outage.api.saveSnap(a),saved,'No divergent repeat while IndexedDB is unavailable');
+ outage.state.failOpen=false;
+ same((await outage.api.dbAll()).map(x=>x.id),[saved.id,...seven.map(x=>x.id)],'Fallback history still visible after recovery');
+ check(outage.H.dbFailed===false,'Healthy DB marks full merged view');
+ const refusal=fixture([],seven);refusal.state.failOpen=true;refusal.state.silent=true;
+ await rejects(()=>refusal.api.saveSnap(a),/fallback changed/);
+ same(JSON.parse(refusal.state.raw),seven,'Silent refusal preserves existing fallback bytes');
+ refusal.state.silent=false;refusal.state.quota=true;
+ await rejects(()=>refusal.api.saveSnap(a),/fixture quota/);
+ same(JSON.parse(refusal.state.raw),seven,'Quota cannot evict prior fallback snapshots');
+ const primary=fixture([a],[]);
+ const result=await primary.api.saveSnap(a);
+ check(result.importCount===2,'Primary import count preserved');
+ same(primary.data.get(a.id),result,'Primary actual write readback');
+ primary.state.failWrite=true;
+ const newFallback=await primary.api.saveSnap(b);
+ same([...primary.data.values()],[result],'Failed primary write preserves history');
+ same(JSON.parse(primary.state.raw),[newFallback],'Verified absence allows a new fallback record');
+ await rejects(()=>primary.api.saveSnap(a),/transaction refusal/);
+ same(JSON.parse(primary.state.raw),[newFallback],'No divergent fallback for existing primary row');
+ primary.state.failWrite=false;
+ primary.state.putHook=()=>primary.data.set(a.id,row('a',3));
+ await rejects(()=>primary.api.saveSnap(a),/changed before write/);
+ same(primary.data.get(a.id),row('a',3),'Concurrent primary write preserved');
+ const aba=fixture([a],[b]);aba.state.readHook=()=>aba.p.generation+=2;
+ await rejects(()=>aba.api.dbAll(),/workspace changed/);
+ same(JSON.parse(aba.state.raw),[b],'A-B-A cannot replace fallback');
+ const owner=fixture([a],[b]);owner.state.owner='u_other';
+ await rejects(()=>owner.api.saveSnap(b),/owner changed/);
+ same([...owner.data.values()],[a],'Owner mismatch cannot write primary');
+ const hashCollision=fixture([a],[]);
+ const other=row('a',9),persisted=await hashCollision.api.saveSnap(other);
+ same(hashCollision.data.get(a.id),a,'A short-signature collision must not replace previous relationship evidence');
+ check(persisted.id!==a.id&&persisted.id.startsWith(a.id+'collision'),'Distinct evidence has its own stable identity');
+ same(hashCollision.data.get(persisted.id),persisted,'Collision observation is durably stored');
+ const repeatedCollision=await hashCollision.api.saveSnap(other);
+ check(repeatedCollision.id===persisted.id&&repeatedCollision.importCount===2,'Same collision observation reuses its identity');
+ check(hashCollision.data.size===2,'Repeated collision does not create duplicates');
+ const collidingFallback=fixture([], [a]);
+ const nextFallbackCollision=await collidingFallback.api.saveSnap(other);
+ same(JSON.parse(collidingFallback.state.raw),[a],'Collision cannot replace fallback evidence');
+ check(nextFallbackCollision.id!==a.id&&collidingFallback.data.has(nextFallbackCollision.id),'Collision against fallback is a separate record');
+ const offlineExisting=fixture([a],[]);
+ offlineExisting.state.failOpen=true;
+ const observation=await offlineExisting.api.saveSnap(a);
+ check(observation.id!==a.id&&observation.id.startsWith(a.id+'offline'),'Unavailable primary requires independent observation identity');
+ same(await offlineExisting.api.saveSnap(a),observation,'Offline repeat must not produce another record');
+ offlineExisting.state.failOpen=false;
+ same((await offlineExisting.api.dbAll()).map(x=>x.id),[a.id,observation.id],'Recovery shows both independent observations without conflict');
+ same(offlineExisting.data.get(a.id),a,'Offline observation preserves primary evidence');
+ const missingPrimary=fixture([],[]);missingPrimary.state.failOpen=true;
+ const missingObservation=await missingPrimary.api.saveSnap(a);
+ missingPrimary.state.failOpen=false;
+ const nowAvailable=await missingPrimary.api.saveSnap(a);
+ check(nowAvailable.id===missingObservation.id&&nowAvailable.importCount===2,'Healthy reimport reuses the offline identity when no primary exists');
+ const dateRow={...a,lastImportedAt:'2026-12-10T00:00:00Z'};
+ const dateGuard=fixture([dateRow],[]);
+ await rejects(()=>dateGuard.api.saveSnap({...a,lastImportedAt:'2026-12-09T00:00:00Z'}),/date would regress/);
+ same(dateGuard.data.get(a.id),dateRow,'Regressed clock cannot rewrite import provenance');
+ const countRow={...a,importCount:'corrupt'};
+ const countGuard=fixture([countRow],[]);
+ await rejects(()=>countGuard.api.saveSnap(a),/Invalid saved snapshot import count/);
+ same(countGuard.data.get(a.id),countRow,'Malformed count remains available for owner reconciliation');
+ console.log('PASS: shared local snapshot ledger, '+checks+' directed assertions');
+ return checks;
+}
+testLocalSnapshotLedger(html).catch(e=>{console.error(e);process.exitCode=1});
