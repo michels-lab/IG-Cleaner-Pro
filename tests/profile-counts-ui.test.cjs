@@ -89,6 +89,18 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
   'unrelated,900,900,2026-10-15T09:00:00Z,chrome-extension,ok,false\n';
  await ctx.window.igcCountsImportFile({files:[{text:async()=>timelineCsv}],value:'history'});
  const afterHistory=JSON.parse(store.get(onlyKey));
+ const sameInstantHeader='username,followers,following,checked_at,source,status,approximate\n';
+ const sameInstantA='public.user,1600,250,2026-10-16T09:00:00Z,fixture,ok,false\n';
+ const sameInstantB='public.user,1700,250,2026-10-16T09:00:00Z,fixture,ok,false\n';
+ const beforeTie=JSON.stringify([...store.entries()]);
+ for(const body of [sameInstantA+sameInstantB,sameInstantB+sameInstantA]){
+  await ctx.window.igcCountsImportFile({files:[{text:async()=>sameInstantHeader+body}],value:'tie'});
+  assert.equal(JSON.stringify([...store.entries()]),beforeTie,'Contradictory latest CSV must not mutate either ledger in either order');
+  assert.match(elements.igcCountsFootnote.textContent,/conflicting latest/i);
+ }
+ const againstCurrent='public.user,9999,250,2026-10-14T09:00:00Z,chrome-extension,ok,false\n';
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>sameInstantHeader+againstCurrent}],value:'current tie'});
+ assert.equal(JSON.stringify([...store.entries()]),beforeTie,'A conflicting observation at the current latest instant must not be archived silently');
  assert.equal(afterHistory.records['public.user'].followers,'1400','Newest count must win');
  const archived=JSON.parse(store.get(initialHistoryKey));
  assert.equal(archived.filter(row=>row.username==='public.user').length,3,
@@ -424,6 +436,17 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  await bridgeCtx.window.igcCountsRobotPoll();
  assert.equal(bridgeCtx.window.igcCountsGetRecord('public.user').followers,'5000','Out-of-order repeated profile rows cannot downgrade latest');
  const orderedArchive=JSON.parse(bridgeStore.get(robotHistoryKey));
+ const beforeBridgeTie=JSON.stringify([...bridgeStore.entries()]);
+ for(const reverse of [false,true]){
+  responseOverride=async(action,value)=>{
+   if(action!=='results')return value;
+   const rows=['6000','7000'].map(followers=>({...value.rows[0],followers,checked_at:'2026-12-06T00:00:00Z'}));
+   return {...value,rows:reverse?rows.reverse():rows};
+  };
+  await bridgeCtx.window.igcCountsRobotPoll();
+  assert.equal(JSON.stringify([...bridgeStore.entries()]),beforeBridgeTie,'Bridge latest conflict must not change either ledger');
+  assert.match(robotElements.igcCountsRobotStatus.textContent,/conflicting latest/i);
+ }
  assert(orderedArchive.some(row=>row.followers==='5000')&&orderedArchive.some(row=>row.followers==='4000'),'Both distinct dated observations survive');
  responseOverride=async(action,value)=>action.startsWith('history?')?{...value,rows:[
   {...value.rows[0],followers:'7777',checked_at:'2026-12-01T00:00:00Z'},
