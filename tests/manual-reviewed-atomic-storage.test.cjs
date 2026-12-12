@@ -56,7 +56,7 @@ vm.runInContext(source("function ensureProfileHistory(","function recordRowsHist
 vm.runInContext(source("function igcManualReviewIdentity(","function reopenLastOpenedBatch(){"),ctx);
 vm.runInContext(source("function confirmOpenedVerified(){","// =====================================================================\n// MODO FOCO 20/30/40"),ctx);
 function receipt(){ctx.lastOpenedBatchMeta={source:"focus",label:"Focus",count:ctx.lastOpenedBatch.length,
- scope:ctx.igcLocalLedgerScope(),mode:ctx.currentMode,identities:ctx.lastOpenedBatch.map(u=>ctx.igcManualReviewIdentity(ctx.rowByUsername(u)))};}
+ scope:ctx.igcLocalLedgerScope(),mode:ctx.currentMode,identities:ctx.lastOpenedBatch.map(u=>ctx.igcManualReviewIdentity(ctx.rowByUsername(u))),reviews:ctx.lastOpenedBatch.map(u=>ctx.igcManualReviewState(u))};}
 receipt();
 const doneReference=ctx.doneSet,metaReference=ctx.reviewedMeta;
 assert.equal(ctx.confirmOpenedVerified(),undefined);
