@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "5b33cbb982d64f09a1b7b9df24b88ffa07a1dd45522c46c815a637f96b24f74e",
-  "evidence_fingerprint": "0e61c58f00dfd32db20b40b652a18351e68b5d64b393ee73ec6ed8b77db9e477",
+  "inventory_fingerprint": "35f86b56cf261108d7ca1d92235e21de5a564de1f072f7d5840c6b8b2af87000",
+  "evidence_fingerprint": "0200f716e58715b4e93ea67115765971391970fad445c735c581f8c17ba66bf7",
   "untracked_audited": false,
   "ignored_audited": false,
   "binary_contents_audited": false,

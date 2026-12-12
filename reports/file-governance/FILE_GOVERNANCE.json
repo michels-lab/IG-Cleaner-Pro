@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "5b33cbb982d64f09a1b7b9df24b88ffa07a1dd45522c46c815a637f96b24f74e",
-  "evidence_fingerprint": "0e61c58f00dfd32db20b40b652a18351e68b5d64b393ee73ec6ed8b77db9e477",
+  "inventory_fingerprint": "35f86b56cf261108d7ca1d92235e21de5a564de1f072f7d5840c6b8b2af87000",
+  "evidence_fingerprint": "0200f716e58715b4e93ea67115765971391970fad445c735c581f8c17ba66bf7",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "cf1aab55944f5586d0915df0f7e8dc6181cb4683"
+      "blob": "e42c93c950028ad0fabec99dec60420db42f8a2a"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,14 +253,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "2abacb17697b2aaedb866ffe5f205131261f3343"
+      "blob": "d2b5953fa0fbb7a62d61a0bf9a8d40972cab2528"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "d0ddca7e69868aa8249c7ca3d289466e5dcaa6c7"
+      "blob": "ddd2f9aee261475a4559d3fb4a40ba9a5907d2cf"
     },
     {
       "path": "README_SYNC.md",
@@ -883,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "9ffaa8ec7e25db49d186f6c6d1ea23d992ecbb97"
+      "blob": "acc160a326d64811208043d3fb60ea9a3639d2fd"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -911,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "64f7856a4d6a8cd336e55ab6fc992c6c2b29ee2d"
+      "blob": "13a4eddf72f983b415560d767e3de8b160e0329c"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1590,7 +1590,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "fad37beacf3f8629b9aca4fe7c435e46bf062393"
+      "blob": "7af19bb552d52d60946e3710b16328ec171d1c33"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1639,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "e922b0dd3b7ff316e6ed3de0793faf86ef914f59"
+      "blob": "92efcc3b848e0cbd51e61c9c86324242256bc6af"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2290,7 +2290,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "90ba0d1ea30ece2304474e5d0f47d3fb06b1e6a6"
+      "blob": "342b4c6e74e09132ce3e98222eb791d597d22830"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2850,14 +2850,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "18022bbe3f72fb752dcbd80f5cce6e95fa9e7523"
+      "blob": "9282e93f3554cffe162acf1c515aebdac956f196"
     },
     {
       "path": "tests/focus-bulk-durable-confirmation.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0746db6ee8347d6a8f2718c4446118bfa0dd81fd"
+      "blob": "aefeb345209887fafecec5b70084a640306dcf2c"
     },
     {
       "path": "tests/focus-compact-persistence.test.cjs",
@@ -2913,7 +2913,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "b3c765be3802050ff8ce936bb0c2e7aa26699abd"
+      "blob": "01e5762b0a7f05e47abf08479b5c6038e2aba025"
     },
     {
       "path": "tests/focus-history-compaction.test.cjs",
@@ -2969,7 +2969,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "8d43e7b32467816027407bd4f2370b653bd2d415"
+      "blob": "bb6044cbcfbcc424df67bbceba99df620f968ccc"
     },
     {
       "path": "tests/java/ExportTransactionTest.java",
@@ -3011,7 +3011,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "41e47bfe5adfdf7098773feb0467419708f9834d"
+      "blob": "3418bfb7638de55b823a1c83140be7dc63613cb8"
     },
     {
       "path": "tests/multi-instagram-contract.test.cjs",
@@ -3053,14 +3053,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "29306c27745292929502ee0a1912c7d719e75668"
+      "blob": "64ef1f747a166151eac83e386baa2378d4cf3d18"
     },
     {
       "path": "tests/pending-focus-reimport.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e37e7f8a2694d14c77a001f9966a0d48cf22136f"
+      "blob": "44e4828e2a40fcc5823d9cf0fa7dc690e94af427"
     },
     {
       "path": "tests/pending-unlock-no-repeat.test.cjs",
@@ -4110,11 +4110,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "9dfcf1e45c8d4008",
+      "id": "ae2de19d73e66d91",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "3 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/profile-counts-indexeddb-browser.cjs, tests/profile-counts-ui.test.cjs",
+      "observation": "9 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/focus-batch-priority.test.cjs, tests/focus-bulk-durable-confirmation.test.cjs, tests/focus-failed-attempt-requeue.test.cjs, tests/focus-unconfirmed-keeps-prior-reviews.test.cjs",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
