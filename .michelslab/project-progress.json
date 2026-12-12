@@ -5719,26 +5719,26 @@
     "candidate_head": "f0a4bd9e22da7ad0b99a036e0debd9b268627c61",
     "candidate_checks": [
       {
-        "id": 48998147111,
-        "name": "Desktop rendered UI",
-        "status": "queued",
-        "conclusion": null
-      },
-      {
         "id": 48998147058,
         "name": "Android About rendered UI",
         "status": "in_progress",
         "conclusion": null
       },
       {
-        "id": 48998147035,
-        "name": "Insta Cleaner integrated Windows app preview",
-        "status": "queued",
-        "conclusion": null
+        "id": 48998147111,
+        "name": "Desktop rendered UI",
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 48998147016,
         "name": "IG Cleaner Pro CI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48998147035,
+        "name": "Insta Cleaner integrated Windows app preview",
         "status": "in_progress",
         "conclusion": null
       }
@@ -5747,6 +5747,9 @@
     "verified_combined_blobs": 577,
     "release_hold": true,
     "physical_acceptance": false,
-    "master_sync": "Pending canonical connector receipt PR"
+    "master_sync": "Verified merged receipt #252, master main 97ae306a1022b0a5e48ebd48d876caa9ef3cfa96",
+    "combined_updater_tests": "82/82 PASS in job 150708163248, all three new regression tests PASS",
+    "master_receipt": "https://github.com/michels-lab/Michel-Software-Standards/pull/252",
+    "master_receipt_ci": "https://github.com/michels-lab/Michel-Software-Standards/actions/runs/48998439239"
   }
 }
