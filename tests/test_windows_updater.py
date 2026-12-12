@@ -890,6 +890,17 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                     finally:
                         release.set(); pending.join(8)
                     self.assertEqual(results[0][0],200)
+                # Native filesystem failures must have a bounded JSON error,
+                # not an interrupted HTTP response or a false launch.
+                with (patch.object(wu,"running_on_windows",return_value=True),
+                      patch.object(wu.os,"fsync",side_effect=OSError("fixture flush failure")),
+                      patch.object(wu.subprocess,"Popen") as launch):
+                    code,error=post("/api/update/install",install)
+                    self.assertEqual(code,400)
+                    self.assertIn("backup could not be written",error["error"])
+                    self.assertNotIn("fixture flush failure",error["error"])
+                    launch.assert_not_called()
+                self.assertEqual(updater.snapshot()["status"],"ready_to_install")
                 entered.clear(); release.clear(); results.clear()
                 # Hold after a real verified backup, before launching Setup.
                 with (patch.object(wu,"create_restore_point",side_effect=hold_backup),

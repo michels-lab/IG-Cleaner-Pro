@@ -1178,7 +1178,10 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                     elif self.path == "/api/update/install":
                         if data.get("confirm") != "run_installer":
                             raise ValueError("Installing a verified update requires explicit owner confirmation.")
-                        result = updater.install()
+                        try:
+                            result = updater.install()
+                        except OSError as exc:
+                            raise ValueError("Windows Setup could not start or the local backup could not be written. Original data retained; inspect available storage and retry.") from exc
                     else:
                         raise ValueError("Unknown update action.")
                 elif self.path == "/api/actions/open-dual-chrome":

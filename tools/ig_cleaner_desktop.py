@@ -417,8 +417,17 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(!validRevision(revision))throw Error('Invalid recovery revision; collect fresh evidence.');
    const {values,live,snapshotFingerprint,countsFingerprint,check}=await collectDurable(s,result.generation);
    check();
-   if(!Object.keys(values).length||Object.values(values).every(empty)){
-    status.textContent=result.generation?'Browser ledgers are empty; saved recovery retained. Open Preview recovery.':'No saved decisions yet.';lastFullCapture=Date.now();return;
+   // Classify actual records, not the non-empty compact envelope.
+   // Wrong-type empty ledgers remain invalid and go through native admission.
+   const noEvidence=Object.entries(values).every(([key,raw])=>{
+    if(keys.includes(key))return emptyOrdinary(key,raw);
+    const value=JSON.parse(raw);
+    if(key===countsKey)return !!value&&Array.isArray(value.latest)&&Array.isArray(value.history)&&!value.latest.length&&!value.history.length;
+    return (key===auditKey||key===snapshotKey)&&Array.isArray(value)&&!value.length;
+   });
+   if(noEvidence){
+    status.textContent=result.generation?'Browser ledgers are empty; saved recovery retained. Open Preview recovery.':'No saved decisions yet.';lastFullCapture=Date.now();
+    return result.generation?null:check;
    }
    check();
    const receipt=await request('capture',s,{values,expected,revision});
@@ -433,9 +442,21 @@ WINDOWS_RECOVERY_PANEL = r"""
    // browser still contains those bytes after the network round trip.
    check();
    lastSaved=JSON.stringify([s,live,snapshotFingerprint,countsFingerprint]);lastFullCapture=Date.now();lastFailedAt=0;status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
+   return check;
   }catch(e){lastFailedAt=Date.now();if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);else status.textContent='Workspace changed during recovery; original retained.';}
   finally{lock(false);}
  }
+ // Reuse the existing capture path before an owner-confirmed Setup.
+ // No hidden restore or new store; a blocked preview is never dismissed.
+ window.igcPrepareWindowsUpdateRecovery=async function(){
+  if(busy||selected||pending)throw Error('Finish or close the Windows recovery preview before updating.');
+  if(window.igcAutoSwitchGuard?.()!==true)throw Error('Pause automations and verify they stopped before updating.');
+  const check=await run('save');
+  if(typeof check!=='function')throw Error('Update paused: '+status.textContent);
+  check();
+  if(window.igcAutoSwitchGuard?.()!==true)throw Error('Automation state changed; update paused.');
+  return true;
+ };
  save.onclick=()=>run('save');preview.onclick=()=>run('preview');
  input.onchange=async()=>{
   if(busy)return;
