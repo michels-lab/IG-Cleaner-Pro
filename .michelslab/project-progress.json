@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#483 integrated. #484 manual review/undo, Pending admission and chronological history extended with individual checkbox/unmark and unified manual navigation/reopen admission; final exact CI pending.",
+  "phase": "#483 integrated; #484 corrected English contract and unified manual navigation/activity durable admission; exact candidate 5/6 green, integration pending Windows gate.",
   "last_source_merge": "46f83333aeed63f068c08f2966676469f349e1de",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact #484 current head and combined base, fix any red CI and integrate if gates pass. #448/#416 and five P0 acceptance milestones remain. MASTER_SYNC_BLOCKED: foreign FoamLens primary evidence; canonical master receipt.",
+  "next_step": "Complete exact #484 Windows gate and integrate only if green; check partial HTML coverage and stale confirmation decisions. #448/#416 and five physical P0 gates remain. Master repair #247 and receipt path #248 integrated; reconcile central #245.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4933,7 +4933,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "Complete exact #483 CI and integrate if green; #448/#416 and five physical P0 gates remain. MASTER_SYNC_BLOCKED (FoamLens foreign evidence in master governance).",
+  "next_audit": "Complete exact #484 Windows gate and integrate only if green; check partial HTML coverage and stale confirmation decisions. #448/#416 and five physical P0 gates remain. Master repair #247 and receipt path #248 integrated; reconcile central #245.",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -5507,5 +5507,70 @@
     "master_sync": "MASTER_SYNC_BLOCKED",
     "master_sha": "f70bfd83693d23b5b1fb154014acb206b7685b3d",
     "master_sync_cause": "Foreign primary FoamLens evidence and canonical receipt dispatch unavailable; local DNS unavailable"
+  },
+  "granada_20261212_manual_activity_master_repair": {
+    "date": "2026-12-12",
+    "source_pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/484",
+    "source_head_sha": "647c8ef575148a9ecda36c9dbec4c3865b57c00c",
+    "source_commits": [
+      "239eeb5abc5de18a33017a14e674c86cfd62c042",
+      "647c8ef575148a9ecda36c9dbec4c3865b57c00c"
+    ],
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "scope": "Single scoped compensating transaction for manual link-request journal and activity; refuse stale or unreadable activity; corrected truthful English UI contract",
+    "directed_v8": {
+      "assertion_calls": 294,
+      "limitations": "adapted source fixture; not physical acceptance"
+    },
+    "exact_head_workflows": [
+      {
+        "id": 48995445434,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48995445426,
+        "name": "Desktop rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48995445519,
+        "name": "Android Developer Edition runtime",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48995445481,
+        "name": "Android About rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48995445460,
+        "name": "Profile Counts feature tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48995445454,
+        "name": "IG Cleaner Pro CI",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "integrated": false,
+    "latest_public_release": "v120.83",
+    "release_hold": true,
+    "owner_physical_acceptance": "pending_post_release",
+    "master_recovery_pr": 247,
+    "master_recovery_merge": "964b0b0b5881c642555efe89098a0cb988924bac",
+    "master_receipt_pr": 248,
+    "master_receipt_merge": "7132acaabef715a26490f06da511e74af0e45035",
+    "master_sync": "receipt PR #245 to be reconciled against current master using newly integrated validator"
   }
 }
