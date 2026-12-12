@@ -3,14 +3,14 @@
   "project": "IG Cleaner Pro",
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
-  "as_of": "2026-12-11",
+  "as_of": "2026-12-12",
   "scope": "P0 12 milestones; v120.83 published; five physical acceptance gates pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#480 postmerge 5/5 SUCCESS; #479 scoped metrics, idempotent archive and equal-copy recovery corrected; exact a5b7ae6 0/6 workflows successful at checkpoint; v120.84 held.",
-  "last_source_merge": "57421aa18c3f64d5364483423afa613242c5441e",
+  "phase": "#479 merged after 6/6 exact workflows and 9/9 jobs; #481 candidate rejects contradictory latest evidence across CSV and bridge, real IndexedDB regression added. Android postmerge visual gate failed; v120.84 held.",
+  "last_source_merge": "beca0c79ee4ca4dbb235a20b52ea3115f70ccac9",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish #479 exact-head CI including real Chromium archive regressions and installed Windows, reconcile main and merge only with all gates green; #448/#416 and five physical P0 gates remain.",
+  "next_step": "Finish #479 postmerge Windows and diagnose intermittent Android focused Home compositor failure without weakening QA. Verify exact #481 CI, including installed Windows and real IndexedDB, before merge. #448/#416 and five physical gates remain.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4933,7 +4933,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "Finish #479 exact-head CI including real Chromium archive regressions and installed Windows, reconcile main and merge only with all gates green; #448/#416 and five physical P0 gates remain.",
+  "next_audit": "Finish #479 postmerge Windows and diagnose intermittent Android focused Home compositor failure without weakening QA. Verify exact #481 CI, including installed Windows and real IndexedDB, before merge. #448/#416 and five physical gates remain.",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -5093,5 +5093,94 @@
       "conflict_rejected": true,
       "abort_rejected": true
     }
+  },
+  "granada_20261212_counts_latest_arbitration": {
+    "date": "2026-12-12",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "merged_pr": 479,
+    "merge_sha": "beca0c79ee4ca4dbb235a20b52ea3115f70ccac9",
+    "exact_head": "a5b7ae675f94bc32594212c306d4f264acfbc134",
+    "exact_workflows": "6/6 SUCCESS",
+    "exact_jobs": "9/9 SUCCESS",
+    "postmerge": [
+      {
+        "id": 48943041485,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48943041518,
+        "name": "File Steward - tracked-tree audit",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48943041445,
+        "name": "Desktop rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48943041523,
+        "name": "IG Cleaner Pro CI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48943041470,
+        "name": "Android About rendered UI",
+        "status": "completed",
+        "conclusion": "failure"
+      }
+    ],
+    "candidate_pr": 481,
+    "candidate_sha": "5a6bbceddd5f5b83dafcfb2fe5499984b791e3b2",
+    "adapted_assertions": 269,
+    "adapted_source": "756172e91001a30c77e11f40d6b51dfa4137b54a",
+    "candidate_runs": [
+      {
+        "id": 48943547896,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48943547866,
+        "name": "Profile Counts feature tests",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48943547877,
+        "name": "IG Cleaner Pro CI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48943547857,
+        "name": "Desktop rendered UI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48943547868,
+        "name": "Android About rendered UI",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48943547873,
+        "name": "Android Developer Edition runtime",
+        "status": "queued",
+        "conclusion": null
+      }
+    ],
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED pending validated master #245 receipt"
   }
 }

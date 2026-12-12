@@ -1,6 +1,6 @@
-## Estado vigente — 11-dic-2026
+## Estado vigente — 12-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #480 postmerge 5/5 SUCCESS; #479 scoped metrics, idempotent archive and equal-copy recovery corrected; exact a5b7ae6 0/6 workflows successful at checkpoint; v120.84 held. 58% (7/12 P0). [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Sin release ni aceptación física.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #479 merged (6/6 exact workflows, 9/9 jobs). #481 latest evidence arbitration candidate; exact CI pending. Android postmerge visual gate failed. v120.84 held. 58% (7/12 P0). [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Sin release ni aceptación física.
 
 ---
 
