@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#476 merged, exact 6/6 SUCCESS; postmerge 4/5 original SUCCESS; Android compositor retry in_progress. #477 canonical snapshot restore, comparison and Profile Counts isolation 24982d79, 2/6 exact workflows successful at checkpoint.",
-  "last_source_merge": "42aa2b52cc68891b743d0569549f92cfbc7be05b",
+  "phase": "#477 merged; exact 6/6 workflows, 9/9 checks SUCCESS; postmerge 4/5 SUCCESS at checkpoint. #478 durable latest-count CAS, ordered observations, explicit refresh and scope-fenced exports 46f2721e: 0/6 exact workflows SUCCESS at checkpoint.",
+  "last_source_merge": "46118dfeebeb61b26db37b76017dd1009c0be83d",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Complete #477 exact CI and reconcile current main before merge; verify #476 Android compositor retry. #448/#416 and five physical P0 gates remain; v120.84 held.",
+  "next_step": "#478 real Chromium/Windows installed and complete exact CI; finish #477 postmerge Windows; #448/#416 and five physical P0 gates remain. v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4762,5 +4762,90 @@
     "release": "v120.83 stable; v120.84 held",
     "physical_owner_acceptance": "pending",
     "limitations": "Mocked V8; exact CI pending; no cross-store crash atomicity or cross-window latest-count CAS claim."
+  },
+  "granada_20261211_counts_durable_authority": {
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "merged_pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/477",
+    "merge_sha": "46118dfeebeb61b26db37b76017dd1009c0be83d",
+    "exact_candidate_checks": "6/6 workflows; 9/9 checks SUCCESS",
+    "postmerge": [
+      {
+        "id": 48924494233,
+        "name": "File Steward - tracked-tree audit",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48924494303,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48924494364,
+        "name": "IG Cleaner Pro CI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48924494317,
+        "name": "Desktop rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48924494255,
+        "name": "Android About rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "candidate_pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/478",
+    "candidate_head": "46f2721e2264d168c2b7ae94abb6f439864fc2e9",
+    "candidate_checks": [
+      {
+        "id": 48925167050,
+        "name": "Android Developer Edition runtime",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48925167062,
+        "name": "Profile Counts feature tests",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48925167052,
+        "name": "IG Cleaner Pro CI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48925167045,
+        "name": "Android About rendered UI",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48925167035,
+        "name": "Desktop rendered UI",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48925167127,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "v8_adapted_assertions": 200,
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "Previous master PR #241 failed owing to foreign evidence in unrelated Michel's Life row; reentry on same PR."
   }
 }
