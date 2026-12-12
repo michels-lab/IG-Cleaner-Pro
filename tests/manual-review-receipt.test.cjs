@@ -40,6 +40,11 @@ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","inde
   assert.equal(x.opened(),0,entry+" ABA reopen");assert.equal(x.c.doneSet.size,1,entry+" ABA confirm");}
  {const x=setup();x.c.showVerifyPopup(x.rows);x.c.currentMode="followers";x.c.confirmOpenedVerified();assert.equal(x.c.doneSet.size,1);}
  {const x=setup();x.c.showVerifyPopup(x.rows);x.rows[1].relation="changed";x.c.confirmOpenedVerified();assert.equal(x.c.doneSet.size,1);}
+ {const x=setup();x.c.showVerifyPopup(x.rows);x.c.doneSet.add("new");x.c.reviewedMeta.new={mode:"following",reviewedAt:999,reviewReason:"other window"};x.seed();
+  const before=x.raw.get("Ameta");assert.equal(x.c.reopenLastOpenedBatch(),false);x.c.confirmOpenedVerified();
+  assert.equal(x.raw.get("Ameta"),before);assert.equal(x.c.sessionStats.reviewed,0);assert.equal(x.opened(),0);assert.equal(x.raw.has("Ahistory"),false);}
+ {const x=setup();x.c.showVerifyPopup(x.rows);x.rows[1].htmlUnknown=true;x.c.confirmOpenedVerified();assert.equal(x.c.doneSet.size,1);}
+ {const x=setup();x.c.showVerifyPopup(x.rows);x.rows[1].dateOther=123;x.c.confirmOpenedVerified();assert.equal(x.c.doneSet.size,1);}
  {const x=setup();x.c.showVerifyPopup(x.rows);x.c.confirmOpenedVerified();assert.equal(x.c.doneSet.size,2);
   assert.equal(JSON.parse(x.raw.get("Ahistory")).new.events.at(-1).event,"review");
   x.c.undoLastVerificationBatch();assert.equal(x.c.doneSet.size,1);assert.deepEqual(JSON.parse(JSON.stringify(x.c.reviewedMeta.prior)),x.prior);
@@ -81,3 +86,27 @@ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","inde
   assert.equal(x.c.doneSet.size,1);assert.equal(x.c.sessionStats.reviewed,0);}
 }
 console.log("PASS: manual review scope, frozen relation, and conditional Undo on both HTML entrypoints");
+
+;(async()=>{
+ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","index.html"]){
+  const html=fs.readFileSync(path.join(__dirname,"..",entry),"utf8");
+  const a=html.indexOf("  function classifyHtmlCoverage("),b=html.indexOf("  window.igcEvaluateHtmlEvidence=evaluate;",a);
+  assert(a>=0&&b>a,entry);
+  let generation=0,files=[],read;
+  const now=1_800_000_000, following=[{username:"known",timestamp:now-20*86400},{username:"absent",timestamp:now}];
+  const S={},c={S,evidenceRequest:0,followingRaw:following,followersRaw:[following[0]],followersMap:new Map([["known",following[0]]]),
+   igcLocalLedgerScope:()=>String(generation),sourceRecords:()=>({source:"fixture",records:files}),
+   recordFormat:r=>r.format,recordText:r=>read?read(r):Promise.resolve(r.range),rangeFromHtml:r=>r,
+   resetState(){c.evidenceRequest++;Object.assign(S,{active:false,partial:false,unknown:0,candidates:0,mutual:0})},renderInfo(){}};
+  vm.createContext(c);vm.runInContext(html.slice(a,b),c);
+  const full={start:now-30*86400,end:now}, shard=range=>({format:"html",name:"followers.html",range});
+  for(const ranges of [[null],[{start:0,end:now}],[full,null],[full,{start:now-2*86400,end:now}],[{start:now-30*86400,end:now-10*86400}]]){
+   files=ranges.map(shard);const result=await c.evaluate({refresh:false});assert.equal(result.active,true);assert.equal(result.partial,true);assert.equal(result.mutual,1);assert.equal(result.unknown,1);assert.equal(result.candidates,0);
+  }
+  files=[shard(full)];assert.equal((await c.evaluate({refresh:false})).partial,false);assert.equal(S.candidates,1);
+  files=[shard(full),{format:"json"}];assert.equal((await c.evaluate({refresh:false})).partial,true);
+  files=[shard(full)];let finish;read=()=>new Promise(resolve=>{finish=resolve});const late=c.evaluate({refresh:false});assert.equal(S.partial,true);
+  generation+=2;read=null;files=[shard(null)];await c.evaluate({refresh:false});finish(full);assert.equal((await late).stale,true);assert.equal(S.partial,true);assert.equal(S.candidates,0);
+  console.log("PASS "+entry+": partial/mixed HTML coverage, known positive and stale ABA publication fence");
+ }
+})().catch(error=>{console.error(error);process.exitCode=1});

@@ -6770,7 +6770,7 @@ function clearSelection(){selected.clear();renderTable();msg('Selección limpiad
 function showVerifyPopup(rows){
   lastOpenedBatch=rows.map(r=>r.username);
   lastOpenedBatchMeta={...lastOpenedBatchMeta,scope:igcLocalLedgerScope(),mode:currentMode,
-    identities:rows.map(igcManualReviewIdentity)};
+    identities:rows.map(igcManualReviewIdentity),reviews:rows.map(r=>igcManualReviewState(r.username))};
   const backdrop=document.getElementById('verifyModalBackdrop');
   const text=document.getElementById('verifyModalText');
   const list=document.getElementById('verifyModalList');
@@ -7426,7 +7426,7 @@ function actionSummaryCounts(rows){
 // Undo is conditional compensation of this batch, not deletion of old reviews.
 function igcManualReviewIdentity(row){
   return JSON.stringify([row.username,row.href,row.relation,!!row.relationGood,
-    !!row.followsBack,!!row.isFollower,!!row.iFollow,row.dateMain||0]);
+    !!row.followsBack,!!row.isFollower,!!row.iFollow,row.dateMain||0,row.dateOther||0,!!row.htmlUnknown,row.htmlRelationState||'']);
 }
 function igcManualReviewState(user){
   return {done:doneSet.has(user),meta:Object.hasOwn(reviewedMeta,user)?
@@ -7472,9 +7472,11 @@ function igcCommitManualUnreviews(rows,source){
 function rowsFromLastOpenedBatch(){
   const receipt=lastOpenedBatchMeta;
   if(!receipt||receipt.scope!==igcLocalLedgerScope()||receipt.mode!==currentMode||
-     !Array.isArray(receipt.identities)||receipt.identities.length!==lastOpenedBatch.length)return [];
+     !Array.isArray(receipt.identities)||receipt.identities.length!==lastOpenedBatch.length||
+     !Array.isArray(receipt.reviews)||receipt.reviews.length!==lastOpenedBatch.length)return [];
   const rows=lastOpenedBatch.map(username=>rowByUsername(username));
-  if(rows.some((row,i)=>!row||igcManualReviewIdentity(row)!==receipt.identities[i]))return [];
+  if(rows.some((row,i)=>!row||igcManualReviewIdentity(row)!==receipt.identities[i]||
+    !igcManualReviewEqual(igcManualReviewState(row.username),receipt.reviews[i])))return [];
   return rows;
 }
 
@@ -13529,7 +13531,9 @@ tr.v119-html-unknown td{background:rgba(145,160,255,.035)}
     }catch{}
     return {start:0,end:0};
   }
+  let evidenceRequest=0;
   function resetState(){
+    evidenceRequest++;
     S.active=false;S.partial=false;S.source='';S.start=0;S.end=0;S.oldestObserved=0;S.unknown=0;S.candidates=0;S.mutual=0;
     S.totalFollowing=followingRaw?.length||0;S.totalFollowers=followersRaw?.length||0;S.followersFiles=[];
   }
@@ -13582,6 +13586,7 @@ tr.v119-html-unknown td{background:rgba(145,160,255,.035)}
     }
   }
   function markUnknown(row){
+    if(row.htmlUnknown&&row.htmlRelationState==='unknown')return row;
     row.htmlRelationState='unknown';row.htmlUnknown=true;
     // Neutral sentinel: keep partial HTML absences out of every legacy NO-ME-SIGUE path.
     row.followsBack=true;row.relationGood=true;row.isFollower=false;
@@ -13621,25 +13626,29 @@ tr.v119-html-unknown td{background:rgba(145,160,255,.035)}
   const oldRelationBad=window.relationBad;
   if(typeof oldRelationBad==='function')window.relationBad=function(row){if(S.active&&row?.htmlUnknown)return false;return oldRelationBad.apply(this,arguments)};
 
+  // Classify absence only when every HTML shard proves a common date range.
+  // A missing or unreadable footer is not evidence of a negative relationship.
+  function classifyHtmlCoverage(ranges,observed){
+    const dates=observed.filter(v=>Number.isFinite(v)&&v>0);
+    const oldestObserved=dates.length?Math.min(...dates):0;
+    const newestObserved=dates.length?Math.max(...dates):0;
+    if(!ranges.length||ranges.some(r=>!r||!Number.isFinite(r.start)||!Number.isFinite(r.end)||r.start<=0||r.end<r.start))
+      return {start:0,end:0,oldestObserved,partial:true};
+    const start=Math.max(...ranges.map(r=>r.start)),end=Math.min(...ranges.map(r=>r.end));
+    return {start,end,oldestObserved,partial:!oldestObserved||end<start||start>oldestObserved+3*86400||end<newestObserved-3*86400};
+  }
   async function evaluate(options={}){
     const refresh=options.refresh!==false,prefer=options.preferSource||'auto';
+    const scope=igcLocalLedgerScope(),following=followingRaw,followers=followersRaw;
     resetState();
-    const src=sourceRecords(prefer);S.source=src.source;
+    const request=evidenceRequest,src=sourceRecords(prefer);
+    const current=()=>request===evidenceRequest&&scope===igcLocalLedgerScope()&&following===followingRaw&&followers===followersRaw;
+    S.source=src.source;
     const html=src.records.filter(r=>recordFormat(r)==='html'),json=src.records.filter(r=>recordFormat(r)==='json');
-    if(!html.length||json.length){renderInfo();return {...S}}
-    const ranges=[];S.followersFiles=html.map(r=>r.name).filter(Boolean);
-    for(const rec of html){try{const rr=rangeFromHtml(await recordText(rec));if(rr.start||rr.end)ranges.push(rr)}catch{}}
-    if(!ranges.length){renderInfo();return {...S}}
-    S.start=Math.min(...ranges.map(r=>r.start).filter(Boolean));
-    S.end=Math.max(...ranges.map(r=>r.end).filter(Boolean));
-    const observed=[...(followingRaw||[]),...(followersRaw||[])].map(u=>Number(u?.timestamp||0)).filter(v=>v>0&&Number.isFinite(v));
-    S.oldestObserved=observed.length?Math.min(...observed):0;
-    // If the Followers export starts materially after relationship history already visible in the loaded data,
-    // it is a valid but partial export. Missing usernames are not negative relationship evidence.
-    S.partial=!!(S.start&&(!S.oldestObserved||S.start>S.oldestObserved+3*86400));
-    S.active=!!S.start;
-    if(S.active){
-      for(const u of followingRaw||[]){
+    function publish(coverage){
+      if(!current())return false;
+      Object.assign(S,coverage,{active:true,unknown:0,candidates:0,mutual:0});
+      for(const u of following||[]){
         if(followersMap.has(u.username)){S.mutual++;continue}
         if(S.partial)S.unknown++;else S.candidates++;
       }
@@ -13654,8 +13663,22 @@ tr.v119-html-unknown td{background:rgba(145,160,255,.035)}
         try{igcRenderImportReport?.(S.source||'current','')}catch{}
         try{igcRenderCommandCenter?.()}catch{}
       }
+      renderInfo();return true;
     }
-    renderInfo();
+    if(!html.length){renderInfo();return {...S}}
+    S.followersFiles=html.map(r=>r.name).filter(Boolean);
+    // Fail closed during reads. A mixed-format input cannot prove common HTML coverage.
+    const observed=[...(following||[]),...(followers||[])].map(u=>Number(u?.timestamp||0));
+    publish(classifyHtmlCoverage([],observed));
+    const ranges=[];
+    for(const rec of html){
+      let rr=null;
+      try{rr=rangeFromHtml(await recordText(rec))}catch{}
+      if(!current())return {stale:true};
+      ranges.push(rr);
+    }
+    if(json.length||html.length!==src.records.length)ranges.push(null);
+    if(!publish(classifyHtmlCoverage(ranges,observed)))return {stale:true};
     return {...S};
   }
   window.igcEvaluateHtmlEvidence=evaluate;
