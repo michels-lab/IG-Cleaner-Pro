@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#488 native Vault merged, 4/4 exact workflows and 84/84 updater tests, postmerge Windows PASS. #487 ZIP-to-snapshot authority exact successor 070e174, final CI pending.",
+  "phase": "#487 exact 070e174 five of six workflows green; Windows retry in progress. #489 shared Chrome profile directory admission implemented, isolated 8/8 cases PASS, hosted QA pending.",
   "last_source_merge": "225998cb251a5207b4a628ce787cf1ee29cc2e46",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "#487 finish exact successor 070e174 hosted CI and installed Windows, with preserved real-pixel Android gate; integrate only after required green. #448/#371/#360 remain; five post-release owner milestones, explicit v120.84 hold.",
+  "next_step": "#487 complete installed Windows retry 49013463768 and integrate only on exact green; #489 exact CI including NTFS junction, package, account isolation. Retain #448/#371/#360/#377/#164, explicit hold.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4933,7 +4933,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "#487 finish exact successor 070e174 hosted CI and installed Windows, with preserved real-pixel Android gate; integrate only after required green. #448/#371/#360 remain; five post-release owner milestones, explicit v120.84 hold.",
+  "next_audit": "#487 complete installed Windows retry 49013463768 and integrate only on exact green; #489 exact CI including NTFS junction, package, account isolation. Retain #448/#371/#360/#377/#164, explicit hold.",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -5984,5 +5984,19 @@
       "total": 98
     },
     "postmerge_windows": "SUCCESS 49012042504"
+  },
+  "granada_20261212_chrome_directory_admission": {
+    "date": "2026-12-12",
+    "progress_before": 58,
+    "progress_after": 58,
+    "pr": 489,
+    "head_sha": "dd748cdbe4827206b6e3348f4cc5fc93c864ba0c",
+    "local": "8/8 isolated source-helper cases PASS; full hosted QA pending",
+    "previous_pr": 487,
+    "previous_head": "070e1748bca3d9ba970dba6c8cbafa662d47b878",
+    "windows_retry": 49013463768,
+    "source_merged": false,
+    "release": "v120.83",
+    "master_sync": "MASTER_SYNC_BLOCKED until current-base canonical receipt verified"
   }
 }
