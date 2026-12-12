@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#482 integrated; 5/5 postmerge SUCCESS. #483 Windows recovery/Setup admission, current Vault capture and other-slot mutex lifecycle; exact candidate CI pending.",
-  "last_source_merge": "a2b87bca21187dbbb7afd4fa1f8a38ffd42f0cf2",
+  "phase": "#483 integrated, 6/6 exact candidate workflows. #484 scoped manual review/undo, Pending identity admission, atomic chronological history; exact candidate CI pending.",
+  "last_source_merge": "46f83333aeed63f068c08f2966676469f349e1de",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Complete exact #483 CI and integrate if green; #448/#416 and five physical P0 gates remain. MASTER_SYNC_BLOCKED (FoamLens foreign evidence in master governance).",
+  "next_step": "Complete exact #484 CI, fix failures and integrate if green. #448/#416 and five physical P0 gates remain. MASTER_SYNC_BLOCKED (unrelated FoamLens evidence in current master).",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -5338,5 +5338,111 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: master #245 governance rejects unrelated FoamLens owning-repo evidence",
     "master_validation": "https://github.com/michels-lab/Michel-Software-Standards/actions/runs/48946137594"
+  },
+  "granada_20261212_manual_review_pending_identity": {
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "merged_pr": 483,
+    "merged_sha": "46f83333aeed63f068c08f2966676469f349e1de",
+    "postmerge": [
+      {
+        "id": 48953645749,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48953645749"
+      },
+      {
+        "id": 48953645792,
+        "name": "File Steward - tracked-tree audit",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48953645792"
+      },
+      {
+        "id": 48953645753,
+        "name": "Desktop rendered UI",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48953645753"
+      },
+      {
+        "id": 48953645795,
+        "name": "Android About rendered UI",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48953645795"
+      },
+      {
+        "id": 48953645772,
+        "name": "IG Cleaner Pro CI",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48953645772"
+      }
+    ],
+    "candidate_pr": 484,
+    "candidate_sha": "65c420f4625055649f292395bfaa5231a510179c",
+    "candidate_workflows": [
+      {
+        "id": 48954443224,
+        "name": "IG Cleaner Pro CI",
+        "status": "queued",
+        "conclusion": null,
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48954443224"
+      },
+      {
+        "id": 48954443284,
+        "name": "Desktop rendered UI",
+        "status": "queued",
+        "conclusion": null,
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48954443284"
+      },
+      {
+        "id": 48954443232,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "queued",
+        "conclusion": null,
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48954443232"
+      },
+      {
+        "id": 48954443222,
+        "name": "Profile Counts feature tests",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48954443222"
+      },
+      {
+        "id": 48954443208,
+        "name": "Android Developer Edition runtime",
+        "status": "queued",
+        "conclusion": null,
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48954443208"
+      },
+      {
+        "id": 48954443215,
+        "name": "Android About rendered UI",
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48954443215"
+      }
+    ],
+    "commits": [
+      "cdd8900d25db34ac016388128b298c572cd86298",
+      "b41adedd7cf7db1a9908563e5dfd9ae56e003eeb",
+      "65c420f4625055649f292395bfaa5231a510179c"
+    ],
+    "adapted_v8_assertions": {
+      "manual_initial": 44,
+      "pending": 24,
+      "manual_with_history": 70
+    },
+    "release": "v120.83",
+    "master_sync": "MASTER_SYNC_BLOCKED",
+    "master_sha": "719139ccd7d4f2e6c3037b75e33d7d353de95bbf",
+    "master_failure": "https://github.com/michels-lab/Michel-Software-Standards/actions/runs/48946137594",
+    "limitations": "No physical accounts, no new release, no cross-tab ACID, undo receipt is in memory, candidate exact CI required."
   }
 }
