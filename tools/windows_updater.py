@@ -442,6 +442,51 @@ def _history_records(value):
 
 
 
+def _validate_profile_history_ingress(parsed, previous):
+    """Validate decoded new evidence, without rewriting readable legacy rows.
+
+    All three history codecs share this admission contract. Existing malformed
+    legacy records can remain byte-identical in an otherwise valid generation;
+    they cannot be introduced or changed by a new capture or portable import.
+    """
+    key = "ig_v69_profile_history"
+    if key not in parsed:
+        return
+    old = _history_records(previous[key]) if key in previous else {}
+    error = "Invalid recovery profile history."
+    def number(value, minimum, maximum):
+        return (type(value) in (int, float) and minimum <= value <= maximum
+                and int(value) == value)
+    for user, entry in _history_records(parsed[key]).items():
+        if user in old and _recovery_bytes(old[user]) == _recovery_bytes(entry):
+            continue
+        if not isinstance(entry, dict):
+            raise ValueError(error)
+        if "username" in entry and (not isinstance(entry["username"], str)
+                                     or entry["username"].lower() != user):
+            raise ValueError(error)
+        for field in ("opened", "reopened", "reviewed", "unconfirmed", "snoozed"):
+            if field in entry and not number(entry[field], 0, 9007199254740991):
+                raise ValueError(error)
+        for field in ("lastOpened", "lastReviewed"):
+            if field in entry and not number(entry[field], 0, 8640000000000000):
+                raise ValueError(error)
+        for field in ("lastDecision", "lastSection"):
+            if field in entry and not isinstance(entry[field], str):
+                raise ValueError(error)
+        if "events" in entry:
+            events = entry["events"]
+            if not isinstance(events, list):
+                raise ValueError(error)
+            for event in events:
+                if (not isinstance(event, dict)
+                        or not number(event.get("ts"), 1, 8640000000000000)
+                        or not isinstance(event.get("event"), str)
+                        or not event["event"].strip()
+                        or ("details" in event and not isinstance(event["details"], dict))):
+                    raise ValueError(error)
+
+
 def _validate_pending_review_archives(parsed, previous=None):
     """Validate new/changed archives, preserving unchanged legacy evidence."""
     incoming = parsed.get("ig_v50_pending_review_meta", {})
@@ -479,7 +524,7 @@ def _protect_pending_review_history(previous, current):
     """
     before = previous.get("previousReviews", [])
     after = current.get("previousReviews", [])
-    if before == after:
+    if _recovery_bytes(before) == _recovery_bytes(after):
         return
     error = "Recovery would lose or change saved Pending review history."
     if (not isinstance(before, list) or not isinstance(after, list)
@@ -520,7 +565,7 @@ def _protect_review_metadata(old, new, *, pending=False):
     # while replacing a later confirmed review with older metadata.
     for user, previous in old.items():
         if not isinstance(previous, dict):
-            if new[user] != previous:
+            if _recovery_bytes(new[user]) != _recovery_bytes(previous):
                 raise ValueError("Recovery would change unrecognized review evidence.")
             continue
         current = new[user]
@@ -535,7 +580,7 @@ def _protect_review_metadata(old, new, *, pending=False):
         now = current.get("reviewedAt") if isinstance(current, dict) else None
         if type(now) not in (int, float) or now < stamp:
             raise ValueError("Recovery would downgrade saved review timestamp.")
-        if now == stamp and previous != current:
+        if now == stamp and _recovery_bytes(previous) != _recovery_bytes(current):
             raise ValueError("Recovery would change review evidence at the same timestamp.")
 
 
@@ -545,7 +590,7 @@ def _protect_profile_history(old, new):
     # solely because all the profile identities survived.
     for user, previous in old.items():
         current = new[user]
-        if previous == current:
+        if _recovery_bytes(previous) == _recovery_bytes(current):
             continue
         if not isinstance(previous, dict) or not isinstance(current, dict):
             raise ValueError("Recovery would change unrecognized profile history.")
@@ -562,7 +607,7 @@ def _protect_profile_history(old, new):
             raise ValueError("Recovery would change the last confirmed decision.")
         before = previous.get("events", [])
         after = current.get("events", [])
-        if before == after or not before:
+        if _recovery_bytes(before) == _recovery_bytes(after) or not before:
             continue
         if not isinstance(before, list) or not isinstance(after, list) or not after:
             raise ValueError("Recovery would lose saved profile history events.")
@@ -600,7 +645,9 @@ def _protect_action_log(before, after):
     oldest tail. Never let a stale or partially loaded list rotate recovery.
     Validate only changed logs to keep existing legacy generations readable.
     """
-    if before == after:
+    # Python considers True == 1 (including inside containers); JSON evidence
+    # must use the same canonical comparison as checksums and shared IDs.
+    if _recovery_bytes(before) == _recovery_bytes(after):
         return
     def records(rows):
         if not isinstance(rows,list) or len(rows)>500:
@@ -736,6 +783,7 @@ def _validate_recovery_ingress(parsed, previous=None):
     collapse or silently rewrite two ambiguous identities.
     """
     prior = previous or {}
+    _validate_profile_history_ingress(parsed, prior)
     _validate_pending_review_archives(parsed, prior)
     if "ig_v39_action_log" in parsed:
         _protect_action_log(prior.get("ig_v39_action_log"), parsed["ig_v39_action_log"])
@@ -898,7 +946,7 @@ def _protect_snapshot_history(previous, current):
         incoming = latest[row["id"]]
         if row["savedAt"] != incoming["savedAt"]:
             raise ValueError("Recovery would change the original snapshot date.")
-        if row.get("followersEvidence") != incoming.get("followersEvidence"):
+        if _recovery_bytes(row.get("followersEvidence")) != _recovery_bytes(incoming.get("followersEvidence")):
             raise ValueError("Recovery would change snapshot follower coverage evidence.")
         if type(row.get("importCount")) is int and row["importCount"] > 0:
             count = incoming.get("importCount")
