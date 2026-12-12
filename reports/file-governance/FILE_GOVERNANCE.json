@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 576,
-  "classified_files_total": 572,
+  "tracked_files_total": 577,
+  "classified_files_total": 573,
   "docs_content_inspected": 203,
   "large_docs_skipped": 3,
   "excluded_reports": 4,
@@ -18,17 +18,18 @@
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
-    "test": 168,
+    "test": 169,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "daf5a8306059bfd332458a39e42698ab56c1f76c43d4c749b8c7a0f92ec83c10",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "0ab744e4e5ef5fd79f9e98539695063f3fbccc85d5a1735926697c234a9c9586",
+  "evidence_fingerprint": "8a82464299eab746394b835ed4ae364e65a06fb4a300a5f732f01480abfcac40",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -98,7 +99,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "5e92f8e66dd43c2b91b3a9ce2a287f13a99a710c"
+      "blob": "16119940871895ebc40e2c76c94037d47a2e1488"
     },
     {
       "path": ".github/workflows/desktop-rendered-ui.yml",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "8c7acd69b9d13e248e232bfe537ae95c9a844651"
+      "blob": "11104f3a3d165c849406f416d688f3a989cf5943"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -2289,7 +2290,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "342b4c6e74e09132ce3e98222eb791d597d22830"
+      "blob": "4d53777dc821525e5000c4e20c1ade96d3121f26"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2730,7 +2731,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "34ea1dc057ab211a6e5af13dbb31b3c077acf8dc"
+      "blob": "3c3156c43445716abb7e2c06068b4cc79a8c79ef"
     },
     {
       "path": "tests/fixture-contract.py",
@@ -3003,14 +3004,21 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4c7f212ff4c84aec93f7fbd48ee3850bc1c1e163"
+      "blob": "285ff9848af4399ec90a32ec8219cbf7076d9686"
+    },
+    {
+      "path": "tests/manual-review-receipt.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "e75f43c27b466249a015e4c22d169dc1689b095e"
     },
     {
       "path": "tests/manual-reviewed-atomic-storage.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3418bfb7638de55b823a1c83140be7dc63613cb8"
+      "blob": "7fde258ae63f7b55488636e9f7b8c700abf075e0"
     },
     {
       "path": "tests/multi-instagram-contract.test.cjs",
@@ -3073,14 +3081,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c38eecfb43d648988f1d6d72a6202c5bc9432dc3"
+      "blob": "02fd9617ae62c98d8a71251668011a5ca4c3b8f0"
     },
     {
       "path": "tests/pending-zip-shards-runtime.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "77a159ec01c46b92665e89c7ebd62cda577aa824"
+      "blob": "24a4baf04a7401eebdbb6d7ecfdac88274bd3516"
     },
     {
       "path": "tests/premium-visual-contract.py",
@@ -4079,6 +4087,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "ec4b7bc9a7b9696f",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "9 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/english-ui-contract.py, tests/manual-batches-no-repeat.test.cjs, tests/manual-review-receipt.test.cjs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
