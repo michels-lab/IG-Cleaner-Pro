@@ -260,6 +260,37 @@ class WindowsIndependentWindowTests(unittest.TestCase):
             app.release_single_instance(handle)
         self.assertFalse(picker.workspace_is_open("primary", developer=True))
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows named mutex runtime")
+    def test_setup_reuses_other_slot_mutexes_and_releases_partial_admission(self):
+        own = app.acquire_single_instance(workspace="primary")
+        occupied = app.acquire_single_instance(workspace="secondary", developer=True)
+        try:
+            with self.assertRaisesRegex(ValueError, "close the other"):
+                app.reserve_other_windows_for_setup("primary")
+            # The final conflicting slot must not strand earlier reservations.
+            self.assertTrue(picker.workspace_is_open("primary"))
+            self.assertTrue(picker.workspace_is_open("secondary", developer=True))
+            self.assertFalse(picker.workspace_is_open("secondary"))
+            self.assertFalse(picker.workspace_is_open("primary", developer=True))
+            app.release_single_instance(occupied)
+            occupied = None
+            release = app.reserve_other_windows_for_setup("primary")
+            try:
+                for developer, slot in ((False,"secondary"),(True,"primary"),(True,"secondary")):
+                    self.assertTrue(picker.workspace_is_open(slot, developer=developer))
+                    with self.assertRaisesRegex(RuntimeError, "already open"):
+                        app.acquire_single_instance(workspace=slot, developer=developer)
+            finally:
+                release()
+                release()
+            self.assertTrue(picker.workspace_is_open("primary"))
+            self.assertFalse(picker.workspace_is_open("secondary"))
+            self.assertFalse(picker.workspace_is_open("primary", developer=True))
+            self.assertFalse(picker.workspace_is_open("secondary", developer=True))
+        finally:
+            app.release_single_instance(occupied)
+            app.release_single_instance(own)
+
     def test_named_mutex_guards_slots_independently(self):
         a = picker.instance_mutex_name("primary")
         b = picker.instance_mutex_name("secondary")

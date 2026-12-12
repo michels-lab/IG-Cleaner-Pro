@@ -1528,7 +1528,8 @@ class WorkspaceRecovery:
 
 class WindowsUpdater:
     """Thread-safe update manager exposed ONLY via session-token loopback."""
-    def __init__(self, current: str, app_home: Path, robot_results: Path, *, workspace="primary"):
+    def __init__(self, current: str, app_home: Path, robot_results: Path, *, workspace="primary",
+                 reserve_install_windows=None):
         numeric_version("v"+current)
         self.current = current
         self.app_home = Path(app_home)
@@ -1541,6 +1542,8 @@ class WindowsUpdater:
         self.expected_sha = None
         self.downloaded = None
         self.installer_process = None
+        self.reserve_install_windows = reserve_install_windows
+        self.install_windows_release = None
         self.state = {"status":"idle","current":current,"latest":None,
                       "progress":0,"message":"Updates have not been checked yet.",
                       "release_url":None,"notes":""}
@@ -1554,9 +1557,23 @@ class WindowsUpdater:
                     code = None
                 if type(code) is int:
                     self.installer_process = None
+                    if self.install_windows_release is not None:
+                        release, self.install_windows_release = self.install_windows_release, None
+                        release()
                     self._set(status="installer_exited",
                               message=f"Setup launcher exited (code {code}). Restart Insta Cleaner to verify the installed version; installation is not confirmed.")
             return dict(self.state)
+
+    def _watch_installer_exit(self, process):
+        # A closed Updates dialog must not strand the other window slots.
+        # On wait failure, leave admission fenced until a later valid poll.
+        try:
+            process.wait()
+        except (OSError, ValueError):
+            return
+        with self.lock:
+            if self.installer_process is process:
+                self.snapshot()
 
     def _set(self, **fields):
         with self.lock:
@@ -1685,11 +1702,16 @@ class WindowsUpdater:
             installer,expected = self.downloaded,self.expected_sha
             previous = dict(self.state)
             self._set(status="preparing_install", message="Verifying Setup and creating a local restore point.")
+        release_windows = None
         try:
             if not running_on_windows():
                 raise RuntimeError("Windows Setup can only be launched on Windows.")
             if _sha256(installer) != expected:
                 raise ValueError("The downloaded Setup changed after verification; installation was blocked.")
+            if self.reserve_install_windows is not None:
+                release_windows = self.reserve_install_windows()
+                if not callable(release_windows):
+                    raise ValueError("Windows update admission unavailable.")
             backup = create_restore_point(self.app_home/"backups",self.app_home,self.robot_results,self.current)
             verify_restore_point(backup)
             # A slow backup must not turn an earlier hash into permission to
@@ -1697,17 +1719,28 @@ class WindowsUpdater:
             if _sha256(installer) != expected:
                 raise ValueError("The downloaded Setup changed after verification; installation was blocked.")
         except Exception:
+            if callable(release_windows):
+                release_windows()
             with self.lock:
                 self.state = previous
             raise
         try:
             process = subprocess.Popen([str(installer)],close_fds=True)
         except Exception:
+            if callable(release_windows):
+                release_windows()
             self._set(status="error",message="Could not launch Windows Setup. User data and backup were preserved.")
             raise
         with self.lock:
             self.installer_process = process
+            self.install_windows_release = release_windows
             self._set(status="installer_started",
                       message="Windows Setup started. Complete or cancel its wizard; no installation success is assumed.",
                       notes=f"Local pre-update state backup: {backup.name}")
+            if release_windows is not None:
+                try:
+                    threading.Thread(target=self._watch_installer_exit, args=(process,), daemon=True).start()
+                except Exception:
+                    # Polling the same process remains the fallback.
+                    pass
             return self.snapshot()

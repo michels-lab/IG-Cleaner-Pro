@@ -504,6 +504,65 @@ class WindowsUpdaterTests(unittest.TestCase):
                         m.worker.join(timeout=4)
                     self.assertEqual(m.snapshot()["status"],"unavailable")
 
+    def test_install_slot_admission_lifetime_and_failure_release(self):
+        import threading
+        from unittest.mock import Mock
+        for failure in ("occupied", "backup", "spawn", None):
+            with self.subTest(failure=failure), TemporaryDirectory() as tmp:
+                root=Path(tmp); installer=root/"Setup.exe"; installer.write_bytes(b"verified")
+                released=threading.Event(); held=[]
+                def release():
+                    held.remove("slots"); released.set()
+                def reserve():
+                    if failure=="occupied":
+                        raise ValueError("other window open")
+                    held.append("slots")
+                    return release
+                manager=wu.WindowsUpdater("120.53",root,root/"robots",reserve_install_windows=reserve)
+                manager.downloaded=installer; manager.expected_sha=hashlib.sha256(b"verified").hexdigest()
+                manager.state["status"]="ready_to_install"
+                exited=threading.Event()
+                class Process:
+                    def poll(self):
+                        return 0 if exited.is_set() else None
+                    def wait(self):
+                        if not exited.wait(5):
+                            raise OSError("fixture process still running")
+                        return 0
+                process=Process()
+                original=wu.create_restore_point
+                def backup(*args):
+                    self.assertEqual(held,["slots"])
+                    if failure=="backup":
+                        raise OSError("fixture backup failed")
+                    return original(*args)
+                def spawn(*args,**kwargs):
+                    self.assertEqual(held,["slots"])
+                    if failure=="spawn":
+                        raise OSError("fixture spawn failed")
+                    return process
+                with (patch.object(wu,"running_on_windows",return_value=True),
+                      patch.object(wu,"create_restore_point",side_effect=backup) as backed,
+                      patch.object(wu.subprocess,"Popen",side_effect=spawn) as launched):
+                    if failure:
+                        with self.assertRaises((OSError,ValueError)):
+                            manager.install()
+                        self.assertEqual(held,[])
+                        self.assertEqual(released.is_set(),failure!="occupied")
+                        if failure=="occupied":
+                            backed.assert_not_called()
+                        if failure!="spawn":
+                            launched.assert_not_called()
+                    else:
+                        self.assertEqual(manager.install()["status"],"installer_started")
+                        self.assertEqual(held,["slots"])
+                        # No UI status poll is needed to release other slots.
+                        exited.set()
+                        self.assertTrue(released.wait(4))
+                        self.assertEqual(held,[])
+                        self.assertEqual(manager.snapshot()["status"],"installer_exited")
+                        self.assertIsNone(manager.install_windows_release)
+
     def test_thread_creation_failure_does_not_leave_false_checking(self):
         with TemporaryDirectory() as tmp:
             m=wu.WindowsUpdater("120.53",Path(tmp),Path(tmp)/"robots")

@@ -937,7 +937,39 @@ def acquire_single_instance(*, developer=False, workspace='primary'):
 def release_single_instance(handle):
     if handle is not None and sys.platform == "win32":
         import ctypes
-        ctypes.windll.kernel32.CloseHandle(handle)
+        # HANDLE is pointer-sized, including on 64-bit Windows.
+        close = ctypes.WinDLL("kernel32", use_last_error=True).CloseHandle
+        close.argtypes = [ctypes.c_void_p]
+        close.restype = ctypes.c_bool
+        close(handle)
+
+
+def reserve_other_windows_for_setup(workspace):
+    """Use the existing slot admission names, not a second state registry.
+
+    The requesting normal window already owns its slot. Acquire all other
+    slots before backup; never close another window or move its data.
+    Handles prevent new normal launches until released or host exit.
+    """
+    if workspace not in ("primary", "secondary"):
+        raise ValueError("Invalid requesting Windows workspace.")
+    handles = []
+    def release():
+        while handles:
+            release_single_instance(handles.pop())
+    try:
+        for developer in (False, True):
+            for slot in ("primary", "secondary"):
+                if not developer and slot == workspace:
+                    continue
+                handle = acquire_single_instance(developer=developer, workspace=slot)
+                if handle is None:
+                    raise RuntimeError("Windows slot admission unavailable.")
+                handles.append(handle)
+    except (OSError, RuntimeError) as exc:
+        release()
+        raise ValueError("Save your work and close the other InstaCleaner windows before updating. No window was closed automatically.") from exc
+    return release
 
 
 class ChromeProcessExit(RuntimeError):
@@ -1311,7 +1343,8 @@ def main(argv=None) -> int:
                 home, legacy, workspace, developer=args.developer)
             token = secrets.token_urlsafe(32)
             updater = (None if args.developer else
-                       WindowsUpdater(app_version(), home, legacy / "profile-counts", workspace=workspace))
+                       WindowsUpdater(app_version(), home, legacy / "profile-counts", workspace=workspace,
+                                      reserve_install_windows=lambda: reserve_other_windows_for_setup(workspace)))
             server = build_server(
                 collector, token, 0, updater=updater,
                 developer_mode=args.developer, audit_root=legacy / "profile-counts")
