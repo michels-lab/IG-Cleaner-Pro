@@ -342,6 +342,15 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert.match(robotElements.igcCountsRobotPaceNote.textContent,/2 min after every 10/);
  await bridgeCtx.window.igcCountsRobotPoll();
  assert.match(robotElements.igcCountsMetricSuccess.textContent,/Verified: 1/);
+ const getStored=bridgeCtx.window.localStorage.getItem;
+ let idleArchiveReads=0;
+ bridgeCtx.window.localStorage.getItem=k=>{
+  if(k.startsWith('igc_profile_counts_history_fallback_v1__'))idleArchiveReads++;
+  return getStored(k);
+ };
+ await bridgeCtx.window.igcCountsRobotPoll();
+ assert.equal(idleArchiveReads,0,'Idle polling must not rescan the history for identical latest observations');
+ bridgeCtx.window.localStorage.getItem=getStored;
  assert.equal(robotElements.igcCountsAuthFallback.style.display,'none',
   'Manual CAPTCHA advice should not obscure ordinary successful collections');
  statusOverride={status:'needs_verification',message:'Instagram requires manual CAPTCHA/security verification.',running:true,

@@ -18532,8 +18532,13 @@ async function applyRobotRows(rows,s=captureCountsScope()){
    approximate:r.approximate===true||r.approximate==='true'};
   if(!countsRecordValid(incoming)||![true,false,'true','false',undefined].includes(r.approximate))continue;
   const prior=updates.get(u)||current[u];
-  // The archive is independent of latest advancement. Repeated verified
-  // rows also repair missing dated evidence without rewriting existing rows.
+  // The periodic status endpoint returns the whole latest projection.
+  // An unchanged observation is not new ingress. Explicit history sync
+  // and legacy reconciliation repair archives without re-reading the
+  // entire history every five seconds.
+  if(prior&&countsHistoryEvidence(prior)===countsHistoryEvidence(incoming))continue;
+  // A distinct admitted observation archives both successful values,
+  // even if it cannot advance latest.
   if(historyValid(prior))archive.push(prior);
   if(historyValid(incoming))archive.push(incoming);
   if(!countsPrefer(incoming,prior))continue;
