@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#479 5/6 exact workflows; Android About failed twice. #480 durable Focus cohort and prepared-preview authority, a77aace3 exact CI pending; v120.84 held.",
-  "last_source_merge": "75507df2614813adb2ed92eb6024c8808b762773",
+  "phase": "#480 merged, exact 6/6 workflows and 9/9 jobs; #479 reverse migration and timestamp parity corrected, combined candidate b2d587a blocked by six action_required workflows with zero jobs; v120.84 held.",
+  "last_source_merge": "57421aa18c3f64d5364483423afa613242c5441e",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "#479 exact CI, real Chromium migration/Vault and installed Windows, reconcile current main before merge; #448/#416 and five physical P0 gates remain; v120.84 held.",
+  "next_step": "Restore authorized execution for #479 exact candidate CI; verify real Chromium/Vault/installed Windows and Android About without weakening gates. #448/#416 and five physical P0 gates remain; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4933,7 +4933,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "Finish exact #480 Windows/CI; diagnose #479 Android compositor failure without weakening tests; merge only green candidates with reconciled source; retain five physical acceptance gates and release hold.",
+  "next_audit": "Restore authorized execution for #479 exact candidate CI; verify real Chromium/Vault/installed Windows and Android About without weakening gates. #448/#416 and five physical P0 gates remain; v120.84 held.",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -5001,5 +5001,30 @@
       "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48930507711",
       "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48927271132"
     ]
+  },
+  "granada_20261211_focus_counts_combined": {
+    "before": 58,
+    "after": 58,
+    "merged_pr": 480,
+    "merged_sha": "57421aa18c3f64d5364483423afa613242c5441e",
+    "exact_head": "a77aace3ba07cc81189726269f75a943131111da",
+    "exact_workflows": "6/6 success",
+    "exact_jobs": "9/9 success",
+    "candidate_pr": 479,
+    "candidate_sha": "b2d587ace86902a87ecb68363c9e89cc5a5baed9",
+    "root_fix_sha": "68c928e8721902d57496952fd917d5660ee9f045",
+    "candidate_ci": "6 action_required, zero jobs",
+    "candidate_runs": [
+      48939415796,
+      48939415888,
+      48939415846,
+      48939415808,
+      48939415853,
+      48939415829
+    ],
+    "tree_entries_verified": 576,
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED pending verified master #241 receipt"
   }
 }

@@ -1,6 +1,6 @@
 ## Estado vigente — 11-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #479 5/6 exact workflows; Android About failed twice. #480 durable Focus cohort and prepared-preview authority, a77aace3 exact CI pending; v120.84 held. 58% (7/12 P0). [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Sin release ni aceptación física.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #480 merged, exact 6/6 workflows and 9/9 jobs; #479 reverse migration and timestamp parity corrected, combined candidate b2d587a blocked by six action_required workflows with zero jobs; v120.84 held. 58% (7/12 P0). [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Sin release ni aceptación física.
 
 ---
 
