@@ -87,6 +87,17 @@ def main():
                         assert mixed_page.evaluate("(key)=>JSON.parse(localStorage.getItem(key))", fallback_key) == [fallback_snapshot]
                         assert {row["id"] for row in mixed_page.evaluate("window.igcWindowsReadDurableSnapshots()")} == {"rel_fixture", "rel_fallback"}
                         assert updater.recovery.preview(OWNER, ACCOUNT)["generation"] is None
+                        # An exact restore of fallback-only evidence must not
+                        # create another primary record or freeze reimports.
+                        assert mixed_page.evaluate("row=>window.igcWindowsMergeSnapshots([row])", fallback_snapshot) == ["rel_fallback"]
+                        primary_ids = mixed_page.evaluate("""()=>new Promise((resolve,reject)=>{
+                            const req=indexedDB.open('ig_cleaner_pro_history',1);
+                            req.onerror=()=>reject(req.error);
+                            req.onsuccess=()=>{const db=req.result,tx=db.transaction('snapshots','readonly'),q=tx.objectStore('snapshots').getAllKeys();
+                              q.onsuccess=()=>{resolve(q.result);db.close()};q.onerror=()=>{reject(q.error);db.close()};};
+                        })""")
+                        assert primary_ids == ["rel_fixture"], primary_ids
+                        assert mixed_page.evaluate("(key)=>JSON.parse(localStorage.getItem(key))", fallback_key) == [fallback_snapshot]
                         print("PASS: real Chromium timeline reads primary and fallback together without moving/deleting evidence.")
                     finally:
                         mixed.close()

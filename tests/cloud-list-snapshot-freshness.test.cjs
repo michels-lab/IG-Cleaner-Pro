@@ -236,7 +236,7 @@ async function testLocalSnapshotLedger(html){
   }};
   const openDb=async()=>{if(state.failOpen)throw Error('fixture IndexedDB unavailable');return db};
   let nonce=0;const crypto={getRandomValues(bytes){bytes.fill(0);bytes[15]=++nonce;return bytes}};
-  const api=new Function('window','igcOwnerFingerprint','localStorage','openDb','H','SNAP_STORE','SNAP_FALLBACK','refreshSnaps','crypto',source+';return {dbAll,dbDelete,saveSnap,snapshotReadLedger}')({IGC_INSTAGRAM_PROFILES:p},()=>state.owner,localStorage,openDb,H,'snapshots','fallback',async()=>{},crypto);
+  const api=new Function('window','igcOwnerFingerprint','localStorage','openDb','H','SNAP_STORE','SNAP_FALLBACK','refreshSnaps','crypto',source+';return {dbAll,dbDelete,saveSnap,snapshotReadLedger,snapshotMergeRows}')({IGC_INSTAGRAM_PROFILES:p},()=>state.owner,localStorage,openDb,H,'snapshots','fallback',async()=>{},crypto);
   return {api,p,state,data,H};
  }
  const a=row('a'),b=row('b');
@@ -336,6 +336,32 @@ async function testLocalSnapshotLedger(html){
  const countGuard=fixture([countRow],[]);
  await rejects(()=>countGuard.api.saveSnap(a),/Invalid saved snapshot import count/);
  same(countGuard.data.get(a.id),countRow,'Malformed count remains available for owner reconciliation');
+ const restoredFallback=fixture([], [a]);
+ same(await restoredFallback.api.snapshotMergeRows([a]),[a.id],'Fallback-only restore returns verified identity');
+ same([...restoredFallback.data.values()],[],'Identical fallback restore must not create redundant primary copy');
+ same(JSON.parse(restoredFallback.state.raw),[a],'Restore preserves original fallback bytes');
+ const continued=await restoredFallback.api.saveSnap(a);
+ check(continued.importCount===2,'Fallback reimport after restore still advances import count');
+ same([...restoredFallback.data.values()],[],'Reimport stays in the original store');
+ const restoredPrimary=fixture([a],[]);
+ same(await restoredPrimary.api.snapshotMergeRows([a]),[a.id],'Primary retry idempotent');
+ same([...restoredPrimary.data.values()],[a],'Primary retry preserves bytes');
+ await restoredPrimary.api.snapshotMergeRows([b]);
+ same([...restoredPrimary.data.values()],[a,b],'Missing snapshot restored into primary');
+ await rejects(()=>restoredPrimary.api.snapshotMergeRows([row('a',9)]),/Conflicting snapshot identity/);
+ same([...restoredPrimary.data.values()],[a,b],'Conflicting restore cannot replace original');
+ const restoreDrift=fixture([a],[]);
+ restoreDrift.state.putHook=()=>restoreDrift.data.delete(a.id);
+ await rejects(()=>restoreDrift.api.snapshotMergeRows([a]),/removed during restore/);
+ check(!restoreDrift.data.has(a.id),'Concurrent removal not silently resurrected');
+ const restoreAba=fixture([],[]);
+ restoreAba.state.putHook=()=>restoreAba.p.generation+=2;
+ await rejects(()=>restoreAba.api.snapshotMergeRows([a]),/workspace changed/);
+ check(restoreAba.data.size===0,'Late restore cannot write into changed account');
+ const restoreRefusal=fixture([],[]);
+ restoreRefusal.state.failWrite=true;
+ await rejects(()=>restoreRefusal.api.snapshotMergeRows([a]),/transaction refusal/);
+ check(restoreRefusal.data.size===0,'Refused restore does not report success');
  console.log('PASS: shared local snapshot ledger, '+checks+' directed assertions');
  return checks;
 }

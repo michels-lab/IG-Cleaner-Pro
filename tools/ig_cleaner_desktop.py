@@ -682,43 +682,8 @@ window.igcWindowsReadDurableSnapshots=async function(){
  const ledger=await snapshotReadLedger(false);
  return ledger.rows.sort((a,b)=>a.id.localeCompare(b.id));
 };
-window.igcWindowsMergeSnapshots=async function(rows){
- rows=snapshotLedgerRows(rows);
- const scope=snapshotLedgerScope(),raw=localStorage.getItem(SNAP_FALLBACK),existing=await window.igcWindowsReadDurableSnapshots();
- snapshotLedgerCheck(scope);
- if(localStorage.getItem(SNAP_FALLBACK)!==raw)throw Error('Snapshot fallback changed before restore.');
- const known=new Map(existing.map(x=>[x.id,x]));
- for(const row of rows)if(known.has(row.id)&&snapshotLedgerCanonical(known.get(row.id))!==snapshotLedgerCanonical(row))throw Error('Conflicting snapshot identity; nothing replaced.');
- const db=await openDb();
- try{
-  snapshotLedgerCheck(scope);
-  await new Promise((resolve,reject)=>{
-   const tx=db.transaction(SNAP_STORE,'readwrite'),store=tx.objectStore(SNAP_STORE);
-   const abort=e=>{try{tx.abort()}catch{}reject(e)};
-   tx.oncomplete=resolve;
-   tx.onerror=()=>reject(tx.error||Error('Snapshot restore failed.'));
-   tx.onabort=()=>reject(tx.error||Error('Snapshot restore aborted.'));
-   try{for(const row of rows){
-    const q=store.get(row.id);
-    q.onsuccess=()=>{try{
-     snapshotLedgerCheck(scope);
-     if(localStorage.getItem(SNAP_FALLBACK)!==raw)throw Error('Snapshot fallback changed.');
-     if(q.result!==undefined){
-      if(snapshotLedgerCanonical(q.result)!==snapshotLedgerCanonical(row))throw Error('Snapshot changed; original preserved.');
-     }else store.add(row);
-    }catch(e){abort(e)}};
-    q.onerror=()=>abort(q.error||Error('Snapshot identity read failed.'));
-   }}catch(e){abort(e)}
-  });
- }finally{db.close();}
- snapshotLedgerCheck(scope);
- const after=await window.igcWindowsReadDurableSnapshots(),ids=new Map(after.map(x=>[x.id,snapshotLedgerCanonical(x)]));
- if(rows.some(x=>ids.get(x.id)!==snapshotLedgerCanonical(x)))throw Error('Snapshot recovery readback failed.');
- snapshotLedgerCheck(scope);
- H.snapshots=after.sort((a,b)=>new Date(b.savedAt)-new Date(a.savedAt));
- renderSnapshotPanel();
- return rows.map(x=>x.id);
-};
+window.igcWindowsMergeSnapshots=rows=>snapshotMergeRows(rows);
+
 """
 
 WINDOWS_DURABLE_COUNTS_HOOK = r"""
