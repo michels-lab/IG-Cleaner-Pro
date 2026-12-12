@@ -6844,7 +6844,7 @@ function renderTable(){
     return `<tr class="${prot?'protected':''} ${done?'done':''}">
       <td class="col-select"><input type="checkbox" ${sel?'checked':''} onchange="toggleSelect('${esc(r.username)}',this.checked)"></td>
       <td class="col-protected"><button class="btn" style="padding:4px 7px" onclick="toggleProtected('${esc(r.username)}')">${prot?'🛡 Sí':'○ No'}</button></td>
-      <td class="col-done"><input type="checkbox" ${done?'checked':''} onchange="toggleDone('${esc(r.username)}',this.checked)"> ${changed?'<span class="warncell" title="Relationship changed after your last review">⚠ changed</span>':''}</td>
+      <td class="col-done"><input type="checkbox" ${done?'checked':''} onchange="toggleDone('${esc(r.username)}',this.checked,this)"> ${changed?'<span class="warncell" title="Relationship changed after your last review">⚠ changed</span>':''}</td>
       <td class="col-reviewedAt"><div class="review-date-cell ${revClass}">${revTs?esc(formatActionDate(revTs)):'—'}<br><span class="review-date-pill">${esc(revPill)}</span></div></td>
       <td class="col-reviewReason">${reasonVal?`<span class="review-reason-badge">${esc(reviewReasonLabel(reasonVal))}</span>`:'—'}</td>
       <td class="col-snooze">${snoozed?`<span class="snooze-badge">${esc(snoozeLabel(r))}</span>`:'—'}</td>
@@ -8060,6 +8060,20 @@ function igcCommitManualReviews(rows,reason,source){
   lastVerifiedBatchForUndo={scope,entries,kind:details.kind};
   return {count:entries.filter(e=>e.earned).length,users};
 }
+// Clear only reviews valid for the displayed relationship direction. A stale
+// or opposite-direction decision is historical evidence, not a checked box.
+function igcCommitManualUnreviews(rows,source){
+  const scope=igcLocalLedgerScope(),mode=currentMode;
+  const users=[...new Set(rows.filter(row=>row&&isDoneValid(row)).map(row=>row.username))];
+  if(!users.length)return 0;
+  const events=users.map(user=>({user,type:'undo',details:{kind:mode==='following'?'main':'followers',
+    label:source,restoredReviewed:false,previousReviewedAt:reviewedMeta[user]?.reviewedAt||0}}));
+  if(!igcSaveReviewedState(()=>{
+    if(scope!==igcLocalLedgerScope()||mode!==currentMode)throw Error('Workspace changed');
+    for(const user of users){doneSet.delete(user);delete reviewedMeta[user];}
+  },events))return false;
+  return users.length;
+}
 function rowsFromLastOpenedBatch(){
   const receipt=lastOpenedBatchMeta;
   if(!receipt||receipt.scope!==igcLocalLedgerScope()||receipt.mode!==currentMode||
@@ -8804,25 +8818,24 @@ function openSelectedTabs(){
 
 function rowByUsername(username){return allRows.find(r=>r.username===username)||null;}
 
-function toggleDone(username,on){
+function toggleDone(username,on,control=null){
   const row=rowByUsername(username);
-  let earnedReview=false;
-  if(!saveReviewedState(()=>{
-    if(on){
-      const wasValid=row?isDoneValid(row):doneSet.has(username);
-      doneSet.add(username);
-      if(row)reviewedMeta[username]=makeReviewMeta(row,document.getElementById('manualReviewReasonSelect')?.value || '','checkbox');
-      earnedReview=!wasValid;
-    }else{
-      doneSet.delete(username);
-      delete reviewedMeta[username];
-    }
-  }))return;
-  if(earnedReview){
-    sessionStats.reviewed+=1;
-    sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+1;
+  // The control is a projection of the committed decision, not an optimistic flag.
+  const restore=()=>{if(control)control.checked=!!(row&&isDoneValid(row));return false;};
+  if(!row)return restore();
+  if(on){
+    if(isDoneValid(row))return true;
+    const reason=document.getElementById('manualReviewReasonSelect')?.value||'';
+    const result=igcCommitManualReviews([row],reason,'checkbox');
+    if(!result)return restore();
+    sessionStats.reviewed+=result.count;
+    sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+result.count;
+  }else{
+    if(!isDoneValid(row))return restore();
+    if(igcCommitManualUnreviews([row],'checkbox')===false)return restore();
   }
   renderAll();
+  return true;
 }
 
 function markSelectedDone(){
@@ -8841,11 +8854,12 @@ function markSelectedDone(){
 }
 
 function unmarkSelectedDone(){
-  if(!saveReviewedState(()=>{
-    visibleSelectedRows().forEach(row=>{doneSet.delete(row.username);delete reviewedMeta[row.username];});
-  }))return;
+  const count=igcCommitManualUnreviews(visibleSelectedRows(),'manual selection');
+  if(count===false)return false;
+  if(!count){msg('No current verified selections to clear.','i');return false;}
   renderAll();
-  msg('Marcas de verificado quitadas a los seleccionados visibles.','i');
+  msg(`Cleared ${count} current review marks; historical events preserved.`,'i');
+  return true;
 }
 
 function toggleProtected(username){

@@ -9,7 +9,7 @@ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","inde
  cut("function showVerifyPopup(rows){","function formatActionDate(")+
  cut("function rowsFromLastOpenedBatch(){","// =====================================================================")+
  cut("function undoLastVerificationBatch(){","function openSelectedPendingTabs(")+
- cut("function markSelectedDone(){","function unmarkSelectedDone(");
+ cut("function toggleDone(","function toggleProtected(");
  // Include helpers before rowsFromLastOpenedBatch, if present. The original
  // source is runnable too, so the negative fixture detects the old defect.
  const helpers=html.includes("function igcManualReviewIdentity(")?cut("function igcManualReviewIdentity(","function rowsFromLastOpenedBatch(){"):"";
@@ -28,7 +28,7 @@ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","inde
    document:{getElementById(id){if(!nodes.has(id))nodes.set(id,{style:{},value:"new reason"});return nodes.get(id)}},
    rowByUsername:u=>rows.find(r=>r.username===u),visibleSelectedRows:()=>rows,
    makeReviewMeta:(r,reason)=>({mode:c.currentMode,reviewedAt:200,reviewReason:reason}),
-   isDoneValid:r=>c.doneSet.has(r.username),contextLabel:()=>"manual",relationLabels:()=>({bad:"bad",good:"good"}),
+   isDoneValid:r=>c.doneSet.has(r.username)&&c.reviewedMeta[r.username]?.mode===c.currentMode,contextLabel:()=>"manual",relationLabels:()=>({bad:"bad",good:"good"}),
    esc:x=>x,msg(){},logAction(){},renderAll(){},forceLiveRefresh(){},addBatchHistory(){}
   };
   const seed=()=>{raw.set(active+"done",JSON.stringify([...c.doneSet]));raw.set(active+"meta",JSON.stringify(c.reviewedMeta))};seed();
@@ -53,5 +53,23 @@ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","inde
   x.fail(false);x.c.confirmOpenedVerified();const committed=x.raw.get("Ahistory");
   x.fail("history");x.c.undoLastVerificationBatch();assert.equal(x.raw.get("Ahistory"),committed);
   assert.equal(x.c.doneSet.size,2);x.fail(false);x.c.undoLastVerificationBatch();assert.equal(x.c.doneSet.size,1);}
+ // The table checkbox and bulk unmark must use the same durable history plan.
+ {const x=setup(),control={checked:true};x.fail("history");
+  assert.equal(x.c.toggleDone("new",true,control),false);assert.equal(control.checked,false);
+  assert.equal(x.c.doneSet.size,1);assert.equal(x.c.sessionStats.reviewed,0);assert.equal(x.raw.has("Ahistory"),false);
+  x.fail(false);control.checked=true;assert.equal(x.c.toggleDone("new",true,control),true);
+  const reviewed=x.raw.get("Ahistory");assert.equal(JSON.parse(reviewed).new.events.at(-1).event,"review");
+  assert.equal(x.c.sessionStats.reviewed,1);x.fail("history");control.checked=false;
+  assert.equal(x.c.toggleDone("new",false,control),false);assert.equal(control.checked,true);
+  assert.equal(x.raw.get("Ahistory"),reviewed);assert(x.c.doneSet.has("new"));
+  x.fail(false);control.checked=false;assert.equal(x.c.toggleDone("new",false,control),true);
+  assert.equal(JSON.parse(x.raw.get("Ahistory")).new.events.at(-1).event,"undo");assert(!x.c.doneSet.has("new"));
+  assert.equal(x.c.toggleDone("absent",true,control),false);assert.equal(control.checked,false);assert(!x.c.doneSet.has("absent"));}
+ {const x=setup();x.c.markSelectedDone();x.c.reviewedMeta.prior.mode="followers";x.seed();
+  const prior=x.c.reviewedMeta.prior,history=x.raw.get("Ahistory");x.fail("history");
+  assert.equal(x.c.unmarkSelectedDone(),false);assert.equal(x.raw.get("Ahistory"),history);assert.equal(x.c.doneSet.size,2);
+  x.fail(false);assert.equal(x.c.unmarkSelectedDone(),true);assert(x.c.doneSet.has("prior"));
+  assert.deepEqual(x.c.reviewedMeta.prior,prior);assert(!x.c.doneSet.has("new"));
+  assert.equal(JSON.parse(x.raw.get("Ahistory")).new.events.at(-1).event,"undo");}
 }
 console.log("PASS: manual review scope, frozen relation, and conditional Undo on both HTML entrypoints");
