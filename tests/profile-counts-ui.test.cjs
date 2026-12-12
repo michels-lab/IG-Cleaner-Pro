@@ -492,6 +492,31 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  await bridgeCtx.window.igcCountsRobotSyncHistory();
  assert(JSON.parse(bridgeStore.get(robotHistoryKey)).some(row=>row.followers==='7777'),'Explicitly unverifiable legacy row does not block unrelated verified history');
  assert.match(robotElements.igcCountsRobotStatus.textContent,/Partial synchronization: 1 verified.*1 unverifiable retained/i);
+ // Invalid continuation is rejected before the page can mutate history.
+ for(const cursor of [0,2,undefined]){
+  const before=JSON.stringify([...bridgeStore.entries()]);
+  responseOverride=async(action,value)=>action.startsWith('history?')?{...value,rows:[
+   {...value.rows[0],followers:'9191',checked_at:'2026-12-09T00:00:00Z'}
+  ],next_offset:cursor}:value;
+  await bridgeCtx.window.igcCountsRobotSyncHistory();
+  assert.equal(JSON.stringify([...bridgeStore.entries()]),before,'Invalid history cursor must not admit a page');
+  assert.match(robotElements.igcCountsRobotStatus.textContent,/invalid history cursor/i);
+ }
+ // A contiguous short page counts physical rows, including unknown legacy.
+ const offsets=[];
+ responseOverride=async(action,value)=>{
+  if(!action.startsWith('history?'))return value;
+  const offset=Number(/offset=(\d+)/.exec(action)[1]);offsets.push(offset);
+  if(offset===0)return {...value,rows:[
+   {...value.rows[0],followers:'9292',checked_at:'2026-12-08T00:00:00Z'},
+   {...value.rows[0],status:'invalid_evidence',evidence_warning:'Legacy timestamp unknown'}
+  ],next_offset:2};
+  return {...value,rows:[{...value.rows[0],followers:'9393',checked_at:'2026-12-09T00:00:00Z'}],next_offset:null};
+ };
+ await bridgeCtx.window.igcCountsRobotSyncHistory();
+ assert.deepEqual(offsets,[0,2],'Continuation advances by all physical rows, including legacy unknown');
+ assert(JSON.parse(bridgeStore.get(robotHistoryKey)).some(row=>row.followers==='9393'));
+ assert.match(robotElements.igcCountsRobotStatus.textContent,/Partial synchronization: 2 verified.*1 unverifiable retained/i);
  responseOverride=null;
  console.log('Profile Counts local bridge Start/Poll, token and account isolation: PASS');
  console.log('Profile Counts UI source parsing, CSV, and owner/profile isolation: PASS');
