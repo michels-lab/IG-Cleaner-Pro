@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "3e2b21b09b13769afad7c1e540d9617888f6daeb47ea557e3dca5de69a25aed0",
-  "evidence_fingerprint": "f648ec2049ef0cbb31b341aead9266b60b9467d4f715f8ecf49acf1eb046d0cc",
+  "inventory_fingerprint": "300f737caae752b1b13f8e5dcc0995a9fff91e097652df8e6b8464684dd8fc51",
+  "evidence_fingerprint": "0e61c58f00dfd32db20b40b652a18351e68b5d64b393ee73ec6ed8b77db9e477",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "6f16d6295ef0671ec6f891cafda14aafdcdc51a3"
+      "blob": "22085aa090445291c1559160e561d4fa00279db0"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,14 +253,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "cd3de6c50f72ff4e2e803b59fab7921c2b4490d7"
+      "blob": "181752b65f10de700970eb1bd07016521579af0c"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "725ebf254273a8163c9ff45b9a7c41afefd64564"
+      "blob": "9f77a02b31c54483813b93e27749b8e3ceec3482"
     },
     {
       "path": "README_SYNC.md",
@@ -883,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "dcc7d3c1aba4257cb17c58ddb2543d0971bd6b2c"
+      "blob": "f2c21d1e4012e457f392e11b016b0c58465e5551"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -911,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "5fbb742193ded21baf7e63d6c7ea47256ffbfa27"
+      "blob": "ecb1b304f4d5d0fb470c42a72ff7fefa514bcf8c"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1590,7 +1590,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "3b8419bd140eb6b5af506a3e68387808a0d71774"
+      "blob": "6081e798fc2e5849926f7419bae0857bb54f8dce"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1639,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "7c65d09b822d1d1b9af0c2276cc745d846c39fc2"
+      "blob": "210bef1d009e2707f267c493b63f1e5cf7c2dcfd"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -3109,14 +3109,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4eaa8f7906783de7ee2816bfbc488247c576db0e"
+      "blob": "2e3b2a259f40092394a337b748c194f4d9541cb4"
     },
     {
       "path": "tests/profile-counts-ui.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "fb2f788e755574a33fbb239d7220148db5ae985f"
+      "blob": "9f5cda65d488abcacef277230a051394513b517c"
     },
     {
       "path": "tests/release-publisher-contract.py",
@@ -4110,11 +4110,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "9193b278f8c35ea8",
+      "id": "9dfcf1e45c8d4008",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "7 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/profile-counts-indexeddb-browser.cjs, tests/profile-counts-ui.test.cjs, tests/test_windows_updater.py, tests/windows-local-recovery-browser.py, tools/ig_cleaner_desktop.py",
+      "observation": "3 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/profile-counts-indexeddb-browser.cjs, tests/profile-counts-ui.test.cjs",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
