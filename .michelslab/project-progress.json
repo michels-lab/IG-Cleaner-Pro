@@ -5045,44 +5045,53 @@
     "adapted_assertions": 248,
     "exact_runs": [
       {
-        "id": 48941233762,
-        "name": "Android Developer Edition runtime",
-        "status": "queued",
-        "conclusion": null
-      },
-      {
-        "id": 48941233745,
-        "name": "IG Cleaner Pro CI",
-        "status": "queued",
-        "conclusion": null
+        "id": 48941233757,
+        "name": "Profile Counts feature tests",
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 48941233848,
         "name": "Insta Cleaner integrated Windows app preview",
-        "status": "queued",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48941233762,
+        "name": "Android Developer Edition runtime",
+        "status": "in_progress",
         "conclusion": null
       },
       {
         "id": 48941233744,
         "name": "Desktop rendered UI",
-        "status": "queued",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
         "id": 48941233765,
         "name": "Android About rendered UI",
-        "status": "in_progress",
-        "conclusion": null
+        "status": "completed",
+        "conclusion": "success"
       },
       {
-        "id": 48941233757,
-        "name": "Profile Counts feature tests",
+        "id": 48941233745,
+        "name": "IG Cleaner Pro CI",
         "status": "in_progress",
         "conclusion": null
       }
     ],
     "release_hold": true,
     "physical_acceptance": false,
-    "master_sync": "MASTER_SYNC_BLOCKED until central receipt validated"
+    "master_sync": "MASTER_SYNC_BLOCKED: master #245 governance rejected unrelated FoamLens evidence; no overwrite or bypass",
+    "master_candidate": "98702440ee2b52b77d893a398d2db92671e3abe4",
+    "master_validation": "https://github.com/michels-lab/Michel-Software-Standards/actions/runs/48941422343",
+    "history_transaction_mock": {
+      "distinct": 2,
+      "duplicate": 0,
+      "fallback_only": 0,
+      "conflict_rejected": true,
+      "abort_rejected": true
+    }
   }
 }
