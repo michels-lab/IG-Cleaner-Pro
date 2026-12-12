@@ -8084,20 +8084,28 @@ function rowsFromLastOpenedBatch(){
 }
 
 function reopenLastOpenedBatch(){
-  const rows=rowsFromLastOpenedBatch();
-  if(!rows.length){
-    msg('No profiles from the last batch can be reopened.','w');
-    return;
+  const scope=igcLocalLedgerScope(),mode=currentMode,rows=rowsFromLastOpenedBatch();
+  if(!rows.length){msg('No profiles from the last batch can be reopened.','w');return false;}
+  const identity=window.IGC_INSTAGRAM_PROFILES;
+  const own=cleanUsername(identity?.accounts?.find(x=>x.account_key===identity.active)?.username||'');
+  if(rows.some(row=>row.username===own||row.href!==profileUrl(row.username,''))||
+    new Set(rows.map(row=>row.username)).size!==rows.length){
+    msg('Batch contains an invalid or own profile. No links reopened.','w');return false;
   }
-  rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
+  const kind=mode==='following'?'main':'followers';
+  const events=rows.map(row=>({user:row.username,type:'reopen',details:{kind,label:'manual receipt reopen'}}));
+  if(!igcCommitManualOpenAttempts(events,scope)||scope!==igcLocalLedgerScope())return false;
+  let errors=0;
+  for(const row of rows){try{window.open(row.href,'_blank','noopener,noreferrer')}catch(error){errors++}}
   sessionStats.opened+=rows.length;
   sessionStats.openBatches+=1;
   sessionStats.reopened=(sessionStats.reopened||0)+rows.length;
   sessionStats.reopenBatches=(sessionStats.reopenBatches||0)+1;
   addBatchHistory('reabiertos', rows);
-  logAction('reopen',`Se volvieron a abrir ${rows.length} perfiles de la tanda actual`,{count:rows.length,source:contextLabel(lastOpenedBatchMeta),originalOpenedAt:lastOpenedBatchMeta?.openedAt||null});
-  forceLiveRefresh(`Reintentaste abrir ${rows.length} perfiles de la tanda actual`);
-  msg(`${rows.length} profiles reopened. The confirmation dialog remains available.`, 'i');
+  logAction('reopen',`Recorded ${rows.length} profile-reopen requests`,{count:rows.length,source:contextLabel(lastOpenedBatchMeta),originalOpenedAt:lastOpenedBatchMeta?.openedAt||null});
+  forceLiveRefresh(`${rows.length} profile-reopen requests recorded`);
+  msg(errors?'Some link requests failed. Check the browser before confirming.':`${rows.length} reopen requests recorded. Check the browser before confirming.`,'i');
+  return true;
 }
 
 

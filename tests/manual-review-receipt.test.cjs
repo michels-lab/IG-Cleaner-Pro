@@ -9,7 +9,8 @@ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","inde
  cut("function showVerifyPopup(rows){","function formatActionDate(")+
  cut("function rowsFromLastOpenedBatch(){","// =====================================================================")+
  cut("function undoLastVerificationBatch(){","function openSelectedPendingTabs(")+
- cut("function toggleDone(","function toggleProtected(");
+ cut("function toggleDone(","function toggleProtected(")+
+ cut("function igcCommitManualOpenAttempts(","function igcOpenManualSelection(");
  // Include helpers before rowsFromLastOpenedBatch, if present. The original
  // source is runnable too, so the negative fixture detects the old defect.
  const helpers=html.includes("function igcManualReviewIdentity(")?cut("function igcManualReviewIdentity(","function rowsFromLastOpenedBatch(){"):"";
@@ -21,7 +22,7 @@ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","inde
    lastVerifiedBatchForUndo:[],sessionStats:{reviewed:0,opened:0,openBatches:0},doneSet:new Set(["prior"]),
    reviewedMeta:{prior:{...prior}},selected:new Set(rows.map(r=>r.username)),
    LS_DONE:"done",LS_REVIEW_META:"meta",LS_PROFILE_HISTORY:"history",
-   profileHistory:{},igcProfileHistoryLoadError:false,cleanUsername:u=>u,
+   profileHistory:{},igcProfileHistoryLoadError:false,cleanUsername:u=>u,profileUrl:u=>"https://www.instagram.com/"+u+"/",
    igcCompactHistoryText:JSON.stringify,igcObserveProfileHistory(raw,scope){c.igcProfileHistoryBaseline={raw,scope}},
    localStorage:{getItem:k=>raw.get(active+k)??null,setItem(k,v){if(fail===k)throw Error("quota");raw.set(active+k,v)},removeItem:k=>raw.delete(active+k)},
    window:{IGC_INSTAGRAM_PROFILES:{owner:"fixture",get active(){return active},get generation(){return generation}},open(){opened++}},
@@ -71,5 +72,10 @@ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","inde
   x.fail(false);assert.equal(x.c.unmarkSelectedDone(),true);assert(x.c.doneSet.has("prior"));
   assert.deepEqual(x.c.reviewedMeta.prior,prior);assert(!x.c.doneSet.has("new"));
   assert.equal(JSON.parse(x.raw.get("Ahistory")).new.events.at(-1).event,"undo");}
+ {const x=setup();x.c.showVerifyPopup(x.rows);x.fail("history");
+  assert.equal(x.c.reopenLastOpenedBatch(),false);assert.equal(x.opened(),0);assert.equal(x.raw.has("Ahistory"),false);
+  x.fail(false);assert.equal(x.c.reopenLastOpenedBatch(),true);assert.equal(x.opened(),2);
+  assert.equal(JSON.parse(x.raw.get("Ahistory")).new.events.at(-1).event,"reopen");
+  assert.equal(x.c.doneSet.size,1);assert.equal(x.c.sessionStats.reviewed,0);}
 }
 console.log("PASS: manual review scope, frozen relation, and conditional Undo on both HTML entrypoints");
