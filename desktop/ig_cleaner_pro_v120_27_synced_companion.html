@@ -18095,7 +18095,7 @@ function countsSame(a,b){
 }
 function countsExpected(records,u){return Object.hasOwn(records,u)?records[u]:undefined}
 function countsConflict(){return Error('Latest count changed in another window; retry. Conflicting record preserved.')}
-function countsInvalidate(s){hydration.delete(s.identity);countsCache.delete(s.key)}
+function countsInvalidate(s){hydration.delete(s.identity);if(countsScopeCurrent(s))countsCache.delete(s.key)}
 async function countsPersist(db,s,entries,expected,guard=()=>{}){
  const scope=s.key;countsScopeCheck(s);guard();
  // Bounded transactions; a failure is surfaced and does not erase legacy data.
@@ -18304,8 +18304,9 @@ window.igcCountsViewHistory=async function(){
  if(!u){target.textContent='Enter a valid @username to view measurement history.';return}
  // Historical profiles remain inspectable even after they leave Following.
  // The database is scoped by the selected Insta Cleaner owner/account.
+ let s;
  try{
-  const s=captureCountsScope();await countsReload(s);
+  s=captureCountsScope();await countsReload(s);
   const rows=await profileTimeline(u,s);countsScopeCheck(s);
   if(ticket!==countsHistoryViewEpoch||normalize(document.getElementById('igcCountsHistoryUser')?.value)!==u)return;
   if(!rows.length){target.textContent='No successful dated measurements for @'+u+'.';return}
@@ -18318,11 +18319,12 @@ window.igcCountsViewHistory=async function(){
     return r.checked_at+' · '+r.followers+' followers · '+r.following+' following'+
       (r.approximate?' (approx.)':'')+diff;
    }).join('\n');
- }catch(e){if(ticket===countsHistoryViewEpoch)countsStorageError(e)}
+ }catch(e){if(ticket===countsHistoryViewEpoch)countsStorageError(e,s)}
 };
 window.igcCountsExportHistory=async function(){
+ let s;
  try{
-  const s=captureCountsScope(),all=await countsReload(s),durable=await historyRead(undefined,s);countsScopeCheck(s);
+  s=captureCountsScope();const all=await countsReload(s),durable=await historyRead(undefined,s);countsScopeCheck(s);
   const rows=countsCompleteHistory(durable,Object.values(all),s);
   rows.sort((a,b)=>a.username.localeCompare(b.username)||
    countsTimeCompare(a.checked_at,b.checked_at));
@@ -18332,7 +18334,7 @@ window.igcCountsExportHistory=async function(){
     yield COLUMNS.map(c=>r[c]??'');
   },s);
   countsScopeCheck(s);setMessage('Exported all dated measurements in this Instagram workspace, including historical profiles no longer in Following.');
- }catch(e){countsStorageError(e)}
+ }catch(e){countsStorageError(e,s)}
 };
 
 async function countsHydrate(s=captureCountsScope()){
@@ -18367,7 +18369,7 @@ async function countsHydrate(s=captureCountsScope()){
  hydration.set(s.identity,task);
  try{const result=await task;countsScopeCheck(s);return result}catch(e){
   countsInvalidate(s);
-  window.IGC_COUNTS_STORAGE_ERROR='Storage migration failed; original records were retained: '+e.message;
+  if(countsScopeCurrent(s))window.IGC_COUNTS_STORAGE_ERROR='Storage migration failed; original records were retained: '+e.message;
   throw e;
  }
 }
@@ -18396,7 +18398,8 @@ async function write(records,changes=Object.entries(records),s=captureCountsScop
  finally{if(db)db.close()}
  countsCommitHint(s);
 }
-function countsStorageError(error){
+function countsStorageError(error,s){
+ if(s&&!countsScopeCurrent(s))return;
  const message='Profile Counts storage failed. Previous saved data was kept. Export a backup or free device storage: '+error.message;
  window.IGC_COUNTS_STORAGE_ERROR=message;setMessage(message,true);robotStatus(message,true);
 }
@@ -18411,8 +18414,9 @@ async function countsReload(s){
  });
 }
 window.igcCountsRefresh=async function(){
- try{const s=captureCountsScope();await countsReload(s);countsScopeCheck(s);window.igcCountsRender()}
- catch(e){countsStorageError(e)}
+ let s;
+ try{s=captureCountsScope();await countsReload(s);countsScopeCheck(s);window.igcCountsRender()}
+ catch(e){countsStorageError(e,s)}
 };
 window.igcCountsStorageReady=countsHydrate;
 
@@ -18449,11 +18453,12 @@ function parseCSV(text){const rows=[],row=[];let field='',quoted=false;text=Stri
 function validCount(v){const s=String(v??'').trim();return s===''?'':(/^\d{1,15}$/.test(s)&&Number.isSafeInteger(Number(s))?s:null)}
 function setMessage(msg,bad=false){const node=document.getElementById('igcCountsFootnote');if(node){node.textContent=msg;node.style.color=bad?'var(--red)':'var(--muted)'}}
 window.igcCountsExportQueue=function(){const users=members();if(!users.length){setMessage('Import or sync the Following list for the selected Instagram account first.',true);return}download(filename('cola'),[['username','profile_url'],...users.map(u=>[u,'https://www.instagram.com/'+u+'/'])]);setMessage('Exported queue of '+users.length+' profiles for the browser robot.')};
-window.igcCountsExportResults=async function(){try{const s=captureCountsScope(),all=await countsReload(s);countsScopeCheck(s);const users=members();await downloadLargeCSV(filename('resultados'),function*(){yield COLUMNS;for(const u of users){const r=all[u]||{};yield [u,r.followers??'',r.following??'',r.checked_at??'',r.source??'',r.status??'pending',r.approximate??'false']}},s);countsScopeCheck(s);setMessage('Exported '+users.length+' profiles; missing counts remain empty.')}catch(e){countsStorageError(e)}};
+window.igcCountsExportResults=async function(){let s;try{s=captureCountsScope();const all=await countsReload(s);countsScopeCheck(s);const users=members();await downloadLargeCSV(filename('resultados'),function*(){yield COLUMNS;for(const u of users){const r=all[u]||{};yield [u,r.followers??'',r.following??'',r.checked_at??'',r.source??'',r.status??'pending',r.approximate??'false']}},s);countsScopeCheck(s);setMessage('Exported '+users.length+' profiles; missing counts remain empty.')}catch(e){countsStorageError(e,s)}};
 window.igcCountsImportFile=async function(input){
  const file=input?.files?.[0];if(!file)return;
+ let s;
  try{
-  const s=captureCountsScope(),raw=await file.text();countsScopeCheck(s);
+  s=captureCountsScope();const raw=await file.text();countsScopeCheck(s);
   await countsIngest(s,async()=>{
   const rows=parseCSV(raw),
    headers=(rows.shift()||[]).map(v=>v.trim().toLowerCase()),
@@ -18499,7 +18504,7 @@ window.igcCountsImportFile=async function(input){
    ' dated measurements. Retained '+older+' older rows and ignored '+ignored+
    ' foreign/invalid rows. Previous successful measurements remain available.');
   });
- }catch(err){countsStorageError(err)}
+ }catch(err){countsStorageError(err,s)}
  finally{input.value=''}
 };
 let countsPage=0;
@@ -18900,7 +18905,12 @@ if(robot&&robot.port>0&&robot.port<=65535){
 window.igcCountsRobotRestoreConfig();
 window.igcCountsRobotPreview();
 const orig=window.showPage;if(typeof orig==='function')window.showPage=function(id){const result=orig.apply(this,arguments);if(id==='automations'){window.igcCountsRobotRestoreConfig();window.igcCountsRobotPreview();window.igcCountsRender()}return result};
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{igcCountsRender();countsHydrate().then(()=>igcCountsRender()).catch(countsStorageError)});else{igcCountsRender();countsHydrate().then(()=>igcCountsRender()).catch(countsStorageError)}
+function initializeCounts(){
+ window.igcCountsRender();let s;
+ try{s=captureCountsScope();countsHydrate(s).then(()=>{if(countsScopeCurrent(s))window.igcCountsRender()}).catch(e=>countsStorageError(e,s))}
+ catch(e){countsStorageError(e,s)}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initializeCounts);else initializeCounts();
 })();
 </script>
 
