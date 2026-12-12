@@ -2607,3 +2607,13 @@ Automatic evidence deltas, pending human triage. No deletion authority.
 - Finding changes: 1 NEW; 1 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 0 new paths, 0 removed paths, 0 reclassified paths.
 - NEW — POTENTIAL_UNLOGGED_CHANGES at `PROJECT_LOG.md` (ID 465a8f5398c6127d).
 - NO_LONGER_DETECTED — POTENTIAL_UNLOGGED_CHANGES at `PROJECT_LOG.md` (ID 9dfcf1e45c8d4008).
+
+## 2026-12-12 08:42 UTC
+
+- All tracked 576; findings 6; inventory 379a1525fbe8; evidence 5f0b0013972c. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+- Finding changes: 1 NEW; 4 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 0 new paths, 0 removed paths, 0 reclassified paths.
+- NEW — POTENTIAL_UNLOGGED_CHANGES at `PROJECT_LOG.md` (ID 71a90ed0da17eeeb).
+- NO_LONGER_DETECTED — BROKEN_RELATIVE_LINK at `docs/PROJECT_PROGRESS.md` (ID 21d3a960d83f865a).
+- NO_LONGER_DETECTED — BROKEN_RELATIVE_LINK at `docs/PROJECT_PROGRESS.md` (ID 43f9e3af91f2b36f).
+- NO_LONGER_DETECTED — POTENTIAL_UNLOGGED_CHANGES at `PROJECT_LOG.md` (ID 465a8f5398c6127d).
+- NO_LONGER_DETECTED — BROKEN_RELATIVE_LINK at `docs/PROJECT_PROGRESS.md` (ID b7b89c0ec3f42069).
