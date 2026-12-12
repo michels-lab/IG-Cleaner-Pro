@@ -72,7 +72,7 @@ for token in ('seguidores?', 'abonnés', 'esta página no está disponible'):
 # This regression set intentionally avoids immutable legacy IDs and Instagram DOM
 # recognition strings, which must continue accepting Spanish.
 for message in (
-    "Opened a batch of", "No new profiles remain for Double Check",
+    "Links were requested", "No new profiles remain for Double Check",
     "No results match this filter", "BATCH PREVIEW",
     "Some profiles are UNVERIFIABLE", "BULK CONFIRMATION",
     "This will delete ALL synced cloud data",
@@ -81,7 +81,7 @@ for message in (
 ):
     assert message in ui, f"Missing English generated UI message: {message}"
 for obsolete in (
-    "Se abrió una tanda", "Ya no quedan perfiles nuevos",
+    "Opened a batch of", "Se abrió una tanda", "Ya no quedan perfiles nuevos",
     "No hay resultados con el filtro actual", "CONFIRMACIÓN MASIVA",
     "¿Seguro que SÍ pudiste revisar", "¿Reiniciar ciclo",
     "Esto borrará TODOS", "Estado de relaciones y revisión",
