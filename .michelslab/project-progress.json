@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#486 integrated; #487 transactional import 5/6 workflows green, installed Windows pending; #488 native snapshot ingress, exact CI pending.",
-  "last_source_merge": "1e4530c78785e92df613b5a11b61ff2762aa28b8",
+  "phase": "#488 native Vault merged, 4/4 exact workflows and 84/84 updater tests; #487 combined ZIP-to-snapshot provenance candidate 3bb1e82, final CI not complete.",
+  "last_source_merge": "225998cb251a5207b4a628ce787cf1ee29cc2e46",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "#487 finish exact installed Windows CI, compare base and integrate; #488 exact CI then reconcile combined source. Audit HTML import-delta provenance/rendering after #487; five physical milestones remain, v120.84 held.",
+  "next_step": "Finish exact #487 combined CI, including installed Windows and Android compatibility; resolve reproducible emulator Home focus failure without weakening real-pixel gate; integrate only after required green. #448/#371/#360 remain; five post-release owner gates, v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4933,7 +4933,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "#487 finish exact installed Windows CI, compare base and integrate; #488 exact CI then reconcile combined source. Audit HTML import-delta provenance/rendering after #487; five physical milestones remain, v120.84 held.",
+  "next_audit": "Finish exact #487 combined CI, including installed Windows and Android compatibility; resolve reproducible emulator Home focus failure without weakening real-pixel gate; integrate only after required green. #448/#371/#360 remain; five post-release owner gates, v120.84 held.",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -5916,5 +5916,62 @@
     "release_hold": true,
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: prior receipt #257 base moved, reconcile row"
+  },
+  "granada_20261212_zip_snapshot_authority": {
+    "date": "2026-12-12",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "merged_pr": 488,
+    "merged_sha": "225998cb251a5207b4a628ce787cf1ee29cc2e46",
+    "merged_head": "d86ee4bf19998bebcd7ff5c8482290d60e7514cf",
+    "merged_checks": "4/4 workflows, 84/84 native updater tests",
+    "candidate_pr": 487,
+    "candidate_head": "3bb1e827e7f6f7e759611ec84c5934a4311a2c6c",
+    "intermediate_head": "5199314181ce2f3cca12228c80230e3761632554",
+    "focused_source_assertions": 15,
+    "hosted_runs": [
+      {
+        "id": 49013088936,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49013088965,
+        "name": "Android About rendered UI",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49013088932,
+        "name": "Android Developer Edition runtime",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49013088937,
+        "name": "Profile Counts feature tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49013088938,
+        "name": "IG Cleaner Pro CI",
+        "status": "completed",
+        "conclusion": "failure"
+      },
+      {
+        "id": 49013088929,
+        "name": "Desktop rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "postmerge_android": "FAILED twice; 12/12 focus-missing, zero compositor captures; no gate weakening",
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED: #257 stale receipt failed canonical validation; reconcile exact current dashboard"
   }
 }

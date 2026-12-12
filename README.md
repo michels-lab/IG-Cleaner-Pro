@@ -1,6 +1,6 @@
 # Estado vigente — 12-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #486 integrado (4/4 workflows, 6/6 jobs). #487: importación acotada a cuenta/fuente, cobertura histórica y contrato de adaptadores Vault; CI final pendiente. v120.84 held. 58% (7/12 P0). [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Sin nueva release ni aceptación física.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #488 integrado (4/4 workflows, 84/84 updater tests). #487 combinado: importación acotada y autoridad de historial ZIP/snapshot/Vault, head `3bb1e82`, CI final pendiente. Postmerge Android About: fallo de foco en emulador, no validación visual. v120.84 held. 58% (7/12 P0). [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Sin nueva release; revisión física del propietario post-release.
 
 ---
 
