@@ -169,7 +169,7 @@ class ActionChromeAccountIsolationTests(unittest.TestCase):
             self.assertFalse(second.exists())
             self.assertEqual((legacy / "old-owner-cookie-sentinel").read_text(),
                              "KEEP PRIVATE")
-            self.assertFalse(first.is_relative_to(root / "exportable-data"))
+            self.assertFalse(first.is_relative_to((root / "exportable-data").resolve()))
             for invalid in [("", A), (OWNER, ""), ("../owner", "ig\x00malformed"),
                             ("x" * 201, A), (OWNER, "x" * 121)]:
                 with self.subTest(invalid=invalid), self.assertRaises(ValueError):
@@ -185,11 +185,11 @@ class ActionChromeAccountIsolationTests(unittest.TestCase):
                 folder_a = robot._browser_session_for(OWNER, A)
                 folder_b = robot._browser_session_for(OWNER, B)
                 self.assertNotEqual(folder_a, folder_b)
-                self.assertNotEqual(folder_a, counts.session_dir)
-                self.assertNotEqual(folder_b, counts.session_dir)
+                self.assertNotEqual(folder_a, counts.session_dir.resolve())
+                self.assertNotEqual(folder_b, counts.session_dir.resolve())
                 self.assertNotEqual(folder_a, server.dual_chrome_sessions.directory(OWNER, A))
-                self.assertFalse(folder_a.is_relative_to(counts.data_dir))
-                self.assertFalse(folder_b.is_relative_to(counts.data_dir))
+                self.assertFalse(folder_a.is_relative_to(counts.data_dir.resolve()))
+                self.assertFalse(folder_b.is_relative_to(counts.data_dir.resolve()))
                 self.assertFalse(folder_a.exists())
                 self.assertFalse(folder_b.exists())
                 self.assertEqual(robot._base_for(OWNER,A,"cancel").parent,
