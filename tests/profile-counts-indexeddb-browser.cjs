@@ -106,6 +106,24 @@ const {chromium}=require("playwright");
     q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
    finally{db.close()}
   },{scope:key,username});
+  // A newer legacy blob must not erase an older primary-only measurement.
+  const oldPrimary={username:"migration.user",followers:"81",following:"7",checked_at:"2026-10-01T00:00:00Z",status:"ok"};
+  const newLegacy={...oldPrimary,followers:"92",checked_at:"2026-11-01T00:00:00Z"};
+  const legacyBytes=await page.evaluate(async({scope,oldPrimary,newLegacy})=>{
+   const db=await new Promise((res,rej)=>{const q=indexedDB.open("ig_cleaner_profile_counts_v2",1);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
+   try{await new Promise((res,rej)=>{const tx=db.transaction("records","readwrite");
+    tx.objectStore("records").put({id:scope+String.fromCharCode(0)+oldPrimary.username,scope,username:oldPrimary.username,record:oldPrimary});
+    tx.oncomplete=res;tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error);
+   })}finally{db.close()}
+   const doc=JSON.parse(localStorage.getItem(scope));doc.records[newLegacy.username]=newLegacy;
+   const raw=JSON.stringify(doc);localStorage.setItem(scope,raw);return raw;
+  },{scope:key,oldPrimary,newLegacy});
+  await page.evaluate(()=>window.igcCountsRefresh());
+  assert.equal((await idbRecord("migration.user"))?.followers,"92","New legacy measurement becomes latest");
+  const migrated=await historyFor("migration.user");
+  assert.deepEqual(migrated.map(r=>r.followers).sort(),["81","92"],"Migration archives displaced primary and new legacy before latest replacement");
+  assert(migrated.every(r=>r.source==="legacy_unspecified"),"Unknown legacy source cannot become a browser observation");
+  assert.equal(await page.evaluate(scope=>localStorage.getItem(scope),key),legacyBytes,"Original legacy blob unchanged");
   const newHistory=await historyFor("new.user");
   assert.equal(newHistory.length,3,
     "Initial count + older snapshot + newer snapshot must all persist independently");

@@ -98,6 +98,35 @@ def main():
                         })""")
                         assert primary_ids == ["rel_fixture"], primary_ids
                         assert mixed_page.evaluate("(key)=>JSON.parse(localStorage.getItem(key))", fallback_key) == [fallback_snapshot]
+                        # Native Counts restore must reuse the same history ledger.
+                        # Fallback-only evidence already satisfies the dated identity.
+                        saved_count = {**COUNT, "username": "fallback_count"}
+                        mixed_page.evaluate("""row=>{
+                            const p=window.IGC_INSTAGRAM_PROFILES;
+                            const scope='igc_profile_counts_v1__'+encodeURIComponent(p.owner)+'__'+encodeURIComponent(p.active);
+                            const sep=String.fromCharCode(0),id=[scope,row.username,row.checked_at,row.followers,row.following].join(sep);
+                            localStorage.setItem('igc_profile_counts_history_fallback_v1__'+scope,JSON.stringify([{...row,id,scope,profile:scope+sep+row.username}]));
+                        }""", saved_count)
+                        mixed_page.evaluate("row=>window.igcWindowsMergeCounts({latest:[],history:[row]})",saved_count)
+                        history_keys = mixed_page.evaluate("""()=>new Promise((resolve,reject)=>{
+                            const req=indexedDB.open('ig_cleaner_profile_counts_history_v1',1);
+                            req.onerror=()=>reject(req.error);
+                            req.onsuccess=()=>{const db=req.result,tx=db.transaction('measurements','readonly'),q=tx.objectStore('measurements').getAllKeys();
+                              tx.oncomplete=()=>{resolve(q.result);db.close()};tx.onerror=()=>{reject(tx.error);db.close()};};
+                        })""")
+                        assert history_keys == [], history_keys
+                        assert mixed_page.evaluate("window.igcWindowsReadDurableCounts()") == {"latest": [], "history": [saved_count]}
+                        # Legacy latest-only data without provenance is recoverable
+                        # but must not be represented as a verified browser visit.
+                        mixed_page.evaluate("""()=>{
+                            const p=window.IGC_INSTAGRAM_PROFILES;
+                            const scope='igc_profile_counts_v1__'+encodeURIComponent(p.owner)+'__'+encodeURIComponent(p.active);
+                            localStorage.setItem(scope,JSON.stringify({schema:'ig-cleaner-profile-counts-v1',records:{legacy_count:{username:'legacy_count',followers:'19',following:'4',checked_at:'2026-11-01T00:00:00Z',status:'ok'}}}));
+                        }""")
+                        legacy_counts=mixed_page.evaluate("window.igcWindowsReadDurableCounts()")
+                        assert legacy_counts["latest"][0]["source"] == "legacy_unspecified"
+                        assert any(row["username"]=="legacy_count" and row["source"]=="legacy_unspecified" for row in legacy_counts["history"])
+                        print("PASS: native Counts fallback-only restore does not duplicate primary; legacy unknown provenance preserved.")
                         print("PASS: real Chromium timeline reads primary and fallback together without moving/deleting evidence.")
                     finally:
                         mixed.close()

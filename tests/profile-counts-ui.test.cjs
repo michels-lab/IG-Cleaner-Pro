@@ -156,6 +156,15 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  await pendingExport;
  assert.equal(writable,0,'A-B-A export cannot open a stale writable stream');
  delete ctx.window.showSaveFilePicker;
+ // Malformed legacy latest data cannot become an empty writable dataset.
+ const savedBeforeCorrupt=store.get(onlyKey),archiveBeforeCorrupt=store.get(initialHistoryKey);
+ store.set(onlyKey,'{broken legacy bytes');
+ await ctx.window.igcCountsRefresh();
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>csv}],value:'corrupt'});
+ assert.equal(store.get(onlyKey),'{broken legacy bytes','Malformed legacy bytes remain untouched');
+ assert.equal(store.get(initialHistoryKey),archiveBeforeCorrupt,'Malformed latest cannot admit new history');
+ assert.match(elements.igcCountsFootnote.textContent,/storage failed/i);
+ store.set(onlyKey,savedBeforeCorrupt);await ctx.window.igcCountsRefresh();
  // Simulate the actual local control protocol, including account-scoped sync.
  const bridgeStore=new Map(),requests=[];
  let staged=null;

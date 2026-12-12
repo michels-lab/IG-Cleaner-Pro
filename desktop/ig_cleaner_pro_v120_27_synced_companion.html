@@ -17910,12 +17910,30 @@ function storeDiscovered(users,handle,complete){const uniq=[...new Set((users||[
 // Legacy records are retained as a non-destructive migration backup.
 const COUNTS_DB='ig_cleaner_profile_counts_v2',COUNTS_STORE='records',COUNTS_DB_VERSION=1;
 const countsCache=new Map(),hydration=new Map();
-function legacyRecords(scope){
- try{const o=JSON.parse(window.localStorage.getItem(scope)||'null');
-  return o?.schema===SCHEMA&&o.records&&typeof o.records==='object'?o.records:{};
- }catch(e){window.IGC_COUNTS_STORAGE_ERROR='Legacy data could not be read: '+e.message;return{}}
+// The old blob is evidence, not an empty dataset when malformed.
+function countsLegacySnapshot(scope){
+ const raw=window.localStorage.getItem(scope),records=Object.create(null);
+ if(raw===null)return {raw,records};
+ const doc=JSON.parse(raw);
+ if(doc?.schema!==SCHEMA||!doc.records||typeof doc.records!=='object'||Array.isArray(doc.records))
+  throw Error('Unreadable legacy latest counts; original preserved.');
+ for(const [u,row] of Object.entries(doc.records)){
+  if(!row||typeof row!=='object'||Array.isArray(row)||!u||normalize(u)!==u||row.username!==u)
+   throw Error('Invalid legacy latest count identity; original preserved.');
+  records[u]=row;
+ }
+ return {raw,records};
 }
-function read(){const scope=key();if(!countsCache.has(scope))countsCache.set(scope,legacyRecords(scope));return countsCache.get(scope)}
+function countsLegacyCheck(s,raw){
+ countsScopeCheck(s);
+ if(window.localStorage.getItem(s.key)!==raw)throw countsConflict();
+}
+function read(){
+ const scope=key();
+ if(!countsCache.has(scope))try{countsCache.set(scope,countsLegacySnapshot(scope).records)}
+ catch(e){window.IGC_COUNTS_STORAGE_ERROR='Legacy data could not be read: '+e.message;return Object.create(null)}
+ return countsCache.get(scope);
+}
 function countsDb(){
  if(typeof indexedDB==='undefined')return Promise.resolve(null);
  return new Promise((resolve,reject)=>{
@@ -17954,21 +17972,21 @@ function countsSame(a,b){
 function countsExpected(records,u){return Object.hasOwn(records,u)?records[u]:undefined}
 function countsConflict(){return Error('Latest count changed in another window; retry. Conflicting record preserved.')}
 function countsInvalidate(s){hydration.delete(s.identity);countsCache.delete(s.key)}
-async function countsPersist(db,s,entries,expected){
- const scope=s.key;countsScopeCheck(s);
+async function countsPersist(db,s,entries,expected,guard=()=>{}){
+ const scope=s.key;countsScopeCheck(s);guard();
  // Bounded transactions; a failure is surfaced and does not erase legacy data.
  for(let i=0;i<entries.length;i+=500){
-  countsScopeCheck(s);const chunk=entries.slice(i,i+500);
+  countsScopeCheck(s);guard();const chunk=entries.slice(i,i+500);
   await new Promise((resolve,reject)=>{
    const tx=db.transaction(COUNTS_STORE,'readwrite'),st=tx.objectStore(COUNTS_STORE);
    const abort=e=>{try{tx.abort()}catch{}reject(e)};
    try{for(const [username,record] of chunk){
     const id=scope+'\u0000'+username,q=st.get(id);
     q.onsuccess=()=>{try{
-     countsScopeCheck(s);
+     countsScopeCheck(s);guard();
      if(q.result!==undefined)assertCountsEnvelope(q.result,scope,username);
      if(!countsSame(q.result?.record,countsExpected(expected,username)))throw countsConflict();
-     st.put({id,scope,username,record});
+     if(!countsSame(q.result?.record,record))st.put({id,scope,username,record});
     }catch(e){abort(e)}};
     q.onerror=()=>abort(q.error||Error('Latest count read failed.'));
    }}catch(e){abort(e)}
@@ -17976,7 +17994,7 @@ async function countsPersist(db,s,entries,expected){
    tx.onerror=()=>reject(tx.error||Error('IndexedDB storage write failed'));
    tx.onabort=()=>reject(tx.error||Error('IndexedDB transaction aborted'));
   });
-  countsScopeCheck(s);
+  countsScopeCheck(s);guard();
  }
 }
 // Separate append-only history database keeps current-profile indexes and
@@ -18003,7 +18021,10 @@ function historyDb(){
   q.onblocked=()=>reject(Error('Close other Insta Cleaner windows blocking a history database upgrade'));
  });
 }
-function countsHistoryEvidence(r){return JSON.stringify([r.username,String(r.followers),String(r.following),r.checked_at,r.status,String(r.source||''),r.approximate===true||r.approximate==='true'])}
+// Missing provenance in a legacy latest-only row is unknown, never proof
+// that the Windows browser obtained it.
+function countsSource(r){return r.source===undefined||r.source===null||r.source===''?'legacy_unspecified':String(r.source)}
+function countsHistoryEvidence(r){return JSON.stringify([r.username,String(r.followers),String(r.following),r.checked_at,r.status,countsSource(r),r.approximate===true||r.approximate==='true'])}
 function countsHistoryIndex(rows,s){
  if(!Array.isArray(rows))throw Error('Unreadable dated measurement ledger; original preserved.');
  const map=new Map();
@@ -18015,26 +18036,27 @@ function countsHistoryIndex(rows,s){
  }
  return map;
 }
-async function historyPersist(entries,s=captureCountsScope()){
- countsScopeCheck(s);
+async function historyPersist(entries,s=captureCountsScope(),{guard=()=>{},requireDb=false}={}){
+ countsScopeCheck(s);guard();
  const scope=s.key,name=historyKey(scope),raw=window.localStorage.getItem(name);
  const fallback=countsHistoryIndex(raw===null?[]:JSON.parse(raw),s);
  const rows=(entries||[]).filter(historyValid).map(r=>({
   id:historyId(scope,r),scope,profile:scope+'\u0000'+r.username,
   username:r.username,followers:String(r.followers),following:String(r.following),
-  checked_at:r.checked_at,source:r.source||'instagram_visible_profile_browser',
+  checked_at:r.checked_at,source:countsSource(r),
   status:'ok',approximate:r.approximate===true||r.approximate==='true'
  }));
  const incoming=countsHistoryIndex(rows,s);
  if(!incoming.size)return 0;
  const merged=countsHistoryIndex([...fallback.values(),...incoming.values()],s);
- const check=()=>{countsScopeCheck(s);if(window.localStorage.getItem(name)!==raw)throw Error('Dated measurement fallback changed; retry.')};
+ const check=()=>{countsScopeCheck(s);guard();if(window.localStorage.getItem(name)!==raw)throw Error('Dated measurement fallback changed; retry.')};
  const db=await historyDb();
  try{
   check();
   if(!db){
+   if(requireDb)throw Error('Dated measurement IndexedDB unavailable.');
    const next=JSON.stringify([...merged.values()]);
-   window.localStorage.setItem(name,next);countsScopeCheck(s);
+   window.localStorage.setItem(name,next);countsScopeCheck(s);guard();
    if(window.localStorage.getItem(name)!==next)throw Error('Dated measurement persistence could not be confirmed.');
    return incoming.size;
   }
@@ -18057,7 +18079,7 @@ async function historyPersist(entries,s=captureCountsScope()){
   return incoming.size;
  }finally{if(db)db.close()}
 }
-async function historyRead(username,s=captureCountsScope()){
+async function historyRead(username,s=captureCountsScope(),requireDb=false){
  countsScopeCheck(s);
  const u=username?normalize(username):'';
  if(username&&!u)return [];
@@ -18065,6 +18087,7 @@ async function historyRead(username,s=captureCountsScope()){
  const db=await historyDb();
  try{
   countsScopeCheck(s);let rows=[];
+  if(!db&&requireDb)throw Error('Dated measurement IndexedDB unavailable.');
   if(db)rows=await new Promise((resolve,reject)=>{
    const out=[],tx=db.transaction(HISTORY_STORE,'readonly'),store=tx.objectStore(HISTORY_STORE);
    const request=u?store.index('profile').openCursor(IDBKeyRange.only(s.key+'\u0000'+u)):
@@ -18135,18 +18158,28 @@ async function countsHydrate(s=captureCountsScope()){
  countsScopeCheck(s);const scope=s.key;
  if(hydration.has(s.identity)){const result=await hydration.get(s.identity);countsScopeCheck(s);return result}
  const task=(async()=>{
-  const old=legacyRecords(scope),db=await countsDb();
+  const legacy=countsLegacySnapshot(scope),db=await countsDb(),guard=()=>countsLegacyCheck(s,legacy.raw);
   try{
-   countsScopeCheck(s);
-   if(!db){countsCache.set(scope,old);return false}
-   const stored=await countsRows(db,scope);countsScopeCheck(s);
-   const expected=Object.assign(Object.create(null),stored),upgrades=[];
-   for(const [u,r] of Object.entries(old))if(!stored[u]||!newerCounts(stored[u],r)){
-    if(stored[u]&&historyValid(stored[u])&&r.status!=='ok')continue;
-    stored[u]=r;upgrades.push([u,r]);
+   guard();
+   if(!db){countsCache.set(scope,legacy.records);return false}
+   const stored=await countsRows(db,scope);guard();
+   const upgrades=[],archive=[];
+   for(const [u,r] of Object.entries(legacy.records)){
+    const prior=stored[u];
+    if(prior&&Date.parse(prior.checked_at)===Date.parse(r.checked_at)&&countsHistoryEvidence(prior)!==countsHistoryEvidence(r))
+     throw Error('Conflicting legacy and primary latest count; original records preserved.');
+    if(prior&&newerCounts(prior,r))continue;
+    if(prior&&historyValid(prior)&&r.status!=='ok')continue;
+    // Before replacing a primary record, preserve both successful
+    // observations in the dated ledger. Never claim an unknown source.
+    if(historyValid(prior))archive.push(prior);
+    if(historyValid(r))archive.push(r);
+    upgrades.push([u,r]);
    }
-   await countsPersist(db,s,upgrades,expected);countsScopeCheck(s);
-   countsCache.set(scope,stored);return true;
+   if(archive.length){await historyPersist(archive,s,{guard,requireDb:true});guard()}
+   await countsPersist(db,s,upgrades,stored,guard);guard();
+   const verified=upgrades.length?await countsRows(db,scope):stored;guard();
+   countsCache.set(scope,verified);if(upgrades.length)countsCommitHint(s);return true;
   }finally{if(db)db.close()}
  })();
  hydration.set(s.identity,task);
@@ -18161,10 +18194,7 @@ async function write(records,changes=Object.entries(records),s=captureCountsScop
  try{
   countsScopeCheck(s);
   if(!db){
-   const raw=window.localStorage.getItem(scope),doc=raw===null?null:JSON.parse(raw);
-   if(raw!==null&&(doc?.schema!==SCHEMA||!doc.records||typeof doc.records!=='object'||Array.isArray(doc.records)))
-    throw Error('Unreadable latest count fallback; original preserved.');
-   const merged=Object.assign(Object.create(null),doc?.records||{});
+   const {raw,records:merged}=countsLegacySnapshot(scope);
    for(const [username,record] of changes){
     if(!countsSame(merged[username],countsExpected(expected,username)))throw countsConflict();
     merged[username]=record;
