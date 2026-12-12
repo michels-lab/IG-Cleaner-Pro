@@ -18011,9 +18011,13 @@ function countsScopeCheck(s){
  const current=captureCountsScope();
  if(current.identity!==s.identity||current.key!==s.key)throw Error('Profile Counts workspace changed; retry in the original account.');
 }
-function countsEvidenceScope(s,response){
+function countsScopeCurrent(s){
+ try{countsScopeCheck(s);return true}catch{return false}
+}
+function countsEvidenceScope(s,response,jobId){
  countsScopeCheck(s);
  if(!response||response.owner!==s.owner||response.account!==s.account)throw Error('Profile Counts response belongs to another Instagram workspace or has no verified identity.');
+ if(jobId!==undefined&&(!jobId||response.job_id!==jobId))throw Error('Native collection changed during synchronization; retry in the selected workspace.');
 }
 let countsIngestTail=Promise.resolve();
 function countsIngest(s,work){
@@ -18092,7 +18096,7 @@ function countsSame(a,b){
 }
 function countsExpected(records,u){return Object.hasOwn(records,u)?records[u]:undefined}
 function countsConflict(){return Error('Latest count changed in another window; retry. Conflicting record preserved.')}
-function countsInvalidate(s){hydration.delete(s.identity);countsCache.delete(s.key)}
+function countsInvalidate(s){hydration.delete(s.identity);if(countsScopeCurrent(s))countsCache.delete(s.key)}
 async function countsPersist(db,s,entries,expected,guard=()=>{}){
  const scope=s.key;countsScopeCheck(s);guard();
  // Bounded transactions; a failure is surfaced and does not erase legacy data.
@@ -18301,8 +18305,9 @@ window.igcCountsViewHistory=async function(){
  if(!u){target.textContent='Enter a valid @username to view measurement history.';return}
  // Historical profiles remain inspectable even after they leave Following.
  // The database is scoped by the selected Insta Cleaner owner/account.
+ let s;
  try{
-  const s=captureCountsScope();await countsReload(s);
+  s=captureCountsScope();await countsReload(s);
   const rows=await profileTimeline(u,s);countsScopeCheck(s);
   if(ticket!==countsHistoryViewEpoch||normalize(document.getElementById('igcCountsHistoryUser')?.value)!==u)return;
   if(!rows.length){target.textContent='No successful dated measurements for @'+u+'.';return}
@@ -18315,11 +18320,12 @@ window.igcCountsViewHistory=async function(){
     return r.checked_at+' · '+r.followers+' followers · '+r.following+' following'+
       (r.approximate?' (approx.)':'')+diff;
    }).join('\n');
- }catch(e){if(ticket===countsHistoryViewEpoch)countsStorageError(e)}
+ }catch(e){if(ticket===countsHistoryViewEpoch)countsStorageError(e,s)}
 };
 window.igcCountsExportHistory=async function(){
+ let s;
  try{
-  const s=captureCountsScope(),all=await countsReload(s),durable=await historyRead(undefined,s);countsScopeCheck(s);
+  s=captureCountsScope();const all=await countsReload(s),durable=await historyRead(undefined,s);countsScopeCheck(s);
   const rows=countsCompleteHistory(durable,Object.values(all),s);
   rows.sort((a,b)=>a.username.localeCompare(b.username)||
    countsTimeCompare(a.checked_at,b.checked_at));
@@ -18329,7 +18335,7 @@ window.igcCountsExportHistory=async function(){
     yield COLUMNS.map(c=>r[c]??'');
   },s);
   countsScopeCheck(s);setMessage('Exported all dated measurements in this Instagram workspace, including historical profiles no longer in Following.');
- }catch(e){countsStorageError(e)}
+ }catch(e){countsStorageError(e,s)}
 };
 
 async function countsHydrate(s=captureCountsScope()){
@@ -18364,7 +18370,7 @@ async function countsHydrate(s=captureCountsScope()){
  hydration.set(s.identity,task);
  try{const result=await task;countsScopeCheck(s);return result}catch(e){
   countsInvalidate(s);
-  window.IGC_COUNTS_STORAGE_ERROR='Storage migration failed; original records were retained: '+e.message;
+  if(countsScopeCurrent(s))window.IGC_COUNTS_STORAGE_ERROR='Storage migration failed; original records were retained: '+e.message;
   throw e;
  }
 }
@@ -18393,7 +18399,8 @@ async function write(records,changes=Object.entries(records),s=captureCountsScop
  finally{if(db)db.close()}
  countsCommitHint(s);
 }
-function countsStorageError(error){
+function countsStorageError(error,s){
+ if(s&&!countsScopeCurrent(s))return;
  const message='Profile Counts storage failed. Previous saved data was kept. Export a backup or free device storage: '+error.message;
  window.IGC_COUNTS_STORAGE_ERROR=message;setMessage(message,true);robotStatus(message,true);
 }
@@ -18408,8 +18415,9 @@ async function countsReload(s){
  });
 }
 window.igcCountsRefresh=async function(){
- try{const s=captureCountsScope();await countsReload(s);countsScopeCheck(s);window.igcCountsRender()}
- catch(e){countsStorageError(e)}
+ let s;
+ try{s=captureCountsScope();await countsReload(s);countsScopeCheck(s);window.igcCountsRender()}
+ catch(e){countsStorageError(e,s)}
 };
 window.igcCountsStorageReady=countsHydrate;
 
@@ -18446,11 +18454,12 @@ function parseCSV(text){const rows=[],row=[];let field='',quoted=false;text=Stri
 function validCount(v){const s=String(v??'').trim();return s===''?'':(/^\d{1,15}$/.test(s)&&Number.isSafeInteger(Number(s))?s:null)}
 function setMessage(msg,bad=false){const node=document.getElementById('igcCountsFootnote');if(node){node.textContent=msg;node.style.color=bad?'var(--red)':'var(--muted)'}}
 window.igcCountsExportQueue=function(){const users=members();if(!users.length){setMessage('Import or sync the Following list for the selected Instagram account first.',true);return}download(filename('cola'),[['username','profile_url'],...users.map(u=>[u,'https://www.instagram.com/'+u+'/'])]);setMessage('Exported queue of '+users.length+' profiles for the browser robot.')};
-window.igcCountsExportResults=async function(){try{const s=captureCountsScope(),all=await countsReload(s);countsScopeCheck(s);const users=members();await downloadLargeCSV(filename('resultados'),function*(){yield COLUMNS;for(const u of users){const r=all[u]||{};yield [u,r.followers??'',r.following??'',r.checked_at??'',r.source??'',r.status??'pending',r.approximate??'false']}},s);countsScopeCheck(s);setMessage('Exported '+users.length+' profiles; missing counts remain empty.')}catch(e){countsStorageError(e)}};
+window.igcCountsExportResults=async function(){let s;try{s=captureCountsScope();const all=await countsReload(s);countsScopeCheck(s);const users=members();await downloadLargeCSV(filename('resultados'),function*(){yield COLUMNS;for(const u of users){const r=all[u]||{};yield [u,r.followers??'',r.following??'',r.checked_at??'',r.source??'',r.status??'pending',r.approximate??'false']}},s);countsScopeCheck(s);setMessage('Exported '+users.length+' profiles; missing counts remain empty.')}catch(e){countsStorageError(e,s)}};
 window.igcCountsImportFile=async function(input){
  const file=input?.files?.[0];if(!file)return;
+ let s;
  try{
-  const s=captureCountsScope(),raw=await file.text();countsScopeCheck(s);
+  s=captureCountsScope();const raw=await file.text();countsScopeCheck(s);
   await countsIngest(s,async()=>{
   const rows=parseCSV(raw),
    headers=(rows.shift()||[]).map(v=>v.trim().toLowerCase()),
@@ -18496,7 +18505,7 @@ window.igcCountsImportFile=async function(input){
    ' dated measurements. Retained '+older+' older rows and ignored '+ignored+
    ' foreign/invalid rows. Previous successful measurements remain available.');
   });
- }catch(err){countsStorageError(err)}
+ }catch(err){countsStorageError(err,s)}
  finally{input.value=''}
 };
 let countsPage=0;
@@ -18508,8 +18517,9 @@ window.igcCountsRender=function(){if(robot)try{robotScopeVisible(captureCountsSc
 const bridgeHash=String(window.location.hash||'').replace(/^#/,'');
 const bridgeMatch=/(?:^|&)igc-robot=(\d{2,5})\.([A-Za-z0-9_-]{20,})(?:&|$)/.exec(bridgeHash);
 const robot=bridgeMatch?{port:Number(bridgeMatch[1]),token:bridgeMatch[2]}:null;
-let robotBusy=false,robotVisibleIdentity=null;
+let robotBusy=false,robotVisibleIdentity=null,robotControlObservation=null;
 function clearRobotMetrics(){
+ robotControlObservation=null;
  const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=0;
  for(const id of ['igcCountsMetricAnalyzed','igcCountsMetricSuccess','igcCountsMetricPending','igcCountsMetricErrors','igcCountsMetricUnavailable','igcCountsMetricRemaining','igcCountsRobotCurrent','igcCountsRobotPercent']){
   const el=document.getElementById(id);if(el)el.textContent='—';
@@ -18530,6 +18540,37 @@ async function bridgeRequest(endpoint,body){
  const result=await response.json();
  if(!response.ok)throw Error(result.error||'The local robot reported an error.');
  return result;
+}
+// A renderer command owns its original generation until its last await.
+// Check before issuing each native request and after its response; never
+// continue a stale staged upload or publish its status in a renewed scope.
+async function scopedCountsBridge(s,endpoint,body){
+ countsScopeCheck(s);
+ const result=await bridgeRequest(endpoint,body);
+ countsScopeCheck(s);
+ return result;
+}
+function rememberCountsControl(s,state){
+ const body=countsControlBody(s,state);
+ robotControlObservation={scope:s.identity,body};
+ return body;
+}
+async function countsControlIdentity(s){
+ countsScopeCheck(s);
+ const observed=robotControlObservation;
+ if(!observed||observed.scope!==s.identity)throw Error('Refresh the visible collection before controlling it.');
+ const state=await scopedCountsBridge(s,'status'),current=countsControlBody(s,state);
+ if(current.job_id!==observed.body.job_id||robotControlObservation?.body.job_id!==observed.body.job_id)
+  throw Error('Collection changed since the visible status; refresh before controlling it.');
+ return observed.body;
+}
+function countsControlBody(s,state){
+ countsEvidenceScope(s,state);
+ if(typeof state.job_id!=='string'||!state.job_id)throw Error('No verified collection identity. Refresh the installed Windows controller.');
+ return {owner:s.owner,account:s.account,job_id:state.job_id};
+}
+function scopedCountsFailure(s,message){
+ if(!s||countsScopeCurrent(s))robotStatus(message,true);
 }
 function robotStatus(message,bad=false){
  const el=document.getElementById('igcCountsRobotStatus');
@@ -18582,12 +18623,14 @@ window.igcCountsRobotLoad=async function(){
  if(!robot)return;
  const users=members();
  if(!users.length){robotStatus('Load Following to restore results for the correct account.',true);return}
+ let ctx;
  try{
-  const ctx=context();
-  const state=await bridgeRequest('load',{usernames:users,owner:ctx.owner,account:ctx.account,...robotConfig()});
+  ctx=captureCountsScope();
+  const state=await scopedCountsBridge(ctx,'load',{usernames:users,owner:ctx.owner,account:ctx.account,...robotConfig()});
+  rememberCountsControl(ctx,state);
   robotStatus(state.message);
   await window.igcCountsRobotPoll();
- }catch(e){robotStatus('Could not restore saved results: '+e.message,true)}
+ }catch(e){scopedCountsFailure(ctx,'Could not restore saved results: '+e.message)}
 };
 window.igcCountsRobotPoll=async function(){
  if(!robot)return;
@@ -18602,12 +18645,14 @@ window.igcCountsRobotPoll=async function(){
    robotStatus(state.owner?'The robot belongs to another Instagram workspace. Select the correct account before syncing.':'No verified robot workspace. Saved local measurements are independent.',true);return;
   }
   {
-   const follows=await bridgeRequest('following');countsEvidenceScope(ctx,follows);
+   const {job_id:jobId}=countsControlBody(ctx,state);
+   const follows=await scopedCountsBridge(ctx,'following');countsEvidenceScope(ctx,follows,jobId);
+   const data=await scopedCountsBridge(ctx,'results');countsEvidenceScope(ctx,data,jobId);
+   if(!Array.isArray(data.rows))throw Error('Windows returned invalid Profile Counts rows.');
+   // Validate both native responses before publishing discovery or results.
    if(state.queue_source==='instagram'&&follows.handle&&Array.isArray(follows.usernames)&&follows.usernames.length){
     storeDiscovered(follows.usernames,follows.handle,follows.complete);
    }
-   const data=await bridgeRequest('results');countsEvidenceScope(ctx,data);
-   if(!Array.isArray(data.rows))throw Error('Windows returned invalid Profile Counts rows.');
    await applyRobotRows(data.rows,ctx);countsScopeCheck(ctx);
    window.igcCountsRender();
   }
@@ -18618,6 +18663,7 @@ window.igcCountsRobotPoll=async function(){
    auditDone=Number(state.audit_completed||0),
    effectiveDone=isReaudit?auditDone:analyzed;
   const percentage=total?Math.round(Math.min(total,effectiveDone)/total*100):0;
+  rememberCountsControl(ctx,state);
   const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=percentage;
   for(const [id,value] of [
    ['igcCountsMetricAnalyzed','Analyzed: '+analyzed+' / '+total],
@@ -18709,20 +18755,26 @@ window.igcCountsRobotStart=async function(){
  if(!robot)return;
  const users=members();
  if(!users.length){robotStatus('Load Following for the selected Instagram account first.',true);return}
+ let ctx;
  try{
-  const pacing=robotConfig(),ctx=context();
-  const result=await bridgeRequest('start',{usernames:users,owner:ctx.owner,account:ctx.account,...pacing});
+  ctx=captureCountsScope();const pacing=robotConfig();
+  const result=await scopedCountsBridge(ctx,'start',{usernames:users,owner:ctx.owner,account:ctx.account,...pacing});
+  rememberCountsControl(ctx,result);
   const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=result.total?Math.round(result.progress/result.total*100):0;
   robotStatus((result.message||'Robot starting')+' · '+result.progress+'/'+result.total);
- }catch(e){robotStatus('Could not start: '+e.message,true)}
+ }catch(e){scopedCountsFailure(ctx,'Could not start: '+e.message)}
 };
 window.igcCountsRobotLoginReady=async function(){
- try{const result=await bridgeRequest('resume',{});robotStatus(result.message)}
- catch(e){robotStatus(e.message,true)}
+ let ctx;
+ try{ctx=captureCountsScope();const identity=await countsControlIdentity(ctx);
+  const result=await scopedCountsBridge(ctx,'resume',identity);robotStatus(result.message)}
+ catch(e){scopedCountsFailure(ctx,e.message)}
 };
 window.igcCountsRobotStop=async function(){
- try{const result=await bridgeRequest('stop',{});robotStatus(result.message);await window.igcCountsRobotPoll()}
- catch(e){robotStatus(e.message,true)}
+ let ctx;
+ try{ctx=captureCountsScope();const identity=await countsControlIdentity(ctx);
+  const result=await scopedCountsBridge(ctx,'stop',identity);robotStatus(result.message);await window.igcCountsRobotPoll()}
+ catch(e){scopedCountsFailure(ctx,e.message)}
 };
 window.igcCountsRobotReaudit=async function(){
  if(!robot){robotStatus('Open the installed Insta Cleaner Pro Windows app.',true);return}
@@ -18731,15 +18783,24 @@ window.igcCountsRobotReaudit=async function(){
 };
 window.igcCountsRobotSyncHistory=async function(){
  if(!robot){robotStatus('Open the installed Windows app to sync saved measurements.',true);return}
+ let ctx;
  try{
-  const ctx=captureCountsScope(),state=await bridgeRequest('status');countsEvidenceScope(ctx,state);
+  ctx=captureCountsScope();const state=await scopedCountsBridge(ctx,'status');
+  const {job_id:jobId}=countsControlBody(ctx,state);
   await countsHydrate(ctx);countsScopeCheck(ctx);
   let offset=0,total=0,inserted=0,unverifiable=0;
-  const seen=new Set();
+  const pageSize=1000;
   while(true){
    countsScopeCheck(ctx);
-   const page=await bridgeRequest('history?offset='+offset+'&size=1000');countsEvidenceScope(ctx,page);
-   if(!Array.isArray(page.rows))throw Error('Windows returned invalid dated history; page not written.');
+   const page=await scopedCountsBridge(ctx,'history?offset='+offset+'&size='+pageSize);countsEvidenceScope(ctx,page,jobId);
+   if(!Array.isArray(page.rows)||page.rows.length>pageSize)throw Error('Windows returned invalid dated history; page not written.');
+   // The native cursor advances by the complete physical page, including
+   // explicitly unverifiable legacy records. Validate it before any write.
+   // Missing terminal markers, gaps, repeated offsets and empty continued
+   // pages are not proof of complete synchronization.
+   const next=page.next_offset;
+   if(next!==null&&(!page.rows.length||!Number.isSafeInteger(next)||next!==offset+page.rows.length))
+    throw Error('Windows returned an invalid history cursor; page not written.');
    // The native archive explicitly marks older unverifiable records. Keep
    // those bytes in Windows, import only the verified subset and disclose
    // the partial result. Any unexpected malformed row rejects the page.
@@ -18753,14 +18814,12 @@ window.igcCountsRobotSyncHistory=async function(){
    if(valid.length){const archived=await countsIngest(ctx,()=>historyPersist(valid,ctx));countsScopeCheck(ctx);if(archived)countsCommitHint(ctx);inserted+=archived;total+=valid.length}
    unverifiable+=unknown;
    robotStatus('Synchronizing Windows dated measurements: '+total+' verified rows; '+unverifiable+' unverifiable retained in native archive.',unverifiable>0);
-   if(page.next_offset==null)break;
-   if(!Number.isSafeInteger(page.next_offset)||page.next_offset<=offset||seen.has(page.next_offset))
-    throw Error('Windows returned a repeated or invalid history cursor.');
-   seen.add(page.next_offset);offset=page.next_offset;
+   if(next===null)break;
+   offset=next;
   }
   if(unverifiable)robotStatus('Partial synchronization: '+total+' verified dated Windows measurements; '+unverifiable+' unverifiable retained in the native archive. Recheck those measurements before use.',true);
   else robotStatus('Synchronized '+total+' dated Windows measurements; '+inserted+' newly archived. Previous history preserved.');
- }catch(e){countsStorageError(e)}
+ }catch(e){if(!ctx||countsScopeCurrent(ctx))countsStorageError(e)}
 };
 window.igcCountsRobotConnect=async function(){
  if(!robot){
@@ -18779,45 +18838,53 @@ window.igcCountsRobotDiscover=async function(){
 };
 window.igcCountsRobotContinue=async function(){
  if(!robot){robotStatus('Open the installed Insta Cleaner Pro Windows application.',true);return}
+ let ctx;
  try{
-  const ctx=context();
-  const result=await bridgeRequest('continue',{owner:ctx.owner,account:ctx.account,...robotConfig()});
-  igcRobotAutoIdentity=ctx.owner+'__'+ctx.account;
+  ctx=captureCountsScope();
+  const identity=await countsControlIdentity(ctx);
+  const result=await scopedCountsBridge(ctx,'continue',{...identity,...robotConfig()});
+  rememberCountsControl(ctx,result);
+  igcRobotAutoIdentity=ctx.identity;
   robotStatus(result.message);await window.igcCountsRobotPoll();
- }catch(e){robotStatus('Could not resume: '+e.message,true)}
+ }catch(e){scopedCountsFailure(ctx,'Could not resume: '+e.message)}
 };
 window.igcCountsRobotSaveConfig=async function(){
+ let ctx;
  try{
-  const config=robotConfig(),ctx=context();
+  ctx=captureCountsScope();const config=robotConfig();
   window.localStorage.setItem(robotPaceKey(),JSON.stringify(config));
-  if(robot){
-   const state=await bridgeRequest('status');
-   if(state.owner===ctx.owner&&state.account===ctx.account){
-    const result=await bridgeRequest('config',{owner:ctx.owner,account:ctx.account,...config});
-    robotStatus(result.message);return;
-   }
+  if(robot&&robotControlObservation?.scope===ctx.identity){
+   const identity=await countsControlIdentity(ctx);
+   const result=await scopedCountsBridge(ctx,'config',{...identity,...config});
+   robotStatus(result.message);return;
   }
   robotStatus('Timing saved for the next run.');
- }catch(e){robotStatus(e.message,true)}
+ }catch(e){scopedCountsFailure(ctx,'Timing saved locally; active collection not updated: '+e.message)}
 };
 let igcRobotAutoIdentity='';
 window.igcCountsRobotAuto=async function(force=false,discoverFollowing=false,reaudit=false){
  if(!robot)return;
- const ctx=context(),id=ctx.owner+'__'+ctx.account;
- if(igcRobotAutoIdentity===id&&!force)return;
+ let ctx;
  try{
-  const state=await bridgeRequest('status');
+  ctx=captureCountsScope();const id=ctx.identity;
+  if(igcRobotAutoIdentity===id&&!force)return;
+  const state=await scopedCountsBridge(ctx,'status');
   if(reaudit&&discoverFollowing)throw Error('Re-audit requires imported Following.');
   if(state.running){
    if(state.owner!==ctx.owner||state.account!==ctx.account){
     robotStatus('An active collection belongs to a different Instagram; results will not be mixed.',true);
     return;
    }
+   rememberCountsControl(ctx,state);
    igcRobotAutoIdentity=id;
    robotStatus('Chrome already connected: '+(state.message||state.status));
    return;
   }
   if(['paused','pausing'].includes(state.status)){
+   if(state.owner!==ctx.owner||state.account!==ctx.account){
+    robotStatus('A paused collection belongs to a different Instagram workspace.',true);return;
+   }
+   rememberCountsControl(ctx,state);
    robotStatus('Collection paused. Press Resume to continue.');
    return;
   }
@@ -18835,35 +18902,35 @@ window.igcCountsRobotAuto=async function(force=false,discoverFollowing=false,rea
   let upload={};
   if(!discoverFollowing){
    // A bounded transport chunk is not a limit on the account or the analysis.
-   const staged=await bridgeRequest('queue/init',{
+   const staged=await scopedCountsBridge(ctx,'queue/init',{
     owner:ctx.owner,account:ctx.account,total:usernames.length
    });
    for(let offset=0;offset<usernames.length;offset+=1000){
     const chunk=usernames.slice(offset,offset+1000);
-    const ack=await bridgeRequest('queue/append',{
+    const ack=await scopedCountsBridge(ctx,'queue/append',{
      owner:ctx.owner,account:ctx.account,transfer:staged.transfer,
      offset,usernames:chunk
     });
     if(ack.received!==offset+chunk.length)
      throw Error('Profile upload was not acknowledged; no robot started.');
-    if(context().owner!==ctx.owner||context().account!==ctx.account)
-     throw Error('Instagram account changed during import; no robot started.');
+    countsScopeCheck(ctx);
     robotStatus('Preparing Profile Counts: '+ack.received+' / '+usernames.length+' profiles.');
    }
    upload={use_staged_import:true,transfer:staged.transfer};
   }
-  await bridgeRequest('auto',{
+  const admitted=await scopedCountsBridge(ctx,'auto',{
    owner:ctx.owner,account:ctx.account,expected_handle,
    usernames:[],discover_following:discoverFollowing,
    audit_mode:reaudit?'oldest_first':'first_pass',...upload,...pacing
   });
+  rememberCountsControl(ctx,admitted);
   igcRobotAutoIdentity=id;
   robotStatus(discoverFollowing
    ?'Opening Instagram to refresh Following; your existing records remain saved.'
    :reaudit?'Starting oldest-first re-audit of '+usernames.length+' imported profiles. Unmeasured profiles go first.'
    :'Opening Instagram to verify your session and scan '+usernames.length+
      ' imported profiles without reopening Following.');
- }catch(e){robotStatus('Could not start automatic collection: '+e.message,true)}
+ }catch(e){scopedCountsFailure(ctx,'Could not start automatic collection: '+e.message)}
 };
 if(robot&&robot.port>0&&robot.port<=65535){
  window.igcCountsRobotRestoreConfig();
@@ -18880,7 +18947,12 @@ if(robot&&robot.port>0&&robot.port<=65535){
 window.igcCountsRobotRestoreConfig();
 window.igcCountsRobotPreview();
 const orig=window.showPage;if(typeof orig==='function')window.showPage=function(id){const result=orig.apply(this,arguments);if(id==='automations'){window.igcCountsRobotRestoreConfig();window.igcCountsRobotPreview();window.igcCountsRender()}return result};
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{igcCountsRender();countsHydrate().then(()=>igcCountsRender()).catch(countsStorageError)});else{igcCountsRender();countsHydrate().then(()=>igcCountsRender()).catch(countsStorageError)}
+function initializeCounts(){
+ window.igcCountsRender();let s;
+ try{s=captureCountsScope();countsHydrate(s).then(()=>{if(countsScopeCurrent(s))window.igcCountsRender()}).catch(e=>countsStorageError(e,s))}
+ catch(e){countsStorageError(e,s)}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initializeCounts);else initializeCounts();
 })();
 </script>
 

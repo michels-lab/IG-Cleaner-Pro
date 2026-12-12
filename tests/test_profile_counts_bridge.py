@@ -75,7 +75,7 @@ class ProfileCountsBridgeTests(unittest.TestCase):
         self.assertNotIn("user-A", str(a))
         self.assertNotIn("ig-one", str(a))
         p.owner,p.account,p.usernames="user-A","ig-one",["some.user"]
-        self.assertEqual(self.request("/api/results"), {"rows": [], "owner": "user-A", "account": "ig-one"})
+        self.assertEqual(self.request("/api/results"), {"rows": [], "owner": "user-A", "account": "ig-one", "job_id": ""})
         for endpoint in ("/api/following", "/api/history?offset=0&size=1000"):
             response = self.request(endpoint)
             self.assertEqual((response["owner"], response["account"]), ("user-A", "ig-one"))
@@ -626,9 +626,9 @@ class ProfileCountsBridgeTests(unittest.TestCase):
             self.collector.stop_signal.wait(2)
             self.collector._update("paused", "Fixture paused")
         self.collector._run = stop_at_checkpoint
-        self.request("/api/auto", body={"owner":"A","account":"ig-one",
+        admitted=self.request("/api/auto", body={"owner":"A","account":"ig-one",
                                            "discover_following":True})
-        cfg = {"owner":"A","account":"ig-one","max_per_window":200,
+        cfg = {"owner":"A","account":"ig-one","job_id":admitted["job_id"],"max_per_window":200,
                "window_minutes":5,"min_delay_seconds":5,"pause_every":10,
                "pause_minutes":2}
         state=self.request("/api/config", body=cfg)
@@ -636,7 +636,7 @@ class ProfileCountsBridgeTests(unittest.TestCase):
         self.assertEqual(state["pause_every"],10)
         with self.assertRaises(HTTPError):
             self.request("/api/config",body={**cfg,"owner":"B"})
-        self.assertEqual(self.request("/api/stop",body={})["status"],"pausing")
+        self.assertEqual(self.request("/api/stop",body=cfg)["status"],"pausing")
         self.collector.worker.join(timeout=3)
         self.assertEqual(self.request("/api/status")["status"],"paused")
         with self.assertRaises(HTTPError):
@@ -644,8 +644,42 @@ class ProfileCountsBridgeTests(unittest.TestCase):
         resumed=self.request("/api/continue",body=cfg)
         self.assertEqual(resumed["max_per_window"],200)
         self.assertEqual(resumed["account"],"ig-one")
+        self.assertNotEqual(resumed["job_id"],cfg["job_id"])
+        with self.assertRaises(HTTPError):
+            self.request("/api/stop",body=cfg)
+        self.assertFalse(self.collector.stop_signal.is_set())
         self.collector.stop()
         self.collector.worker.join(timeout=3)
+
+    def test_public_controls_require_exact_job_even_after_same_account_reload(self):
+        c = self.collector
+        a={"owner":"A","account":"ig-a","usernames":["fixture.one"]}
+        b={"owner":"B","account":"ig-b","usernames":["fixture.two"]}
+        first=self.request("/api/load",body=a)
+        self.request("/api/load",body=b)
+        renewed=self.request("/api/load",body=a)
+        self.assertTrue(first["job_id"])
+        self.assertNotEqual(first["job_id"],renewed["job_id"])
+        for endpoint in ("/api/results","/api/following","/api/history?offset=0&size=1000"):
+            evidence=self.request(endpoint)
+            self.assertEqual(evidence["job_id"],renewed["job_id"])
+            self.assertEqual((evidence["owner"],evidence["account"]),("A","ig-a"))
+        c.status="login"
+        before=c.snapshot()
+        current={"owner":"A","account":"ig-a","job_id":renewed["job_id"]}
+        stale={**current,"job_id":first["job_id"]}
+        foreign={**current,"owner":"B","account":"ig-b"}
+        for endpoint in ("stop","resume","continue","config"):
+            for body in ({},stale,foreign):
+                with self.subTest(endpoint=endpoint,body=body):
+                    with self.assertRaises(HTTPError) as exc:
+                        self.request("/api/"+endpoint,body=body)
+                    self.assertEqual(exc.exception.code,400)
+                    self.assertEqual(c.snapshot(),before)
+                    self.assertFalse(c.login_ready.is_set())
+                    self.assertFalse(c.stop_signal.is_set())
+        self.request("/api/resume",body=current)
+        self.assertTrue(c.login_ready.is_set())
 
     def test_failed_staged_admission_preserves_prior_workspace_and_transfer(self):
         from unittest.mock import patch

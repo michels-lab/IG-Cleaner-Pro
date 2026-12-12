@@ -111,21 +111,37 @@ public class AboutRenderTest {
         return focused[0];
     }
 
-    private boolean awaitSurfaceFrame(ActivityScenario<MainActivity> scenario, String surface)
+    // Keep the strict frame requirement; distinguish why it was not met.
+    private String awaitSurfaceFrame(ActivityScenario<MainActivity> scenario, String surface)
             throws InterruptedException {
         CountDownLatch committed = new CountDownLatch(1);
+        String[] readiness = {"focus-missing"};
+        android.view.ViewTreeObserver[] observer = {null};
+        Runnable callback = committed::countDown;
         scenario.onActivity(activity -> {
             View root = focusedSurface(activity, surface);
-            if (root == null || !root.isHardwareAccelerated()) return;
-            // The hierarchy being visible does not mean the compositor has
-            // presented that window. Require a newly committed frame from the
-            // expected focused window before asking UiAutomation for pixels.
-            root.getViewTreeObserver().registerFrameCommitCallback(committed::countDown);
+            if (root == null) return;
+            if (!root.isHardwareAccelerated()) {
+                readiness[0] = "not-hardware-accelerated";
+                return;
+            }
+            // Visible hierarchy alone is not compositor evidence.
+            observer[0] = root.getViewTreeObserver();
+            observer[0].registerFrameCommitCallback(callback);
+            readiness[0] = "registered";
             root.invalidate();
         });
-        if (!committed.await(1200, TimeUnit.MILLISECONDS)) return false;
+        if (!"registered".equals(readiness[0])) return readiness[0];
+        if (!committed.await(1200, TimeUnit.MILLISECONDS)) {
+            // Do not accumulate abandoned one-shot callbacks on retries.
+            scenario.onActivity(activity -> {
+                if (observer[0] != null && observer[0].isAlive())
+                    observer[0].unregisterFrameCommitCallback(callback);
+            });
+            return "frame-callback-timeout";
+        }
         Thread.sleep(150L);
-        return surfaceStillFocused(scenario, surface);
+        return surfaceStillFocused(scenario, surface) ? "ready" : "focus-lost-after-frame";
     }
 
     private boolean differentContent(Bitmap left, Bitmap right) {
@@ -153,22 +169,35 @@ public class AboutRenderTest {
     private Bitmap screenshot(ActivityScenario<MainActivity> scenario, String surface,
                               String label, Bitmap previousSurface) throws Exception {
         Bitmap frame = null;
+        java.util.Map<String, Integer> rejected = new java.util.LinkedHashMap<>();
+        int captures = 0;
         for (int attempt = 0; attempt < 12; attempt++) {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-            if (!awaitSurfaceFrame(scenario, surface)) continue;
+            String reason = awaitSurfaceFrame(scenario, surface);
+            if (!"ready".equals(reason)) {
+                rejected.merge(reason, 1, Integer::sum);
+                Thread.sleep(350L);
+                continue;
+            }
+            captures++;
             Bitmap candidate = InstrumentationRegistry.getInstrumentation()
                     .getUiAutomation().takeScreenshot();
-            if (candidate != null && hasRealAppPixels(candidate)
-                    && surfaceStillFocused(scenario, surface)
-                    && (previousSurface == null || differentContent(previousSurface, candidate))) {
+            if (candidate == null) reason = "null-screenshot";
+            else if (!hasRealAppPixels(candidate)) reason = "flat-or-insufficient-app-pixels";
+            else if (!surfaceStillFocused(scenario, surface)) reason = "focus-lost-after-capture";
+            else if (previousSurface != null && !differentContent(previousSurface, candidate))
+                reason = "same-content-as-previous-surface";
+            else {
                 frame = candidate;
                 break;
             }
+            rejected.merge(reason, 1, Integer::sum);
             if (candidate != null) candidate.recycle();
             Thread.sleep(350L);
         }
         assertNotNull("Emulator never rendered distinct focused " + surface
-                + " app pixels after 12 compositor captures", frame);
+                + " app pixels; attempts=12 actual-compositor-captures=" + captures
+                + " rejection-reasons=" + rejected, frame);
         String viewport = InstrumentationRegistry.getArguments().getString("viewport", "unknown");
         File dir = new File(InstrumentationRegistry.getInstrumentation().getTargetContext()
                 .getFilesDir(), "igc-ui-capture");

@@ -69,6 +69,7 @@ class Collector:
         self.total = 0
         self.owner = ""
         self.account = ""
+        self.job_id = ""  # volatile admission identity, never persisted
         self.usernames = []
         self.max_per_window = DEFAULT_COUNT
         self.window_minutes = DEFAULT_WINDOW_MINUTES
@@ -166,6 +167,7 @@ class Collector:
         an additive migration or newly frozen cycle remains recoverable if a
         later thread start fails. The caller's staged import remains retryable.
         """
+        prepared = {**prepared, "job_id": secrets.token_urlsafe(24)}
         previous = {name: getattr(self, name) for name in prepared}
         prior_worker = self.worker
         prior_stop, prior_login = self.stop_signal.is_set(), self.login_ready.is_set()
@@ -672,6 +674,26 @@ class Collector:
                 except Exception:
                     pass
 
+    def control(self, command, request):
+        """Bind every public control to the exact admitted job, under admission.
+        A delayed A command cannot act on B or on a newer job for A.
+        Internal stop remains available for controlled worker shutdown.
+        """
+        with self.browser_admission, self.lock:
+            if (not self.job_id or request.get("owner") != self.owner
+                    or request.get("account") != self.account
+                    or request.get("job_id") != self.job_id):
+                raise ValueError("Collection changed; refresh the selected workspace before controlling it.")
+            if command == "stop":
+                return self.stop()
+            if command == "resume":
+                return self.resume()
+            if command == "continue":
+                return self.continue_collection(request)
+            if command == "config":
+                return self.update_config(request)
+            raise ValueError("Unsupported Profile Counts control.")
+
     def resume(self):
         with self.lock:
             if self.status != "login":
@@ -759,6 +781,7 @@ class Collector:
                 "wait_seconds": max(0, int(self.wait_until - time.time() + 0.999)) if self.wait_until else 0,
                 "owner": self.owner,
                 "account": self.account,
+                "job_id": self.job_id,
                 "running": bool(self.worker and self.worker.is_alive()),
                 "autonomous": self.autonomous,
                 "detected_handle": self.detected_handle,
@@ -786,7 +809,7 @@ class Collector:
         with self.lock:
             data = read(*args)
             payload = {"rows": data} if isinstance(data, list) else dict(data)
-            return {**payload, "owner": self.owner, "account": self.account}
+            return {**payload, "owner": self.owner, "account": self.account, "job_id": self.job_id}
 
     def results(self):
         with self.lock:
@@ -1249,14 +1272,10 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                     result = collector.auto_start(data)
                 elif self.path == "/api/load":
                     result = collector.start(data, load_only=True)
-                elif self.path == "/api/stop":
-                    result = collector.stop()
-                elif self.path == "/api/continue":
-                    result = collector.continue_collection(data)
-                elif self.path == "/api/config":
-                    result = collector.update_config(data)
+                elif self.path in ("/api/stop", "/api/resume", "/api/continue", "/api/config"):
+                    result = collector.control(self.path.rsplit("/", 1)[-1], data)
                 else:
-                    result = collector.resume()
+                    raise ValueError("Unsupported local control.")
                 self._send(200, result)
             except ProtectedBatchCollision as exc:
                 # A conflict is not a partial start. Return the exact

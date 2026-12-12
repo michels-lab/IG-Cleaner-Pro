@@ -84,6 +84,14 @@ jobs:
             --source-sha "$GITHUB_SHA" --platforms android --surfaces home,about
       - name: Bind screenshot artifact to actual installed debug APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/visual/app-debug.apk
+      - name: Retain rejected emulator diagnostics (not release evidence)
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ig-cleaner-android-rejected-diagnostics-${{ github.sha }}
+          path: artifacts/android-about-diagnostics/
+          retention-days: 7
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: success()
         with:

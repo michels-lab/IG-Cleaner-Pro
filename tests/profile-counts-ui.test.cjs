@@ -130,13 +130,19 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  let releaseFile;
  const late=ctx.window.igcCountsImportFile({files:[{text:()=>new Promise(resolve=>releaseFile=resolve)}],value:'late'});
  identity.active='ig_B';identity.generation++;
+ elements.igcCountsFootnote.textContent='New workspace status';
+ ctx.window.IGC_COUNTS_STORAGE_ERROR='Current workspace diagnostic';
  releaseFile(csv);await late;
+ assert.equal(elements.igcCountsFootnote.textContent,'New workspace status','Late CSV error cannot overwrite current workspace');
+ assert.equal(ctx.window.IGC_COUNTS_STORAGE_ERROR,'Current workspace diagnostic','Late error must not publish a foreign diagnostic');
  assert.equal(JSON.stringify([...store.entries()]),beforeLate,'A delayed CSV cannot write to B');
  identity.active='ig_A';identity.generation++;
  let releaseAba;
  const lateAba=ctx.window.igcCountsImportFile({files:[{text:()=>new Promise(resolve=>releaseAba=resolve)}],value:'aba'});
  identity.active='ig_B';identity.generation++;identity.active='ig_A';identity.generation++;
+ elements.igcCountsFootnote.textContent='Renewed workspace status';
  releaseAba(csv);await lateAba;
+ assert.equal(elements.igcCountsFootnote.textContent,'Renewed workspace status','A-B-A import error cannot replace renewed workspace status');
  assert.equal(JSON.stringify([...store.entries()]),beforeLate,'A-B-A delayed CSV cannot write to renewed A');
  const altered='username,followers,following,checked_at,source,status,approximate\npublic.user,1234,222,2026-10-11T12:00:00+00:00,contradictory,ok,true\n';
  await ctx.window.igcCountsImportFile({files:[{text:async()=>altered}],value:'altered'});
@@ -259,7 +265,7 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
   } else if(action==='load'){
    value={status:'idle',message:'Saved rows loaded',owner:'owner_A',account:'ig_A',total:1,progress:1};
   } else if(action==='status'){
-   value=statusOverride||{status:'complete',message:'Done',owner:'owner_A',account:'ig_A',queue_source:'imported',total:1,progress:1,max_per_window:200,window_minutes:5,min_delay_seconds:5,pause_every:10,pause_minutes:2};
+   value=statusOverride||{status:'complete',message:'Done',owner:'owner_A',account:'ig_A',job_id:'job_A_1',queue_source:'imported',total:1,progress:1,max_per_window:200,window_minutes:5,min_delay_seconds:5,pause_every:10,pause_minutes:2};
   } else if(url.includes('/api/history?')){
     value={rows:[{username:'public.user',followers:'2222',following:'123',
       checked_at:'2026-05-10T10:00:00Z',status:'ok',source:'windows',approximate:'false'}],
@@ -272,7 +278,9 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
      checked_at:'2026-10-12T01:00:00+00:00',approximate:'false'}
    ]};
   }
-  if(['following','results'].includes(action)||url.includes('/api/history?'))value={...value,owner:'owner_A',account:'ig_A'};
+  if(['start','auto','load','continue'].includes(action))value={...value,owner:'owner_A',account:'ig_A',job_id:'job_A_1'};
+  if(action==='status')value={job_id:'job_A_1',...value};
+  if(['following','results'].includes(action)||url.includes('/api/history?'))value={...value,owner:'owner_A',account:'ig_A',job_id:'job_A_1'};
   if(responseOverride)value=await responseOverride(action,value)||value;
   return {ok:true,json:async()=>value};
  };
@@ -317,6 +325,29 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
   'Read-only re-audit requires explicit action');
  assert.equal(JSON.parse(secondAudit.options.body).use_staged_import,true,
   'Re-audit uses imported Following without browser re-discovery');
+ // Each await in queue preparation is a generation boundary, not merely
+ // an owner/account string check. Do not send a stale start after A-B-A.
+ for(const boundary of ['status','init','append']){
+  let entered,release;
+  const waiting=new Promise(resolve=>entered=resolve);
+  responseOverride=async(action,value)=>{
+   if(action!==boundary)return value;
+   entered();return new Promise(resolve=>release=()=>resolve(value));
+  };
+  const sentBefore=requests.filter(r=>r.url.endsWith('/auto')).length;
+  const pending=bridgeCtx.window.igcCountsRobotConnect();
+  await waiting;
+  bridgeIdentity.active='ig_B';bridgeIdentity.generation=(bridgeIdentity.generation||0)+1;
+  bridgeIdentity.active='ig_A';bridgeIdentity.generation++;
+  robotElements.igcCountsRobotStatus.textContent='Current workspace';
+  release();await pending;
+  assert.equal(requests.filter(r=>r.url.endsWith('/auto')).length,sentBefore,'Stale '+boundary+' must not start a robot');
+  assert.equal(robotElements.igcCountsRobotStatus.textContent,'Current workspace','Stale '+boundary+' must not change current status');
+ }
+ responseOverride=null;
+ // Same identity in a renewed generation may still issue an explicit command.
+ await bridgeCtx.window.igcCountsRobotConnect();
+ assert.match(robotElements.igcCountsRobotStatus.textContent,/Opening Instagram/);
  await bridgeCtx.window.igcCountsRobotSyncHistory();
  assert(requests.some(r=>r.url.includes('/api/history?offset=0&size=1000')),
   'Paginated token-protected local history retrieval expected');
@@ -384,6 +415,32 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert(requests.some(r=>r.url.endsWith('/stop')),'Pause must call bridge');
  await bridgeCtx.window.igcCountsRobotContinue();
  assert(requests.some(r=>r.url.endsWith('/continue')),'Resume must call bridge');
+ await bridgeCtx.window.igcCountsRobotLoginReady();
+ for(const endpoint of ['config','stop','continue','resume']){
+  const command=requests.filter(r=>r.url.endsWith('/'+endpoint)).at(-1);
+  assert(command,'Expected scoped '+endpoint);
+  const body=JSON.parse(command.options.body);
+  assert.equal(body.owner,'owner_A');assert.equal(body.account,'ig_A');
+  assert.equal(body.job_id,'job_A_1','Control must carry the observed native job identity');
+ }
+ const commandsBefore=requests.filter(r=>/\/(stop|resume|continue|config)$/.test(r.url)).length;
+ // Native job rotates while old collection is still visible in the same
+ // renderer. A fresh status alone is not user consent to control that job.
+ responseOverride=async(action,value)=>action==='status'?{...value,job_id:'job_A_2'}:value;
+ await bridgeCtx.window.igcCountsRobotStop();
+ await bridgeCtx.window.igcCountsRobotLoginReady();
+ await bridgeCtx.window.igcCountsRobotContinue();
+ await bridgeCtx.window.igcCountsRobotSaveConfig();
+ assert.equal(requests.filter(r=>/\/(stop|resume|continue|config)$/.test(r.url)).length,commandsBefore,'A renewed native job must not inherit old visible control intent');
+ assert.match(robotElements.igcCountsRobotStatus.textContent,/collection changed/i);
+ responseOverride=null;
+ bridgeIdentity.active='ig_B';
+ await bridgeCtx.window.igcCountsRobotStop();
+ await bridgeCtx.window.igcCountsRobotLoginReady();
+ await bridgeCtx.window.igcCountsRobotContinue();
+ await bridgeCtx.window.igcCountsRobotSaveConfig();
+ assert.equal(requests.filter(r=>/\/(stop|resume|continue|config)$/.test(r.url)).length,commandsBefore,'Foreign workspace cannot control current native job');
+ bridgeIdentity.active='ig_A';
  await bridgeCtx.window.igcCountsRobotLoad();
  const restore=requests.find(r=>r.url.endsWith('/load'));
  assert(restore,'UI must recover saved rows without launching browser');
@@ -417,6 +474,24 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert.equal(robotElements.igcCountsResume.disabled,true);
  bridgeIdentity.active='ig_A';bridgeIdentity.generation=1;
  const beforeForeign=JSON.stringify([...bridgeStore.entries()]);
+ // Native A-B-A is independent of renderer generation. The following
+ // response is from the observed job, while results come from a later job.
+ for(const endpoint of ['following','results','history']){
+  responseOverride=async(action,value)=>{
+   if(action==='status')return {...value,queue_source:'instagram'};
+   if(action==='following')return {...value,usernames:['new.native.profile'],complete:true,
+    job_id:endpoint==='following'?'job_A_2':'job_A_1'};
+   if(action==='results'&&endpoint==='results')return {...value,job_id:'job_A_2',
+    rows:[{...value.rows[0],followers:'9999',checked_at:'2026-12-10T00:00:00Z'}]};
+   if(action.startsWith('history?')&&endpoint==='history')return {...value,job_id:'job_A_2',
+    rows:[{...value.rows[0],followers:'9999',checked_at:'2026-12-10T00:00:00Z'}]};
+   return value;
+  };
+  if(endpoint==='history')await bridgeCtx.window.igcCountsRobotSyncHistory();
+  else await bridgeCtx.window.igcCountsRobotPoll();
+  assert.equal(JSON.stringify([...bridgeStore.entries()]),beforeForeign,'Mixed native jobs must not publish '+endpoint+' evidence');
+  assert.match(robotElements.igcCountsRobotStatus.textContent,/native collection changed/i);
+ }
  responseOverride=async(action,value)=>action==='results'?{...value,owner:'owner_A',account:'ig_B',rows:[{...value.rows[0],followers:'9999',checked_at:'2026-12-10T00:00:00Z'}]}:value;
  await bridgeCtx.window.igcCountsRobotPoll();
  assert.equal(JSON.stringify([...bridgeStore.entries()]),beforeForeign,'Bridge evidence identity must match in the same response');
@@ -463,6 +538,31 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  await bridgeCtx.window.igcCountsRobotSyncHistory();
  assert(JSON.parse(bridgeStore.get(robotHistoryKey)).some(row=>row.followers==='7777'),'Explicitly unverifiable legacy row does not block unrelated verified history');
  assert.match(robotElements.igcCountsRobotStatus.textContent,/Partial synchronization: 1 verified.*1 unverifiable retained/i);
+ // Invalid continuation is rejected before the page can mutate history.
+ for(const cursor of [0,2,undefined]){
+  const before=JSON.stringify([...bridgeStore.entries()]);
+  responseOverride=async(action,value)=>action.startsWith('history?')?{...value,rows:[
+   {...value.rows[0],followers:'9191',checked_at:'2026-12-09T00:00:00Z'}
+  ],next_offset:cursor}:value;
+  await bridgeCtx.window.igcCountsRobotSyncHistory();
+  assert.equal(JSON.stringify([...bridgeStore.entries()]),before,'Invalid history cursor must not admit a page');
+  assert.match(robotElements.igcCountsRobotStatus.textContent,/invalid history cursor/i);
+ }
+ // A contiguous short page counts physical rows, including unknown legacy.
+ const offsets=[];
+ responseOverride=async(action,value)=>{
+  if(!action.startsWith('history?'))return value;
+  const offset=Number(/offset=(\d+)/.exec(action)[1]);offsets.push(offset);
+  if(offset===0)return {...value,rows:[
+   {...value.rows[0],followers:'9292',checked_at:'2026-12-08T00:00:00Z'},
+   {...value.rows[0],status:'invalid_evidence',evidence_warning:'Legacy timestamp unknown'}
+  ],next_offset:2};
+  return {...value,rows:[{...value.rows[0],followers:'9393',checked_at:'2026-12-09T00:00:00Z'}],next_offset:null};
+ };
+ await bridgeCtx.window.igcCountsRobotSyncHistory();
+ assert.deepEqual(offsets,[0,2],'Continuation advances by all physical rows, including legacy unknown');
+ assert(JSON.parse(bridgeStore.get(robotHistoryKey)).some(row=>row.followers==='9393'));
+ assert.match(robotElements.igcCountsRobotStatus.textContent,/Partial synchronization: 2 verified.*1 unverifiable retained/i);
  responseOverride=null;
  console.log('Profile Counts local bridge Start/Poll, token and account isolation: PASS');
  console.log('Profile Counts UI source parsing, CSV, and owner/profile isolation: PASS');

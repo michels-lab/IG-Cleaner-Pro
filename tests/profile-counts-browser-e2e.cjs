@@ -12,7 +12,7 @@ const {chromium}=require("playwright");
  const html=path.resolve(process.argv[2]||"");
  assert(fs.existsSync(html) && html.endsWith(".html"),"Pass generated standalone HTML");
  const token="integration-test-only-secret-abcdefghijklmnopqrstuvwxyz";
- let identity=null,queries=0,staging=null,appendCalls=0;
+ let identity=null,queries=0,staging=null,appendCalls=0,holdAppend=null;
  const results=[{username:"public.user",followers:"8765",following:"432",
   checked_at:"2026-10-12T02:00:00+00:00",source:"instagram_visible_profile_browser",
   approximate:"false",status:"ok"}];
@@ -29,7 +29,7 @@ const {chromium}=require("playwright");
   if(req.headers.origin && req.headers.origin!=="null"){send(403,{error:"Non-local Origin"});return}
   if(req.headers["x-igc-bridge-token"]!==token){send(403,{error:"Invalid token"});return}
   if(req.url==="/api/status"){send(200,identity?{status:"running",message:"Running fixture",
-   owner:identity.owner,account:identity.account,progress:1,total:1,per_hour:50}:
+   owner:identity.owner,account:identity.account,job_id:identity.job_id,progress:1,total:1,per_hour:50}:
    {status:"idle",message:"Ready",owner:"",account:"",progress:0,total:0,per_hour:50});return}
   if(req.url==="/api/results"){send(200,{...identity,rows:results});return}
   if(req.url==="/api/following"){send(200,{...identity,handle:"fixture.owner",complete:false,usernames:[]});return}
@@ -48,6 +48,7 @@ const {chromium}=require("playwright");
    assert.equal(body.offset,staging.usernames.length);
    staging.usernames.push(...body.usernames);
    appendCalls++;
+   if(holdAppend){const hold=holdAppend;holdAppend=null;hold.entered();await hold.wait}
    send(200,{received:staging.usernames.length,total:1});
    return;
   }
@@ -64,9 +65,9 @@ const {chromium}=require("playwright");
    assert.equal(body.min_delay_seconds,72);
    assert.equal(body.pause_every,0);
    assert.equal(body.pause_minutes,0);
-   identity={owner:body.owner,account:body.account};
+   identity={owner:body.owner,account:body.account,job_id:"fixture-job-"+(queries+1)};
    queries++;
-   send(200,{message:"Starting fixture",status:"starting",total:1,progress:0});
+   send(200,{...identity,message:"Starting fixture",status:"starting",total:1,progress:0});
    return;
   }
   send(404,{error:"Unknown route"});
@@ -100,6 +101,20 @@ const {chromium}=require("playwright");
    "Insights must not host individual Profile Counts results");
   assert(await page.locator("#page-automations #igcCountsSummary").count()===1,
    "Automations must host all Profile Counts results and monitoring controls");
+  // Hold the real localhost acknowledgment, renew the actual renderer
+  // generation (A-B-A without reload in the fixture), then release it.
+  let entered,release;
+  const enteredPromise=new Promise(resolve=>entered=resolve);
+  holdAppend={entered,wait:new Promise(resolve=>release=resolve)};
+  const delayed=page.evaluate(()=>window.igcCountsRobotConnect());
+  let timer;
+  try{
+   await Promise.race([enteredPromise,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error("Staged append not reached")),8000))]);
+   await page.evaluate(()=>{const original=igcActiveInstagramProfile;igcActiveInstagramProfile="ig_fixture_b";igcInstagramSwitchGeneration++;igcActiveInstagramProfile=original;igcInstagramSwitchGeneration++});
+  }finally{clearTimeout(timer);release()}
+  await delayed;
+  assert.equal(queries,0,"A-B-A during real staged acknowledgment must not launch the controller");
+  assert.equal(appendCalls,1);
   await page.locator("#page-automations #igcCountsRobotConnect button").first().click();
   // Explicit connect starts counts on the existing import; no Following dialog.
 
@@ -116,7 +131,7 @@ const {chromium}=require("playwright");
     }));
     throw Error("Real browser never automatically connected: "+JSON.stringify({diagnostics,queries,errors}));
   }
-  assert.equal(appendCalls,1,"The imported profile must be uploaded in a staging chunk");
+  assert.equal(appendCalls,2,"A fresh explicit request must restage the imported profile after stale upload");
   await page.evaluate(()=>{showPage("automations");return window.igcCountsRobotPoll()});
   await page.waitForFunction(()=>document.querySelector("#igcCountsRows")?.textContent.includes("8,765"),
    {timeout:10000});

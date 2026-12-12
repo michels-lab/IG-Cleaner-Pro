@@ -6,6 +6,20 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 adb install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 mkdir -p artifacts/visual/android
 
+# This is separate, explicitly rejected diagnostic evidence from the
+# synthetic debug emulator; it can never satisfy the release visual gate.
+capture_failure() {
+  local viewport="$1"
+  local dir="artifacts/android-about-diagnostics/$viewport"
+  mkdir -p "$dir"
+  cp "artifacts/visual/android/instrumentation-$viewport.txt" "$dir/instrumentation.txt" || true
+  adb logcat -d -t 500 > "$dir/logcat.txt" 2>&1 || true
+  adb shell dumpsys window windows > "$dir/window-state.txt" 2>&1 || true
+  adb shell dumpsys gfxinfo com.michelslab.igcleaner.beta > "$dir/gfxinfo.txt" 2>&1 || true
+  adb exec-out screencap -p > "$dir/post-instrumentation-screen.png" 2>"$dir/screencap-error.txt" || true
+  echo "Rejected debug-emulator diagnostics only; not release evidence." > "$dir/REJECTED.txt"
+}
+
 for viewport in compact wide; do
   if [[ "$viewport" == compact ]]; then
     adb shell wm size 720x1280
@@ -18,11 +32,13 @@ for viewport in compact wide; do
   if ! adb shell am instrument -w -r -e viewport "$viewport" \
      com.michelslab.igcleaner.beta.test/androidx.test.runner.AndroidJUnitRunner \
      | tee "artifacts/visual/android/instrumentation-$viewport.txt"; then
+    capture_failure "$viewport"
     adb logcat -d -t 200 | tail -100 || true
     exit 1
   fi
   if ! grep -Eq 'OK \(17 tests\)' "artifacts/visual/android/instrumentation-$viewport.txt"; then
     echo "::error::Android UI instrumentation did not report success for $viewport"
+    capture_failure "$viewport"
     adb logcat -d -t 200 | tail -100 || true
     exit 1
   fi
