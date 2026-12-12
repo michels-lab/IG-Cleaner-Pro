@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#475 merged; 6/6 exact and 5/5 postmerge workflows SUCCESS. #476 snapshot ledger + identity recovery candidate 1bc7e494, 0/6 exact workflows successful at checkpoint.",
-  "last_source_merge": "84921b0539fdb927dafca5d28f5f738c3967c1e6",
+  "phase": "#476 merged, exact 6/6 SUCCESS; postmerge 4/5 original SUCCESS; Android compositor retry in_progress. #477 canonical snapshot restore, comparison and Profile Counts isolation 24982d79, 2/6 exact workflows successful at checkpoint.",
+  "last_source_merge": "42aa2b52cc68891b743d0569549f92cfbc7be05b",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Complete #476 exact CI and reconcile current main before merge. #448/#416 and five physical P0 gates remain; v120.84 held.",
+  "next_step": "Complete #477 exact CI and reconcile current main before merge; verify #476 Android compositor retry. #448/#416 and five physical P0 gates remain; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4705,5 +4705,62 @@
     "release": "v120.83 stable; v120.84 held",
     "physical_owner_acceptance": "pending",
     "limitations": "V8 mocked persistence only; full exact-head candidate CI pending; original intermittent timeout cause not established."
+  },
+  "granada_20261211_scoped_counts_and_history": {
+    "date": "2026-12-11",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "source_merge": "42aa2b52cc68891b743d0569549f92cfbc7be05b",
+    "merged_pr": 476,
+    "merged_exact_ci": "6/6 SUCCESS",
+    "postmerge_ci": "4/5 original SUCCESS; Android compositor retry in_progress",
+    "candidate_pr": 477,
+    "candidate_sha": "24982d79d111f238d0e596c64faa49587b2eaceb",
+    "candidate_exact_runs": [
+      {
+        "name": "Android About rendered UI",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48922566862",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "IG Cleaner Pro CI",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48922566880",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "Android Developer Edition runtime",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48922566907",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "Profile Counts feature tests",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48922566866",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Insta Cleaner integrated Windows app preview",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48922566904",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "Desktop rendered UI",
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48922566929",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "directed_v8_snapshot_assertions": 89,
+    "adapted_v8_counts_assertions": 179,
+    "scope": "Canonical restore, historical view/coverage, immutable dated measurements and account/epoch-bound CSV and read-only bridge ingress",
+    "release": "v120.83 stable; v120.84 held",
+    "physical_owner_acceptance": "pending",
+    "limitations": "Mocked V8; exact CI pending; no cross-store crash atomicity or cross-window latest-count CAS claim."
   }
 }
