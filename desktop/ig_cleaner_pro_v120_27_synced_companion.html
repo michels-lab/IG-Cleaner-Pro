@@ -7415,17 +7415,15 @@ function loadActionLog(){
   }catch{actionLog=[]}
 }
 function logAction(type,description,data={}){
-  const item={id:Date.now()+'_'+Math.random().toString(16).slice(2),ts:Date.now(),type,description,mode:currentMode,data};
-  actionLog.unshift(item);
-  actionLog=actionLog.slice(0,500);
-  saveActionLog();
-  renderActionLog();
-  renderFollowersActionLog?.();
-  renderLastActionClock();
-  renderAdvancedDashboard();
-  if(typeof renderSectionRealtimePanels==='function')renderSectionRealtimePanels();
-  return item;
-  setTimeout(()=>renderLightGoalPanels?.(),0);
+  const scope=igcLocalLedgerScope();
+  let activity;
+  try{activity=igcStageActionLog(type,description,data,scope);}
+  catch(error){msg('Activity history could not be saved; existing history was preserved.','w');return null;}
+  if(!igcCommitLedgerPlan([activity.entry],scope))return null;
+  if(scope!==igcLocalLedgerScope())return null;
+  actionLog=activity.next;
+  igcRefreshActionLogViews();
+  return activity.item;
 }
 
 function startOfTodayTs(){
@@ -8094,7 +8092,8 @@ function reopenLastOpenedBatch(){
   }
   const kind=mode==='following'?'main':'followers';
   const events=rows.map(row=>({user:row.username,type:'reopen',details:{kind,label:'manual receipt reopen'}}));
-  if(!igcCommitManualOpenAttempts(events,scope)||scope!==igcLocalLedgerScope())return false;
+  if(!igcCommitManualOpenAttempts(events,scope,'reopen',`Recorded ${rows.length} profile-reopen requests`,
+    {count:rows.length,source:contextLabel(lastOpenedBatchMeta),originalOpenedAt:lastOpenedBatchMeta?.openedAt||null})||scope!==igcLocalLedgerScope())return false;
   let errors=0;
   for(const row of rows){try{window.open(row.href,'_blank','noopener,noreferrer')}catch(error){errors++}}
   sessionStats.opened+=rows.length;
@@ -8102,7 +8101,7 @@ function reopenLastOpenedBatch(){
   sessionStats.reopened=(sessionStats.reopened||0)+rows.length;
   sessionStats.reopenBatches=(sessionStats.reopenBatches||0)+1;
   addBatchHistory('reabiertos', rows);
-  logAction('reopen',`Recorded ${rows.length} profile-reopen requests`,{count:rows.length,source:contextLabel(lastOpenedBatchMeta),originalOpenedAt:lastOpenedBatchMeta?.openedAt||null});
+  igcRefreshActionLogViews();
   forceLiveRefresh(`${rows.length} profile-reopen requests recorded`);
   msg(errors?'Some link requests failed. Check the browser before confirming.':`${rows.length} reopen requests recorded. Check the browser before confirming.`,'i');
   return true;
@@ -8778,13 +8777,39 @@ function igcManualOpenCandidates(all){
     seen.add(u);return true;
   });
 }
-function igcCommitManualOpenAttempts(events,scope){
+function igcCommitManualOpenAttempts(events,scope,type,description,data){
   try{
     const history=igcStageHistoryEvents(events,scope);
-    if(!igcCommitLedgerPlan([history.entry],scope))return false;
+    const activity=igcStageActionLog(type,description,data,scope);
+    // One verified transaction: a quota or stale activity key cannot strand
+    // an open history event without the batch activity record and receipt.
+    if(!igcCommitLedgerPlan([history.entry,activity.entry],scope))return false;
     profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope);
+    actionLog=activity.next;
     return true;
   }catch(error){msg('Open request history could not be saved; no profiles opened.','w');return false;}
+}
+function igcStageActionLog(type,description,data,scope){
+  if(scope!==igcLocalLedgerScope())throw Error('Workspace changed');
+  const before=localStorage.getItem(LS_ACTION_LOG);
+  const saved=JSON.parse(before??'[]');
+  if(!Array.isArray(saved)||JSON.stringify(saved.slice(0,500))!==JSON.stringify(actionLog))
+    throw Error('Activity history changed or is unreadable');
+  const now=Date.now();
+  const item={id:now+'_'+Math.random().toString(16).slice(2),ts:now,type,description,mode:currentMode,data};
+  const next=[item,...actionLog].slice(0,500);
+  return {item,next,entry:{key:LS_ACTION_LOG,expected:before,raw:JSON.stringify(next)}};
+}
+function igcRefreshActionLogViews(){
+  // Rendering must not undo or interrupt a previously committed decision.
+  try{
+    if(typeof renderActionLog==='function')renderActionLog();
+    if(typeof renderFollowersActionLog==='function')renderFollowersActionLog();
+    if(typeof renderLastActionClock==='function')renderLastActionClock();
+    if(typeof renderAdvancedDashboard==='function')renderAdvancedDashboard();
+    if(typeof renderSectionRealtimePanels==='function')renderSectionRealtimePanels();
+    if(typeof setTimeout==='function'&&typeof renderLightGoalPanels==='function')setTimeout(renderLightGoalPanels,0);
+  }catch(error){msg('Activity was saved, but its display could not refresh. Reload this workspace.','w');}
 }
 function igcOpenManualSelection(all){
   const scope=igcLocalLedgerScope(),mode=currentMode,kind=mode==='following'?'main':'followers';
@@ -8803,16 +8828,17 @@ function igcOpenManualSelection(all){
   }
   const prior=new Set(oldHandled),label=all?'manual all selected':'manual unreviewed';
   const events=current.map(row=>({user:row.username,type:prior.has(row.username)?'reopen':'open',details:{kind,label}}));
-  if(!igcCommitManualOpenAttempts(events,scope)||scope!==igcLocalLedgerScope())return false;
   const ctx=all?{source:'todo seleccionado',label:'todo seleccionado'}:(nextOpenContext||{source:'manual',label:'manual'});
+  const counts=actionSummaryCounts(current);
+  if(!igcCommitManualOpenAttempts(events,scope,'open',`Recorded ${current.length} profile-open requests`,
+    {count:current.length,source:contextLabel(ctx),bad:counts.bad,good:counts.good})||scope!==igcLocalLedgerScope())return false;
   nextOpenContext=null;
   let errors=0;
   for(const row of current){try{window.open(row.href,'_blank','noopener,noreferrer')}catch(error){errors++}}
   sessionStats.opened+=current.length;sessionStats.openBatches+=1;
-  const counts=actionSummaryCounts(current);
   lastOpenedBatchMeta={...ctx,count:current.length,openedAt:Date.now(),mode,bad:counts.bad,good:counts.good};
-  logAction('open',`Recorded ${current.length} profile-open requests`,{count:current.length,source:contextLabel(ctx),bad:counts.bad,good:counts.good});
   showVerifyPopup(current);
+  igcRefreshActionLogViews();
   addBatchHistory(all?'todo seleccionado':'no revisados',current);
   forceLiveRefresh(`${current.length} profile-open requests recorded`);
   msg(errors?'Some link requests failed. Check the browser before confirming.':`${current.length} link requests recorded. Check the browser before confirming.`,'i');

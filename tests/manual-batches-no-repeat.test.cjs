@@ -52,15 +52,15 @@ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","inde
  const part=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return html.slice(i,j)};
  const first=row("fresh.user"),old=row("opened.user"),own=row("own.user"),guarded=row("protected.user"),unknown={...row("unknown.user"),htmlUnknown:true};
  const rows=[first,old,stale,meta,own,guarded,unknown],opened=[],raw=new Map();
- let gen=1,denied=false,confirmations=0,changeOnConfirm=false;
+ let gen=1,denied=false,denyKey='',confirmations=0,changeOnConfirm=false;
  const h={"opened.user":{opened:1,lastSection:"main",events:[{event:"open",details:{kind:"main"}}]}};
  const c={...ctx,doneSet:new Set(["reviewed.stale"]),reviewedMeta:{"meta.reviewed":{mode:"followers"}},
   filteredRows:rows,selected:new Set(rows.map(r=>r.username)),protectedSet:new Set(["protected.user"]),currentMode:"following",
   document:{getElementById:()=>({value:"not_following_back"})},nextOpenContext:null,lastOpenedBatchMeta:null,
   cleanUsername:u=>String(u||"").toLowerCase(),profileUrl:u=>"https://www.instagram.com/"+u+"/",
-  profileHistory:h,profileHistoryOf:u=>c.profileHistory[u]||null,igcProfileHistoryLoadError:false,LS_PROFILE_HISTORY:"history",
+  profileHistory:h,profileHistoryOf:u=>c.profileHistory[u]||null,igcProfileHistoryLoadError:false,LS_PROFILE_HISTORY:"history",LS_ACTION_LOG:"activity",actionLog:[],
   igcCompactHistoryText:JSON.stringify,igcObserveProfileHistory(value,scope){c.igcProfileHistoryBaseline={raw:value,scope}},
-  localStorage:{getItem:k=>raw.get(k)??null,setItem(k,v){if(denied)throw Error("quota");raw.set(k,v)},removeItem:k=>raw.delete(k)},
+  localStorage:{getItem:k=>raw.get(k)??null,setItem(k,v){if(denied||k===denyKey)throw Error("quota");raw.set(k,v)},removeItem:k=>raw.delete(k)},
   window:{open:href=>opened.push(href),IGC_INSTAGRAM_PROFILES:{owner:"fixture",active:"a",get generation(){return gen},accounts:[{account_key:"a",username:"own.user"}]}},
   sessionStats:{opened:0,openBatches:0},actionSummaryCounts:()=>({bad:1,good:0}),contextLabel:()=>"manual",
   forceLiveRefresh(){},logAction(){},showVerifyPopup(){},addBatchHistory(){},msg(){},
@@ -75,13 +75,21 @@ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","inde
  vm.runInContext(part("function igcManualOpenCandidates(","// Alias por compatibilidad"),c);
  c.igcObserveProfileHistory(raw.get("history"),c.igcLocalLedgerScope());
  denied=true;assert.equal(c.openSelectedPendingTabs(),false);assert.equal(opened.length,0);assert.equal(c.sessionStats.opened,0);assert.equal(c.profileHistory,h);
- denied=false;assert.equal(c.openSelectedPendingTabs(),true);assert.deepEqual(opened,[first.href]);assert.equal(c.profileHistory["fresh.user"].lastSection,"main");
+ denied=false;denyKey="activity";const before=raw.get("history");
+ assert.equal(c.openSelectedPendingTabs(),false);assert.equal(raw.get("history"),before);
+ assert.equal(raw.has("activity"),false);assert.equal(c.actionLog.length,0);assert.equal(opened.length,0);assert.equal(c.sessionStats.opened,0);
+ denyKey="";assert.equal(c.openSelectedPendingTabs(),true);
+ assert.equal(JSON.parse(raw.get("activity"))[0].data.count,1);
+ const savedActivity=raw.get("activity");raw.set("activity",JSON.stringify([{id:"other-window",data:{count:99}},...c.actionLog]));
+ c.selected=new Set(["protected.user"]);assert.equal(c.openAllSelectedTabs(),false);
+ assert.equal(c.sessionStats.opened,1);assert.equal(c.actionLog.length,1);raw.set("activity",savedActivity);assert.deepEqual(opened,[first.href]);assert.equal(c.profileHistory["fresh.user"].lastSection,"main");
  assert.equal(c.openSelectedPendingTabs(),false);assert.equal(opened.length,1);
  c.selected=new Set(["fresh.user","own.user","opened.user"]);changeOnConfirm=true;
  assert.equal(c.openAllSelectedTabs(),false);assert.equal(confirmations,1);assert.equal(opened.length,1);
  changeOnConfirm=false;c.igcObserveProfileHistory(raw.get("history"),c.igcLocalLedgerScope());
  assert.equal(c.openAllSelectedTabs(),true);assert.equal(confirmations,2);assert.equal(opened.length,3);
  assert.equal(c.profileHistory["opened.user"].events.at(-1).event,"reopen");
+ assert.equal(JSON.parse(raw.get("activity"))[0].data.count,2);
  assert(!opened.includes(own.href));assert.equal(c.sessionStats.opened,3);
  console.log("PASS "+entry+": scoped admission, no repeats, own exclusion, durable journal and stale confirmation rejection");
 }

@@ -21,7 +21,7 @@ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","inde
   const c={console,Date,JSON,Set,Map,currentMode:"following",lastOpenedBatch:[],lastOpenedBatchMeta:null,
    lastVerifiedBatchForUndo:[],sessionStats:{reviewed:0,opened:0,openBatches:0},doneSet:new Set(["prior"]),
    reviewedMeta:{prior:{...prior}},selected:new Set(rows.map(r=>r.username)),
-   LS_DONE:"done",LS_REVIEW_META:"meta",LS_PROFILE_HISTORY:"history",
+   LS_DONE:"done",LS_REVIEW_META:"meta",LS_PROFILE_HISTORY:"history",LS_ACTION_LOG:"activity",actionLog:[],
    profileHistory:{},igcProfileHistoryLoadError:false,cleanUsername:u=>u,profileUrl:u=>"https://www.instagram.com/"+u+"/",
    igcCompactHistoryText:JSON.stringify,igcObserveProfileHistory(raw,scope){c.igcProfileHistoryBaseline={raw,scope}},
    localStorage:{getItem:k=>raw.get(active+k)??null,setItem(k,v){if(fail===k)throw Error("quota");raw.set(active+k,v)},removeItem:k=>raw.delete(active+k)},
@@ -74,8 +74,10 @@ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","inde
   assert.equal(JSON.parse(x.raw.get("Ahistory")).new.events.at(-1).event,"undo");}
  {const x=setup();x.c.showVerifyPopup(x.rows);x.fail("history");
   assert.equal(x.c.reopenLastOpenedBatch(),false);assert.equal(x.opened(),0);assert.equal(x.raw.has("Ahistory"),false);
+  x.fail("activity");assert.equal(x.c.reopenLastOpenedBatch(),false);assert.equal(x.opened(),0);assert.equal(x.raw.has("Ahistory"),false);assert.equal(x.c.actionLog.length,0);
   x.fail(false);assert.equal(x.c.reopenLastOpenedBatch(),true);assert.equal(x.opened(),2);
   assert.equal(JSON.parse(x.raw.get("Ahistory")).new.events.at(-1).event,"reopen");
+  assert.equal(JSON.parse(x.raw.get("Aactivity"))[0].type,"reopen");assert.equal(JSON.parse(x.raw.get("Aactivity"))[0].data.count,2);
   assert.equal(x.c.doneSet.size,1);assert.equal(x.c.sessionStats.reviewed,0);}
 }
 console.log("PASS: manual review scope, frozen relation, and conditional Undo on both HTML entrypoints");
