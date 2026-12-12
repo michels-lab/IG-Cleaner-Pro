@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#480 merged, exact 6/6 workflows and 9/9 jobs; #479 reverse migration and timestamp parity corrected, combined candidate b2d587a blocked by six action_required workflows with zero jobs; v120.84 held.",
+  "phase": "#480 postmerge 5/5 SUCCESS; #479 scoped metrics, idempotent archive and equal-copy recovery corrected; exact a5b7ae6 0/6 workflows successful at checkpoint; v120.84 held.",
   "last_source_merge": "57421aa18c3f64d5364483423afa613242c5441e",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Restore authorized execution for #479 exact candidate CI; verify real Chromium/Vault/installed Windows and Android About without weakening gates. #448/#416 and five physical P0 gates remain; v120.84 held.",
+  "next_step": "Finish #479 exact-head CI including real Chromium archive regressions and installed Windows, reconcile main and merge only with all gates green; #448/#416 and five physical P0 gates remain.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4933,7 +4933,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "Restore authorized execution for #479 exact candidate CI; verify real Chromium/Vault/installed Windows and Android About without weakening gates. #448/#416 and five physical P0 gates remain; v120.84 held.",
+  "next_audit": "Finish #479 exact-head CI including real Chromium archive regressions and installed Windows, reconcile main and merge only with all gates green; #448/#416 and five physical P0 gates remain.",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -5028,5 +5028,61 @@
     "master_sync": "Verified merged main",
     "master_receipt": "https://github.com/michels-lab/Michel-Software-Standards/commit/1f97317821680d3fc668af9fc84db56e727d204c",
     "master_validation": "https://github.com/michels-lab/Michel-Software-Standards/actions/runs/48939901886"
+  },
+  "granada_20261211_counts_idempotent_scope": {
+    "before": 58,
+    "after": 58,
+    "merged_pr": 480,
+    "merged_sha": "57421aa18c3f64d5364483423afa613242c5441e",
+    "postmerge": "5/5 SUCCESS",
+    "candidate_pr": 479,
+    "candidate_sha": "a5b7ae675f94bc32594212c306d4f264acfbc134",
+    "commits": [
+      "6060916568f1bbc5efc6cd9ad634ddc6734871dd",
+      "a6b931e98fc6f5de6434d4128192222cd611f274",
+      "a5b7ae675f94bc32594212c306d4f264acfbc134"
+    ],
+    "adapted_assertions": 248,
+    "exact_runs": [
+      {
+        "id": 48941233762,
+        "name": "Android Developer Edition runtime",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48941233745,
+        "name": "IG Cleaner Pro CI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48941233848,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48941233744,
+        "name": "Desktop rendered UI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48941233765,
+        "name": "Android About rendered UI",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48941233757,
+        "name": "Profile Counts feature tests",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED until central receipt validated"
   }
 }
