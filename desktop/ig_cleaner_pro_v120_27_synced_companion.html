@@ -6191,7 +6191,8 @@ function reviewChanged(row){
   return doneSet.has(row.username) && !isDoneValid(row);
 }
 
-function saveReviewedState(mutate){
+function saveReviewedState(mutate){return igcSaveReviewedState(mutate);}
+function igcSaveReviewedState(mutate,historyEvents=[]){
   if(typeof mutate!=='function')throw Error('Reviewed update requires a mutation');
   const scope=igcLocalLedgerScope(),originalDone=doneSet,originalMeta=reviewedMeta;
   let nextDone,nextMeta;
@@ -6207,13 +6208,19 @@ function saveReviewedState(mutate){
   }finally{
     if(igcLocalLedgerScope()===scope){doneSet=originalDone;reviewedMeta=originalMeta;}
   }
-  if(!igcCommitLedgerPlan([
+  const entries=[
     {key:LS_REVIEW_META,memory:originalMeta,raw:JSON.stringify(nextMeta)},
     {key:LS_DONE,memory:[...originalDone],set:true,raw:JSON.stringify([...nextDone])}
-  ],scope))return false;
+  ];
+  let history;
+  try{
+    if(historyEvents.length){history=igcStageHistoryEvents(historyEvents,scope);entries.push(history.entry)}
+  }catch(error){msg('Review history could not be prepared; previous decisions preserved.','w');return false;}
+  if(!igcCommitLedgerPlan(entries,scope))return false;
   originalDone.clear();for(const user of nextDone)originalDone.add(user);
   for(const user of Object.keys(originalMeta))delete originalMeta[user];
   Object.assign(originalMeta,nextMeta);
+  if(history){profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope)}
   igcNotifyLedgerCommit('review-state');
   return true;
 }
@@ -8039,16 +8046,18 @@ function igcCommitManualReviews(rows,reason,source){
   if(!users.length||new Set(users).size!==users.length)return false;
   const entries=rows.map(row=>({user:row.username,before:igcManualReviewState(row.username),
     earned:!isDoneValid(row)}));
-  if(!saveReviewedState(()=>{
+  const details={kind:mode==='following'?'main':'followers',label:source,decision:reason,mode:'manual'};
+  const events=users.map(user=>({user,type:'review',details}));
+  if(!igcSaveReviewedState(()=>{
     if(scope!==igcLocalLedgerScope()||mode!==currentMode)throw Error('Workspace changed');
     for(const row of rows){
       doneSet.add(row.username);
       reviewedMeta[row.username]=makeReviewMeta(row,reason,source);
     }
     for(const entry of entries)entry.after=igcManualReviewState(entry.user);
-  }))return false;
+  },events))return false;
   if(scope!==igcLocalLedgerScope())return false;
-  lastVerifiedBatchForUndo={scope,entries};
+  lastVerifiedBatchForUndo={scope,entries,kind:details.kind};
   return {count:entries.filter(e=>e.earned).length,users};
 }
 function rowsFromLastOpenedBatch(){
@@ -8713,13 +8722,15 @@ function undoLastVerificationBatch(){
   if(receipt.entries.some(e=>!igcManualReviewEqual(igcManualReviewState(e.user),e.after))){
     msg('Reviews changed since this batch. Undo refused; newer decisions preserved.','w');return;
   }
-  if(!saveReviewedState(()=>{
+  const events=receipt.entries.map(e=>({user:e.user,type:'undo',details:{kind:receipt.kind,
+    label:'manual review undo',restoredReviewed:e.before.done,previousReviewedAt:e.before.meta?.reviewedAt||0}}));
+  if(!igcSaveReviewedState(()=>{
     if(receipt.scope!==igcLocalLedgerScope())throw Error('Workspace changed');
     for(const {user,before} of receipt.entries){
       if(before.done)doneSet.add(user);else doneSet.delete(user);
       if(before.hasMeta)reviewedMeta[user]=before.meta;else delete reviewedMeta[user];
     }
-  }))return;
+  },events))return;
   lastVerifiedBatchForUndo=null;
   const c=receipt.entries.length;
   logAction('undo',`Restored previous review state for ${c} profiles`,{count:c,source:'undo'});
