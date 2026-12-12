@@ -317,6 +317,29 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
   'Read-only re-audit requires explicit action');
  assert.equal(JSON.parse(secondAudit.options.body).use_staged_import,true,
   'Re-audit uses imported Following without browser re-discovery');
+ // Each await in queue preparation is a generation boundary, not merely
+ // an owner/account string check. Do not send a stale start after A-B-A.
+ for(const boundary of ['status','init','append']){
+  let entered,release;
+  const waiting=new Promise(resolve=>entered=resolve);
+  responseOverride=async(action,value)=>{
+   if(action!==boundary)return value;
+   entered();return new Promise(resolve=>release=()=>resolve(value));
+  };
+  const sentBefore=requests.filter(r=>r.url.endsWith('/auto')).length;
+  const pending=bridgeCtx.window.igcCountsRobotConnect();
+  await waiting;
+  bridgeIdentity.active='ig_B';bridgeIdentity.generation=(bridgeIdentity.generation||0)+1;
+  bridgeIdentity.active='ig_A';bridgeIdentity.generation++;
+  robotElements.igcCountsRobotStatus.textContent='Current workspace';
+  release();await pending;
+  assert.equal(requests.filter(r=>r.url.endsWith('/auto')).length,sentBefore,'Stale '+boundary+' must not start a robot');
+  assert.equal(robotElements.igcCountsRobotStatus.textContent,'Current workspace','Stale '+boundary+' must not change current status');
+ }
+ responseOverride=null;
+ // Same identity in a renewed generation may still issue an explicit command.
+ await bridgeCtx.window.igcCountsRobotConnect();
+ assert.match(robotElements.igcCountsRobotStatus.textContent,/Opening Instagram/);
  await bridgeCtx.window.igcCountsRobotSyncHistory();
  assert(requests.some(r=>r.url.includes('/api/history?offset=0&size=1000')),
   'Paginated token-protected local history retrieval expected');
