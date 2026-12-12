@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "1787a1972bf79af4b557fa455dd9fb0c907f4092cadbd201ccc988210930b062",
-  "evidence_fingerprint": "9e817a8f5bc5c3dd8d53b31fd28bf0fee36f0f2f548c3f57925e1f7d6f1b2b01",
+  "inventory_fingerprint": "7a812412ab68ab5a64ea4436f3a64a75f45e4f59835a58d9b141d0269635d54b",
+  "evidence_fingerprint": "58feac6c01d2cb662257335b911014859818f0285c84fe0ef861dd10edf6d06f",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "a7730e9302e6069e5f84ddbb3d15341b636124eb"
+      "blob": "2a3edbc8e958553b2554dcbfc37796b3f4c4a28a"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,7 +253,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "345c7cd49eedfb1fe4fea1a23f57430d71ff307c"
+      "blob": "2e2794db0fb39c4fdaa6817494d3976196ed3d4e"
     },
     {
       "path": "README.md",
@@ -883,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "1f7dfbf25ee87010a763c10263900089ee4716d6"
+      "blob": "5f575cc05a5a4f11cbc165c8d55036166c1a2140"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -911,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "9257569cfc0224125ae8bc24af631466ccfa2e92"
+      "blob": "d384e633a97d7e103dc2237e89455510330faa42"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1590,7 +1590,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "a9fb21aae8db50f4b343f0cd7468ee671a792ad0"
+      "blob": "a92e52885459887215c309021ca5a361198384b7"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1639,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "4f1311a6458277d8a28a70a43e85e20e9a9c8d67"
+      "blob": "bb5ecd5575cfc00d74646784fcc549733b850c27"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2619,7 +2619,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "644e55c8b05bba3946de401a3b6e82948c9504a2"
+      "blob": "55d3480227ec2b50c0ce607673afda55c6998ff8"
     },
     {
       "path": "tests/cloud-owner-global-lifecycle-aba.test.cjs",
@@ -3102,21 +3102,21 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6c4aa3824ff888ec9af2258682c14e96cb8e6473"
+      "blob": "a986f780f5a163cbd6ac291d616dc24a0ca17cef"
     },
     {
       "path": "tests/profile-counts-indexeddb-browser.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "9fe020610da904e48ac201539c8406ef0bd8c4c7"
+      "blob": "a9a9bffa859bbdfbd784d73ee1b176a418a71b76"
     },
     {
       "path": "tests/profile-counts-ui.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "34db4c17619ac362659eb840384793f1ac5a73f2"
+      "blob": "55ce4a1275e22111acd00d89d72e89418dc2f0e0"
     },
     {
       "path": "tests/release-publisher-contract.py",
@@ -3557,7 +3557,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "accec170972d33808b0ef5249b2359f94a1c0a35"
+      "blob": "38885c36460eb6f00d9b7106f0526ad10408f659"
     },
     {
       "path": "tests/test_profile_counts_home_identity.py",
@@ -3648,7 +3648,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "b25c0ee82f9c99de7c3d0cb4482970f1b666dc1f"
+      "blob": "cce57f1a7b8754553dd27656ce944b468caeed80"
     },
     {
       "path": "tests/windows-automations-owner-contract.py",
@@ -3676,7 +3676,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "2a5c1df131c4561a34cc5c13bb30ea994547b044"
+      "blob": "8db1050d07c4db77bdf78eac764a2c6d79036f4c"
     },
     {
       "path": "tests/windows-local-recovery-ui.test.cjs",
@@ -3830,7 +3830,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "5ed8cc30fc6e478f72224196e5785c04737f5726"
+      "blob": "44063c561227c7832ce524ffdeb2ac6887b243a0"
     },
     {
       "path": "tools/ig_structured_probe.py",
@@ -3886,7 +3886,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0f3837009a28d266bf26c192133c6111a0f9bd2a"
+      "blob": "de5ce1a63b2ac22541a4494e2508468348a1e848"
     },
     {
       "path": "tools/profile_counts_instagram.py",
@@ -4026,7 +4026,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4687b14c7a437f839e897ad12ee70a57f86dac0e"
+      "blob": "2262df121950c563a216c70c5f0bd1febbc4d334"
     },
     {
       "path": "tools/windows_workspace_picker.py",
@@ -4110,11 +4110,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "99cb1c91a64b4c0b",
+      "id": "523b4426411b2c32",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "4 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/cloud-list-snapshot-freshness.test.cjs, tests/windows-local-recovery-browser.py, tools/ig_cleaner_desktop.py",
+      "observation": "11 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/cloud-list-snapshot-freshness.test.cjs, tests/profile-counts-browser-e2e.cjs, tests/profile-counts-indexeddb-browser.cjs, tests/profile-counts-ui.test.cjs, tests/test_profile_counts_bridge.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
