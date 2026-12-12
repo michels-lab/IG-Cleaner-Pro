@@ -1,3 +1,5 @@
+**Central receipt verified:** [master #241](https://github.com/michels-lab/Michel-Software-Standards/pull/241) merged at [1f97317](https://github.com/michels-lab/Michel-Software-Standards/commit/1f97317821680d3fc668af9fc84db56e727d204c); exact [governance validation](https://github.com/michels-lab/Michel-Software-Standards/actions/runs/48939901886) successful. Seven other project rows preserved. The earlier MASTER_SYNC_BLOCKED checkpoint is resolved; #479 product CI and release hold remain.
+
 ## 2026-12-11 — Granada: Focus merged, lossless reverse migration and exact combined candidate
 
 **58% → 58% (7/12 P0).** Windows first, v120.83 stable (9 assets verified), v120.84 held. No live Instagram action, release or physical acceptance.

@@ -5025,6 +5025,8 @@
     "tree_entries_verified": 576,
     "release_hold": true,
     "physical_acceptance": false,
-    "master_sync": "MASTER_SYNC_BLOCKED pending verified master #241 receipt"
+    "master_sync": "Verified merged main",
+    "master_receipt": "https://github.com/michels-lab/Michel-Software-Standards/commit/1f97317821680d3fc668af9fc84db56e727d204c",
+    "master_validation": "https://github.com/michels-lab/Michel-Software-Standards/actions/runs/48939901886"
   }
 }
