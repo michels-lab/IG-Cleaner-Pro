@@ -12184,27 +12184,34 @@ function igcRelationshipOrderText(row,kind='main'){
   if(fw<fr)return `Lo seguiste primero · te siguió ${gap} después`;
   return 'Se siguieron prácticamente al mismo tiempo';
 }
-function igcZipHistoryDate(){
-  const iso=zipRelationDelta?.previousSavedAt||'';if(!iso)return '';
-  const d=new Date(iso);if(Number.isNaN(d.getTime()))return '';
-  return new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',year:'numeric'}).format(d);
+// A historical projection is usable only for the exact imported account,
+ // generation, list references and evidence. A scope change must never revive it.
+function igcCurrentZipDelta(){
+  const d=zipRelationDelta;
+  return d&&d.scope===igcLocalLedgerScope()&&d.current===lastZipRelationSnapshot&&
+    d.following===followingRaw&&d.followers===followersRaw&&d.pending===pendingRequestsRaw&&
+    d.coverage===igcFollowersEvidence()?d:null;
+}
+function igcZipHistoryDate(d=igcCurrentZipDelta()){
+  const iso=d?.previousSavedAt||'';if(!iso)return '';
+  const date=new Date(iso);if(Number.isNaN(date.getTime()))return '';
+  return new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'short',year:'numeric'}).format(date);
 }
 function igcZipChangeInfo(row,kind='main'){
-  if(!row?.username||!zipRelationDelta||kind==='pending')return {text:'',historical:false};
-  const u=row.username;
-  const oldF=zipRelationDelta.oldFollowers?.has?.(u)||false;
-  const oldW=zipRelationDelta.oldFollowing?.has?.(u)||false;
-  const curF=followersMap?.has?.(u)||false;
-  const curW=followingMap?.has?.(u)||false;
-  const oldMut=oldF&&oldW,curMut=curF&&curW;
-  const when=igcZipHistoryDate(),suffix=when?` · ZIP anterior: ${when}`:'';
-  if(row.htmlUnknown&&oldF)return {text:`En el ZIP anterior te seguía · estado actual no verificable${suffix}`,historical:true};
-  if(curMut&&!oldMut)return {text:`Nuevo mutual desde el último ZIP${suffix}`,historical:true};
-  if(curF&&!oldF)return {text:`Nuevo follower desde el último ZIP${suffix}`,historical:true};
-  if(!curF&&oldF&&!row.htmlUnknown)return {text:`Te seguía en el ZIP anterior · ahora ya no${suffix}`,historical:true};
-  if(curW&&!oldW)return {text:`Lo empezaste a seguir desde el último ZIP${suffix}`,historical:true};
-  if(!curW&&oldW)return {text:`Ya no lo sigues desde el último ZIP${suffix}`,historical:true};
-  return {text:'',historical:false};
+  const empty={text:'',historical:false,changed:false},d=igcCurrentZipDelta();
+  if(!row?.username||!d||kind==='pending')return empty;
+  const u=row.username,oldF=d.oldFollowers.has(u),oldW=d.oldFollowing.has(u);
+  const curF=d.currentFollowers.has(u),curW=d.currentFollowing.has(u);
+  const when=igcZipHistoryDate(d),suffix=when?' · ZIP anterior: '+when:'';
+  const known=text=>({text:text+suffix,historical:true,changed:true});
+  if(d.followersComparable&&d.followingComparable&&curF&&curW&&!(oldF&&oldW))return known('Nuevo mutual desde el último ZIP');
+  if(d.followersComparable&&curF&&!oldF)return known('Nuevo follower desde el último ZIP');
+  if(d.followersComparable&&!curF&&oldF&&!row.htmlUnknown)return known('Te seguía en el ZIP anterior · ahora ya no');
+  if(d.followingComparable&&curW&&!oldW)return known('Lo empezaste a seguir desde el último ZIP');
+  if(d.followingComparable&&!curW&&oldW)return known('Ya no lo sigues desde el último ZIP');
+  if(oldF&&!curF&&(!d.followersComparable||row.htmlUnknown))
+    return {text:'En el ZIP anterior aparecía como follower · estado actual no verificable'+suffix,historical:true,changed:false};
+  return empty;
 }
 function igcRelationEvidence(row,kind='main'){
   if(kind==='pending')return null;
@@ -12259,15 +12266,15 @@ function igcWhyOpened(row,kind='main',label=''){
   if(!row)return '';
   const why=[],l=String(label||'').toLowerCase();
   if(l.includes('double'))why.push('ciclo Double Check');else if(l.includes('revisar de nuevo')||l.includes('revisión nueva')||l.includes('recheck'))why.push('revisión de relación actual');else if(l.includes('cambios nuevos'))why.push('cambio nuevo detectado');else if(l.includes('riesgo'))why.push('riesgo medio/alto');else if(l.includes('recomendad')||l.includes('inteligente'))why.push('tanda recomendada');else if(l.includes('foco'))why.push('candidato de Focus');
-  const rc=igcReviewChangeInfo(row,kind);if(rc.changed)why.push('cambió desde última revisión');const z=igcZipChangeInfo(row,kind);if(z.text)why.push('cambió desde ZIP anterior');
+  const rc=igcReviewChangeInfo(row,kind);if(rc.changed)why.push('cambió desde última revisión');const z=igcZipChangeInfo(row,kind);if(z.changed)why.push('cambió desde ZIP anterior');
   if(kind==='main'&&!row.followsBack&&!row.relationGood)why.push('no follow-back actual');if(kind==='pending'&&!isPendingReviewed(row))why.push('pending no revisado');if(kind==='mutual'&&row.iFollow&&row.isFollower)why.push('mutual actual');if(kind==='followers'&&row.isFollower&&!row.iFollow)why.push('te sigue y tú no lo sigues');if(row.riskLevel==='alto')why.push('riesgo alto');else if(row.riskLevel==='medio')why.push('riesgo medio');
   if(kind==='main'){try{const p=calcPriority(row);(p.reasons||[]).slice(0,2).forEach(x=>why.push(x))}catch{}}
   return [...new Set(why.filter(Boolean))].slice(0,4).join(' · ');
 }
 function igcIsNewChange(row,kind='main'){
   if(!row)return false;
-  if(kind==='pending'){if(!zipRelationDelta?.pendingComparable||!zipRelationDelta?.oldPending)return false;return !zipRelationDelta.oldPending.has(row.username)}
-  return !!igcZipChangeInfo(row,kind).text||igcReviewChangeInfo(row,kind).changed;
+  if(kind==='pending'){const d=igcCurrentZipDelta();return !!d?.pendingComparable&&d.currentPending.has(row.username)&&!d.oldPending.has(row.username)}
+  return igcZipChangeInfo(row,kind).changed||(!row.htmlUnknown&&igcReviewChangeInfo(row,kind).changed);
 }
 function igcBatchQuality(rows,kind='main'){
   const list=(rows||[]).filter(Boolean),unverifiable=list.filter(r=>r.htmlUnknown).length,historical=list.filter(r=>igcZipChangeInfo(r,kind).historical).length,stable=list.filter(r=>igcStableRelationInfo(r,kind).stable).length,changes=list.filter(r=>igcIsNewChange(r,kind)).length,neverReviewed=list.filter(r=>kind==='pending'?!pendingReviewedMeta?.[r.username]:!reviewedMeta?.[r.username]).length;
@@ -12290,12 +12297,12 @@ function igcOpenNewChanges(kind='main',n=30){
 }
 window.igcOpenNewChanges=igcOpenNewChanges;
 function igcPrecisionAuditData(){
-  const main=withTempMode('following',()=>buildRowsForMode('following')),noBack=main.filter(r=>!r.followsBack&&!r.relationGood&&!r.htmlUnknown),unknown=main.filter(r=>r.htmlUnknown),focusUnknown=allMainFocusOpenableRows().filter(r=>r.htmlUnknown).length,oldPending=zipRelationDelta?.pendingComparable?(zipRelationDelta.oldPending||null):null,curPending=new Set((pendingRequestsRaw||[]).map(r=>r.username)),pendingGone=oldPending?[...oldPending].filter(u=>!curPending.has(u)).length:0;
+  const main=withTempMode('following',()=>buildRowsForMode('following')),noBack=main.filter(r=>!r.followsBack&&!r.relationGood&&!r.htmlUnknown),unknown=main.filter(r=>r.htmlUnknown),focusUnknown=allMainFocusOpenableRows().filter(r=>r.htmlUnknown).length,delta=igcCurrentZipDelta(),oldPending=delta?.pendingComparable?delta.oldPending:null,curPending=new Set((pendingRequestsRaw||[]).map(r=>r.username)),pendingGone=oldPending?[...oldPending].filter(u=>!curPending.has(u)).length:null;
   return {following:followingRaw.length,followers:followersRaw.length,noBack:noBack.length,unknown:unknown.length,focusUnknown,newChanges:igcNewChangeRows('main').length,pendingGone,htmlGuard:!!window.V119_HTML?.active};
 }
 function igcRenderPrecisionAudit(source='import'){
   const note=document.getElementById('igcZipNote')||document.querySelector('#page-upload .igc-page-head');if(!note)return;let box=document.getElementById('igcPrecisionAudit');if(!box){box=document.createElement('div');box.id='igcPrecisionAudit';box.className='igc-precision-audit';note.insertAdjacentElement('afterend',box)}const d=igcPrecisionAuditData();
-  box.innerHTML=`<h4>Evidence precision audit</h4><p>Chequeo operativo después de ${esc(source)}. Te dice cuántas conclusiones son utilizables antes de abrir perfiles.</p><div class="igc-precision-grid"><div class="igc-precision-kpi"><b>${d.following}</b><span>following</span></div><div class="igc-precision-kpi"><b>${d.followers}</b><span>followers</span></div><div class="igc-precision-kpi good"><b>${d.noBack}</b><span>no follow-back verificables</span></div><div class="igc-precision-kpi ${d.unknown?'warn':'good'}"><b>${d.unknown}</b><span>relaciones no verificables</span></div><div class="igc-precision-kpi ${d.focusUnknown?'bad':'good'}"><b>${d.focusUnknown}</b><span>no verificables dentro de Focus</span></div><div class="igc-precision-kpi"><b>${d.newChanges}</b><span>cambios nuevos en Review</span></div><div class="igc-precision-kpi"><b>${d.pendingGone}</b><span>pending que desaparecieron</span></div><div class="igc-precision-kpi ${d.htmlGuard?'warn':'good'}"><b>${d.htmlGuard?'HTML':'JSON'}</b><span>evidencia followers</span></div></div>`;
+  box.innerHTML=`<h4>Evidence precision audit</h4><p>Chequeo operativo después de ${esc(source)}. Te dice cuántas conclusiones son utilizables antes de abrir perfiles.</p><div class="igc-precision-grid"><div class="igc-precision-kpi"><b>${d.following}</b><span>following</span></div><div class="igc-precision-kpi"><b>${d.followers}</b><span>followers</span></div><div class="igc-precision-kpi good"><b>${d.noBack}</b><span>no follow-back verificables</span></div><div class="igc-precision-kpi ${d.unknown?'warn':'good'}"><b>${d.unknown}</b><span>relaciones no verificables</span></div><div class="igc-precision-kpi ${d.focusUnknown?'bad':'good'}"><b>${d.focusUnknown}</b><span>no verificables dentro de Focus</span></div><div class="igc-precision-kpi"><b>${d.newChanges}</b><span>cambios nuevos en Review</span></div><div class="igc-precision-kpi"><b>${d.pendingGone??'—'}</b><span>pending que desaparecieron</span></div><div class="igc-precision-kpi ${d.htmlGuard?'warn':'good'}"><b>${d.htmlGuard?'HTML':'JSON'}</b><span>evidencia followers</span></div></div>`;
   const st=document.getElementById('igcNewChangesStatus');if(st)st.textContent=`Cambios disponibles · Review ${igcNewChangeRows('main').length} · Mutuals ${igcNewChangeRows('mutual').length} · Followers ${igcNewChangeRows('followers').length} · Pending nuevos ${igcNewChangeRows('pending').length}`;
 }
 window.igcRenderPrecisionAudit=igcRenderPrecisionAudit;
@@ -12312,9 +12319,49 @@ function focusContextText(row,kind='main'){
 function focusContextHtml(row,kind='main'){
   const text=focusContextText(row,kind),evidence=igcRelationEvidence(row,kind),change=igcZipChangeInfo(row,kind),stable=igcStableRelationInfo(row,kind),badges=[];if(evidence)badges.push(`<span class="igc-evidence-badge ${evidence.cls||''}" title="${esc(evidence.title||'')}">${esc(evidence.label)}</span>`);if(change.historical)badges.push('<span class="igc-evidence-badge history" title="Comparison with previous ZIP/snapshot">HISTÓRICO</span>');if(stable.stable)badges.push('<span class="igc-evidence-badge stable" title="Revisada varias veces sin cambios recientes">ESTABLE</span>');return `<span>${esc(text)}</span>${badges.length?`<span class="igc-context-badges">${badges.join('')}</span>`:''}`;
 }
-function igcCaptureZipRelationshipHistory(zipName=''){
-  let previous=lastZipRelationSnapshot,source='zip';if(!previous&&internalSnapshot){previous=internalSnapshot;source='snapshot'}if(previous){zipRelationDelta={source,previousSavedAt:previous.savedAt||'',previousZipName:previous.zipName||'',oldFollowers:new Set((previous.followers||[]).map(x=>x.username)),oldFollowing:new Set((previous.following||[]).map(x=>x.username)),pendingComparable:Array.isArray(previous.pending),oldPending:new Set((previous.pending||[]).map(x=>x.username))}}else zipRelationDelta=null;
-  const current={version:'v120.23',savedAt:new Date().toISOString(),zipName:String(zipName||''),following:(followingRaw||[]).map(u=>({username:u.username,timestamp:u.timestamp||0})),followers:(followersRaw||[]).map(u=>({username:u.username,timestamp:u.timestamp||0})),pending:(pendingRequestsRaw||[]).map(u=>({username:u.username,timestamp:u.timestamp||0}))};lastZipRelationSnapshot=current;try{localStorage.setItem(LS_LAST_ZIP_RELATIONS,JSON.stringify(current))}catch(e){console.warn('ZIP relationship history',e)}return zipRelationDelta;
+function igcCaptureZipRelationshipHistory(zipName='',observed){
+  // The last ZIP is a rotating baseline, not a second review/history store.
+  // Legacy baselines without identity/coverage are not evidence of absence.
+  zipRelationDelta=null;
+  const scope=igcLocalLedgerScope();
+  if(!observed||observed.scope!==scope||observed.following!==followingRaw||
+     observed.followers!==followersRaw||observed.pending!==pendingRequestsRaw)return null;
+  const identity=JSON.parse(scope).slice(0,2);
+  if(identity.length!==2||identity.some(v=>typeof v!=='string'||!v))return null;
+  const accountScope=JSON.stringify(identity),raw=localStorage.getItem(LS_LAST_ZIP_RELATIONS);
+  const previous=JSON.parse(raw??'null');
+  if(JSON.stringify(previous)!==JSON.stringify(lastZipRelationSnapshot))throw Error('Previous ZIP baseline changed; reload this workspace.');
+  const coverage=igcFollowersEvidence();
+  const complete={following:observed.followingComplete===true,
+    followers:observed.followersImported===true&&igcFollowersComplete(coverage),
+    pending:observed.pendingComplete===true};
+  const rows=list=>list.map(u=>({username:u.username,timestamp:u.timestamp||0}));
+  const current={version:'v120.23',savedAt:new Date().toISOString(),zipName:String(zipName||''),
+    accountScope,coverage:complete,followersEvidence:observed.followersImported===true?coverage:'unknown',
+    following:rows(followingRaw),followers:rows(followersRaw),pending:rows(pendingRequestsRaw)};
+  const names=list=>{
+    if(!Array.isArray(list)||list.some(x=>!x||typeof x.username!=='string'||! /^[a-z0-9._]{1,30}$/i.test(x.username)))return null;
+    const result=new Set(list.map(x=>x.username.toLowerCase()));
+    return result.size===list.length?result:null;
+  };
+  const currentFollowing=names(current.following),currentFollowers=names(current.followers),currentPending=names(current.pending);
+  if(!currentFollowing||!currentFollowers||!currentPending)return null;
+  // Use the existing checked/compensating ledger plan; do not promote an
+  // unpersisted baseline, even if import of the actual lists succeeded.
+  if(!igcCommitLedgerPlan([{key:LS_LAST_ZIP_RELATIONS,expected:raw,raw:JSON.stringify(current)}],scope))return null;
+  if(scope!==igcLocalLedgerScope()||observed.following!==followingRaw||observed.followers!==followersRaw||observed.pending!==pendingRequestsRaw)return null;
+  lastZipRelationSnapshot=current;
+  if(previous?.accountScope!==accountScope||!previous.coverage||
+     !Number.isFinite(Date.parse(previous.savedAt))||Date.parse(previous.savedAt)>Date.parse(current.savedAt))return null;
+  const oldFollowing=names(previous.following),oldFollowers=names(previous.followers),oldPending=names(previous.pending);
+  if(!oldFollowing||!oldFollowers||!oldPending)return null;
+  zipRelationDelta={scope,current,following:followingRaw,followers:followersRaw,pending:pendingRequestsRaw,coverage,
+    source:'zip',previousSavedAt:previous.savedAt,previousZipName:previous.zipName||'',
+    oldFollowing,oldFollowers,oldPending,currentFollowing,currentFollowers,currentPending,
+    followingComparable:complete.following&&previous.coverage.following===true,
+    followersComparable:complete.followers&&previous.coverage.followers===true,
+    pendingComparable:complete.pending&&previous.coverage.pending===true};
+  return zipRelationDelta;
 }
 window.igcCaptureZipRelationshipHistory=igcCaptureZipRelationshipHistory;
 function closeExtraFocusModal(){const modal=document.getElementById('extraFocusModal');if(modal){modal.classList.remove('show');modal.style.display=''}}
@@ -15305,11 +15352,15 @@ async function applyZipCore(groups,zipName,expectedScope=zipImportScope()){
     if(evidence?.stale)throw Error('La evidencia de relaciones cambió durante la importación.');
   }
   assertZipImportScope(expectedScope);
-  if(fw.length||fr.length){
-    try{window.igcCaptureZipRelationshipHistory?.(zipName)}catch(e){console.warn('ZIP relationship history',e)}
-  }
+  const historyReceipt={scope:expectedScope.identity,following:followingRaw,followers:followersRaw,pending:pendingRequestsRaw,
+    followingComplete:newFollowing!==null&&followSources.every(x=>x.payload?.format==='json'),
+    followersImported:newFollowers!==null,
+    pendingComplete:!!groups.pending_follow_requests?.length&&groups.pending_follow_requests.every(x=>x.payload?.format==='json'&&Array.isArray(x.payload?.data?.relationships_follow_requests_sent))};
   const extras=await parseZipExtras(groups);
   assertZipImportScope(expectedScope);
+  if(fw.length||fr.length){
+    try{window.igcCaptureZipRelationshipHistory?.(zipName,historyReceipt)}catch(e){console.warn('ZIP relationship history',e)}
+  }
 
   selected.clear();buildRows();setFullDateRange(true);
   const hd=q('hideDone');if(hd)hd.checked=true;const hl=q('hideLatestDay');if(hl)hl.checked=true;const mc=q('markOldReviewedClosed');if(mc)mc.checked=true;
@@ -16018,7 +16069,7 @@ function ensurePanels(){
   const diag=document.querySelector('#page-diag .igc-page-flow');if(diag&&!document.getElementById('igcV125AuditPanel')){const sec=document.createElement('section');sec.id='igcV125AuditPanel';sec.className='panel igc-v125-panel';sec.innerHTML=`<div class="igc-v125-panel-head"><div><h3>🧪 Auditoría de contradicciones</h3><p>Busca estados incompatibles: perfiles resueltos dentro de tandas, protegidos que siguen preparados, metadata huérfana y relaciones no verificables que llegaron a Focus.</p></div><span class="igc-v125-perf-badge" id="igcV125PerfBadge">Performance mode</span></div><div class="btnrow"><button class="btn primary" onclick="igcV125RunAudit()">Auditar estado</button><button class="btn" onclick="igcV125RepairSafe()">Auto-reparar casos seguros</button></div><div class="igc-v125-grid" id="igcV125AuditStats"></div><div class="igc-v125-audit-list" id="igcV125AuditList"></div>`;diag.insertAdjacentElement('afterbegin',sec)}
   const up=document.querySelector('#page-upload .igc-page-flow');if(up&&!document.getElementById('igcV125ImportDelta')){const sec=document.createElement('section');sec.id='igcV125ImportDelta';sec.className='igc-v125-delta';sec.style.display='none';const audit=document.getElementById('igcPrecisionAudit');audit?.insertAdjacentElement('afterend',sec);if(!sec.isConnected)up.appendChild(sec)}
 }
-function renderSnapshotPanel(){ensurePanels();const a=document.getElementById('igcV125SnapA'),b=document.getElementById('igcV125SnapB'),hist=document.getElementById('igcV125SnapshotHistory'),badge=document.getElementById('igcV125StorageBadge');if(badge)badge.textContent=H.snapshotError?'Historial no disponible':H.dbFailed?'IndexedDB no disponible · respaldo local parcial':'IndexedDB + respaldo local · historial persistente';if(!a||!b||!hist)return;const previous=[a.value,b.value];a.onchange=b.onchange=invalidateSnapshotComparison;a.disabled=b.disabled=!!H.snapshotError;if(H.snapshotError){a.innerHTML=b.innerHTML='<option value="">Historial no disponible</option>';hist.textContent=H.snapshotError;return;}const opts=H.snapshots.map(s=>`<option value="${e(s.id)}">${e(snapLabel(s))} · ${s.counts?.following??names(s.following).length}/${s.counts?.followers??names(s.followers).length}</option>`).join('');a.innerHTML=opts||'<option value="">Sin snapshots</option>';b.innerHTML=opts||'<option value="">Sin snapshots</option>';if(H.snapshots.length>1){a.value=H.snapshots[1].id;b.value=H.snapshots[0].id}else if(H.snapshots.length===1){a.value=b.value=H.snapshots[0].id}if(H.snapshots.some(s=>s.id===previous[0]))a.value=previous[0];if(H.snapshots.some(s=>s.id===previous[1]))b.value=previous[1];reconcileSnapshotComparison();hist.innerHTML=H.snapshots.slice(0,12).map(s=>`<div class="igc-v125-history-row"><div><b>${e(snapLabel(s))}</b><small>${names(s.following).length} following · ${names(s.followers).length} followers · ${names(s.pending).length} pending · fuente ${e(s.source||'zip')}${s.importCount>1?` · importado ${s.importCount} veces`:''}</small></div><button class="btn red" style="min-height:30px;padding:5px 8px;font-size:9px" onclick="igcV125DeleteSnapshot('${e(s.id)}')">Eliminar</button></div>`).join('')||(H.dbFailed?'<div class="igc-portable-report-empty">Respaldo local vacío; historial de IndexedDB no disponible.</div>':'<div class="igc-portable-report-empty">Aún no hay snapshots en el historial. Importa un ZIP.</div>')}
+function renderSnapshotPanel(){ensurePanels();const a=document.getElementById('igcV125SnapA'),b=document.getElementById('igcV125SnapB'),hist=document.getElementById('igcV125SnapshotHistory'),badge=document.getElementById('igcV125StorageBadge');if(badge)badge.textContent=H.snapshotError?'Historial no disponible':H.dbFailed?'IndexedDB no disponible · respaldo local parcial':'IndexedDB + respaldo local · historial persistente';if(!a||!b||!hist)return;const previous=[a.value,b.value];a.onchange=b.onchange=invalidateSnapshotComparison;a.disabled=b.disabled=!!H.snapshotError;if(H.snapshotError){a.innerHTML=b.innerHTML='<option value="">Historial no disponible</option>';hist.textContent=H.snapshotError;return;}const opts=H.snapshots.map(s=>`<option value="${e(s.id)}">${e(snapLabel(s))} · ${names(s.following).length}/${names(s.followers).length}</option>`).join('');a.innerHTML=opts||'<option value="">Sin snapshots</option>';b.innerHTML=opts||'<option value="">Sin snapshots</option>';if(H.snapshots.length>1){a.value=H.snapshots[1].id;b.value=H.snapshots[0].id}else if(H.snapshots.length===1){a.value=b.value=H.snapshots[0].id}if(H.snapshots.some(s=>s.id===previous[0]))a.value=previous[0];if(H.snapshots.some(s=>s.id===previous[1]))b.value=previous[1];reconcileSnapshotComparison();hist.innerHTML=H.snapshots.slice(0,12).map(s=>`<div class="igc-v125-history-row"><div><b>${e(snapLabel(s))}</b><small>${names(s.following).length} following · ${names(s.followers).length} followers · ${names(s.pending).length} pending · fuente ${e(s.source||'zip')}${Number.isSafeInteger(s.importCount)&&s.importCount>1?` · importado ${s.importCount} veces`:''}</small></div><button class="btn red" style="min-height:30px;padding:5px 8px;font-size:9px" onclick="igcV125DeleteSnapshot('${e(s.id)}')">Eliminar</button></div>`).join('')||(H.dbFailed?'<div class="igc-portable-report-empty">Respaldo local vacío; historial de IndexedDB no disponible.</div>':'<div class="igc-portable-report-empty">Aún no hay snapshots en el historial. Importa un ZIP.</div>')}
 // One pure difference engine for worker and synchronous fallback. Differences
 // describe observed snapshots, not confirmed external Instagram actions.
 function syncCompare(a,b){
@@ -16156,9 +16207,30 @@ window.igcV125RepairSafe=function(){
  igcV125RunAudit();msg(`Auto-reparación segura terminada${removed?`: ${removed} perfil(es) retirados de previews obsoletas`:''}.`,'s');return true
 };
 // Import comparative summary against the immediately previous ZIP/snapshot evidence.
-function importDelta(){if(!zipRelationDelta)return null;const oldF=zipRelationDelta.oldFollowers||new Set(),oldW=zipRelationDelta.oldFollowing||new Set(),oldP=zipRelationDelta.oldPending||new Set(),curF=new Set(followersRaw.map(x=>x.username)),curW=new Set(followingRaw.map(x=>x.username)),curP=new Set(pendingRequestsRaw.map(x=>x.username)),diff=(x,y)=>[...x].filter(v=>!y.has(v)).sort(),oldM=new Set([...oldF].filter(x=>oldW.has(x))),curM=new Set([...curF].filter(x=>curW.has(x))),partial=!!window.V119_HTML?.active&&!!window.V119_HTML?.partial;return {followersGained:diff(curF,oldF),followersLost:diff(oldF,curF),followingAdded:diff(curW,oldW),followingRemoved:diff(oldW,curW),mutualsAdded:diff(curM,oldM),mutualsLost:diff(oldM,curM),pendingAdded:zipRelationDelta.pendingComparable?diff(curP,oldP):[],pendingResolved:zipRelationDelta.pendingComparable?diff(oldP,curP):[],noBackAdded:[...curW].filter(x=>!curF.has(x)&&oldF.has(x)).sort(),partial}}
-function renderImportDelta(){ensurePanels();const host=document.getElementById('igcV125ImportDelta'),d=importDelta();H.importDelta=d;if(!host)return;if(!d){host.style.display='none';return}host.style.display='block';const card=(k,l,cls='')=>`<button class="igc-v125-card clickable" onclick="igcV125ShowImportDelta('${k}')"><b class="${cls}">${d[k].length}</b><span>${e(l)}</span></button>`;host.innerHTML=`<h4>Qué cambió desde el ZIP anterior</h4><p>${d.partial?'Followers actual es HTML parcial: las ausencias se muestran como no concluyentes y no deben tomarse automáticamente como unfollow.':'Resumen accionable del cambio entre la importación anterior y la actual. Pulsa cualquier cifra para abrir la lista.'}</p><div class="igc-v125-grid">${card('followersGained','nuevos followers','igc-v125-good')}${card('followersLost',d.partial?'followers ausentes en este rango':'followers perdidos','igc-v125-bad')}${card('mutualsAdded','nuevos mutuals','igc-v125-good')}${card('noBackAdded',d.partial?'posibles nuevos no-followbacks':'nuevos no-followbacks','igc-v125-warn')}${card('pendingResolved','pending resueltos','igc-v125-good')}${card('pendingAdded','pending nuevos','')}${card('followingAdded','nuevo following','')}${card('followingRemoved','ya no sigues','')}</div>`}
-window.igcV125ShowImportDelta=k=>{if(!H.importDelta)return;const label=compareLabels[k]||k;showList(label,H.importDelta[k]||[],H.importDelta.partial&&['followersLost','noBackAdded','mutualsLost'].includes(k)?'Ausencia no concluyente por HTML parcial':'Cambio desde el ZIP anterior')};
+function importDelta(){
+ const d=igcCurrentZipDelta();if(!d)return null;
+ const {oldFollowers:oldF,oldFollowing:oldW,oldPending:oldP,currentFollowers:curF,currentFollowing:curW,currentPending:curP}=d;
+ const diff=(x,y)=>[...x].filter(v=>!y.has(v)).sort(),oldM=new Set([...oldF].filter(x=>oldW.has(x))),curM=new Set([...curF].filter(x=>curW.has(x)));
+ const f=d.followersComparable,w=d.followingComparable,p=d.pendingComparable,m=f&&w;
+ return {receipt:d,followersGained:f?diff(curF,oldF):null,followersLost:f?diff(oldF,curF):null,
+  followingAdded:w?diff(curW,oldW):null,followingRemoved:w?diff(oldW,curW):null,
+  mutualsAdded:m?diff(curM,oldM):null,mutualsLost:m?diff(oldM,curM):null,
+  pendingAdded:p?diff(curP,oldP):null,pendingResolved:p?diff(oldP,curP):null,
+  noBackAdded:m?[...curW].filter(x=>!curF.has(x)&&oldF.has(x)).sort():null,
+  partial:!(f&&w&&p)};
+}
+function renderImportDelta(){
+ ensurePanels();const host=document.getElementById('igcV125ImportDelta'),d=importDelta();H.importDelta=d;
+ if(!host)return;if(!d){host.style.display='none';host.innerHTML='';return}host.style.display='block';
+ const card=(k,l,cls='')=>Array.isArray(d[k])
+  ?'<button class="igc-v125-card clickable" onclick="igcV125ShowImportDelta(\''+k+'\')"><b class="'+cls+'">'+d[k].length+'</b><span>'+e(l)+'</span></button>'
+  :'<button class="igc-v125-card" disabled title="Evidence incomplete"><b>—</b><span>'+e(l)+' · not verifiable</span></button>';
+ host.innerHTML='<h4>Changes since previous ZIP</h4><p>'+(d.partial?'Some lists are not comparable: unknown is not zero. Only verified changes can be opened.':'Verified comparison between imported lists. Select a number to open its profiles.')+'</p><div class="igc-v125-grid">'+card('followersGained','new followers','igc-v125-good')+card('followersLost','lost followers','igc-v125-bad')+card('mutualsAdded','new mutuals','igc-v125-good')+card('noBackAdded','new non-followbacks','igc-v125-warn')+card('pendingResolved','pending resolved','igc-v125-good')+card('pendingAdded','new pending')+card('followingAdded','new following')+card('followingRemoved','no longer following')+'</div>';
+}
+window.igcV125ShowImportDelta=k=>{
+ const d=importDelta();if(!d||d.receipt!==H.importDelta?.receipt||!Array.isArray(d[k]))return false;
+ showList(compareLabels[k]||k,d[k],'Verified change since previous ZIP');return true;
+};
 // Keep profile/audit/snapshot UI fresh on navigation and import without changing parser behavior.
 const oldShow=window.showPage;if(typeof oldShow==='function')window.showPage=function(id){const r=oldShow.apply(this,arguments);if(id==='compare')setTimeout(refreshSnaps,0);if(id==='diag')setTimeout(()=>igcV125RunAudit(),0);if(id==='upload')setTimeout(renderImportDelta,0);return r};
 const oldZip=window.igcHandleZipInput;if(typeof oldZip==='function')window.igcHandleZipInput=async function(file){

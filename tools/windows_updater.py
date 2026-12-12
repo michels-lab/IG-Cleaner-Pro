@@ -785,6 +785,7 @@ def _validate_recovery_ingress(parsed, previous=None):
     prior = previous or {}
     _validate_profile_history_ingress(parsed, prior)
     _validate_pending_review_archives(parsed, prior)
+    _validate_snapshot_ingress(parsed, prior)
     if "ig_v39_action_log" in parsed:
         _protect_action_log(prior.get("ig_v39_action_log"), parsed["ig_v39_action_log"])
     for key in _COMPARISON_PROFILE_SETS | _COMPARISON_PROFILE_MAPS | {"ig_v47_pending_requests"}:
@@ -933,6 +934,55 @@ def _counts_records(value):
     return latest, history
 
 
+
+def _snapshot_ingress_date(value):
+    """Accept interoperable ISO dates, not Python-only or ambiguous local dates."""
+    if not isinstance(value, str):
+        raise ValueError("Invalid snapshot import date.")
+    if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        value += "T00:00:00Z"
+    match = re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,6})?)?(?:Z|[+-]([0-9]{2}):([0-9]{2}))",
+        value,
+    )
+    if match is None or (match.group(1) is not None and
+                         (int(match.group(1)) >= 24 or int(match.group(2)) >= 60)):
+        raise ValueError("Invalid snapshot import date.")
+    try:
+        return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("Invalid snapshot import date.") from exc
+
+
+def _validate_snapshot_ingress(parsed, previous):
+    """New or changed observations must be usable by the snapshot ledger.
+
+    Older generations remain readable and exportable byte for byte. An
+    unchanged legacy row must not prevent protecting unrelated new decisions.
+    """
+    if RECOVERY_SNAPSHOTS not in parsed:
+        return
+    old = {row["id"]: _recovery_bytes(row) for row in previous.get(RECOVERY_SNAPSHOTS, [])}
+    for row in parsed[RECOVERY_SNAPSHOTS]:
+        if old.get(row["id"]) == _recovery_bytes(row):
+            continue
+        saved = _snapshot_ingress_date(row["savedAt"])
+        if "lastImportedAt" in row and _snapshot_ingress_date(row["lastImportedAt"]) < saved:
+            raise ValueError("Snapshot import date precedes original observation.")
+        if "importCount" in row and (type(row["importCount"]) is not int
+                                     or not 1 <= row["importCount"] <= 9007199254740991):
+            raise ValueError("Invalid snapshot import count.")
+        counts = row.get("counts", {})
+        if not isinstance(counts, dict):
+            raise ValueError("Invalid snapshot relationship counts.")
+        for kind in ("following", "followers", "pending"):
+            if kind in counts and (type(counts[kind]) is not int or counts[kind] != len(row[kind])):
+                raise ValueError("Snapshot relationship counts differ from evidence.")
+            for _, stamp in row[kind]:
+                if stamp is not None and not 0 <= stamp <= 8640000000000000:
+                    raise ValueError("Invalid snapshot relationship timestamp.")
+
+
 def _protect_snapshot_history(previous, current):
     # Reimporting an identical relationship set legitimately updates
     # lastImportedAt/importCount and source, but its coverage and original date
@@ -944,6 +994,8 @@ def _protect_snapshot_history(previous, current):
     latest = {row["id"]:row for row in current}
     for row in previous:
         incoming = latest[row["id"]]
+        if _recovery_bytes(row) == _recovery_bytes(incoming):
+            continue
         if row["savedAt"] != incoming["savedAt"]:
             raise ValueError("Recovery would change the original snapshot date.")
         if _recovery_bytes(row.get("followersEvidence")) != _recovery_bytes(incoming.get("followersEvidence")):
@@ -954,8 +1006,8 @@ def _protect_snapshot_history(previous, current):
                 raise ValueError("Recovery would downgrade snapshot import count.")
         if isinstance(row.get("lastImportedAt"), str):
             try:
-                before = dt.datetime.fromisoformat(row["lastImportedAt"].replace("Z","+00:00"))
-                after = dt.datetime.fromisoformat(incoming["lastImportedAt"].replace("Z","+00:00"))
+                before = _snapshot_ingress_date(row["lastImportedAt"])
+                after = _snapshot_ingress_date(incoming["lastImportedAt"])
                 if after < before:
                     raise ValueError("Snapshot import date regressed.")
             except (KeyError, AttributeError, TypeError, ValueError) as exc:

@@ -28,7 +28,7 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 6,
-  "inventory_fingerprint": "e1ff563ee41e1b9b40a2a31942c0e3e65d165150504c5523fa795928341290e2",
+  "inventory_fingerprint": "abdf2d7e7960ae6ac7cbfdcafe6c24d86b46850d707e2eef3bfefeaf4ad3db03",
   "evidence_fingerprint": "5966943e7970dca65ef57249a56c80ae4e18e7e4f3b0676d49b6439e9670f7af",
   "files": [
     {
@@ -211,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "7fe04087c061dcb0390817695e82c3a0a1161ffb"
+      "blob": "ed7f5a74680310e6c0af8751bee05a83048ccba8"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,14 +253,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "75fd69bb77c90627e5a35267594c8db09423e9d2"
+      "blob": "0a3a26e3a8b5c8cc21abdbb87ca4054fd48d772a"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "3ed6bef9a224cfe61883dc08b2c13e860e30b957"
+      "blob": "5e599fc4f9a222cbe17b0fff2c8bf9f6fea3c440"
     },
     {
       "path": "README_SYNC.md",
@@ -911,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "e6f36a4d45406c2d6779eb970681d0713f6ef559"
+      "blob": "f73aa63440de3a907ede14b91afacf66f1c0fdb7"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1590,7 +1590,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "48c27ae8f8a37426774e641aab08331546444c43"
+      "blob": "8cd1249c0e5912cc571bd80d7821869899dc2990"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1639,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "5b3b8f0020b309c4ea89f32b09f05f7e23c959a4"
+      "blob": "3a53c3d3ed2a99e6877515216db6fa5fe6857978"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -3655,7 +3655,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c5a49baaf374608454e13d7df9d60f1d04bd0877"
+      "blob": "3ba54db936a5b5e51e93a9de84c9f454327f1d68"
     },
     {
       "path": "tests/windows-automations-owner-contract.py",
@@ -4033,7 +4033,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e14ae3d5de708cee098214ac347f6aa3203255c3"
+      "blob": "114b632869a264b6174bd3d9366891bd69d955a0"
     },
     {
       "path": "tools/windows_workspace_picker.py",

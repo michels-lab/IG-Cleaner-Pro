@@ -9,7 +9,7 @@ const logs=[],parseCalls=[],capture=[],pendingCalls=[],nodes=new Map();
 const origFollowing=[{username:"prior.following"},{username:"protected.following"}];
 const origFollowers=[{username:"prior.follower"}];
 const ctx={console,Math,Map,Set,Array,Object,JSON,Date,Number,String,
-  followingRaw:origFollowing,followersRaw:origFollowers,
+  followingRaw:origFollowing,followersRaw:origFollowers,pendingRequestsRaw:[],
   followingMap:new Map(origFollowing.map(r=>[r.username,r])),
   followersMap:new Map(origFollowers.map(r=>[r.username,r])),
   diagData:[{old:true}],selected:new Set(["previous-selection"]),
@@ -234,3 +234,56 @@ const same=(list,prior)=>assert.deepEqual(Array.from(list,x=>x.username),prior);
   console.log("PASS "+entry+": historical comparison coverage, stale projections, and delayed old-followers import");
  }
 })().catch(error=>{console.error(error);process.exitCode=1});
+
+;(function(){
+ // Source-real legacy Desktop ZIP history is not a second authority.
+ const take=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return html.slice(i,j)};
+ let generation=1,account="ig_fixture_a",coverage="complete_or_json",raw=null,deny=false,opened=0;
+ const c={console,Date,JSON,Map,Set,Intl,lastZipRelationSnapshot:null,zipRelationDelta:null,
+  followingRaw:[{username:"old"}],followersRaw:[{username:"old"}],pendingRequestsRaw:[{username:"old.pending"}],
+  LS_LAST_ZIP_RELATIONS:"fixture",localStorage:{getItem:()=>raw},
+  igcLocalLedgerScope:()=>JSON.stringify(["u_fixture_9",account,generation]),
+  igcFollowersEvidence:()=>coverage,igcFollowersComplete:v=>v==="complete_or_json"||v==="html",
+  igcCommitLedgerPlan:(entries,scope)=>{assert.equal(scope,c.igcLocalLedgerScope());assert.equal(entries[0].expected,raw);if(deny)return false;raw=entries[0].raw;return true},
+  H:{importDelta:null},document:{getElementById:()=>({style:{},innerHTML:""})},ensurePanels(){},e:s=>String(s),
+  compareLabels:{},showList(){opened++},igcReviewChangeInfo:()=>({changed:false})};
+ c.window=c;vm.createContext(c);
+ vm.runInContext(take("function igcCurrentZipDelta(){","function igcRelationEvidence("),c);
+ vm.runInContext(take("function igcCaptureZipRelationshipHistory(","window.igcCaptureZipRelationshipHistory="),c);
+ vm.runInContext(take("function importDelta(){","// Keep profile/audit/snapshot UI fresh"),c);
+ vm.runInContext(take("function igcIsNewChange(","function igcBatchQuality("),c);
+ const capture=(options={})=>c.igcCaptureZipRelationshipHistory("fixture.zip",{scope:c.igcLocalLedgerScope(),
+  following:c.followingRaw,followers:c.followersRaw,pending:c.pendingRequestsRaw,
+  followingComplete:true,followersImported:true,pendingComplete:true,...options});
+ assert.equal(capture(),null);
+ c.followersRaw=[];coverage="html_partial";
+ assert(capture());let d=c.importDelta();
+ assert.equal(d.followersLost,null);assert.equal(d.noBackAdded,null);assert.equal(d.mutualsLost,null);
+ assert.equal(c.igcZipChangeInfo({username:"old",htmlUnknown:false}).changed,false);
+ assert.equal(c.igcIsNewChange({username:"old",htmlUnknown:false}),false);
+ assert.equal(d.pendingResolved.length,0);c.renderImportDelta();assert.equal(c.igcV125ShowImportDelta("followersLost"),false);
+ // An incomplete prior baseline cannot certify a gain either.
+ c.followersRaw=[{username:"old"}];coverage="complete_or_json";capture();
+ assert.equal(c.importDelta().followersGained,null);
+ c.followersRaw=[];c.pendingRequestsRaw=[];capture();d=c.importDelta();
+ assert.deepEqual(Array.from(d.followersLost),["old"]);assert.deepEqual(Array.from(d.noBackAdded),["old"]);
+ assert.deepEqual(Array.from(d.pendingResolved),["old.pending"]);
+ assert.equal(c.igcIsNewChange({username:"old",htmlUnknown:false}),true);
+ c.renderImportDelta();assert.equal(c.igcV125ShowImportDelta("followersLost"),true);assert.equal(opened,1);
+ // A delayed card and same-account A-B-A are not usable evidence.
+ account="ig_fixture_b";generation++;assert.equal(c.importDelta(),null);assert.equal(c.igcV125ShowImportDelta("followersLost"),false);
+ account="ig_fixture_a";generation++;assert.equal(c.importDelta(),null);assert.equal(c.igcIsNewChange({username:"old"}),false);
+ capture();c.followersRaw=[{username:"new"}];assert.equal(c.importDelta(),null);
+ // Missing lists are not fresh observations and denied storage cannot rotate.
+ capture({followingComplete:false,followersImported:false,pendingComplete:false});
+ assert.equal(c.importDelta().followingRemoved,null);assert.equal(c.importDelta().pendingAdded,null);
+ const previous=raw;deny=true;c.followersRaw=[];assert.equal(capture(),null);assert.equal(raw,previous);
+ assert.equal(c.importDelta(),null);deny=false;
+ // Old unscoped JSON remains readable but does not prove any comparison.
+ c.lastZipRelationSnapshot={following:[{username:"old"}],followers:[],pending:[],savedAt:"2025-01-01T00:00:00Z"};raw=JSON.stringify(c.lastZipRelationSnapshot);
+ assert.equal(capture(),null);assert.equal(c.importDelta(),null);
+ // Snapshot picker derives displayed counts from arrays, not optional metadata.
+ assert(!html.includes("s.counts?.following??names(s.following).length"));
+ assert(!html.includes("s.counts?.followers??names(s.followers).length"));
+ console.log("PASS Desktop: scoped ZIP projection, partial old/current evidence, stale cards, Pending source, denied storage, and legacy baselines");
+})()

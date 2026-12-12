@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#485 integrated 6/6 workflows, 9/9 jobs; #486 native history validation and exact JSON evidence preservation, combined CI pending.",
-  "last_source_merge": "9b0b038f220b53b5bfcb5872e61a8baa55e70870",
+  "phase": "#486 integrated; #487 transactional import 5/6 workflows green, installed Windows pending; #488 native snapshot ingress, exact CI pending.",
+  "last_source_merge": "1e4530c78785e92df613b5a11b61ff2762aa28b8",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "#486 exact combined hosted CI; integrate only on required green and safe base. #448/#371/#360 and five post-release acceptance milestones remain; v120.84 held.",
+  "next_step": "#487 finish exact installed Windows CI, compare base and integrate; #488 exact CI then reconcile combined source. Audit HTML import-delta provenance/rendering after #487; five physical milestones remain, v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4933,7 +4933,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "Complete exact #485 hosted CI and integrate if all gates pass; #448/#416 and five physical P0 acceptance milestones remain. v120.84 held; master #245 synchronized, next receipt records #484 merge and #485 candidate.",
+  "next_audit": "#487 finish exact installed Windows CI, compare base and integrate; #488 exact CI then reconcile combined source. Audit HTML import-delta provenance/rendering after #487; five physical milestones remain, v120.84 held.",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -5751,5 +5751,170 @@
     "combined_updater_tests": "82/82 PASS in job 150708163248, all three new regression tests PASS",
     "master_receipt": "https://github.com/michels-lab/Michel-Software-Standards/pull/252",
     "master_receipt_ci": "https://github.com/michels-lab/Michel-Software-Standards/actions/runs/48998439239"
+  },
+  "granada_20261212_import_transaction_provenance": {
+    "date": "2026-12-12",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "merged_pr": 486,
+    "merged_sha": "1e4530c78785e92df613b5a11b61ff2762aa28b8",
+    "exact_merge_head": "f0a4bd9e22da7ad0b99a036e0debd9b268627c61",
+    "exact_merge_checks": "4/4 workflows; 6/6 jobs SUCCESS",
+    "postmerge": [
+      {
+        "id": 49005709703,
+        "name": "File Steward - tracked-tree audit",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49005709748,
+        "name": "Desktop rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49005709722,
+        "name": "IG Cleaner Pro CI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49005709710,
+        "name": "Android About rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49005709692,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "candidate_pr": 487,
+    "candidate_head": "15a69df7abade548e2fa62d0eeb2b7d4378ad0bb",
+    "commits": [
+      "f5aeb608cf891a1be5c51386eacf8f8750535fb3",
+      "ba07596462f3ca1d9c3bd156bb4e0b5697c06d17",
+      "15a69df7abade548e2fa62d0eeb2b7d4378ad0bb"
+    ],
+    "initial_ci": [
+      {
+        "id": 49006171199,
+        "name": "Desktop rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49006171208,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "completed",
+        "conclusion": "failure"
+      },
+      {
+        "id": 49006171234,
+        "name": "IG Cleaner Pro CI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49006171209,
+        "name": "Profile Counts feature tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 49006171227,
+        "name": "Android About rendered UI",
+        "status": "completed",
+        "conclusion": "cancelled"
+      },
+      {
+        "id": 49006171201,
+        "name": "Android Developer Edition runtime",
+        "status": "completed",
+        "conclusion": "cancelled"
+      }
+    ],
+    "initial_node_regression": "PASS job 150734173612",
+    "initial_windows_failure": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/49006171208/job/150734173179",
+    "directed_v8_assertions": 36,
+    "directed_v8_limitations": "Source excerpts, not actual Chromium or full Node suite; old manual A-B-A failure also reproduced on both HTMLs.",
+    "candidate_checks": [
+      {
+        "id": 49007051970,
+        "name": "IG Cleaner Pro CI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 49007051971,
+        "name": "Profile Counts feature tests",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 49007051975,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 49007051930,
+        "name": "Android About rendered UI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 49007051943,
+        "name": "Desktop rendered UI",
+        "status": "pending",
+        "conclusion": null
+      },
+      {
+        "id": 49007051933,
+        "name": "Android Developer Edition runtime",
+        "status": "queued",
+        "conclusion": null
+      }
+    ],
+    "latest_public_release": "v120.83",
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED: canonical receipt PR #257 awaiting governance CI; no bypass; recheck exact head and current base before merge",
+    "master_receipt": {
+      "pr": 257,
+      "head": "73f0e88aacd5e5dfd661b7d93d65a47cc7c8cac7",
+      "base": "0cf45a71bd9ede33ae52c3466dc4b405ad57d768",
+      "run": 49007369621,
+      "status": "queued"
+    },
+    "remaining_scope": "Desktop ZIP delta legacy consumers still need coverage/account provenance review; no claim of full P0 closure."
+  },
+  "granada_20261212_vault_snapshot_ingress": {
+    "date": "2026-12-12",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "pr": 488,
+    "head": "d86ee4bf19998bebcd7ff5c8482290d60e7514cf",
+    "integrated": false,
+    "isolated_probe": "16 negative shapes rejected, legacy unchanged and reimport valid; not full CI",
+    "candidate_runs": [
+      49009458145,
+      49009458092,
+      49009458180,
+      49009458120
+    ],
+    "prior_pr": 487,
+    "prior_exact_head": "15a69df7abade548e2fa62d0eeb2b7d4378ad0bb",
+    "prior_ci": "5/6 workflows success; installed Windows in progress",
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED: prior receipt #257 base moved, reconcile row"
   }
 }
