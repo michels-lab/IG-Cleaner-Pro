@@ -53,7 +53,8 @@ vm.createContext(ctx);
 vm.runInContext(source("function saveReviewedState(mutate){","function clearHiddenSelection(){"),ctx);
 vm.runInContext(source("function igcStageHistoryEvents(","function igcReadCohortForMutation("),ctx);
 vm.runInContext(source("function ensureProfileHistory(","function recordRowsHistory("),ctx);
-vm.runInContext(source("function igcManualReviewIdentity(","// =====================================================================\n// MODO FOCO 20/30/40"),ctx);
+vm.runInContext(source("function igcManualReviewIdentity(","function reopenLastOpenedBatch(){"),ctx);
+vm.runInContext(source("function confirmOpenedVerified(){","// =====================================================================\n// MODO FOCO 20/30/40"),ctx);
 function receipt(){ctx.lastOpenedBatchMeta={source:"focus",label:"Focus",count:ctx.lastOpenedBatch.length,
  scope:ctx.igcLocalLedgerScope(),mode:ctx.currentMode,identities:ctx.lastOpenedBatch.map(u=>ctx.igcManualReviewIdentity(ctx.rowByUsername(u)))};}
 receipt();
