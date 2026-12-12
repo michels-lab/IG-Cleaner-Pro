@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#489 integrated 5/5 exact workflows and installed Windows PASS. #487 prior Windows PASS, combined exact 1474b05 Android visual orchestration and test contract pending.",
+  "phase": "#489 integrated/postmerge 5/5; #487 combined exact 5/6 workflows SUCCESS, Android visual PASS; #490 native private-path authority 3/5 workflows SUCCESS.",
   "last_source_merge": "1af36e42066daac3a484d137b0aac1d3f1ab682f",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "#487 exact combined CI and installed Windows plus both Android visual sizes; no stale CI reuse. Preserve #448/#371/#360/#377/#164/#172 and explicit hold.",
+  "next_step": "#487 exact Windows and integration; #490 exact Windows/NTFS and combined base validation; hold preserved.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4933,7 +4933,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "#487 exact combined CI and installed Windows plus both Android visual sizes; no stale CI reuse. Preserve #448/#371/#360/#377/#164/#172 and explicit hold.",
+  "next_audit": "#487 exact Windows and integration; #490 exact Windows/NTFS and combined base validation; hold preserved.",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -6165,6 +6165,101 @@
       }
     ],
     "master_receipt": "pending exact #262 rebase",
+    "release_hold": true,
+    "physical_acceptance": false
+  },
+  "granada_20261212_native_window_private_path_admission": {
+    "before": 58,
+    "after": 58,
+    "merged_pr": 489,
+    "merged_sha": "1af36e42066daac3a484d137b0aac1d3f1ab682f",
+    "postmerge": "5/5 SUCCESS",
+    "heads": {
+      "487": "1474b052d3f1d3067738cd279a53108f179d6732",
+      "490": "30db41a681b089b4311ef0174fc7d46167b0e015"
+    },
+    "runs": {
+      "487": [
+        {
+          "id": 49027191777,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 49027191624,
+          "name": "Profile Counts feature tests",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 49027191658,
+          "name": "IG Cleaner Pro CI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 49027191680,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 49027191620,
+          "name": "Android About rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 49027191599,
+          "name": "Android Developer Edition runtime",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "490": [
+        {
+          "id": 49027568853,
+          "name": "Android About rendered UI",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 49027568804,
+          "name": "Insta Cleaner integrated Windows app preview",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 49027568832,
+          "name": "Profile Counts feature tests",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 49027568860,
+          "name": "Desktop rendered UI",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 49027568836,
+          "name": "IG Cleaner Pro CI",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "android_visual": {
+      "job": 150802439667,
+      "run": 49027191620,
+      "reported_tests": 34,
+      "screenshots": 4,
+      "conclusion": "success"
+    },
+    "new_pr": 490,
+    "new_negative_tests": "4/4 hosted Profile Counts PASS",
+    "master_previous_merge": "e4fd2b5a48737be8dcb1295478a2f3bebaab22b6",
     "release_hold": true,
     "physical_acceptance": false
   }
