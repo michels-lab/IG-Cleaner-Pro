@@ -45,7 +45,7 @@ const take=(a,b)=>{
  assert(start>=0&&end>start,entry+": missing "+a);
  return html.slice(start,end);
 };
-const unconfirmedSource=take("function igcLocalLedgerScope(){","// Stage protection")+
+const unconfirmedSource=take("function safeBatchRow(","// The saved raw cohort is the last version")+take("function igcLocalLedgerScope(){","// Stage protection")+
  take("function igcStageHistoryEvents(","function igcCommitSnoozeRows(")+
  take("function markSafeFocusNotReviewed(","function confirmSafeFocusReviewed(");
 function checkRetrySaveFailure(fail){

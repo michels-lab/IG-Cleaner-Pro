@@ -66,6 +66,7 @@ for(const entry of [
     logAction:()=>{},maybeContinueGuidedSession:()=>{}
   };
   vm.createContext(state);
+  vm.runInContext(extract("function safeBatchRow(","// The saved raw cohort is the last version"),state);
   vm.runInContext(helpers,state);
   vm.runInContext(extract("function igcLocalLedgerScope(){","// Stage protection"),state);
   vm.runInContext(extract("function igcStageHistoryEvents(","function igcCommitSnoozeRows("),state);
@@ -93,6 +94,15 @@ for(const entry of [
   assert.deepEqual(Object.fromEntries([...raw].filter(([k])=>k.startsWith("A::"))),before);
   assert.equal(sync.length,0);assert.equal(cleared,0);
   state.confirm=()=>true;
+  for(const change of [{openedAt:123},{reviewMode:"double"},{rows:[...rows.slice(0,-1),{username:"rival"}]},
+    {rows:[{...rows[0],iFollow:true},...rows.slice(1)]}]){
+    raw.set(fullKey("cohort"),JSON.stringify({...batch,...change}));
+    const rival=Object.fromEntries([...raw].filter(([k])=>k.startsWith("A::")));
+    assert.equal(state.confirmSafeFocusReviewed(),false,entry+": saved cohort evidence differs");
+    assert.deepEqual(Object.fromEntries([...raw].filter(([k])=>k.startsWith("A::"))),rival);
+    assert.equal(state.doneSet.size,789);assert.equal(cleared,0);
+  }
+  raw.set(fullKey("cohort"),before["A::cohort"]);
   failKey="done";
   assert.equal(state.confirmSafeFocusReviewed(),false,entry+": failure must not announce confirmation");
   assert.equal(cleared,0,entry+": never clear cohort on failed second write");

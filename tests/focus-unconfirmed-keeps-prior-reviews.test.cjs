@@ -5,7 +5,7 @@ const html=fs.readFileSync(path.join(__dirname,"../desktop/ig_cleaner_pro_v120_2
 const a=html.indexOf("function markSafeFocusNotReviewed("),b=html.indexOf("function confirmSafeFocusReviewed(",a);
 assert(a>=0&&b>a,"Missing non-destructive Focus recovery");
 const take=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)+a.length));
-const source=take("function igcLocalLedgerScope(){","// Stage protection")+take("function igcStageHistoryEvents(","function igcCommitSnoozeRows(")+html.slice(a,b);
+const source=take("function safeBatchRow(","// The saved raw cohort is the last version")+take("function igcLocalLedgerScope(){","// Stage protection")+take("function igcStageHistoryEvents(","function igcCommitSnoozeRows(")+html.slice(a,b);
 function scenario(kind,{double=false,quota=false,pendingSaveFail=false,deleteFail=false}={}){
  const oldReview={reviewedAt:101,decision:"keep",reviewSource:"prior_saved_review"};
  const oldHistory={username:"already.reviewed",opened:5,reviewed:1,events:[{event:"review",details:{kind:"prior"}}]};
