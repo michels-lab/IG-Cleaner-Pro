@@ -156,6 +156,42 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  await pendingExport;
  assert.equal(writable,0,'A-B-A export cannot open a stale writable stream');
  delete ctx.window.showSaveFilePicker;
+ // Malformed legacy latest data cannot become an empty writable dataset.
+ const savedBeforeCorrupt=store.get(onlyKey),archiveBeforeCorrupt=store.get(initialHistoryKey);
+ store.set(onlyKey,'{broken legacy bytes');
+ await ctx.window.igcCountsRefresh();
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>csv}],value:'corrupt'});
+ assert.equal(store.get(onlyKey),'{broken legacy bytes','Malformed legacy bytes remain untouched');
+ assert.equal(store.get(initialHistoryKey),archiveBeforeCorrupt,'Malformed latest cannot admit new history');
+ assert.match(elements.igcCountsFootnote.textContent,/storage failed/i);
+ store.set(onlyKey,savedBeforeCorrupt);await ctx.window.igcCountsRefresh();
+ // A later failed attempt must not hide an older first successful measurement.
+ const firstFailure='username,followers,following,checked_at,source,status,approximate\nsecond.user,,,2026-12-01T00:00:00Z,fixture,error,false\n';
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>firstFailure}],value:'failed'});
+ const firstSuccess='username,followers,following,checked_at,source,status,approximate\nsecond.user,25,4,2026-11-01T00:00:00Z,fixture,ok,false\n';
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>firstSuccess}],value:'verified'});
+ assert.equal(ctx.window.igcCountsGetRecord('second.user').followers,'25','Older successful evidence outranks a later failed attempt');
+ const beforeInvalid=JSON.stringify([...store.entries()]);
+ const invalidDates='username,followers,following,checked_at,source,status,approximate\npublic.user,9999,5,2026-12-09T12:00:00,fixture,ok,false\npublic.user,9998,5,2026-11-31T12:00:00Z,fixture,ok,false\n';
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>invalidDates}],value:'invalid'});
+ assert.equal(JSON.stringify([...store.entries()]),beforeInvalid,'Timezone-free or impossible dates must not enter the recoverable ledger');
+ // Conflicting latest vs dated provenance must not be silently hidden in a CSV.
+ const conflictDoc=JSON.parse(store.get(onlyKey)),rawBeforeConflict=store.get(onlyKey);
+ conflictDoc.records['public.user']={...JSON.parse(store.get(initialHistoryKey)).find(x=>x.followers==='1400'),source:'conflict'};
+ delete conflictDoc.records['public.user'].scope;delete conflictDoc.records['public.user'].id;delete conflictDoc.records['public.user'].profile;
+ store.set(onlyKey,JSON.stringify(conflictDoc));
+ await ctx.window.igcCountsRefresh();
+ const beforeExport=clicked;
+ await ctx.window.igcCountsExportHistory();
+ assert.equal(clicked,beforeExport,'Contradictory history may not be exported as complete');
+ assert.match(elements.igcCountsFootnote.textContent,/conflicting dated measurement/i);
+ store.set(onlyKey,rawBeforeConflict);await ctx.window.igcCountsRefresh();
+ // Native Python writes microsecond timestamps, including different
+ // observations within one JavaScript millisecond.
+ const micro='username,followers,following,checked_at,source,status,approximate\nsecond.user,32,4,2026-11-03T00:00:00.123101Z,fixture,ok,false\nsecond.user,33,4,2026-11-03T00:00:00.123999Z,fixture,ok,false\nsecond.user,31,4,2026-11-03T00:00:00.123001Z,fixture,ok,false\n';
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>micro}],value:'micro'});
+ assert.equal(ctx.window.igcCountsGetRecord('second.user').followers,'33','Microsecond precision selects actual latest');
+ assert.equal(JSON.parse(store.get(initialHistoryKey)).filter(row=>row.username==='second.user'&&row.checked_at.includes('.123')).length,3,'Distinct sub-millisecond measurements preserved');
  // Simulate the actual local control protocol, including account-scoped sync.
  const bridgeStore=new Map(),requests=[];
  let staged=null;
@@ -272,6 +308,17 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  await bridgeCtx.window.igcCountsRobotSyncHistory();
  assert(requests.some(r=>r.url.includes('/api/history?offset=0&size=1000')),
   'Paginated token-protected local history retrieval expected');
+ const firstSync=JSON.stringify([...bridgeStore.entries()]);
+ let duplicateWrites=0,recoveryHints=0;
+ const originalSet=bridgeCtx.window.localStorage.setItem;
+ bridgeCtx.window.localStorage.setItem=(k,v)=>{duplicateWrites++;originalSet(k,v)};
+ bridgeCtx.window.igcScheduleWindowsRecovery=()=>recoveryHints++;
+ await bridgeCtx.window.igcCountsRobotSyncHistory();
+ assert.equal(JSON.stringify([...bridgeStore.entries()]),firstSync,'Repeated sync must leave durable bytes unchanged');
+ assert.equal(duplicateWrites,0,'Duplicate history must not rewrite storage');
+ assert.equal(recoveryHints,0,'Duplicate history must not trigger a recovery capture');
+ assert.match(robotElements.igcCountsRobotStatus.textContent,/0 newly archived/);
+ bridgeCtx.window.localStorage.setItem=originalSet;
  const afterSync=Array.from(bridgeStore.entries()).filter(([k])=>
   k.startsWith('igc_profile_counts_history_fallback_v1__'));
  assert(afterSync.some(([,v])=>JSON.parse(v).some(row=>row.followers==='2222')),
@@ -295,6 +342,15 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert.match(robotElements.igcCountsRobotPaceNote.textContent,/2 min after every 10/);
  await bridgeCtx.window.igcCountsRobotPoll();
  assert.match(robotElements.igcCountsMetricSuccess.textContent,/Verified: 1/);
+ const getStored=bridgeCtx.window.localStorage.getItem;
+ let idleArchiveReads=0;
+ bridgeCtx.window.localStorage.getItem=k=>{
+  if(k.startsWith('igc_profile_counts_history_fallback_v1__'))idleArchiveReads++;
+  return getStored(k);
+ };
+ await bridgeCtx.window.igcCountsRobotPoll();
+ assert.equal(idleArchiveReads,0,'Idle polling must not rescan the history for identical latest observations');
+ bridgeCtx.window.localStorage.getItem=getStored;
  assert.equal(robotElements.igcCountsAuthFallback.style.display,'none',
   'Manual CAPTCHA advice should not obscure ordinary successful collections');
  statusOverride={status:'needs_verification',message:'Instagram requires manual CAPTCHA/security verification.',running:true,
@@ -342,6 +398,11 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert.equal(Array.from(bridgeStore.keys()).filter(k=>k.startsWith('igc_profile_counts_v1__')).length,1,
   'Polling another active Instagram must not save foreign profile-count results');
  assert.match(robotElements.igcCountsRobotStatus.textContent,/another Instagram/);
+ for(const id of ['igcCountsMetricAnalyzed','igcCountsMetricSuccess','igcCountsMetricPending','igcCountsMetricErrors','igcCountsMetricUnavailable','igcCountsMetricRemaining','igcCountsRobotCurrent','igcCountsRobotPercent'])
+  assert.equal(robotElements[id].textContent,'—','Foreign workspace must clear '+id);
+ assert.equal(robotElements.igcCountsRobotProgress.value,0);
+ assert.equal(robotElements.igcCountsPause.disabled,true);
+ assert.equal(robotElements.igcCountsResume.disabled,true);
  bridgeIdentity.active='ig_A';bridgeIdentity.generation=1;
  const beforeForeign=JSON.stringify([...bridgeStore.entries()]);
  responseOverride=async(action,value)=>action==='results'?{...value,owner:'owner_A',account:'ig_B',rows:[{...value.rows[0],followers:'9999',checked_at:'2026-12-10T00:00:00Z'}]}:value;
@@ -352,8 +413,10 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  responseOverride=async(action,value)=>{if(action!=='results')return value;entered();return new Promise(resolve=>releaseResults=()=>resolve(value))};
  const delayedPoll=bridgeCtx.window.igcCountsRobotPoll();await inResults;
  bridgeIdentity.active='ig_B';bridgeIdentity.generation++;bridgeIdentity.active='ig_A';bridgeIdentity.generation++;
+ robotElements.igcCountsRobotStatus.textContent='New workspace status';
  releaseResults();await delayedPoll;
  assert.equal(JSON.stringify([...bridgeStore.entries()]),beforeForeign,'A-B-A delayed robot results cannot mutate latest or archive');
+ assert.equal(robotElements.igcCountsRobotStatus.textContent,'New workspace status','Late error must not overwrite the new workspace status');
  responseOverride=async(action,value)=>action==='results'?{...value,rows:[
   {...value.rows[0],followers:'5000',checked_at:'2026-12-05T00:00:00Z'},
   {...value.rows[0],followers:'4000',checked_at:'2026-12-04T00:00:00Z'}
@@ -362,6 +425,21 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert.equal(bridgeCtx.window.igcCountsGetRecord('public.user').followers,'5000','Out-of-order repeated profile rows cannot downgrade latest');
  const orderedArchive=JSON.parse(bridgeStore.get(robotHistoryKey));
  assert(orderedArchive.some(row=>row.followers==='5000')&&orderedArchive.some(row=>row.followers==='4000'),'Both distinct dated observations survive');
+ responseOverride=async(action,value)=>action.startsWith('history?')?{...value,rows:[
+  {...value.rows[0],followers:'7777',checked_at:'2026-12-01T00:00:00Z'},
+  {...value.rows[0],followers:'8888',checked_at:'2026-12-02T00:00:00'}
+ ]}:value;
+ const beforeBadPage=JSON.stringify([...bridgeStore.entries()]);
+ await bridgeCtx.window.igcCountsRobotSyncHistory();
+ assert.equal(JSON.stringify([...bridgeStore.entries()]),beforeBadPage,'A malformed dated bridge page is not partially admitted');
+ assert.match(robotElements.igcCountsRobotStatus.textContent,/invalid dated history/i);
+ responseOverride=async(action,value)=>action.startsWith('history?')?{...value,rows:[
+  {...value.rows[0],followers:'7777',checked_at:'2026-12-01T00:00:00Z'},
+  {...value.rows[0],status:'invalid_evidence',checked_at:'2026-12-02T00:00:00',evidence_warning:'Historical evidence incomplete.'}
+ ]}:value;
+ await bridgeCtx.window.igcCountsRobotSyncHistory();
+ assert(JSON.parse(bridgeStore.get(robotHistoryKey)).some(row=>row.followers==='7777'),'Explicitly unverifiable legacy row does not block unrelated verified history');
+ assert.match(robotElements.igcCountsRobotStatus.textContent,/Partial synchronization: 1 verified.*1 unverifiable retained/i);
  responseOverride=null;
  console.log('Profile Counts local bridge Start/Poll, token and account isolation: PASS');
  console.log('Profile Counts UI source parsing, CSV, and owner/profile isolation: PASS');

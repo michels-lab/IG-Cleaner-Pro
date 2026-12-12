@@ -842,7 +842,15 @@ def _counts_records(value):
         if type(row["approximate"]) is not bool or not isinstance(row["source"], str) or not row["source"] or len(row["source"]) > 128:
             raise ValueError("Invalid Profile Counts provenance.")
         stamp = row["checked_at"]
-        if not isinstance(stamp, str) or not re.match(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T", stamp):
+        # Match the browser's calendar/timezone contract. fromisoformat
+        # alone silently truncates >6 fractional digits and normalizes
+        # invalid offsets such as +01:60, making Vault accept unrestorable rows.
+        match = re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]{1,6})?)?(?:Z|[+-]([0-9]{2}):([0-9]{2}))",
+            stamp,
+        ) if isinstance(stamp, str) else None
+        if match is None or (match.group(1) is not None and
+                             (int(match.group(1)) >= 24 or int(match.group(2)) >= 60)):
             raise ValueError("Invalid Profile Counts timestamp.")
         try:
             moment = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
@@ -942,7 +950,13 @@ def _protect_counts(previous, current):
         raise ValueError("Recovery would discard or change dated Profile Counts evidence.")
     for user, (old, stamp) in old_latest.items():
         new, new_stamp = new_latest[user]
-        if new_stamp < stamp or (new_stamp == stamp and old != new) or (old["status"] == "ok" and new["status"] != "ok"):
+        # Latest denotes the last successful measurement whenever one
+        # exists; a failed attempt is not a measurement and cannot displace it.
+        if old["status"] == "ok" and new["status"] != "ok":
+            raise ValueError("Recovery would downgrade latest Profile Counts.")
+        if old["status"] != "ok" and new["status"] == "ok":
+            continue
+        if new_stamp < stamp or (new_stamp == stamp and old != new):
             raise ValueError("Recovery would downgrade latest Profile Counts.")
 
 

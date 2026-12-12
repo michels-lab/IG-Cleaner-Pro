@@ -690,15 +690,10 @@ WINDOWS_DURABLE_COUNTS_HOOK = r"""
 
 function windowsCountsScope(){return captureCountsScope()}
 function windowsCountsCheck(s){countsScopeCheck(s)}
-function windowsCountRecord(row,history=false){
- if(!row||typeof row!=='object'||Array.isArray(row))throw Error('Invalid saved Profile Counts record.');
- const username=normalize(row.username),followers=validCount(row.followers),following=validCount(row.following),
-  checked_at=row.checked_at,status=row.status,source=row.source;
- if(!username||username!==row.username||followers===null||following===null||!['ok','unavailable','error'].includes(status)||
-    (history&&status!=='ok')||(status==='ok'&&(followers===''||following===''))||
-    typeof checked_at!=='string'||!/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(checked_at)||!Number.isFinite(Date.parse(checked_at))||
-    typeof source!=='string'||!source||source.length>128||![true,false,'true','false',undefined].includes(row.approximate))throw Error('Invalid saved Profile Counts evidence.');
- return {username,followers,following,checked_at,status,source,approximate:row.approximate===true||row.approximate==='true'};
+function windowsCountRecord(row,history=false,legacy=false){
+ if(!countsRecordValid(row,history,legacy))throw Error('Invalid saved Profile Counts evidence.');
+ return {username:row.username,followers:validCount(row.followers),following:validCount(row.following),
+  checked_at:row.checked_at,status:row.status,source:countsSource(row),approximate:row.approximate===true||row.approximate==='true'};
 }
 function windowsCountId(row){return JSON.stringify([row.username,row.checked_at,row.followers,row.following]);}
 function windowsCountsCanonical(row){return JSON.stringify(windowsCountRecord(row));}
@@ -713,85 +708,87 @@ function windowsCountsPayload(data){
  }
  return {latest,history};
 }
-async function windowsCountsRead(s){
- const legacyRaw=window.localStorage.getItem(s.key),historyName=historyKey(),fallbackRaw=window.localStorage.getItem(historyName);
- let legacy={};
- if(legacyRaw!==null){
-  const doc=JSON.parse(legacyRaw);
-  if(doc?.schema!==SCHEMA||!doc.records||typeof doc.records!=='object'||Array.isArray(doc.records))throw Error('Unreadable legacy counts; original preserved.');
-  legacy=doc.records;
+async function windowsCountsLedger(s){
+ const legacy=countsLegacySnapshot(s.key),historyName=historyKey(s.key),fallbackRaw=window.localStorage.getItem(historyName);
+ const guard=()=>{
+  countsLegacyCheck(s,legacy.raw);
+  if(window.localStorage.getItem(historyName)!==fallbackRaw)throw Error('Counts fallback changed during read or restore.');
+ };
+ async function readPrimary(){
+  const db=await countsDb();if(!db)throw Error('Counts IndexedDB unavailable.');
+  try{guard();const rows=await countsRows(db,s.key);guard();return rows;}finally{db.close();}
  }
- const db=await countsDb();if(!db)throw Error('Counts IndexedDB unavailable.');
- let stored;
- try{windowsCountsCheck(s);stored=await countsRows(db,s.key);}finally{db.close();}
- windowsCountsCheck(s);
- const dated=await historyRead(undefined,s);
- windowsCountsCheck(s);
- if(window.localStorage.getItem(s.key)!==legacyRaw||window.localStorage.getItem(historyName)!==fallbackRaw)throw Error('Counts fallback changed during read.');
- const fallback=fallbackRaw===null?[]:JSON.parse(fallbackRaw);
- if(!Array.isArray(fallback))throw Error('Unreadable dated count fallback.');
- const latest=new Map(),history=new Map();
- function addHistory(raw){
-  const row=windowsCountRecord(raw,true),id=windowsCountId(row);
+ const stored=await readPrimary();
+ const dated=await historyRead(undefined,s,true);guard();
+ // The history read can yield to another window's latest transaction.
+ // Refuse a mixed-time capture instead of presenting stale latest as
+ // verified. This is a stability check, not cross-database ACID.
+ const verifiedPrimary=await readPrimary();
+ if(!countsSame(stored,verifiedPrimary))throw Error('Latest Profile Counts changed during durable read; retry.');
+ guard();
+ const latest=new Map(),history=new Map(),projection=Object.create(null);
+ function addHistory(raw,legacyRow=false){
+  const row=windowsCountRecord(raw,true,legacyRow),id=windowsCountId(row);
   if(history.has(id)&&windowsCountsCanonical(history.get(id))!==windowsCountsCanonical(row))throw Error('Conflicting dated count evidence.');
   history.set(id,row);
  }
- for(const r of [...dated,...fallback]){
-  if(r.scope!==s.key||r.id!==historyId(s.key,r)||r.profile!==s.key+'\u0000'+r.username)throw Error('Foreign or malformed dated count identity.');
-  addHistory(r);
- }
- for(const source of [legacy,stored])for(const [u,raw] of Object.entries(source)){
-  const row=windowsCountRecord(raw);
+ // historyRead already validates and unions primary + fallback.
+ for(const row of dated)addHistory(row,true);
+ for(const source of [legacy.records,stored])for(const [u,raw] of Object.entries(source)){
+  const row=windowsCountRecord(raw,false,true);
   if(u!==row.username)throw Error('Invalid latest count identity.');
   if(row.status==='ok')addHistory(row);
   const old=latest.get(u);
-  if(old&&Date.parse(old.checked_at)===Date.parse(row.checked_at)&&windowsCountsCanonical(old)!==windowsCountsCanonical(row))throw Error('Conflicting latest count evidence.');
-  if(!old||(Date.parse(row.checked_at)>Date.parse(old.checked_at)&&!(old.status==='ok'&&row.status!=='ok')))latest.set(u,row);
+  if(countsEqualMomentConflict(old,row))throw Error('Conflicting latest count evidence.');
+  if(countsPrefer(row,old)){latest.set(u,row);projection[u]=raw;}
+  else if(old&&windowsCountsCanonical(old)===windowsCountsCanonical(row))projection[u]=raw;
  }
- return {latest:[...latest.values()].sort((a,b)=>a.username.localeCompare(b.username)),history:[...history.values()].sort((a,b)=>windowsCountId(a).localeCompare(windowsCountId(b)))};
+ guard();
+ const payload={latest:[...latest.values()].sort((a,b)=>a.username.localeCompare(b.username)),history:[...history.values()].sort((a,b)=>windowsCountId(a).localeCompare(windowsCountId(b)))};
+ return {payload,stored,projection,guard};
 }
+async function windowsCountsRead(s){return (await windowsCountsLedger(s)).payload}
 window.igcWindowsCountsFingerprint=()=>JSON.stringify(read());
 window.igcWindowsReadDurableCounts=()=>windowsCountsRead(windowsCountsScope());
-window.igcWindowsMergeCounts=async function(payload){
- const incoming=windowsCountsPayload(payload),s=windowsCountsScope(),previous=windowsCountsPayload(await windowsCountsRead(s));
- windowsCountsCheck(s);
- // Conservative restore: no older replacement of a valid latest record.
- for(const [u,row] of incoming.latest)if(previous.latest.has(u)&&windowsCountsCanonical(previous.latest.get(u))!==windowsCountsCanonical(row))throw Error('Different latest Profile Counts exists; reconcile manually.');
- for(const [id,row] of incoming.history)if(previous.history.has(id)&&windowsCountsCanonical(previous.history.get(id))!==windowsCountsCanonical(row))throw Error('Different historical Profile Counts exists; reconcile manually.');
- const names=[...incoming.latest.keys()],historyRows=[...incoming.history.values()];
- async function insert(open,storeName,rows,make,compare){
-  const db=await open();if(!db)throw Error('Profile Counts IndexedDB unavailable.');
+window.igcWindowsMergeCounts=function(payload){
+ const incoming=windowsCountsPayload(payload),s=windowsCountsScope();
+ return countsIngest(s,async()=>{
+  const ledger=await windowsCountsLedger(s),previous=windowsCountsPayload(ledger.payload);
+  ledger.guard();
+  const changes=[];
+  for(const [u,row] of incoming.latest){
+   if(previous.latest.has(u)&&windowsCountsCanonical(previous.latest.get(u))!==windowsCountsCanonical(row))
+    throw Error('Different latest Profile Counts exists; reconcile manually.');
+   const primary=countsExpected(ledger.stored,u);
+   if(primary!==undefined&&windowsCountsCanonical(windowsCountRecord(primary,false,true))!==windowsCountsCanonical(row))
+    throw Error('Different primary Profile Counts exists; reconcile manually.');
+   // Recheck even an identical existing primary in the write transaction.
+   // A missing primary can be restored from explicitly selected evidence.
+   changes.push([u,primary===undefined?row:primary]);
+  }
+  for(const [id,row] of incoming.history)if(previous.history.has(id)&&windowsCountsCanonical(previous.history.get(id))!==windowsCountsCanonical(row))
+   throw Error('Different historical Profile Counts exists; reconcile manually.');
+  const historyRows=[...incoming.history.values()];
   try{
-   windowsCountsCheck(s);
-   await new Promise((resolve,reject)=>{
-    const tx=db.transaction(storeName,'readwrite'),store=tx.objectStore(storeName);
-    const abort=e=>{try{tx.abort()}catch{}reject(e)};
-    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Counts restore failed.'));tx.onabort=()=>reject(tx.error||Error('Counts restore aborted.'));
-    try{for(const row of rows){
-     const record=make(row),q=store.get(record.id);
-     q.onsuccess=()=>{try{windowsCountsCheck(s);if(q.result!==undefined){
-      if(!compare(q.result,row))throw Error('Counts identity changed during restore.');
-     }else store.add(record);}catch(e){abort(e)}};
-     q.onerror=()=>abort(q.error||Error('Counts identity read failed.'));
-    }}catch(e){abort(e)}
-   });
-  }finally{db.close();}
- }
- // Restore append-only history first, then latest; the durable intent survives
- // interruption between databases. Never replace an existing valid record.
- await insert(historyDb,HISTORY_STORE,historyRows,row=>({...row,id:historyId(s.key,row),scope:s.key,profile:s.key+'\u0000'+row.username}),
-  (stored,row)=>stored.scope===s.key&&windowsCountsCanonical(stored)===windowsCountsCanonical(row));
- windowsCountsCheck(s);
- await insert(countsDb,COUNTS_STORE,[...incoming.latest.values()],row=>({id:s.key+'\u0000'+row.username,scope:s.key,username:row.username,record:row}),
-  (stored,row)=>stored.scope===s.key&&stored.username===row.username&&windowsCountsCanonical(stored.record)===windowsCountsCanonical(row));
- windowsCountsCheck(s);
- const after=windowsCountsPayload(await windowsCountsRead(s));
- for(const [u,row] of incoming.latest)if(!after.latest.has(u)||windowsCountsCanonical(after.latest.get(u))!==windowsCountsCanonical(row))throw Error('Latest count readback incomplete.');
- for(const [id,row] of incoming.history)if(!after.history.has(id)||windowsCountsCanonical(after.history.get(id))!==windowsCountsCanonical(row))throw Error('Historical count readback incomplete.');
- countsCache.set(s.key,Object.fromEntries(after.latest));
- window.igcCountsRender();
- return {latest:names,history:historyRows.map(r=>[r.username,r.checked_at,r.followers,r.following])};
+   // Use the canonical append-only ledger, including its fallback identity
+   // checks, not a second insert implementation that duplicates fallback.
+   await historyPersist(historyRows,s,{guard:ledger.guard,requireDb:true});
+   ledger.guard();
+   const db=await countsDb();if(!db)throw Error('Counts IndexedDB unavailable.');
+   try{await countsPersist(db,s,changes,ledger.stored,ledger.guard);}finally{db.close();}
+   ledger.guard();
+   const verified=await windowsCountsLedger(s),after=windowsCountsPayload(verified.payload);ledger.guard();
+   for(const [u,row] of incoming.latest)if(!after.latest.has(u)||windowsCountsCanonical(after.latest.get(u))!==windowsCountsCanonical(row))throw Error('Latest count readback incomplete.');
+   for(const [id,row] of incoming.history)if(!after.history.has(id)||windowsCountsCanonical(after.history.get(id))!==windowsCountsCanonical(row))throw Error('Historical count readback incomplete.');
+   // Render the verified raw projection. Do not migrate unrelated legacy
+   // records as a side effect of an explicitly selected Vault restore.
+   countsInvalidate(s);countsCache.set(s.key,verified.projection);windowsCountsCheck(s);
+   window.igcCountsRender();countsCommitHint(s);
+   return {latest:[...incoming.latest.keys()],history:historyRows.map(r=>[r.username,r.checked_at,r.followers,r.following])};
+  }catch(e){countsInvalidate(s);throw e}
+ });
 };
+
 """
 
 APP_NAME = "Insta Cleaner Pro"
