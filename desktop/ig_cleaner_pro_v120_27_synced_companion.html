@@ -4002,7 +4002,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <label class="btn" style="cursor:pointer">② Import CSV results<input id="igcCountsImport" type="file" accept=".csv,text/csv" style="display:none" onchange="igcCountsImportFile(this)"></label>
 <button class="btn" type="button" onclick="igcCountsExportResults()">Export CSV results</button>
 <button class="btn" type="button" onclick="igcCountsExportHistory()">Export dated history CSV</button>
-<button class="btn" type="button" onclick="igcCountsRender()">Refresh results</button>
+<button class="btn" type="button" onclick="igcCountsRefresh()">Refresh results</button>
 </div>
 <p class="note" id="igcCountsManualHelp">Manual CSV import/export remains available even when the Windows robot is connected or Instagram rejects its Chrome session. Historical counts are not proof of live followback. Do not mark a pending request canceled unless Instagram confirms it. <a href="https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/docs/PROFILE_COUNTS_ROBOT.md" target="_blank" rel="noopener">Recovery instructions</a>.</p>
 <div class="panel" id="igcChromeCompanion" style="margin-top:14px">
@@ -4020,7 +4020,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <div class="panel" id="igcProfileCountsPanel">
 <div class="title">◎ Profile Counts · Collected Results</div>
 <p class="note">All imported profiles are included in the calculations, regardless of account size. Each successful measurement is retained by date for oldest-first re-audits and comparison; latest values remain in the table. Historical counts are not evidence of current followback.</p>
-<div class="btnrow"><button class="btn" type="button" onclick="igcCountsExportResults()">Export all results CSV</button><button class="btn" type="button" onclick="igcCountsExportHistory()">Export complete measurement history</button><button class="btn" type="button" onclick="igcCountsRender()">Refresh collected results</button></div>
+<div class="btnrow"><button class="btn" type="button" onclick="igcCountsExportResults()">Export all results CSV</button><button class="btn" type="button" onclick="igcCountsExportHistory()">Export complete measurement history</button><button class="btn" type="button" onclick="igcCountsRefresh()">Refresh collected results</button></div>
 <div class="igc-counts-stats" id="igcCountsSummary" aria-live="polite"></div>
 <div class="btnrow" style="margin-top:12px">
  <input id="igcCountsHistoryUser" type="search" placeholder="@profile to inspect history" aria-label="Profile Counts history username" style="min-width:200px">
@@ -18086,7 +18086,9 @@ async function profileTimeline(u,s=captureCountsScope()){
   rows.push({...latest});
  return rows.sort((a,b)=>Date.parse(a.checked_at)-Date.parse(b.checked_at));
 }
+let countsHistoryViewEpoch=0;
 window.igcCountsViewHistory=async function(){
+ const ticket=++countsHistoryViewEpoch;
  const target=document.getElementById('igcCountsHistoryView');
  if(!target)return;
  const u=normalize(document.getElementById('igcCountsHistoryUser')?.value);
@@ -18094,9 +18096,9 @@ window.igcCountsViewHistory=async function(){
  // Historical profiles remain inspectable even after they leave Following.
  // The database is scoped by the selected Insta Cleaner owner/account.
  try{
-  const s=captureCountsScope();await countsHydrate(s);
+  const s=captureCountsScope();await countsReload(s);
   const rows=await profileTimeline(u,s);countsScopeCheck(s);
-  if(normalize(document.getElementById('igcCountsHistoryUser')?.value)!==u)return;
+  if(ticket!==countsHistoryViewEpoch||normalize(document.getElementById('igcCountsHistoryUser')?.value)!==u)return;
   if(!rows.length){target.textContent='No successful dated measurements for @'+u+'.';return}
   const recent=rows.slice(-10);
   target.textContent='@'+u+' · '+rows.length+' saved measurements (showing most recent '+recent.length+')\n'+
@@ -18107,12 +18109,11 @@ window.igcCountsViewHistory=async function(){
     return r.checked_at+' · '+r.followers+' followers · '+r.following+' following'+
       (r.approximate?' (approx.)':'')+diff;
    }).join('\n');
- }catch(e){countsStorageError(e)}
+ }catch(e){if(ticket===countsHistoryViewEpoch)countsStorageError(e)}
 };
 window.igcCountsExportHistory=async function(){
  try{
-  const s=captureCountsScope();await countsHydrate(s);
-  const all=read(),rows=await historyRead(undefined,s);countsScopeCheck(s);
+  const s=captureCountsScope(),all=await countsReload(s),rows=await historyRead(undefined,s);countsScopeCheck(s);
   const seen=new Set(rows.map(r=>r.id));
   for(const [u,old] of Object.entries(all)){if(historyValid(old)){
    const id=historyId(s.key,old);
@@ -18124,8 +18125,8 @@ window.igcCountsExportHistory=async function(){
    yield COLUMNS;
    for(const r of rows)if(historyValid(r))
     yield COLUMNS.map(c=>r[c]??'');
-  });
-  setMessage('Exported all dated measurements in this Instagram workspace, including historical profiles no longer in Following.');
+  },s);
+  countsScopeCheck(s);setMessage('Exported all dated measurements in this Instagram workspace, including historical profiles no longer in Following.');
  }catch(e){countsStorageError(e)}
 };
 
@@ -18187,6 +18188,20 @@ function countsStorageError(error){
  const message='Profile Counts storage failed. Previous saved data was kept. Export a backup or free device storage: '+error.message;
  window.IGC_COUNTS_STORAGE_ERROR=message;setMessage(message,true);robotStatus(message,true);
 }
+// Explicit refresh and exports must consult durable state, not a resolved
+// startup promise. Serialize this refresh with existing local ingestion.
+async function countsReload(s){
+ return countsIngest(s,async()=>{
+  const previous=hydration.get(s.identity);
+  if(previous)await previous.catch(()=>{});
+  countsScopeCheck(s);hydration.delete(s.identity);
+  await countsHydrate(s);countsScopeCheck(s);return read();
+ });
+}
+window.igcCountsRefresh=async function(){
+ try{const s=captureCountsScope();await countsReload(s);countsScopeCheck(s);window.igcCountsRender()}
+ catch(e){countsStorageError(e)}
+};
 window.igcCountsStorageReady=countsHydrate;
 
 function csvCell(value){let s=String(value??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
@@ -18194,18 +18209,23 @@ function csvString(rows){return '\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).j
 function download(name,rows){const url=URL.createObjectURL(new Blob([csvString(rows)],{type:'text/csv;charset=utf-8;'}));const link=document.createElement('a');link.href=url;link.download=name;link.style.display='none';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)}
 function filename(kind){return 'ig-cleaner-'+kind+'-'+context().account.replace(/[^a-z0-9_-]/gi,'_')+'.csv'}
 
-async function downloadLargeCSV(name,rows){
- // Native stream writes bounded chunks. Blob fallback remains for file:// browsers.
+async function downloadLargeCSV(name,rows,s){
+ // Pin the source workspace through the native picker and every async write.
  const native=typeof window.showSaveFilePicker==='function';
  let stream=null,chunks=['\uFEFF'],buffer='',lines=0;
- if(native){const handle=await window.showSaveFilePicker({suggestedName:name,
-  types:[{description:'CSV',accept:{'text/csv':['.csv']}}]});stream=await handle.createWritable()}
  try{
+  countsScopeCheck(s);
+  if(native){const handle=await window.showSaveFilePicker({suggestedName:name,
+   types:[{description:'CSV',accept:{'text/csv':['.csv']}}]});
+   countsScopeCheck(s);stream=await handle.createWritable();countsScopeCheck(s);
+  }
   for(const row of rows()){
    buffer+=row.map(csvCell).join(',')+'\r\n';lines++;
-   if(lines%1000===0){if(stream)await stream.write(buffer);else chunks.push(buffer);buffer=''}
+   if(lines%1000===0){countsScopeCheck(s);if(stream)await stream.write(buffer);else chunks.push(buffer);countsScopeCheck(s);buffer=''}
   }
+  countsScopeCheck(s);
   if(buffer){if(stream)await stream.write(buffer);else chunks.push(buffer)}
+  countsScopeCheck(s);
   if(stream)await stream.close();
   else{const url=URL.createObjectURL(new Blob(chunks,{type:'text/csv;charset=utf-8;'}));
    const a=document.createElement('a');a.href=url;a.download=name;a.style.display='none';
@@ -18217,7 +18237,7 @@ function parseCSV(text){const rows=[],row=[];let field='',quoted=false;text=Stri
 function validCount(v){const s=String(v??'').trim();return s===''?'':(/^\d{1,15}$/.test(s)&&Number.isSafeInteger(Number(s))?s:null)}
 function setMessage(msg,bad=false){const node=document.getElementById('igcCountsFootnote');if(node){node.textContent=msg;node.style.color=bad?'var(--red)':'var(--muted)'}}
 window.igcCountsExportQueue=function(){const users=members();if(!users.length){setMessage('Import or sync the Following list for the selected Instagram account first.',true);return}download(filename('cola'),[['username','profile_url'],...users.map(u=>[u,'https://www.instagram.com/'+u+'/'])]);setMessage('Exported queue of '+users.length+' profiles for the browser robot.')};
-window.igcCountsExportResults=async function(){try{await countsHydrate();const all=read(),users=members();await downloadLargeCSV(filename('resultados'),function*(){yield COLUMNS;for(const u of users){const r=all[u]||{};yield [u,r.followers??'',r.following??'',r.checked_at??'',r.source??'',r.status??'pending',r.approximate??'false']}});setMessage('Exported '+users.length+' profiles; missing counts remain empty.')}catch(e){countsStorageError(e)}};
+window.igcCountsExportResults=async function(){try{const s=captureCountsScope(),all=await countsReload(s);countsScopeCheck(s);const users=members();await downloadLargeCSV(filename('resultados'),function*(){yield COLUMNS;for(const u of users){const r=all[u]||{};yield [u,r.followers??'',r.following??'',r.checked_at??'',r.source??'',r.status??'pending',r.approximate??'false']}},s);countsScopeCheck(s);setMessage('Exported '+users.length+' profiles; missing counts remain empty.')}catch(e){countsStorageError(e)}};
 window.igcCountsImportFile=async function(input){
  const file=input?.files?.[0];if(!file)return;
  try{
