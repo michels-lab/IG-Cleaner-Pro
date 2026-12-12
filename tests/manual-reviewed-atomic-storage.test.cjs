@@ -128,6 +128,8 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
   assert.equal(bytes(),before);assert(!c.doneSet.has("new"));assert.equal(sync,0);
   reject=null;assert.equal(c.saveReviewedState(mutate),true);assert(c.doneSet.has("new"));assert.equal(sync,1);
   const rows=[{username:"one"},{username:"two"}];
+  vm.runInContext(part(src,"function safeBatchRow(","// The saved raw cohort is the last version"),c);
+  store.set("cohort",JSON.stringify(c.igcEncodeActiveFocusBatch(c.activeFocusBatch)));
   const pauseBefore=bytes(),original=c.profileHistory;
   assert.equal(c.igcCommitSnoozeRows([{username:"other"}],"main",7,"wrong",true),false);
   assert.equal(bytes(),pauseBefore);
@@ -149,7 +151,6 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
   assert.equal(c.profileHistory.pending.snoozed,1);
   // Recover a pending cohort and legacy opened attempts; overlap is one
   // history event, prior confirmed reviews must not be undone.
-  vm.runInContext(part(src,"function safeBatchRow(","// The saved raw cohort is the last version"),c);
   c.activeFocusBatch={kind:"pending",rows:[{username:"legacy"},{username:"confirmed"}],label:"Focus",openedAt:10};
   const actual=c.activeFocusBatch;
   // A stale displayed modal after partial pruning is not a second ledger.
