@@ -2228,6 +2228,138 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertEqual({p.name:p.read_bytes() for p in store._generations(scope)},originals)
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
 
+    def test_profile_history_ingress_validates_decoded_records_for_all_codecs(self):
+        key = "ig_v69_profile_history"
+        def packed(entry, codec):
+            if codec == 1:
+                return {"fixture_1": entry}
+            # The generic legacy row tag carries opaque values in either
+            # codec. Exercise normal masks and dictionary-backed events too.
+            if not isinstance(entry, dict):
+                rows = [["fixture_1", -1, entry]]
+            else:
+                mask = 0
+                fields = []
+                for i, field in enumerate(wu.HISTORY_FIELDS):
+                    value = entry.get(field)
+                    if field in entry:
+                        mask |= 1 << i
+                    if field == "events" and isinstance(value, list):
+                        value = [[1, event] for event in value]
+                    fields.append(value)
+                rows = [["fixture_1", mask, *fields, {}]]
+            doc = {"__igcHistoryCompact": codec, "rows": rows}
+            if codec == 3:
+                doc["dictionary"] = []
+            return doc
+
+        good_entry = {"username":"fixture_1", "reviewed":1, "opened":0,
+                      "lastReviewed":1, "lastDecision":"keep",
+                      "events":[{"ts":1,"event":"review","details":{"decision":"keep"}}]}
+        bad_entries = [None, True, [], 1, {"username":"fixture_b"},
+                       {"reviewed":True}, {"opened":-1}, {"reopened":1.5},
+                       {"unconfirmed":"2"}, {"snoozed":9007199254740992},
+                       {"lastOpened":True}, {"lastReviewed":8640000000000001},
+                       {"lastDecision":[]}, {"lastSection":False}, {"events":{}},
+                       {"events":[None]}, {"events":[{"ts":True,"event":"review"}]},
+                       {"events":[{"ts":1,"event":""}]},
+                       {"events":[{"ts":1,"event":"review","details":[]}]}]
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)/"app"
+            store = wu.WorkspaceRecovery(root)
+            valid = {**self.values(),key:json.dumps(packed(good_entry, 1))}
+            doc = store.export_live(self.OWNER,self.ACCOUNT,valid)["generation"]
+            for codec in (1, 2, 3):
+                for entry in bad_entries:
+                    values = {**valid,key:json.dumps(packed(entry,codec))}
+                    forged = {**doc,"values":values}
+                    forged["digest"] = hashlib.sha256(wu._recovery_bytes(
+                        {k:v for k,v in forged.items() if k!="digest"})).hexdigest()
+                    with self.subTest(codec=codec,entry=entry):
+                        with self.assertRaisesRegex(ValueError,"Invalid recovery profile history"):
+                            store.capture(self.OWNER,self.ACCOUNT,values,None)
+                        with self.assertRaisesRegex(ValueError,"Invalid recovery profile history"):
+                            store.export_live(self.OWNER,self.ACCOUNT,values)
+                        with self.assertRaisesRegex(ValueError,"Recovery import failed"):
+                            store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(forged))
+                        self.assertFalse(root.exists())
+            digest = store.capture(self.OWNER,self.ACCOUNT,valid,None)["digest"]
+            scope = wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            originals = {p.name:p.read_bytes() for p in store._generations(scope)}
+            for entry in bad_entries:
+                with self.subTest(changed=entry),self.assertRaises(ValueError):
+                    store.capture(self.OWNER,self.ACCOUNT,{**valid,key:json.dumps(packed(entry,3))},digest)
+                self.assertEqual({p.name:p.read_bytes() for p in store._generations(scope)},originals)
+            for codec in (2,3,1):
+                values = {**valid,key:json.dumps(packed(good_entry,codec))}
+                digest = store.capture(self.OWNER,self.ACCOUNT,values,digest)["digest"]
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["values"],values)
+            # New decoded dictionary events use the same validation.
+            fields = [None]*len(wu.HISTORY_FIELDS)
+            fields[-1] = [[0, True, 0]]
+            dictionary = {"__igcHistoryCompact":3,"dictionary":[["review",{}]],
+                          "rows":[["fixture_1",1<<10,*fields,{}]]}
+            with self.assertRaisesRegex(ValueError,"Invalid recovery profile history"):
+                store.export_live(self.OWNER,self.ACCOUNT,{**valid,key:json.dumps(dictionary)})
+
+    def test_profile_history_legacy_generation_preserved_but_not_newly_admitted(self):
+        key = "ig_v69_profile_history"
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            scope = wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            values = {**self.values(),key:'{"fixture_1":true}'}
+            # Simulate a generation admitted by the previous permissive reader.
+            doc = {"schema":1,"scope":scope,"created":"20261212000000000000","values":values}
+            digest = hashlib.sha256(wu._recovery_bytes(doc)).hexdigest()
+            doc["digest"] = digest
+            directory = store._directory(scope,create=True)
+            path = directory/f"generation-{doc['created']}-{digest}.json"
+            path.write_bytes(wu._recovery_bytes(doc))
+            original = path.read_bytes()
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"],doc)
+            self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,digest)["generation"],doc)
+            with self.assertRaises(ValueError):
+                store.export_live(self.OWNER,self.ACCOUNT,values)
+            with self.assertRaises(ValueError):
+                store.capture(self.OWNER,self.ACCOUNT,{**values,key:'{"fixture_1":1}'},digest)
+            self.assertEqual(path.read_bytes(),original)
+            updated = {**self.values(2),key:values[key]}
+            receipt = store.capture(self.OWNER,self.ACCOUNT,updated,digest)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],receipt["digest"])
+            self.assertEqual(path.read_bytes(),original)
+
+    def test_json_types_cannot_bypass_recovery_evidence_immutability(self):
+        key = "ig_v69_profile_history"
+        def encoded(value):
+            return json.dumps(value,separators=(",",":"))
+        history = {"fixture_1":{"reviewed":1,"events":[{"ts":1,"event":"review","details":{"flag":1}}]}}
+        action = [{"id":"fixture_action","ts":1,"type":"verify","data":{"flag":1}}]
+        review = {"fixture_1":{"reviewedAt":1,"flag":1}}
+        pending = {"fixture_1":{"reviewedAt":2,"previousReviews":[{"reviewedAt":1,"flag":1}]}}
+        snapshot = [{"id":"rel_fixture","savedAt":"2026-12-08T12:00:00Z","following":[],
+                     "followers":[],"pending":[],"followersEvidence":{"flag":1}}]
+        cases = [(key,history),("ig_v39_action_log",action),
+                 (self.REVIEW,review),("ig_v50_pending_review_meta",pending),
+                 (wu.RECOVERY_SNAPSHOTS,snapshot)]
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            values = {**self.values(),**{k:encoded(v) for k,v in cases}}
+            digest = store.capture(self.OWNER,self.ACCOUNT,values,None)["digest"]
+            scope = wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            originals = {p.name:p.read_bytes() for p in store._generations(scope)}
+            for k,v in cases:
+                changed = encoded(v).replace('"flag":1','"flag":true')
+                self.assertNotEqual(changed,encoded(v))
+                with self.subTest(key=k),self.assertRaises(ValueError):
+                    store.capture(self.OWNER,self.ACCOUNT,{**values,k:changed},digest)
+                self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
+                self.assertEqual({p.name:p.read_bytes() for p in store._generations(scope)},originals)
+            # A boolean timestamp also previously bypassed action admission.
+            changed = encoded(action).replace('"ts":1','"ts":true')
+            with self.assertRaises(ValueError):
+                store.capture(self.OWNER,self.ACCOUNT,{**values,"ig_v39_action_log":changed},digest)
+            self.assertEqual({p.name:p.read_bytes() for p in store._generations(scope)},originals)
+
     def test_history_same_identity_preserves_counters_dates_and_rolling_events(self):
         with TemporaryDirectory() as tmp:
             store = wu.WorkspaceRecovery(Path(tmp))
