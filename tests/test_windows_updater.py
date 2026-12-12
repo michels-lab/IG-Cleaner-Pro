@@ -1792,6 +1792,72 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             later=[{**event(2),"ts":1}]+rows
             self.assertNotEqual(small.capture(self.OWNER,self.ACCOUNT,values(later),digest)["digest"],digest)
 
+
+    def test_snapshot_ingress_rejects_unrestorable_metadata_in_all_paths(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)/"app"
+            store = wu.WorkspaceRecovery(root)
+            key = wu.RECOVERY_SNAPSHOTS
+            snapshot = {"id":"rel_fixture","savedAt":"2026-12-08T12:00:00Z",
+                        "lastImportedAt":"2026-12-09T12:00:00Z","importCount":2,
+                        "following":[["fixture_a",1]],"followers":[],"pending":[]}
+            valid = {**self.values(),key:json.dumps([snapshot])}
+            doc = store.export_live(self.OWNER,self.ACCOUNT,valid)["generation"]
+            self.assertEqual(store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(doc))["generation"],doc)
+            bad = [
+                {"savedAt":"20261208"}, {"savedAt":"2026-12-08T12:00:00"},
+                {"lastImportedAt":"not-a-date"}, {"lastImportedAt":"2026-12-09T12:00:00+01:60"},
+                {"lastImportedAt":"2026-12-07T12:00:00Z"}, {"lastImportedAt":None},
+                {"importCount":True}, {"importCount":0}, {"importCount":1.5},
+                {"importCount":9007199254740992}, {"following":[["fixture_a",-1]]},
+                {"pending":[["fixture_a",8640000000000001]]},
+            ]
+            for change in bad:
+                values = {**valid,key:json.dumps([{**snapshot,**change}])}
+                forged = {**doc,"values":values}
+                forged["digest"] = hashlib.sha256(wu._recovery_bytes({k:v for k,v in forged.items() if k!="digest"})).hexdigest()
+                with self.subTest(change=change):
+                    with self.assertRaises(ValueError):
+                        store.capture(self.OWNER,self.ACCOUNT,values,None)
+                    with self.assertRaises(ValueError):
+                        store.export_live(self.OWNER,self.ACCOUNT,values)
+                    with self.assertRaises(ValueError):
+                        store.inspect_import(self.OWNER,self.ACCOUNT,json.dumps(forged))
+                    self.assertFalse(root.exists())
+            digest = store.capture(self.OWNER,self.ACCOUNT,valid,None)["digest"]
+            scope = wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            before = {p.name:p.read_bytes() for p in store._generations(scope)}
+            for change in bad:
+                with self.subTest(rotation=change), self.assertRaises(ValueError):
+                    store.capture(self.OWNER,self.ACCOUNT,{**valid,key:json.dumps([{**snapshot,**change}])},digest)
+                self.assertEqual({p.name:p.read_bytes() for p in store._generations(scope)},before)
+            next_row = {**snapshot,"lastImportedAt":"2026-12-09T14:00:00+01:00","importCount":3}
+            receipt = store.capture(self.OWNER,self.ACCOUNT,{**valid,key:json.dumps([next_row])},digest)
+            self.assertNotEqual(receipt["digest"],digest)
+
+    def test_snapshot_legacy_metadata_does_not_block_unrelated_recovery(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            key = wu.RECOVERY_SNAPSHOTS
+            snapshot = {"id":"rel_fixture","savedAt":"2026-12-08T12:00:00Z",
+                        "lastImportedAt":"not-a-date","importCount":True,
+                        "following":[["fixture_a",1]],"followers":[],"pending":[]}
+            values = {**self.values(),key:json.dumps([snapshot])}
+            scope = wu._recovery_scope(self.OWNER,self.ACCOUNT)
+            doc = {"schema":1,"scope":scope,"created":"20261212000000000000","values":values}
+            digest = hashlib.sha256(wu._recovery_bytes(doc)).hexdigest()
+            doc["digest"] = digest
+            path = store._directory(scope,create=True)/f"generation-{doc['created']}-{digest}.json"
+            path.write_bytes(wu._recovery_bytes(doc))
+            original = path.read_bytes()
+            self.assertEqual(store.export_generation(self.OWNER,self.ACCOUNT,digest)["generation"],doc)
+            with self.assertRaises(ValueError):
+                store.export_live(self.OWNER,self.ACCOUNT,values)
+            updated = {**self.values(2),key:values[key]}
+            receipt = store.capture(self.OWNER,self.ACCOUNT,updated,digest)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],receipt["digest"])
+            self.assertEqual(path.read_bytes(),original)
+
     def test_snapshot_rotation_preserves_original_date_and_reimport_progress(self):
         with TemporaryDirectory() as tmp:
             store=wu.WorkspaceRecovery(Path(tmp))
