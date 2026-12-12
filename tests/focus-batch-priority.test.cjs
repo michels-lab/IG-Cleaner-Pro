@@ -49,6 +49,8 @@ const ctx={
   openConfirmedFocusRows:(rows,label,kind,n,opts)=>{opens.push({users:rows.map(r=>r.username),kind,n,opts});return true},
   msg:()=>{}
 };ctx.window=ctx;vm.createContext(ctx);
+const ledgerStart=html.indexOf("function igcLocalLedgerScope(){"),ledgerEnd=html.indexOf("// Stage protection",ledgerStart);
+vm.runInContext(html.slice(ledgerStart,ledgerEnd),ctx);
 vm.runInContext(script,ctx,{timeout:1500});
 
 const expected=["critical.one","risk.one","normal.one","normal.two"];
