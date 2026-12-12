@@ -10230,10 +10230,69 @@ function pendingLabelMap(item){
       .trim().toLowerCase().replace(/\s+/g,' ');
     const key=aliases[label],value=String(v.value??'').trim();
     if(key&&value&&!m[key])m[key]=value;
+    if(key==='username'&&value)(m.usernames??=[]).push(value);
+    if(key==='url'&&value)(m.urls??=[]).push(value);
   });
   return m;
 }
+// One identity resolver for both extraction and completeness validation.
+function igcPendingIdentity(values,urls){
+  const identities=[];
+  for(const [items,urlOnly] of [[values,false],[urls,true]]){
+    for(const raw of items){
+      if(raw===undefined||raw===null||raw==='')continue;
+      if(typeof raw!=='string')return '';
+      const value=raw.trim();
+      if(!value)continue;
+      let user='';
+      if(!urlOnly&&/^@?[A-Za-z0-9._]{1,30}$/.test(value))user=cleanUsername(value);
+      else{
+        const match=value.match(/^https?:\/\/(?:www\.)?instagram\.com\/(?:_u\/)?([A-Za-z0-9._]{1,30})\/?(?:[?#][^\s]*)?$/i);
+        if(!match)return '';
+        user=cleanUsername(match[1]);
+      }
+      if(!user)return '';
+      identities.push(user);
+    }
+  }
+  return identities.length&&identities.every(u=>u===identities[0])?identities[0]:'';
+}
+function igcPendingNativeRows(data){
+  if(Array.isArray(data))return data;
+  if(data&&typeof data==='object'&&Object.hasOwn(data,'relationships_follow_requests_sent'))
+    return Array.isArray(data.relationships_follow_requests_sent)?data.relationships_follow_requests_sent:null;
+  return null;
+}
+function igcParsePendingRecord(node,source){
+  if(!node||typeof node!=='object'||Array.isArray(node))return {rows:[],invalid:true};
+  if(Object.hasOwn(node,'label_values')&&!Array.isArray(node.label_values))return {rows:[],invalid:true};
+  const labels=pendingLabelMap(node),rows=[];
+  const parentValues=[...(labels.usernames||[]),node.username,node.user,node.value];
+  const parentUrls=[...(labels.urls||[]),node.url,node.href];
+  const add=(values,urls,ts)=>{
+    const username=igcPendingIdentity(values,urls);
+    if(!username)return false;
+    rows.push({username,href:profileUrl(username,''),name:String(labels.name||node.name||''),
+      url:urls.find(v=>typeof v==='string'&&v.trim())||'',timestamp:parseTimestamp(ts||0),source,fbid:node.fbid||''});
+    return true;
+  };
+  const date=node.timestamp||node.created_at||node.date||0;
+  if(Object.hasOwn(node,'string_list_data')){
+    if(!Array.isArray(node.string_list_data)||!node.string_list_data.length)return {rows:[],invalid:true};
+    let invalid=false;
+    for(const part of node.string_list_data){
+      if(!part||typeof part!=='object'||Array.isArray(part)||
+         !add([part.value,...parentValues],[part.href,...parentUrls],part.timestamp||date))invalid=true;
+    }
+    return {rows,invalid};
+  }
+  if(Array.isArray(node.label_values))return {rows,invalid:!add(parentValues,parentUrls,date)};
+  return {rows:[],invalid:true};
+}
 function extractPendingRequestsFromJSON(data,source){
+  const nativeRows=igcPendingNativeRows(data);
+  if(nativeRows)return dedupePending(nativeRows.flatMap(row=>igcParsePendingRecord(row,source).rows));
+  if(data&&typeof data==='object'&&Object.hasOwn(data,'relationships_follow_requests_sent'))return [];
   // Native Pending JSON may use label_values or string_list_data.
   // Only accept verified username or Instagram-profile URL evidence.
   const out=[];
@@ -10286,26 +10345,9 @@ function dedupePending(list){const map=new Map();(list||[]).forEach(x=>{if(!x||!
 // silently omit real Pending requests while still overwriting saved history.
 // Duplicated usernames remain legitimate source rows (dedupe happens later).
 function pendingUnreadableEntries(data,source){
- const sent=data&&!Array.isArray(data)&&typeof data==='object'?
-   data.relationships_follow_requests_sent:null;
- const legacy=Array.isArray(data)&&data.some(row=>row&&typeof row==='object'&&
-   (Array.isArray(row.label_values)||Array.isArray(row.string_list_data)));
- const rows=Array.isArray(sent)?sent:legacy?data:null;
- if(!rows)return 0;
- const one=entry=>extractPendingRequestsFromJSON({
-   relationships_follow_requests_sent:[entry]},source).length>0;
- return rows.reduce((n,entry)=>{
-   if(!entry||typeof entry!=='object')return n+1;
-   // Within a single native record, *every* declared identity must be
-   // readable; one valid child cannot hide another invalid child.
-   const parts=entry.string_list_data;
-   if(Array.isArray(parts)){
-     if(!parts.length)return n+1;
-     if(parts.some(part=>!part||typeof part!=='object'||
-         !one({string_list_data:[part]})))return n+1;
-   }
-   return n+(one(entry)?0:1);
- },0);
+ const rows=igcPendingNativeRows(data);
+ if(!rows)return 1;
+ return rows.reduce((n,row)=>n+(igcParsePendingRecord(row,source).invalid?1:0),0);
 }
 async function processPendingFiles(){
  const files=document.getElementById('pendingInput')?.files;
@@ -10334,7 +10376,7 @@ async function processPendingFiles(){
      rows=extractPendingRequestsFromJSON(data,name);
      unreadable+=pendingUnreadableEntries(data,name);
     }else if(Array.isArray(data)&&data.some(row=>
-        row&&typeof row==='object'&&Array.isArray(row.label_values))){
+        row&&typeof row==='object'&&(Array.isArray(row.label_values)||Array.isArray(row.string_list_data)))){
      // Backward-compatible legacy export rows; not an arbitrary JSON dump.
      count=data.length;
      rows=extractPendingRequestsFromJSON(data,name);

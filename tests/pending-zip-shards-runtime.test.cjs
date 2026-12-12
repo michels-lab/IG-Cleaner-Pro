@@ -171,6 +171,15 @@ assert.equal(groups.recent_follow_requests.length,1);
  assert.equal(saved.length,beforePartialCount);
  assert.deepEqual(ctx.pendingRequestsRaw.map(x=>x.username),beforePartialNames);
 
+ // Both explicit identity conflicts and arbitrary wrappers reject the entire ZIP.
+ for(const [name,data] of [
+  ["conflict.json",{relationships_follow_requests_sent:[{string_list_data:[{value:"alice",href:"https://www.instagram.com/bob/"}]}]}],
+  ["wrapper.json",{unrelated_metadata:[{string_list_data:[{value:"alice"}]}]}]
+ ]){
+  await assert.rejects(()=>ctx.parseZipPending([a,shard(name,data)],"ambiguous.zip"),/Se conservaron los Pending anteriores/);
+  assert.equal(saved.length,beforePartialCount);
+  assert.deepEqual(ctx.pendingRequestsRaw.map(x=>x.username),beforePartialNames);
+ }
  // A genuinely empty *declared* sent-request shard is valid and must not
  // invalidate other nonempty shards; only the final union is persisted.
  const verifiedEmptyShard=shard('pending_follow_requests_3.json',{
