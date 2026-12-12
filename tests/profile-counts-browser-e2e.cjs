@@ -67,7 +67,7 @@ const {chromium}=require("playwright");
    assert.equal(body.pause_minutes,0);
    identity={owner:body.owner,account:body.account,job_id:"fixture-job-"+(queries+1)};
    queries++;
-   send(200,{message:"Starting fixture",status:"starting",total:1,progress:0});
+   send(200,{...identity,message:"Starting fixture",status:"starting",total:1,progress:0});
    return;
   }
   send(404,{error:"Unknown route"});

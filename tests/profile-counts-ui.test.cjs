@@ -278,6 +278,7 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
      checked_at:'2026-10-12T01:00:00+00:00',approximate:'false'}
    ]};
   }
+  if(['start','auto','load','continue'].includes(action))value={...value,owner:'owner_A',account:'ig_A',job_id:'job_A_1'};
   if(action==='status')value={job_id:'job_A_1',...value};
   if(['following','results'].includes(action)||url.includes('/api/history?'))value={...value,owner:'owner_A',account:'ig_A',job_id:'job_A_1'};
   if(responseOverride)value=await responseOverride(action,value)||value;
@@ -423,6 +424,16 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
   assert.equal(body.job_id,'job_A_1','Control must carry the observed native job identity');
  }
  const commandsBefore=requests.filter(r=>/\/(stop|resume|continue|config)$/.test(r.url)).length;
+ // Native job rotates while old collection is still visible in the same
+ // renderer. A fresh status alone is not user consent to control that job.
+ responseOverride=async(action,value)=>action==='status'?{...value,job_id:'job_A_2'}:value;
+ await bridgeCtx.window.igcCountsRobotStop();
+ await bridgeCtx.window.igcCountsRobotLoginReady();
+ await bridgeCtx.window.igcCountsRobotContinue();
+ await bridgeCtx.window.igcCountsRobotSaveConfig();
+ assert.equal(requests.filter(r=>/\/(stop|resume|continue|config)$/.test(r.url)).length,commandsBefore,'A renewed native job must not inherit old visible control intent');
+ assert.match(robotElements.igcCountsRobotStatus.textContent,/collection changed/i);
+ responseOverride=null;
  bridgeIdentity.active='ig_B';
  await bridgeCtx.window.igcCountsRobotStop();
  await bridgeCtx.window.igcCountsRobotLoginReady();

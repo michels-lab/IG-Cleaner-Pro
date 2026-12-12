@@ -18517,8 +18517,9 @@ window.igcCountsRender=function(){if(robot)try{robotScopeVisible(captureCountsSc
 const bridgeHash=String(window.location.hash||'').replace(/^#/,'');
 const bridgeMatch=/(?:^|&)igc-robot=(\d{2,5})\.([A-Za-z0-9_-]{20,})(?:&|$)/.exec(bridgeHash);
 const robot=bridgeMatch?{port:Number(bridgeMatch[1]),token:bridgeMatch[2]}:null;
-let robotBusy=false,robotVisibleIdentity=null;
+let robotBusy=false,robotVisibleIdentity=null,robotControlObservation=null;
 function clearRobotMetrics(){
+ robotControlObservation=null;
  const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=0;
  for(const id of ['igcCountsMetricAnalyzed','igcCountsMetricSuccess','igcCountsMetricPending','igcCountsMetricErrors','igcCountsMetricUnavailable','igcCountsMetricRemaining','igcCountsRobotCurrent','igcCountsRobotPercent']){
   const el=document.getElementById(id);if(el)el.textContent='—';
@@ -18549,9 +18550,19 @@ async function scopedCountsBridge(s,endpoint,body){
  countsScopeCheck(s);
  return result;
 }
+function rememberCountsControl(s,state){
+ const body=countsControlBody(s,state);
+ robotControlObservation={scope:s.identity,body};
+ return body;
+}
 async function countsControlIdentity(s){
- const state=await scopedCountsBridge(s,'status');
- return countsControlBody(s,state);
+ countsScopeCheck(s);
+ const observed=robotControlObservation;
+ if(!observed||observed.scope!==s.identity)throw Error('Refresh the visible collection before controlling it.');
+ const state=await scopedCountsBridge(s,'status'),current=countsControlBody(s,state);
+ if(current.job_id!==observed.body.job_id||robotControlObservation?.body.job_id!==observed.body.job_id)
+  throw Error('Collection changed since the visible status; refresh before controlling it.');
+ return observed.body;
 }
 function countsControlBody(s,state){
  countsEvidenceScope(s,state);
@@ -18616,6 +18627,7 @@ window.igcCountsRobotLoad=async function(){
  try{
   ctx=captureCountsScope();
   const state=await scopedCountsBridge(ctx,'load',{usernames:users,owner:ctx.owner,account:ctx.account,...robotConfig()});
+  rememberCountsControl(ctx,state);
   robotStatus(state.message);
   await window.igcCountsRobotPoll();
  }catch(e){scopedCountsFailure(ctx,'Could not restore saved results: '+e.message)}
@@ -18651,6 +18663,7 @@ window.igcCountsRobotPoll=async function(){
    auditDone=Number(state.audit_completed||0),
    effectiveDone=isReaudit?auditDone:analyzed;
   const percentage=total?Math.round(Math.min(total,effectiveDone)/total*100):0;
+  rememberCountsControl(ctx,state);
   const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=percentage;
   for(const [id,value] of [
    ['igcCountsMetricAnalyzed','Analyzed: '+analyzed+' / '+total],
@@ -18746,6 +18759,7 @@ window.igcCountsRobotStart=async function(){
  try{
   ctx=captureCountsScope();const pacing=robotConfig();
   const result=await scopedCountsBridge(ctx,'start',{usernames:users,owner:ctx.owner,account:ctx.account,...pacing});
+  rememberCountsControl(ctx,result);
   const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=result.total?Math.round(result.progress/result.total*100):0;
   robotStatus((result.message||'Robot starting')+' · '+result.progress+'/'+result.total);
  }catch(e){scopedCountsFailure(ctx,'Could not start: '+e.message)}
@@ -18829,6 +18843,7 @@ window.igcCountsRobotContinue=async function(){
   ctx=captureCountsScope();
   const identity=await countsControlIdentity(ctx);
   const result=await scopedCountsBridge(ctx,'continue',{...identity,...robotConfig()});
+  rememberCountsControl(ctx,result);
   igcRobotAutoIdentity=ctx.identity;
   robotStatus(result.message);await window.igcCountsRobotPoll();
  }catch(e){scopedCountsFailure(ctx,'Could not resume: '+e.message)}
@@ -18838,15 +18853,13 @@ window.igcCountsRobotSaveConfig=async function(){
  try{
   ctx=captureCountsScope();const config=robotConfig();
   window.localStorage.setItem(robotPaceKey(),JSON.stringify(config));
-  if(robot){
-   const state=await scopedCountsBridge(ctx,'status');
-   if(state.owner===ctx.owner&&state.account===ctx.account){
-    const result=await scopedCountsBridge(ctx,'config',{...countsControlBody(ctx,state),...config});
-    robotStatus(result.message);return;
-   }
+  if(robot&&robotControlObservation?.scope===ctx.identity){
+   const identity=await countsControlIdentity(ctx);
+   const result=await scopedCountsBridge(ctx,'config',{...identity,...config});
+   robotStatus(result.message);return;
   }
   robotStatus('Timing saved for the next run.');
- }catch(e){scopedCountsFailure(ctx,e.message)}
+ }catch(e){scopedCountsFailure(ctx,'Timing saved locally; active collection not updated: '+e.message)}
 };
 let igcRobotAutoIdentity='';
 window.igcCountsRobotAuto=async function(force=false,discoverFollowing=false,reaudit=false){
@@ -18862,11 +18875,16 @@ window.igcCountsRobotAuto=async function(force=false,discoverFollowing=false,rea
     robotStatus('An active collection belongs to a different Instagram; results will not be mixed.',true);
     return;
    }
+   rememberCountsControl(ctx,state);
    igcRobotAutoIdentity=id;
    robotStatus('Chrome already connected: '+(state.message||state.status));
    return;
   }
   if(['paused','pausing'].includes(state.status)){
+   if(state.owner!==ctx.owner||state.account!==ctx.account){
+    robotStatus('A paused collection belongs to a different Instagram workspace.',true);return;
+   }
+   rememberCountsControl(ctx,state);
    robotStatus('Collection paused. Press Resume to continue.');
    return;
   }
@@ -18900,11 +18918,12 @@ window.igcCountsRobotAuto=async function(force=false,discoverFollowing=false,rea
    }
    upload={use_staged_import:true,transfer:staged.transfer};
   }
-  await scopedCountsBridge(ctx,'auto',{
+  const admitted=await scopedCountsBridge(ctx,'auto',{
    owner:ctx.owner,account:ctx.account,expected_handle,
    usernames:[],discover_following:discoverFollowing,
    audit_mode:reaudit?'oldest_first':'first_pass',...upload,...pacing
   });
+  rememberCountsControl(ctx,admitted);
   igcRobotAutoIdentity=id;
   robotStatus(discoverFollowing
    ?'Opening Instagram to refresh Following; your existing records remain saved.'
