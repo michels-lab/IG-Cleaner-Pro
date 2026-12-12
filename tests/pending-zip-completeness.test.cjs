@@ -52,6 +52,15 @@ vm.runInContext(
  section("function igcEnsurePendingOpenedBeforeTabs(","function openConfirmedFocusRows(")+
  section("function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){","</script>"),ctx,{timeout:4000});
 
+const identityConflict={relationships_follow_requests_sent:[{string_list_data:[{value:"first.user",href:"https://www.instagram.com/second.user/"}]}]};
+const duplicateLabelConflict={relationships_follow_requests_sent:[{label_values:[{label:"Username",value:"first.user"},{label:"Nombre de usuario",value:"second.user"}]}]};
+const wrongPath={relationships_follow_requests_sent:[{string_list_data:[{href:"https://www.instagram.com/first.user/tagged/"}]}]};
+const wrongHost={relationships_follow_requests_sent:[{string_list_data:[{value:"first.user",href:"https://example.test/first.user/"}]}]};
+for(const data of [identityConflict,duplicateLabelConflict,wrongPath,wrongHost]){
+ assert.equal(ctx.extractPendingRequestsFromJSON(data,"pending_follow_requests.json").length,0,"Contradictory/non-profile identities cannot enter Pending");
+ assert.equal(ctx.pendingUnreadableEntries(data,"pending_follow_requests.json"),1);
+}
+
 // Official fixture is string_list_data, NOT label_values.
 const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,
  "fixtures/instagram-export-sample/connections/followers_and_following/pending_follow_requests.json"),"utf8"));
@@ -406,6 +415,15 @@ ctx.pendingRequestsRaw=[{username:"old.saved",timestamp:1}];
  assert.equal(await ctx.processPendingFiles(),false);
  assert.equal(saved.length,beforePartial);
 
+ for(const data of [identityConflict,duplicateLabelConflict,wrongPath,wrongHost]){
+  element("pendingInput").files=[manualFile("pending_follow_requests.json",completePayload),manualFile("pending_follow_requests_2.json",data)];
+  assert.equal(await ctx.processPendingFiles(),false,"No conflicting identity may replace Pending");
+  assert.equal(saved.length,beforePartial);
+  assert.deepEqual(ctx.pendingRequestsRaw.map(x=>x.username),lastComplete);
+ }
+ element("pendingInput").files=[manualFile("pending_follow_requests.json",[{string_list_data:[{value:"legacy.sent"}]}])];
+ assert.equal(await ctx.processPendingFiles(),true);
+ assert.deepEqual(Array.from(ctx.pendingRequestsRaw,x=>x.username),["legacy.sent"]);
  // Explicitly empty native JSON is the ONLY verified manual zero.
  element("pendingInput").files=[manualFile("pending_follow_requests.json",{
   relationships_follow_requests_sent:[]})];

@@ -3737,7 +3737,7 @@ let lastOpenedBatch=[];
 let lastOpenedBatchMeta=null;
 let nextOpenContext=null;
 let previousFilterStateBeforeProtected=null;
-let lastVerifiedBatchForUndo=[];
+let lastVerifiedBatchForUndo=null;
 let batchHistory=[];
 let actionLog=[];
 let dailyGoal=0;
@@ -5587,7 +5587,8 @@ function reviewChanged(row){
   return doneSet.has(row.username) && !isDoneValid(row);
 }
 
-function saveReviewedState(mutate){
+function saveReviewedState(mutate){return igcSaveReviewedState(mutate);}
+function igcSaveReviewedState(mutate,historyEvents=[]){
   if(typeof mutate!=='function')throw Error('Reviewed update requires a mutation');
   const scope=igcLocalLedgerScope(),originalDone=doneSet,originalMeta=reviewedMeta;
   let nextDone,nextMeta;
@@ -5603,13 +5604,19 @@ function saveReviewedState(mutate){
   }finally{
     if(igcLocalLedgerScope()===scope){doneSet=originalDone;reviewedMeta=originalMeta;}
   }
-  if(!igcCommitLedgerPlan([
+  const entries=[
     {key:LS_REVIEW_META,memory:originalMeta,raw:JSON.stringify(nextMeta)},
     {key:LS_DONE,memory:[...originalDone],set:true,raw:JSON.stringify([...nextDone])}
-  ],scope))return false;
+  ];
+  let history;
+  try{
+    if(historyEvents.length){history=igcStageHistoryEvents(historyEvents,scope);entries.push(history.entry)}
+  }catch(error){msg('Review history could not be prepared; previous decisions preserved.','w');return false;}
+  if(!igcCommitLedgerPlan(entries,scope))return false;
   originalDone.clear();for(const user of nextDone)originalDone.add(user);
   for(const user of Object.keys(originalMeta))delete originalMeta[user];
   Object.assign(originalMeta,nextMeta);
+  if(history){profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope)}
   igcNotifyLedgerCommit('review-state');
   return true;
 }
@@ -6233,7 +6240,7 @@ function renderTable(){
     return `<tr class="${prot?'protected':''} ${done?'done':''}">
       <td class="col-select"><input type="checkbox" ${sel?'checked':''} onchange="toggleSelect('${esc(r.username)}',this.checked)"></td>
       <td class="col-protected"><button class="btn" style="padding:4px 7px" onclick="toggleProtected('${esc(r.username)}')">${prot?'🛡 Sí':'○ No'}</button></td>
-      <td class="col-done"><input type="checkbox" ${done?'checked':''} onchange="toggleDone('${esc(r.username)}',this.checked)"> ${changed?'<span class="warncell" title="La relación cambió desde que lo revisaste">⚠ cambió</span>':''}</td>
+      <td class="col-done"><input type="checkbox" ${done?'checked':''} onchange="toggleDone('${esc(r.username)}',this.checked,this)"> ${changed?'<span class="warncell" title="La relación cambió desde que lo revisaste">⚠ cambió</span>':''}</td>
       <td class="col-reviewedAt"><div class="review-date-cell ${revClass}">${revTs?esc(formatActionDate(revTs)):'—'}<br><span class="review-date-pill">${esc(revPill)}</span></div></td>
       <td class="col-reviewReason">${reasonVal?`<span class="review-reason-badge">${esc(reviewReasonLabel(reasonVal))}</span>`:'—'}</td>
       <td class="col-snooze">${snoozed?`<span class="snooze-badge">${esc(snoozeLabel(r))}</span>`:'—'}</td>
@@ -6762,6 +6769,8 @@ function clearSelection(){selected.clear();renderTable();msg('Selección limpiad
 
 function showVerifyPopup(rows){
   lastOpenedBatch=rows.map(r=>r.username);
+  lastOpenedBatchMeta={...lastOpenedBatchMeta,scope:igcLocalLedgerScope(),mode:currentMode,
+    identities:rows.map(igcManualReviewIdentity)};
   const backdrop=document.getElementById('verifyModalBackdrop');
   const text=document.getElementById('verifyModalText');
   const list=document.getElementById('verifyModalList');
@@ -6772,7 +6781,7 @@ function showVerifyPopup(rows){
   const bad=pending.length-good;
   const labels=relationLabels();
 
-  text.innerHTML=`Se abrió una tanda de <b>${rows.length}</b> perfiles. De esos, <b>${pending.length}</b> están pendientes de verificar: <span style="color:var(--red)">${bad}</span> ${labels.bad} y <span style="color:var(--green)">${good}</span> ${labels.good}.<br><br>Cuando termines de revisarlos en Instagram, marca aquí para guardarlos como verificados inteligentes. Si no se abrieron todos, usa “Volver a abrir perfiles” antes de verificar.`;
+  text.innerHTML=`Se solicitaron enlaces para una tanda de <b>${rows.length}</b> perfiles. De esos, <b>${pending.length}</b> están pendientes de verificar: <span style="color:var(--red)">${bad}</span> ${labels.bad} y <span style="color:var(--green)">${good}</span> ${labels.good}.<br><br>Cuando termines de revisarlos en Instagram, marca aquí para guardarlos como verificados inteligentes. Si no se abrieron todos, usa “Volver a abrir perfiles” antes de verificar.`;
   list.innerHTML=rows.slice(0,80).map(r=>`<div>@${esc(r.username)} · ${esc(r.relation)} · ${isDoneValid(r)?'already reviewed':'pending'}</div>`).join('') + (rows.length>80?`<div>... and ${rows.length-80} more</div>`:'');
   backdrop.style.display='flex';
 }
@@ -6803,17 +6812,15 @@ function loadActionLog(){
   }catch{actionLog=[]}
 }
 function logAction(type,description,data={}){
-  const item={id:Date.now()+'_'+Math.random().toString(16).slice(2),ts:Date.now(),type,description,mode:currentMode,data};
-  actionLog.unshift(item);
-  actionLog=actionLog.slice(0,500);
-  saveActionLog();
-  renderActionLog();
-  renderFollowersActionLog?.();
-  renderLastActionClock();
-  renderAdvancedDashboard();
-  if(typeof renderSectionRealtimePanels==='function')renderSectionRealtimePanels();
-  return item;
-  setTimeout(()=>renderLightGoalPanels?.(),0);
+  const scope=igcLocalLedgerScope();
+  let activity;
+  try{activity=igcStageActionLog(type,description,data,scope);}
+  catch(error){msg('Activity history could not be saved; existing history was preserved.','w');return null;}
+  if(!igcCommitLedgerPlan([activity.entry],scope))return null;
+  if(scope!==igcLocalLedgerScope())return null;
+  actionLog=activity.next;
+  igcRefreshActionLogViews();
+  return activity.item;
 }
 
 function startOfTodayTs(){
@@ -7415,27 +7422,86 @@ function actionSummaryCounts(rows){
 }
 
 
+// Manual verification uses a frozen account generation and relation receipt.
+// Undo is conditional compensation of this batch, not deletion of old reviews.
+function igcManualReviewIdentity(row){
+  return JSON.stringify([row.username,row.href,row.relation,!!row.relationGood,
+    !!row.followsBack,!!row.isFollower,!!row.iFollow,row.dateMain||0]);
+}
+function igcManualReviewState(user){
+  return {done:doneSet.has(user),meta:Object.hasOwn(reviewedMeta,user)?
+    JSON.parse(JSON.stringify(reviewedMeta[user])):null,hasMeta:Object.hasOwn(reviewedMeta,user)};
+}
+function igcManualReviewEqual(a,b){
+  return a.done===b.done&&a.hasMeta===b.hasMeta&&JSON.stringify(a.meta)===JSON.stringify(b.meta);
+}
+function igcCommitManualReviews(rows,reason,source){
+  const scope=igcLocalLedgerScope(),mode=currentMode;
+  const users=rows.map(r=>r.username);
+  if(!users.length||new Set(users).size!==users.length)return false;
+  const entries=rows.map(row=>({user:row.username,before:igcManualReviewState(row.username),
+    earned:!isDoneValid(row)}));
+  const details={kind:mode==='following'?'main':'followers',label:source,decision:reason,mode:'manual'};
+  const events=users.map(user=>({user,type:'review',details}));
+  if(!igcSaveReviewedState(()=>{
+    if(scope!==igcLocalLedgerScope()||mode!==currentMode)throw Error('Workspace changed');
+    for(const row of rows){
+      doneSet.add(row.username);
+      reviewedMeta[row.username]=makeReviewMeta(row,reason,source);
+    }
+    for(const entry of entries)entry.after=igcManualReviewState(entry.user);
+  },events))return false;
+  if(scope!==igcLocalLedgerScope())return false;
+  lastVerifiedBatchForUndo={scope,entries,kind:details.kind};
+  return {count:entries.filter(e=>e.earned).length,users};
+}
+// Clear only reviews valid for the displayed relationship direction. A stale
+// or opposite-direction decision is historical evidence, not a checked box.
+function igcCommitManualUnreviews(rows,source){
+  const scope=igcLocalLedgerScope(),mode=currentMode;
+  const users=[...new Set(rows.filter(row=>row&&isDoneValid(row)).map(row=>row.username))];
+  if(!users.length)return 0;
+  const events=users.map(user=>({user,type:'undo',details:{kind:mode==='following'?'main':'followers',
+    label:source,restoredReviewed:false,previousReviewedAt:reviewedMeta[user]?.reviewedAt||0}}));
+  if(!igcSaveReviewedState(()=>{
+    if(scope!==igcLocalLedgerScope()||mode!==currentMode)throw Error('Workspace changed');
+    for(const user of users){doneSet.delete(user);delete reviewedMeta[user];}
+  },events))return false;
+  return users.length;
+}
 function rowsFromLastOpenedBatch(){
-  return lastOpenedBatch
-    .map(username=>rowByUsername(username))
-    .filter(Boolean);
+  const receipt=lastOpenedBatchMeta;
+  if(!receipt||receipt.scope!==igcLocalLedgerScope()||receipt.mode!==currentMode||
+     !Array.isArray(receipt.identities)||receipt.identities.length!==lastOpenedBatch.length)return [];
+  const rows=lastOpenedBatch.map(username=>rowByUsername(username));
+  if(rows.some((row,i)=>!row||igcManualReviewIdentity(row)!==receipt.identities[i]))return [];
+  return rows;
 }
 
 function reopenLastOpenedBatch(){
-  const rows=rowsFromLastOpenedBatch();
-  if(!rows.length){
-    msg('No hay perfiles de la última tanda para volver a abrir.','w');
-    return;
+  const scope=igcLocalLedgerScope(),mode=currentMode,rows=rowsFromLastOpenedBatch();
+  if(!rows.length){msg('No profiles from the last batch can be reopened.','w');return false;}
+  const identity=window.IGC_INSTAGRAM_PROFILES;
+  const own=cleanUsername(identity?.accounts?.find(x=>x.account_key===identity.active)?.username||'');
+  if(rows.some(row=>row.username===own||row.href!==profileUrl(row.username,''))||
+    new Set(rows.map(row=>row.username)).size!==rows.length){
+    msg('Batch contains an invalid or own profile. No links reopened.','w');return false;
   }
-  rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
+  const kind=mode==='following'?'main':'followers';
+  const events=rows.map(row=>({user:row.username,type:'reopen',details:{kind,label:'manual receipt reopen'}}));
+  if(!igcCommitManualOpenAttempts(events,scope,'reopen',`Recorded ${rows.length} profile-reopen requests`,
+    {count:rows.length,source:contextLabel(lastOpenedBatchMeta),originalOpenedAt:lastOpenedBatchMeta?.openedAt||null})||scope!==igcLocalLedgerScope())return false;
+  let errors=0;
+  for(const row of rows){try{window.open(row.href,'_blank','noopener,noreferrer')}catch(error){errors++}}
   sessionStats.opened+=rows.length;
   sessionStats.openBatches+=1;
   sessionStats.reopened=(sessionStats.reopened||0)+rows.length;
   sessionStats.reopenBatches=(sessionStats.reopenBatches||0)+1;
   addBatchHistory('reabiertos', rows);
-  logAction('reopen',`Se volvieron a abrir ${rows.length} perfiles de la tanda actual`,{count:rows.length,source:contextLabel(lastOpenedBatchMeta),originalOpenedAt:lastOpenedBatchMeta?.openedAt||null});
-  forceLiveRefresh(`Reintentaste abrir ${rows.length} perfiles de la tanda actual`);
-  msg(`${rows.length} perfiles reabiertos. El popup queda abierto para que verifiques después.`, 'i');
+  igcRefreshActionLogViews();
+  forceLiveRefresh(`${rows.length} profile-reopen requests recorded`);
+  msg(errors?'Some link requests failed. Check the browser before confirming.':`${rows.length} reopen requests recorded. Check the browser before confirming.`,'i');
+  return true;
 }
 
 
@@ -7446,45 +7512,25 @@ function closeVerifyPopup(clearBatch=false){
 }
 
 function confirmOpenedVerified(){
-  if(!lastOpenedBatch.length){
-    msg('No hay tanda abierta para marcar como verificada.','w');
-    closeVerifyPopup();
+  const rows=rowsFromLastOpenedBatch();
+  if(!rows.length){
+    msg('Batch changed or belongs to another workspace. Open a new batch before confirming.','w');
     return;
   }
-
-  const reason=document.getElementById('verifyReasonSelect')?.value || '';
-  let c=0, good=0, bad=0;
-  if(!saveReviewedState(()=>{
-  lastOpenedBatch.forEach(username=>{
-    const row=rowByUsername(username);
-    if(row){
-      const wasValid=isDoneValid(row);
-      doneSet.add(username);
-      reviewedMeta[username]=makeReviewMeta(row,reason,contextLabel(lastOpenedBatchMeta));
-      if(!wasValid){
-        c++;
-        good++; // verificado = resuelto/bueno para estadísticas de limpieza
-      }
-    }
-  });
-
-  }))return;
+  const ctx=lastOpenedBatchMeta;
+  const reason=document.getElementById('verifyReasonSelect')?.value||'';
+  const result=igcCommitManualReviews(rows,reason,contextLabel(ctx));
+  if(!result)return;
+  const c=result.count;
   sessionStats.reviewed+=c;
-  sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+good;
-  sessionStats.reviewedBad=(sessionStats.reviewedBad||0)+bad;
-  lastVerifiedBatchForUndo=[...lastOpenedBatch];
-
-  // Al verificar una tanda, se quita de selección para que no estorbe en el siguiente bloque.
-  lastOpenedBatch.forEach(u=>selected.delete(u));
-
-  const labels=relationLabels();
-  const ctx=lastOpenedBatchMeta||{source:'popup',label:'popup'};
-  const sourceLabel=contextLabel(ctx);
-  logAction('verify',`Se revisaron ${c} perfiles desde popup (${sourceLabel})`,{count:c,source:sourceLabel,openedCount:ctx.count||lastOpenedBatch.length,bad:ctx.bad||0,good:ctx.good||0,openedAt:ctx.openedAt||null});
+  sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+c;
+  result.users.forEach(u=>selected.delete(u));
+  logAction('verify',`Confirmed ${c} newly reviewed profiles from popup`,{count:c,
+    source:contextLabel(ctx),openedCount:ctx.count||rows.length,bad:ctx.bad||0,good:ctx.good||0,openedAt:ctx.openedAt||null});
   closeVerifyPopup(true);
   renderAll();
-  forceLiveRefresh(`${c} perfiles marcados como verificados desde popup`);
-  msg(`${c} perfiles de la tanda marcados como verificados: ${bad} ${labels.badShort}, ${good} ${labels.goodShort}.`,'s');
+  forceLiveRefresh(`${c} profiles verified`);
+  msg(`${c} newly reviewed profiles saved.`,'s');
 }
 
 
@@ -8090,74 +8136,117 @@ function renderBatchHistory(){
 }
 
 function undoLastVerificationBatch(){
-  if(!lastVerifiedBatchForUndo.length){
-    msg('No hay una última tanda verificada para deshacer.','w');
-    return;
+  const receipt=lastVerifiedBatchForUndo;
+  if(!receipt||receipt.scope!==igcLocalLedgerScope()){
+    msg('No verification receipt for this workspace.','w');return;
   }
-  let c=0;
-  if(!saveReviewedState(()=>{
-  lastVerifiedBatchForUndo.forEach(username=>{
-    if(doneSet.has(username)){
-      doneSet.delete(username);
-      delete reviewedMeta[username];
-      c++;
+  // A subsequent decision, import or sync must never be overwritten by Undo.
+  if(receipt.entries.some(e=>!igcManualReviewEqual(igcManualReviewState(e.user),e.after))){
+    msg('Reviews changed since this batch. Undo refused; newer decisions preserved.','w');return;
+  }
+  const events=receipt.entries.map(e=>({user:e.user,type:'undo',details:{kind:receipt.kind,
+    label:'manual review undo',restoredReviewed:e.before.done,previousReviewedAt:e.before.meta?.reviewedAt||0}}));
+  if(!igcSaveReviewedState(()=>{
+    if(receipt.scope!==igcLocalLedgerScope())throw Error('Workspace changed');
+    for(const {user,before} of receipt.entries){
+      if(before.done)doneSet.add(user);else doneSet.delete(user);
+      if(before.hasMeta)reviewedMeta[user]=before.meta;else delete reviewedMeta[user];
     }
-  });
-  }))return;
-  lastVerifiedBatchForUndo=[];
-  logAction('undo',`Se deshizo la última verificación: ${c} cuentas`,{count:c,source:'deshacer'});
+  },events))return;
+  lastVerifiedBatchForUndo=null;
+  const c=receipt.entries.length;
+  logAction('undo',`Restored previous review state for ${c} profiles`,{count:c,source:'undo'});
   renderAll();
-  msg(`Se deshizo la última verificación: ${c} cuentas dejaron de estar verificadas.`, 's');
+  msg(`Previous review state restored for ${c} profiles.`,'s');
 }
 
 
-function openSelectedPendingTabs(){
-  let rows=filteredRows.filter(r=>selected.has(r.username) && !isDoneValid(r));
-
-  // Blindaje extra cuando estás en following + filtro no me siguen:
-  // evita abrir perfiles que sí te siguen por selección vieja o filtro extraño.
-  const strictView=currentMode==='following' && document.getElementById('filterSelect')?.value==='not_following_back';
-  if(strictView){
-    const before=rows.length;
-    rows=rows.filter(r=>!r.followsBack && !r.relationGood);
-    const removed=before-rows.length;
-    if(removed>0)msg(`Blindaje: ${removed} perfiles que sí te siguen fueron excluidos antes de abrir.`, 'w');
+// Same admission and durable attempt ledger for Desktop and standalone HTML.
+// This is user-initiated link navigation; a request is not proof of a tab or review.
+function igcManualOpenCandidates(all){
+  const kind=currentMode==='following'?'main':'followers';
+  const identity=window.IGC_INSTAGRAM_PROFILES;
+  const own=cleanUsername(identity?.accounts?.find(x=>x.account_key===identity.active)?.username||'');
+  const seen=new Set();
+  return filteredRows.filter(row=>{
+    const u=row?.username;
+    if(!u||u===own||seen.has(u)||!selected.has(u)||row.href!==profileUrl(u,''))return false;
+    if(!all&&(protectedSet.has(u)||isSnoozed(row)||isInActiveFocus(row,kind)||
+      isPreviouslyHandledForNormalFocus(row,kind)))return false;
+    if(!all&&currentMode==='following'&&document.getElementById('filterSelect')?.value==='not_following_back'&&
+      (row.followsBack||row.relationGood||row.htmlUnknown))return false;
+    seen.add(u);return true;
+  });
+}
+function igcCommitManualOpenAttempts(events,scope,type,description,data){
+  try{
+    const history=igcStageHistoryEvents(events,scope);
+    const activity=igcStageActionLog(type,description,data,scope);
+    // One verified transaction: a quota or stale activity key cannot strand
+    // an open history event without the batch activity record and receipt.
+    if(!igcCommitLedgerPlan([history.entry,activity.entry],scope))return false;
+    profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope);
+    actionLog=activity.next;
+    return true;
+  }catch(error){msg('Open request history could not be saved; no profiles opened.','w');return false;}
+}
+function igcStageActionLog(type,description,data,scope){
+  if(scope!==igcLocalLedgerScope())throw Error('Workspace changed');
+  const before=localStorage.getItem(LS_ACTION_LOG);
+  const saved=JSON.parse(before??'[]');
+  if(!Array.isArray(saved)||JSON.stringify(saved.slice(0,500))!==JSON.stringify(actionLog))
+    throw Error('Activity history changed or is unreadable');
+  const now=Date.now();
+  const item={id:now+'_'+Math.random().toString(16).slice(2),ts:now,type,description,mode:currentMode,data};
+  const next=[item,...actionLog].slice(0,500);
+  return {item,next,entry:{key:LS_ACTION_LOG,expected:before,raw:JSON.stringify(next)}};
+}
+function igcRefreshActionLogViews(){
+  // Rendering must not undo or interrupt a previously committed decision.
+  try{
+    if(typeof renderActionLog==='function')renderActionLog();
+    if(typeof renderFollowersActionLog==='function')renderFollowersActionLog();
+    if(typeof renderLastActionClock==='function')renderLastActionClock();
+    if(typeof renderAdvancedDashboard==='function')renderAdvancedDashboard();
+    if(typeof renderSectionRealtimePanels==='function')renderSectionRealtimePanels();
+    if(typeof setTimeout==='function'&&typeof renderLightGoalPanels==='function')setTimeout(renderLightGoalPanels,0);
+  }catch(error){msg('Activity was saved, but its display could not refresh. Reload this workspace.','w');}
+}
+function igcOpenManualSelection(all){
+  const scope=igcLocalLedgerScope(),mode=currentMode,kind=mode==='following'?'main':'followers';
+  const rows=igcManualOpenCandidates(all);
+  if(!rows.length){msg('No eligible selected profiles to open. Use explicit Recheck for previously handled profiles.','w');return false;}
+  const handled=row=>isPreviouslyHandledForNormalFocus(row,kind);
+  const already=all?rows.filter(handled):[];
+  const fingerprints=rows.map(igcManualReviewIdentity),oldHandled=already.map(r=>r.username);
+  if(rows.length>50&&!confirm(`You are about to request ${rows.length} profile links. Continue?`))return false;
+  if(already.length&&!confirm(`Recheck explícito: ${already.length} de ${rows.length} perfiles ya estaban revisados o abiertos. ¿Reabrirlos?`))return false;
+  const current=igcManualOpenCandidates(all);
+  if(scope!==igcLocalLedgerScope()||mode!==currentMode||
+    JSON.stringify(current.map(igcManualReviewIdentity))!==JSON.stringify(fingerprints)||
+    (all&&JSON.stringify(current.filter(handled).map(r=>r.username))!==JSON.stringify(oldHandled))){
+    msg('Selection or workspace changed. No profiles opened.','w');return false;
   }
-
-  if(!rows.length){
-    msg('No hay seleccionados visibles pendientes/no revisados para abrir.', 'w');
-    return;
-  }
-  if(rows.length>50 && !confirm(`Vas a abrir ${rows.length} pestañas no revisadas. ¿Continuar?`))return;
-  const ctx=nextOpenContext||{source:'manual',label:'manual'};
+  const prior=new Set(oldHandled),label=all?'manual all selected':'manual unreviewed';
+  const events=current.map(row=>({user:row.username,type:prior.has(row.username)?'reopen':'open',details:{kind,label}}));
+  const ctx=all?{source:'todo seleccionado',label:'todo seleccionado'}:(nextOpenContext||{source:'manual',label:'manual'});
+  const counts=actionSummaryCounts(current);
+  if(!igcCommitManualOpenAttempts(events,scope,'open',`Recorded ${current.length} profile-open requests`,
+    {count:current.length,source:contextLabel(ctx),bad:counts.bad,good:counts.good})||scope!==igcLocalLedgerScope())return false;
   nextOpenContext=null;
-  rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
-  sessionStats.opened+=rows.length; sessionStats.openBatches+=1; forceLiveRefresh(`${rows.length} pestañas no revisadas abiertas`);
-  const counts=actionSummaryCounts(rows);
-  lastOpenedBatchMeta={...ctx,count:rows.length,openedAt:Date.now(),mode:currentMode,bad:counts.bad,good:counts.good};
-  logAction('open',`Se abrieron ${rows.length} perfiles (${contextLabel(ctx)})`,{count:rows.length,source:contextLabel(ctx),bad:counts.bad,good:counts.good});
-  showVerifyPopup(rows);
-  addBatchHistory('no revisados', rows);
-  msg(`${rows.length} pestañas no revisadas abiertas.`, 's');
+  let errors=0;
+  for(const row of current){try{window.open(row.href,'_blank','noopener,noreferrer')}catch(error){errors++}}
+  sessionStats.opened+=current.length;sessionStats.openBatches+=1;
+  lastOpenedBatchMeta={...ctx,count:current.length,openedAt:Date.now(),mode,bad:counts.bad,good:counts.good};
+  showVerifyPopup(current);
+  igcRefreshActionLogViews();
+  addBatchHistory(all?'todo seleccionado':'no revisados',current);
+  forceLiveRefresh(`${current.length} profile-open requests recorded`);
+  msg(errors?'Some link requests failed. Check the browser before confirming.':`${current.length} link requests recorded. Check the browser before confirming.`,'i');
+  return true;
 }
-
-function openAllSelectedTabs(){
-  const rows=filteredRows.filter(r=>selected.has(r.username));
-  if(!rows.length){
-    msg('No hay cuentas seleccionadas visibles para abrir.','w');
-    return;
-  }
-  if(rows.length>50 && !confirm(`Vas a abrir ${rows.length} pestañas seleccionadas. ¿Continuar?`))return;
-  const ctx={source:'todo seleccionado',label:'todo seleccionado'};
-  rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
-  sessionStats.opened+=rows.length; sessionStats.openBatches+=1; forceLiveRefresh(`${rows.length} pestañas seleccionadas abiertas`);
-  const counts=actionSummaryCounts(rows);
-  lastOpenedBatchMeta={...ctx,count:rows.length,openedAt:Date.now(),mode:currentMode,bad:counts.bad,good:counts.good};
-  logAction('open',`Se abrieron ${rows.length} perfiles seleccionados`,{count:rows.length,source:'todo seleccionado',bad:counts.bad,good:counts.good});
-  showVerifyPopup(rows);
-  addBatchHistory('todo seleccionado', rows);
-  msg(`${rows.length} pestañas seleccionadas abiertas.`, 's');
-}
+function openSelectedPendingTabs(){return igcOpenManualSelection(false);}
+function openAllSelectedTabs(){return igcOpenManualSelection(true);}
 
 // Alias por compatibilidad con versiones anteriores / atajos si existieran.
 function openSelectedTabs(){
@@ -8166,56 +8255,48 @@ function openSelectedTabs(){
 
 function rowByUsername(username){return allRows.find(r=>r.username===username)||null;}
 
-function toggleDone(username,on){
+function toggleDone(username,on,control=null){
   const row=rowByUsername(username);
-  let earnedReview=false;
-  if(!saveReviewedState(()=>{
-    if(on){
-      const wasValid=row?isDoneValid(row):doneSet.has(username);
-      doneSet.add(username);
-      if(row)reviewedMeta[username]=makeReviewMeta(row,document.getElementById('manualReviewReasonSelect')?.value || '','checkbox');
-      earnedReview=!wasValid;
-    }else{
-      doneSet.delete(username);
-      delete reviewedMeta[username];
-    }
-  }))return;
-  if(earnedReview){
-    sessionStats.reviewed+=1;
-    sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+1;
+  // The control is a projection of the committed decision, not an optimistic flag.
+  const restore=()=>{if(control)control.checked=!!(row&&isDoneValid(row));return false;};
+  if(!row)return restore();
+  if(on){
+    if(isDoneValid(row))return true;
+    const reason=document.getElementById('manualReviewReasonSelect')?.value||'';
+    const result=igcCommitManualReviews([row],reason,'checkbox');
+    if(!result)return restore();
+    sessionStats.reviewed+=result.count;
+    sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+result.count;
+  }else{
+    if(!isDoneValid(row))return restore();
+    if(igcCommitManualUnreviews([row],'checkbox')===false)return restore();
   }
   renderAll();
+  return true;
 }
 
 function markSelectedDone(){
-  const reason=document.getElementById('manualReviewReasonSelect')?.value || '';
-  let c=0, good=0, bad=0;
-  if(!saveReviewedState(()=>{
-    visibleSelectedRows().forEach(row=>{
-      const u=row.username;
-      const wasValid=isDoneValid(row);
-      doneSet.add(u);
-      reviewedMeta[u]=makeReviewMeta(row,reason,'manual');
-      if(!wasValid){c++;good++;}
-    });
-  }))return;
+  const rows=visibleSelectedRows();
+  const reason=document.getElementById('manualReviewReasonSelect')?.value||'';
+  const result=igcCommitManualReviews(rows,reason,'manual');
+  if(!result)return;
+  const c=result.count;
   sessionStats.reviewed+=c;
-  sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+good;
-  sessionStats.reviewedBad=(sessionStats.reviewedBad||0)+bad;
-  lastVerifiedBatchForUndo=visibleSelectedRows().map(r=>r.username);
-  lastVerifiedBatchForUndo.forEach(u=>selected.delete(u));
-  logAction('verify_manual',`Se marcaron ${c} seleccionados visibles como revisados`,{count:c,source:'manual',bad,good});
+  sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+c;
+  result.users.forEach(u=>selected.delete(u));
+  logAction('verify_manual',`Confirmed ${c} newly reviewed profiles`,{count:c,source:'manual',bad:0,good:c});
   renderAll();
-  forceLiveRefresh(`${c} seleccionados visibles marcados como verificados`);
-  msg(`${c} seleccionados visibles marcados como verificados inteligentes: ${bad} ${relationLabels().badShort}, ${good} ${relationLabels().goodShort}.`,'s');
+  forceLiveRefresh(`${c} profiles verified`);
+  msg(`${c} newly reviewed profiles saved.`,'s');
 }
 
 function unmarkSelectedDone(){
-  if(!saveReviewedState(()=>{
-    visibleSelectedRows().forEach(row=>{doneSet.delete(row.username);delete reviewedMeta[row.username];});
-  }))return;
+  const count=igcCommitManualUnreviews(visibleSelectedRows(),'manual selection');
+  if(count===false)return false;
+  if(!count){msg('No current verified selections to clear.','i');return false;}
   renderAll();
-  msg('Marcas de verificado quitadas a los seleccionados visibles.','i');
+  msg(`Cleared ${count} current review marks; historical events preserved.`,'i');
+  return true;
 }
 
 function toggleProtected(username){
@@ -9603,10 +9684,69 @@ function pendingLabelMap(item){
       .trim().toLowerCase().replace(/\s+/g,' ');
     const key=aliases[label],value=String(v.value??'').trim();
     if(key&&value&&!m[key])m[key]=value;
+    if(key==='username'&&value)(m.usernames??=[]).push(value);
+    if(key==='url'&&value)(m.urls??=[]).push(value);
   });
   return m;
 }
+// One identity resolver for both extraction and completeness validation.
+function igcPendingIdentity(values,urls){
+  const identities=[];
+  for(const [items,urlOnly] of [[values,false],[urls,true]]){
+    for(const raw of items){
+      if(raw===undefined||raw===null||raw==='')continue;
+      if(typeof raw!=='string')return '';
+      const value=raw.trim();
+      if(!value)continue;
+      let user='';
+      if(!urlOnly&&/^@?[A-Za-z0-9._]{1,30}$/.test(value))user=cleanUsername(value);
+      else{
+        const match=value.match(/^https?:\/\/(?:www\.)?instagram\.com\/(?:_u\/)?([A-Za-z0-9._]{1,30})\/?(?:[?#][^\s]*)?$/i);
+        if(!match)return '';
+        user=cleanUsername(match[1]);
+      }
+      if(!user)return '';
+      identities.push(user);
+    }
+  }
+  return identities.length&&identities.every(u=>u===identities[0])?identities[0]:'';
+}
+function igcPendingNativeRows(data){
+  if(Array.isArray(data))return data;
+  if(data&&typeof data==='object'&&Object.hasOwn(data,'relationships_follow_requests_sent'))
+    return Array.isArray(data.relationships_follow_requests_sent)?data.relationships_follow_requests_sent:null;
+  return null;
+}
+function igcParsePendingRecord(node,source){
+  if(!node||typeof node!=='object'||Array.isArray(node))return {rows:[],invalid:true};
+  if(Object.hasOwn(node,'label_values')&&!Array.isArray(node.label_values))return {rows:[],invalid:true};
+  const labels=pendingLabelMap(node),rows=[];
+  const parentValues=[...(labels.usernames||[]),node.username,node.user,node.value];
+  const parentUrls=[...(labels.urls||[]),node.url,node.href];
+  const add=(values,urls,ts)=>{
+    const username=igcPendingIdentity(values,urls);
+    if(!username)return false;
+    rows.push({username,href:profileUrl(username,''),name:String(labels.name||node.name||''),
+      url:urls.find(v=>typeof v==='string'&&v.trim())||'',timestamp:parseTimestamp(ts||0),source,fbid:node.fbid||''});
+    return true;
+  };
+  const date=node.timestamp||node.created_at||node.date||0;
+  if(Object.hasOwn(node,'string_list_data')){
+    if(!Array.isArray(node.string_list_data)||!node.string_list_data.length)return {rows:[],invalid:true};
+    let invalid=false;
+    for(const part of node.string_list_data){
+      if(!part||typeof part!=='object'||Array.isArray(part)||
+         !add([part.value,...parentValues],[part.href,...parentUrls],part.timestamp||date))invalid=true;
+    }
+    return {rows,invalid};
+  }
+  if(Array.isArray(node.label_values))return {rows,invalid:!add(parentValues,parentUrls,date)};
+  return {rows:[],invalid:true};
+}
 function extractPendingRequestsFromJSON(data,source){
+  const nativeRows=igcPendingNativeRows(data);
+  if(nativeRows)return dedupePending(nativeRows.flatMap(row=>igcParsePendingRecord(row,source).rows));
+  if(data&&typeof data==='object'&&Object.hasOwn(data,'relationships_follow_requests_sent'))return [];
   // Native Pending JSON may use label_values or string_list_data.
   // Only accept verified username or Instagram-profile URL evidence.
   const out=[];
@@ -9659,26 +9799,9 @@ function dedupePending(list){const map=new Map();(list||[]).forEach(x=>{if(!x||!
 // silently omit real Pending requests while still overwriting saved history.
 // Duplicated usernames remain legitimate source rows (dedupe happens later).
 function pendingUnreadableEntries(data,source){
- const sent=data&&!Array.isArray(data)&&typeof data==='object'?
-   data.relationships_follow_requests_sent:null;
- const legacy=Array.isArray(data)&&data.some(row=>row&&typeof row==='object'&&
-   (Array.isArray(row.label_values)||Array.isArray(row.string_list_data)));
- const rows=Array.isArray(sent)?sent:legacy?data:null;
- if(!rows)return 0;
- const one=entry=>extractPendingRequestsFromJSON({
-   relationships_follow_requests_sent:[entry]},source).length>0;
- return rows.reduce((n,entry)=>{
-   if(!entry||typeof entry!=='object')return n+1;
-   // Within a single native record, *every* declared identity must be
-   // readable; one valid child cannot hide another invalid child.
-   const parts=entry.string_list_data;
-   if(Array.isArray(parts)){
-     if(!parts.length)return n+1;
-     if(parts.some(part=>!part||typeof part!=='object'||
-         !one({string_list_data:[part]})))return n+1;
-   }
-   return n+(one(entry)?0:1);
- },0);
+ const rows=igcPendingNativeRows(data);
+ if(!rows)return 1;
+ return rows.reduce((n,row)=>n+(igcParsePendingRecord(row,source).invalid?1:0),0);
 }
 async function processPendingFiles(){
  const files=document.getElementById('pendingInput')?.files;
@@ -9707,7 +9830,7 @@ async function processPendingFiles(){
      rows=extractPendingRequestsFromJSON(data,name);
      unreadable+=pendingUnreadableEntries(data,name);
     }else if(Array.isArray(data)&&data.some(row=>
-        row&&typeof row==='object'&&Array.isArray(row.label_values))){
+        row&&typeof row==='object'&&(Array.isArray(row.label_values)||Array.isArray(row.string_list_data)))){
      // Backward-compatible legacy export rows; not an arbitrary JSON dump.
      count=data.length;
      rows=extractPendingRequestsFromJSON(data,name);

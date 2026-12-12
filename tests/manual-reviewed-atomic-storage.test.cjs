@@ -32,7 +32,10 @@ const ctx={
  msg:(message,kind)=>msgs.push({message,kind}),
  lastOpenedBatch:rows.map(r=>r.username),
  lastOpenedBatchMeta:{source:"focus",label:"Focus",count:30},
- lastVerifiedBatchForUndo:[],
+ lastVerifiedBatchForUndo:null,currentMode:"following",
+ LS_PROFILE_HISTORY:"history",profileHistory:{},igcProfileHistoryLoadError:false,
+ cleanUsername:u=>String(u||"").toLowerCase(),igcCompactHistoryText:JSON.stringify,
+ igcObserveProfileHistory(raw,scope){ctx.igcProfileHistoryBaseline={raw,scope}},
  document:{getElementById:()=>({value:"reviewed"})},
  rowByUsername:username=>rows.find(r=>r.username===username),
  isDoneValid:row=>ctx.doneSet.has(row.username),
@@ -48,7 +51,13 @@ const ctx={
 };
 vm.createContext(ctx);
 vm.runInContext(source("function saveReviewedState(mutate){","function clearHiddenSelection(){"),ctx);
+vm.runInContext(source("function igcStageHistoryEvents(","function igcReadCohortForMutation("),ctx);
+vm.runInContext(source("function ensureProfileHistory(","function recordRowsHistory("),ctx);
+vm.runInContext(source("function igcManualReviewIdentity(","function reopenLastOpenedBatch(){"),ctx);
 vm.runInContext(source("function confirmOpenedVerified(){","// =====================================================================\n// MODO FOCO 20/30/40"),ctx);
+function receipt(){ctx.lastOpenedBatchMeta={source:"focus",label:"Focus",count:ctx.lastOpenedBatch.length,
+ scope:ctx.igcLocalLedgerScope(),mode:ctx.currentMode,identities:ctx.lastOpenedBatch.map(u=>ctx.igcManualReviewIdentity(ctx.rowByUsername(u)))};}
+receipt();
 const doneReference=ctx.doneSet,metaReference=ctx.reviewedMeta;
 assert.equal(ctx.confirmOpenedVerified(),undefined);
 assert.equal(queued,0,"Rejected writes must not initiate cloud push");
@@ -64,13 +73,20 @@ assert.equal(ctx.doneSet,doneReference,"Keep the canonical review Set reference"
 assert.equal(ctx.reviewedMeta,metaReference,"Keep the canonical metadata reference");
 assert(msgs.some(m=>m.kind==="w"&&m.message.includes("historial anterior")),
  "User must see a truthful storage warning instead of a success message");
+attempts=0;failAt=3; // history write fails after both review keys
+ctx.confirmOpenedVerified();
+assert.deepEqual(Object.fromEntries(saved),oldSaved,"History failure rolls back both review keys");
+assert.equal(stats.reviewed,0);assert.equal(queued,0);assert.equal(closed,0);
+assert.deepEqual(Object.keys(ctx.profileHistory),[]);
 attempts=0;failAt=0;
 ctx.confirmOpenedVerified();
 assert.equal(ctx.doneSet.size,31,"Exactly 30 confirmed profiles plus prior history");
 assert.equal(Object.keys(ctx.reviewedMeta).length,31);
 assert.equal(JSON.parse(saved.get("done")).length,31,"All 30 confirmed reviews persisted");
 assert.equal(Object.keys(JSON.parse(saved.get("meta"))).length,31);
-assert.equal(queued,1,"Cloud sync runs only after the two keys are durable");
+assert.equal(Object.keys(JSON.parse(saved.get("history"))).length,30,"Every review is recorded in the same durable transaction");
+assert.equal(JSON.parse(saved.get("history")).person0.events.at(-1).event,"review");
+assert.equal(queued,1,"Cloud sync runs only after all three keys are durable");
 assert.equal(closed,1,"The confirmation popup closes only after durable success");
 assert.equal(rendered,1);
 assert.equal(recorded,1);
@@ -80,7 +96,8 @@ assert.equal(ctx.doneSet,doneReference);
 assert.equal(ctx.reviewedMeta,metaReference);
 // Storage-denied read: never start any mutation or queue a sync.
 const preceding=JSON.stringify(Object.fromEntries(saved));
-ctx.lastOpenedBatch=["another"];
+rows.push({username:"another",relation:"No me sigue",relationGood:false});
+ctx.lastOpenedBatch=["another"];receipt();
 const firstGet=ctx.localStorage.getItem;
 ctx.localStorage.getItem=()=>{throw Error("SecurityError")};
 ctx.confirmOpenedVerified();
