@@ -68,7 +68,7 @@ done
 
 # Scoped external Android/data extraction can fail even when all 17 installed
 # UI tests passed. Read only debug-APK-owned private evidence with run-as.
-# The helper is fail-closed, validates all eight PNG headers/dimensions and
+# The helper is fail-closed, validates all four PNG headers/dimensions and
 # never publishes a partial set; downstream visual QA verifies real pixels.
 python3 tools/collect_android_about_screenshots.py \
   --adb adb \

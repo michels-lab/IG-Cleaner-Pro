@@ -1,5 +1,8 @@
 """GRANADA #12: debug-app private Android screenshots, never fake or partial QA."""
+import os
+import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -81,6 +84,78 @@ class PrivateAndroidEvidenceTests(unittest.TestCase):
         self.assertIn("registerFrameCommitCallback", source)
         self.assertIn("takeScreenshot()", source)
         self.assertIn("differentContent(previousSurface, candidate)", source)
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and shutil.which("bash"),
+                         "Hosted Linux shell orchestration fixture")
+    def test_actual_runner_rejects_partial_suites_before_evidence_collection(self):
+        # Execute the real orchestration script against a disposable command
+        # fixture. This proves control flow only, never real Android pixels.
+        script = ROOT / "tools/run_android_about_ui.sh"
+        for scenario in ("pass", "visual_count", "functional_count",
+                         "false_green", "wide_transport"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                bin_dir = root / "bin"
+                bin_dir.mkdir()
+                def executable(name, body):
+                    target = bin_dir / name
+                    target.write_text(body, encoding="utf-8")
+                    target.chmod(0o755)
+                executable("gradle", "#!/bin/sh\nexit 0\n")
+                executable("sleep", "#!/bin/sh\nexit 0\n")
+                executable("adb", "#!" + sys.executable + "\n" + '''
+import os, sys
+from pathlib import Path
+args = sys.argv[1:]
+if args[:3] == ["shell", "am", "instrument"]:
+    viewport = args[args.index("viewport") + 1]
+    suite = "visual" if "class" in args else "functional"
+    with Path("calls").open("a") as out:
+        out.write(viewport + ":" + suite + "\\n")
+    scenario = os.environ["IGC_SUITE_FIXTURE"]
+    count = 2 if suite == "visual" else 15
+    if scenario == "visual_count" and suite == "visual":
+        count = 1
+    if scenario == "functional_count" and suite == "functional":
+        count = 14
+    if scenario == "false_green" and suite == "visual":
+        print("not a summary: OK (2 tests)")
+    else:
+        print("OK (" + str(count) + " tests)")
+    if scenario == "wide_transport" and viewport == "wide":
+        sys.exit(9)
+''')
+                executable("python3", "#!" + sys.executable + "\n" + '''
+from pathlib import Path
+Path("collector-called").touch()
+out = Path("artifacts/visual/android/igc-ui-capture")
+out.mkdir(parents=True)
+for viewport in ("compact", "wide"):
+    for name in ("home-" + viewport + "-initial.png",
+                 "about-" + viewport + "-complete.png"):
+        (out / name).write_bytes(b"orchestration fixture only")
+''')
+                env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
+                           IGC_SUITE_FIXTURE=scenario)
+                result = subprocess.run(["bash", str(script)], cwd=root, env=env,
+                                        capture_output=True, text=True, timeout=25)
+                calls = (root / "calls").read_text().splitlines()
+                if scenario == "pass":
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(calls, ["compact:visual", "compact:functional",
+                                             "wide:visual", "wide:functional"])
+                    self.assertTrue((root / "collector-called").exists())
+                else:
+                    self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertFalse((root / "collector-called").exists())
+                    viewport = "wide" if scenario == "wide_transport" else "compact"
+                    self.assertTrue((root / "artifacts/android-about-diagnostics"
+                                     / viewport / "REJECTED.txt").exists())
+                    expected_calls = (["compact:visual", "compact:functional", "wide:visual"]
+                                      if scenario == "wide_transport" else
+                                      ["compact:visual", "compact:functional"]
+                                      if scenario == "functional_count" else ["compact:visual"])
+                    self.assertEqual(calls, expected_calls)
 
     def test_missing_private_screenshot_must_not_publish_partial_results(self):
         calls = []
