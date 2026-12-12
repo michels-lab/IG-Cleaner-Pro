@@ -119,6 +119,28 @@ const {chromium}=require("playwright");
   const timeline=await page.locator("#igcCountsHistoryView").innerText();
   assert(timeline.includes("3 saved measurements")&&timeline.includes("Δ followers"),
     "Automations must display a dated comparison after re-audit import");
+  // Simulate another writer advancing durable latest after this page hydrates.
+  await page.evaluate(async scope=>{
+   const db=await new Promise((res,rej)=>{const q=indexedDB.open("ig_cleaner_profile_counts_v2",1);
+    q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
+   try{await new Promise((res,rej)=>{
+    const tx=db.transaction("records","readwrite");
+    tx.objectStore("records").put({id:scope+String.fromCharCode(0)+"new.user",scope,username:"new.user",
+     record:{username:"new.user",followers:"1600",following:"800",checked_at:"2026-10-20T09:00:00Z",source:"other-window",status:"ok",approximate:false}});
+    tx.oncomplete=res;tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error);
+   })}finally{db.close()}
+  },key);
+  const conflictingCsv="username,followers,following,checked_at,source,status,approximate\n"+
+   "new.user,1500,750,2026-10-19T09:00:00Z,fixture,ok,false\n";
+  const importCounts=async content=>page.evaluate(async content=>window.igcCountsImportFile({files:[{text:async()=>content}],value:"race"}),content);
+  await importCounts(conflictingCsv);
+  assert.equal((await idbRecord("new.user"))?.followers,"1600","Stale page must not overwrite newer durable latest");
+  await importCounts(conflictingCsv);
+  assert.equal((await idbRecord("new.user"))?.followers,"1600","Retry must refresh durable evidence");
+  assert.equal(await page.evaluate(()=>window.igcCountsGetRecord("new.user")?.followers),"1600","UI must read recovered latest");
+  assert((await historyFor("new.user")).some(r=>r.followers==="1500"),"Older successful observation remains in history");
+  await importCounts("username,followers,following,checked_at,source,status,approximate\nnew.user,1700,850,2026-10-21T09:00:00Z,fixture,ok,false\n");
+  assert.equal((await idbRecord("new.user"))?.followers,"1700","Fresh measurement may advance latest");
   const other=key+"__different-instagram";
   const alien=await page.evaluate(async scope=>{
    const db=await new Promise((res,rej)=>{const q=indexedDB.open("ig_cleaner_profile_counts_v2");
@@ -131,8 +153,8 @@ const {chromium}=require("playwright");
   assert.equal(alien,0,"Records from another Instagram account must not be mixed");
   await page.reload({waitUntil:"domcontentloaded"});
   await page.evaluate(()=>window.igcCountsStorageReady());
-  assert.equal((await idbRecord("new.user"))?.followers,"1300","Persisted latest survives browser reload");
-  assert.equal((await historyFor("new.user")).length,3,"Historical snapshots survive reload");
+  assert.equal((await idbRecord("new.user"))?.followers,"1700","Persisted latest survives browser reload");
+  assert.equal((await historyFor("new.user")).length,6,"Historical snapshots including concurrent observations survive reload");
   // Previously the offline audit fallback silently retained only 12,000.
   // Reconcile every recoverable old event without deleting the old backup.
   await page.evaluate(()=>{

@@ -129,6 +129,33 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  const altered='username,followers,following,checked_at,source,status,approximate\npublic.user,1234,222,2026-10-11T12:00:00+00:00,contradictory,ok,true\n';
  await ctx.window.igcCountsImportFile({files:[{text:async()=>altered}],value:'altered'});
  assert.equal(JSON.stringify([...store.entries()]),beforeLate,'Conflicting dated provenance preserved');
+ // Simulate a stale no-IndexedDB writer and a disjoint external record.
+ const external=JSON.parse(store.get(onlyKey));
+ external.records['public.user']={username:'public.user',followers:'1800',following:'300',checked_at:'2026-11-01T00:00:00Z',source:'external',status:'ok',approximate:false};
+ external.records['third.user']={username:'third.user',followers:'12',following:'4',checked_at:'2026-11-01T00:00:00Z',source:'external',status:'ok',approximate:false};
+ store.set(onlyKey,JSON.stringify(external));
+ const staleCsv='username,followers,following,checked_at,source,status,approximate\npublic.user,1600,280,2026-10-20T00:00:00Z,fixture,ok,false\n';
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>staleCsv}],value:'stale'});
+ assert.equal(JSON.parse(store.get(onlyKey)).records['public.user'].followers,'1800','Fallback CAS rejects stale latest');
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>staleCsv}],value:'retry'});
+ assert.equal(ctx.window.igcCountsGetRecord('public.user').followers,'1800','Retry hydrates concurrent latest');
+ assert.equal(JSON.parse(store.get(onlyKey)).records['third.user'].followers,'12','Unrelated evidence preserved');
+ // Explicit refresh must consult storage, not the resolved startup promise.
+ const latestExternal=JSON.parse(store.get(onlyKey));
+ latestExternal.records['public.user']={...latestExternal.records['public.user'],followers:'1900',checked_at:'2026-11-02T00:00:00Z'};
+ store.set(onlyKey,JSON.stringify(latestExternal));
+ await ctx.window.igcCountsRefresh();
+ assert.equal(ctx.window.igcCountsGetRecord('public.user').followers,'1900','Refresh loads durable latest without a page restart');
+ // An export initiated in A cannot create a writable file after A-B-A.
+ let enteredPicker,resolvePicker,writable=0;
+ const pickerEntered=new Promise(resolve=>enteredPicker=resolve);
+ ctx.window.showSaveFilePicker=()=>{enteredPicker();return new Promise(resolve=>resolvePicker=resolve)};
+ const pendingExport=ctx.window.igcCountsExportResults();await pickerEntered;
+ identity.active='ig_B';identity.generation++;identity.active='ig_A';identity.generation++;
+ resolvePicker({async createWritable(){writable++;return {async write(){},async close(){},async abort(){}}}});
+ await pendingExport;
+ assert.equal(writable,0,'A-B-A export cannot open a stale writable stream');
+ delete ctx.window.showSaveFilePicker;
  // Simulate the actual local control protocol, including account-scoped sync.
  const bridgeStore=new Map(),requests=[];
  let staged=null;
@@ -327,6 +354,14 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  bridgeIdentity.active='ig_B';bridgeIdentity.generation++;bridgeIdentity.active='ig_A';bridgeIdentity.generation++;
  releaseResults();await delayedPoll;
  assert.equal(JSON.stringify([...bridgeStore.entries()]),beforeForeign,'A-B-A delayed robot results cannot mutate latest or archive');
+ responseOverride=async(action,value)=>action==='results'?{...value,rows:[
+  {...value.rows[0],followers:'5000',checked_at:'2026-12-05T00:00:00Z'},
+  {...value.rows[0],followers:'4000',checked_at:'2026-12-04T00:00:00Z'}
+ ]}:value;
+ await bridgeCtx.window.igcCountsRobotPoll();
+ assert.equal(bridgeCtx.window.igcCountsGetRecord('public.user').followers,'5000','Out-of-order repeated profile rows cannot downgrade latest');
+ const orderedArchive=JSON.parse(bridgeStore.get(robotHistoryKey));
+ assert(orderedArchive.some(row=>row.followers==='5000')&&orderedArchive.some(row=>row.followers==='4000'),'Both distinct dated observations survive');
  responseOverride=null;
  console.log('Profile Counts local bridge Start/Poll, token and account isolation: PASS');
  console.log('Profile Counts UI source parsing, CSV, and owner/profile isolation: PASS');
