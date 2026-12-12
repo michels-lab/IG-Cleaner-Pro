@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#481 merged 6/6 exact workflows, 9/9 jobs; #482 generation-fenced staged queue, late renderer errors and contiguous history admission corrected, 334 V8 fixture assertions. v120.84 held.",
-  "last_source_merge": "299a9bfa277ba57fcff3285617b37d2f6911c17c",
+  "phase": "#482 integrated; 5/5 postmerge SUCCESS. #483 Windows recovery/Setup admission, current Vault capture and other-slot mutex lifecycle; exact candidate CI pending.",
+  "last_source_merge": "a2b87bca21187dbbb7afd4fa1f8a38ffd42f0cf2",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish exact #481 postmerge installed Windows and #482 exact current CI including real Chromium staged acknowledgment fixture before integration. #448/#416 and five physical P0 gates remain. No real account actions.",
+  "next_step": "Complete exact #483 CI and integrate if green; #448/#416 and five physical P0 gates remain. MASTER_SYNC_BLOCKED (FoamLens foreign evidence in master governance).",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4933,7 +4933,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "Finish exact #481 postmerge installed Windows and #482 exact current CI including real Chromium staged acknowledgment fixture before integration. #448/#416 and five physical P0 gates remain. No real account actions.",
+  "next_audit": "Complete exact #483 CI and integrate if green; #448/#416 and five physical P0 gates remain. MASTER_SYNC_BLOCKED (FoamLens foreign evidence in master governance).",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -5275,5 +5275,68 @@
     "release_hold": true,
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: #245 unrelated FoamLens validator failure; pending reconciled receipt"
+  },
+  "granada_20261212_windows_setup_recovery": {
+    "date": "2026-12-12",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "merged_pr": 482,
+    "merge_sha": "a2b87bca21187dbbb7afd4fa1f8a38ffd42f0cf2",
+    "exact_head": "e0550529c943907766b2c6a498ecd28c8c218f9b",
+    "exact_ci": "6/6 workflows; 9/9 jobs",
+    "postmerge": "5/5 SUCCESS",
+    "candidate_pr": 483,
+    "candidate_sha": "e0e2876ed7d156974eb8df2f2348811272454358",
+    "commits": [
+      "4399c7d8f031a4cb77845152f059d59713bb445a",
+      "9b15fde837f5b28ce932b35a8644691be74e0e85",
+      "e0e2876ed7d156974eb8df2f2348811272454358"
+    ],
+    "candidate_runs": [
+      {
+        "id": 48951580602,
+        "name": "IG Cleaner Pro CI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48951580666,
+        "name": "Android About rendered UI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48951580570,
+        "name": "Android Developer Edition runtime",
+        "status": "pending",
+        "conclusion": null
+      },
+      {
+        "id": 48951580571,
+        "name": "Desktop rendered UI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48951580577,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48951580601,
+        "name": "Profile Counts feature tests",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "directed_v8_candidate_checks": 12,
+    "predecessor_failures_reproduced": 2,
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED: master #245 governance rejects unrelated FoamLens owning-repo evidence",
+    "master_validation": "https://github.com/michels-lab/Michel-Software-Standards/actions/runs/48946137594"
   }
 }
