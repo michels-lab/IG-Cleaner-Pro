@@ -84,7 +84,7 @@ class DualActionWorkspaces:
         if not path.exists():
             return
         saved = _read_json(path, {})
-        if saved.get("version") != 1 or saved.get("owner") != owner or (
+        if not isinstance(saved, dict) or saved.get("version") != 1 or saved.get("owner") != owner or (
                 set(saved) != {"version", "owner", "primary", "secondary"}):
             raise ValueError("Saved two-account bindings are invalid. No robots were started.")
         try:
@@ -242,6 +242,8 @@ class DualActionWorkspaces:
             raise ValueError("Approve the exact account and task before starting its Chrome robot.")
         with self.lock:
             lane = self._lane(owner, account)
+            if self.sessions.directory(owner, account) != lane["chrome"]:
+                raise ValueError("The bound Chrome directory changed; no action started.")
             if (action.get("owner"), action.get("account"),
                     action.get("expected_handle")) != (owner, account, lane["handle"]):
                 raise ValueError("Action owner, workspace and expected Instagram login must match.")
@@ -413,6 +415,8 @@ class DualActionWorkspaces:
             raise ValueError("Confirm the exact account and saved profile for manual review.")
         with self.lock:
             lane = self._lane(owner, account)
+            if self.sessions.directory(owner, account) != lane["chrome"]:
+                raise ValueError("The bound Chrome directory changed; no profile opened.")
             robot = lane["robot"]
             if self._alive(robot):
                 raise ValueError("Pause this action worker before manually reopening its profiles.")

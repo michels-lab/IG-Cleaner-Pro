@@ -129,7 +129,7 @@ class IsolatedWorkspaceTests(unittest.TestCase):
         self.assertTrue(original["parallel_mutations_enabled"])
         links = self.manager._binding_file(OWNER)
         self.assertTrue(links.is_file())
-        self.assertFalse(links.is_relative_to(self.collector.data_dir))
+        self.assertFalse(links.is_relative_to(self.collector.data_dir.resolve()))
         self.assertFalse(links.is_relative_to(self.sessions.root))
         saved = json.loads(links.read_text("utf-8"))
         self.assertEqual(saved, {
