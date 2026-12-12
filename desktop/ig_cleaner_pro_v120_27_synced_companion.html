@@ -18165,6 +18165,24 @@ function countsPrefer(next,prior){
 function countsEqualMomentConflict(a,b){
  return !!a&&!!b&&(a.status==='ok')===(b.status==='ok')&&countsTimeCompare(a.checked_at,b.checked_at)===0&&countsHistoryEvidence(a)!==countsHistoryEvidence(b);
 }
+// Both CSV and bridge ingress use the same latest arbitration. A conflict at
+// the winning instant is not an older row; the order of a batch cannot
+// choose a winner. A strictly preferred later observation resolves the
+// latest tie without discarding distinct dated observations.
+function countsLatestArbiter(current,updates){
+ const conflicts=new Set();
+ return {
+  offer(row){
+   const u=row.username,prior=updates.get(u)||current[u];
+   if(countsEqualMomentConflict(prior,row)){conflicts.add(u);return false}
+   if(!countsPrefer(row,prior))return false;
+   conflicts.delete(u);updates.set(u,row);return true;
+  },
+  assert(){
+   if(conflicts.size)throw Error('Conflicting latest Profile Counts measurements at the same instant; original records preserved.');
+  }
+ };
+}
 function historyDb(){
  if(typeof indexedDB==='undefined')return Promise.resolve(null);
  return new Promise((resolve,reject)=>{
@@ -18443,6 +18461,7 @@ window.igcCountsImportFile=async function(input){
   if(!allowed.size)throw Error('Load the Following list in the active Instagram workspace first.');
   await countsHydrate(s);countsScopeCheck(s);
   const current=Object.assign(Object.create(null),read()),updates=new Map(),archive=[];
+  const arbitration=countsLatestArbiter(current,updates);
   let ignored=0,older=0;
   for(const cells of rows){
    const get=n=>indexes[n]<0?'':String(cells[indexes[n]]??'').trim(),
@@ -18465,9 +18484,9 @@ window.igcCountsImportFile=async function(input){
    const existing=updates.get(username)||current[username];
    if(historyValid(existing))archive.push(existing);
    if(historyValid(row))archive.push(row);
-   if(!countsPrefer(row,existing)){older++;continue}
-   updates.set(username,row);
+   if(!arbitration.offer(row))older++;
   }
+  arbitration.assert();
   const archived=await historyPersist(archive,s);countsScopeCheck(s);if(archived)countsCommitHint(s);
   const changes=[];
   for(const [username,row] of updates){current[username]=row;changes.push([username,row])}
@@ -18520,6 +18539,7 @@ async function applyRobotRows(rows,s=captureCountsScope()){
  return countsIngest(s,async()=>{
  await countsHydrate(s);countsScopeCheck(s);
  const allowed=new Set(members()),current=Object.assign(Object.create(null),read()),archive=[],updates=new Map();
+ const arbitration=countsLatestArbiter(current,updates);
  let applied=0;
  for(const r of rows||[]){
   const u=normalize(r.username),f=validCount(r.followers),g=validCount(r.following);
@@ -18541,9 +18561,9 @@ async function applyRobotRows(rows,s=captureCountsScope()){
   // even if it cannot advance latest.
   if(historyValid(prior))archive.push(prior);
   if(historyValid(incoming))archive.push(incoming);
-  if(!countsPrefer(incoming,prior))continue;
-  updates.set(u,incoming);
+  arbitration.offer(incoming);
  }
+ arbitration.assert();
  const changes=[...updates];applied=changes.length;
  if(changes.length||archive.length){
   // A failed historical write must never falsely claim that old data was kept.

@@ -203,6 +203,19 @@ const {chromium}=require("playwright");
   assert((await historyFor("new.user")).some(r=>r.followers==="1500"),"Older successful observation remains in history");
   await importCounts("username,followers,following,checked_at,source,status,approximate\nnew.user,1700,850,2026-10-21T09:00:00Z,fixture,ok,false\n");
   assert.equal((await idbRecord("new.user"))?.followers,"1700","Fresh measurement may advance latest");
+  // Real IndexedDB must not retain a contradictory winning observation or
+  // allow CSV row order to determine the latest projection.
+  const historyBeforeTie=JSON.stringify(await historyFor("new.user"));
+  const latestBeforeTie=JSON.stringify(await idbRecord("new.user"));
+  const tieHeader="username,followers,following,checked_at,source,status,approximate\n";
+  const tieA="new.user,1800,850,2026-10-22T09:00:00Z,fixture,ok,false\n";
+  const tieB="new.user,1900,850,2026-10-22T09:00:00Z,fixture,ok,false\n";
+  for(const body of [tieA+tieB,tieB+tieA,"new.user,9999,850,2026-10-21T09:00:00Z,fixture,ok,false\n"]){
+   await importCounts(tieHeader+body);
+   assert.equal(JSON.stringify(await idbRecord("new.user")),latestBeforeTie,"Ambiguous current or batch latest must preserve IndexedDB latest");
+   assert.equal(JSON.stringify(await historyFor("new.user")),historyBeforeTie,"Ambiguous latest must preserve the dated IndexedDB ledger");
+   assert.match(await page.locator("#igcCountsFootnote").innerText(),/conflicting latest/i);
+  }
   const other=key+"__different-instagram";
   const alien=await page.evaluate(async scope=>{
    const db=await new Promise((res,rej)=>{const q=indexedDB.open("ig_cleaner_profile_counts_v2");
