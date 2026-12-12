@@ -31,6 +31,30 @@ function harness(initial={},generation=null){
 }
 const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'20261209123456000000',digest:'fixture',values:{[protectedKey]:'["fixture_a"]',[reviewedKey]:'["fixture_b"]'}};
 (async()=>{
+ // Update admission uses the existing real Vault capture and its readback.
+ const update=harness(doc.values);
+ assert.equal(await update.context.window.igcPrepareWindowsUpdateRecovery(),true);
+ assert.equal(update.state.requests.at(-1).url.endsWith('/capture'),true);
+ const emptyUpdate=harness({'ig_v69_profile_history':'{"__igcHistoryCompact":3,"rows":[],"dictionary":[]}'});
+ assert.equal(await emptyUpdate.context.window.igcPrepareWindowsUpdateRecovery(),true);
+ assert.equal(emptyUpdate.state.requests.length,1);
+ const missingUpdate=harness({},doc);
+ await assert.rejects(()=>missingUpdate.context.window.igcPrepareWindowsUpdateRecovery(),/Update paused/);
+ const blockedUpdate=harness(doc.values,doc);
+ await blockedUpdate.nodes.preview.onclick();
+ await assert.rejects(()=>blockedUpdate.context.window.igcPrepareWindowsUpdateRecovery(),/preview/);
+ assert.equal(blockedUpdate.nodes.restore.disabled,false);
+ assert.equal(blockedUpdate.state.requests.length,1);
+ const staleUpdate=harness(doc.values);
+ staleUpdate.state.beforeCaptureReceipt=()=>staleUpdate.p.generation+=2;
+ await assert.rejects(()=>staleUpdate.context.window.igcPrepareWindowsUpdateRecovery(),/Update paused/);
+ const deniedUpdate=harness(doc.values);
+ deniedUpdate.state.failRequest='/capture';
+ await assert.rejects(()=>deniedUpdate.context.window.igcPrepareWindowsUpdateRecovery(),/Update paused/);
+ const runningUpdate=harness(doc.values);
+ runningUpdate.context.window.igcAutoSwitchGuard=()=>false;
+ await assert.rejects(()=>runningUpdate.context.window.igcPrepareWindowsUpdateRecovery(),/Pause automations/);
+ assert.equal(runningUpdate.state.requests.length,0);
  const h=harness(doc.values);
  await h.nodes.save.onclick();
  assert.equal(h.state.requests.length,2);

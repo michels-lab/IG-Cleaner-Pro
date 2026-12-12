@@ -417,8 +417,17 @@ WINDOWS_RECOVERY_PANEL = r"""
    if(!validRevision(revision))throw Error('Invalid recovery revision; collect fresh evidence.');
    const {values,live,snapshotFingerprint,countsFingerprint,check}=await collectDurable(s,result.generation);
    check();
-   if(!Object.keys(values).length||Object.values(values).every(empty)){
-    status.textContent=result.generation?'Browser ledgers are empty; saved recovery retained. Open Preview recovery.':'No saved decisions yet.';lastFullCapture=Date.now();return;
+   // Classify actual records, not the non-empty compact envelope.
+   // Wrong-type empty ledgers remain invalid and go through native admission.
+   const noEvidence=Object.entries(values).every(([key,raw])=>{
+    if(keys.includes(key))return emptyOrdinary(key,raw);
+    const value=JSON.parse(raw);
+    if(key===countsKey)return !!value&&Array.isArray(value.latest)&&Array.isArray(value.history)&&!value.latest.length&&!value.history.length;
+    return (key===auditKey||key===snapshotKey)&&Array.isArray(value)&&!value.length;
+   });
+   if(noEvidence){
+    status.textContent=result.generation?'Browser ledgers are empty; saved recovery retained. Open Preview recovery.':'No saved decisions yet.';lastFullCapture=Date.now();
+    return result.generation?null:check;
    }
    check();
    const receipt=await request('capture',s,{values,expected,revision});
@@ -433,9 +442,21 @@ WINDOWS_RECOVERY_PANEL = r"""
    // browser still contains those bytes after the network round trip.
    check();
    lastSaved=JSON.stringify([s,live,snapshotFingerprint,countsFingerprint]);lastFullCapture=Date.now();lastFailedAt=0;status.textContent='Verified Windows recovery saved: '+receipt.created+' UTC.';
+   return check;
   }catch(e){lastFailedAt=Date.now();if(same(s))status.textContent='Recovery not saved: '+String(e.message||e);else status.textContent='Workspace changed during recovery; original retained.';}
   finally{lock(false);}
  }
+ // Reuse the existing capture path before an owner-confirmed Setup.
+ // No hidden restore or new store; a blocked preview is never dismissed.
+ window.igcPrepareWindowsUpdateRecovery=async function(){
+  if(busy||selected||pending)throw Error('Finish or close the Windows recovery preview before updating.');
+  if(window.igcAutoSwitchGuard?.()!==true)throw Error('Pause automations and verify they stopped before updating.');
+  const check=await run('save');
+  if(typeof check!=='function')throw Error('Update paused: '+status.textContent);
+  check();
+  if(window.igcAutoSwitchGuard?.()!==true)throw Error('Automation state changed; update paused.');
+  return true;
+ };
  save.onclick=()=>run('save');preview.onclick=()=>run('preview');
  input.onchange=async()=>{
   if(busy)return;
@@ -916,7 +937,39 @@ def acquire_single_instance(*, developer=False, workspace='primary'):
 def release_single_instance(handle):
     if handle is not None and sys.platform == "win32":
         import ctypes
-        ctypes.windll.kernel32.CloseHandle(handle)
+        # HANDLE is pointer-sized, including on 64-bit Windows.
+        close = ctypes.WinDLL("kernel32", use_last_error=True).CloseHandle
+        close.argtypes = [ctypes.c_void_p]
+        close.restype = ctypes.c_bool
+        close(handle)
+
+
+def reserve_other_windows_for_setup(workspace):
+    """Use the existing slot admission names, not a second state registry.
+
+    The requesting normal window already owns its slot. Acquire all other
+    slots before backup; never close another window or move its data.
+    Handles prevent new normal launches until released or host exit.
+    """
+    if workspace not in ("primary", "secondary"):
+        raise ValueError("Invalid requesting Windows workspace.")
+    handles = []
+    def release():
+        while handles:
+            release_single_instance(handles.pop())
+    try:
+        for developer in (False, True):
+            for slot in ("primary", "secondary"):
+                if not developer and slot == workspace:
+                    continue
+                handle = acquire_single_instance(developer=developer, workspace=slot)
+                if handle is None:
+                    raise RuntimeError("Windows slot admission unavailable.")
+                handles.append(handle)
+    except (OSError, RuntimeError) as exc:
+        release()
+        raise ValueError("Save your work and close the other InstaCleaner windows before updating. No window was closed automatically.") from exc
+    return release
 
 
 class ChromeProcessExit(RuntimeError):
@@ -1290,7 +1343,8 @@ def main(argv=None) -> int:
                 home, legacy, workspace, developer=args.developer)
             token = secrets.token_urlsafe(32)
             updater = (None if args.developer else
-                       WindowsUpdater(app_version(), home, legacy / "profile-counts", workspace=workspace))
+                       WindowsUpdater(app_version(), home, legacy / "profile-counts", workspace=workspace,
+                                      reserve_install_windows=lambda: reserve_other_windows_for_setup(workspace)))
             server = build_server(
                 collector, token, 0, updater=updater,
                 developer_mode=args.developer, audit_root=legacy / "profile-counts")

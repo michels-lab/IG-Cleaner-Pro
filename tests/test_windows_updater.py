@@ -391,6 +391,24 @@ class WindowsUpdaterTests(unittest.TestCase):
                 self.assertEqual(list((root/"backups").iterdir()),[])
                 self.assertEqual(installer.read_bytes(),b"verified")
 
+    def test_restore_point_flush_failure_blocks_setup_and_preserves_sources(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp); robots=root/"robots"; robots.mkdir()
+            evidence=robots/"saved.json"; evidence.write_text('{"saved":true}')
+            installer=root/"Setup.exe"; installer.write_bytes(b"verified")
+            m=wu.WindowsUpdater("120.53",root,robots)
+            m.downloaded=installer; m.expected_sha=hashlib.sha256(b"verified").hexdigest()
+            m.state["status"]="ready_to_install"
+            with (patch.object(wu,"running_on_windows",return_value=True),
+                  patch.object(wu.os,"fsync",side_effect=OSError("fixture flush failure")),
+                  patch.object(wu.subprocess,"Popen") as launch):
+                with self.assertRaisesRegex(OSError,"flush failure"):
+                    m.install()
+                launch.assert_not_called()
+            self.assertEqual(m.snapshot()["status"],"ready_to_install")
+            self.assertEqual(evidence.read_text(),'{"saved":true}')
+            self.assertEqual(list((root/"backups").iterdir()),[])
+
     def test_restore_prunes_reparse_subdirectories_before_descent(self):
         with TemporaryDirectory() as tmp:
             root=Path(tmp); robots=root/"robots"; robots.mkdir()
@@ -485,6 +503,65 @@ class WindowsUpdaterTests(unittest.TestCase):
                         m.check()
                         m.worker.join(timeout=4)
                     self.assertEqual(m.snapshot()["status"],"unavailable")
+
+    def test_install_slot_admission_lifetime_and_failure_release(self):
+        import threading
+        from unittest.mock import Mock
+        for failure in ("occupied", "backup", "spawn", None):
+            with self.subTest(failure=failure), TemporaryDirectory() as tmp:
+                root=Path(tmp); installer=root/"Setup.exe"; installer.write_bytes(b"verified")
+                released=threading.Event(); held=[]
+                def release():
+                    held.remove("slots"); released.set()
+                def reserve():
+                    if failure=="occupied":
+                        raise ValueError("other window open")
+                    held.append("slots")
+                    return release
+                manager=wu.WindowsUpdater("120.53",root,root/"robots",reserve_install_windows=reserve)
+                manager.downloaded=installer; manager.expected_sha=hashlib.sha256(b"verified").hexdigest()
+                manager.state["status"]="ready_to_install"
+                exited=threading.Event()
+                class Process:
+                    def poll(self):
+                        return 0 if exited.is_set() else None
+                    def wait(self):
+                        if not exited.wait(5):
+                            raise OSError("fixture process still running")
+                        return 0
+                process=Process()
+                original=wu.create_restore_point
+                def backup(*args):
+                    self.assertEqual(held,["slots"])
+                    if failure=="backup":
+                        raise OSError("fixture backup failed")
+                    return original(*args)
+                def spawn(*args,**kwargs):
+                    self.assertEqual(held,["slots"])
+                    if failure=="spawn":
+                        raise OSError("fixture spawn failed")
+                    return process
+                with (patch.object(wu,"running_on_windows",return_value=True),
+                      patch.object(wu,"create_restore_point",side_effect=backup) as backed,
+                      patch.object(wu.subprocess,"Popen",side_effect=spawn) as launched):
+                    if failure:
+                        with self.assertRaises((OSError,ValueError)):
+                            manager.install()
+                        self.assertEqual(held,[])
+                        self.assertEqual(released.is_set(),failure!="occupied")
+                        if failure=="occupied":
+                            backed.assert_not_called()
+                        if failure!="spawn":
+                            launched.assert_not_called()
+                    else:
+                        self.assertEqual(manager.install()["status"],"installer_started")
+                        self.assertEqual(held,["slots"])
+                        # No UI status poll is needed to release other slots.
+                        exited.set()
+                        self.assertTrue(released.wait(4))
+                        self.assertEqual(held,[])
+                        self.assertEqual(manager.snapshot()["status"],"installer_exited")
+                        self.assertIsNone(manager.install_windows_release)
 
     def test_thread_creation_failure_does_not_leave_false_checking(self):
         with TemporaryDirectory() as tmp:
@@ -816,6 +893,106 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 server.server_close()
                 worker.join(timeout=5)
 
+
+    def test_setup_and_recovery_share_admission_and_fence_mutations_until_exit(self):
+        import http.client
+        import threading
+        from unittest.mock import Mock
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            updater=wu.WindowsUpdater("120.83",root/"app",root/"robots")
+            installer=root/"Setup.exe"; installer.write_bytes(b"verified")
+            updater.downloaded=installer; updater.expected_sha=hashlib.sha256(b"verified").hexdigest()
+            updater.state["status"]="ready_to_install"
+            server=build_server(Collector(root/"robots",root/"chrome"),"fixture-capability",0,updater=updater)
+            worker=threading.Thread(target=server.serve_forever,daemon=True); worker.start()
+            def post(path, body):
+                connection=http.client.HTTPConnection("127.0.0.1",server.server_port,timeout=10)
+                try:
+                    connection.request("POST",path,json.dumps(body),{"X-IGC-Bridge-Token":"fixture-capability","Origin":"null","Content-Type":"application/json"})
+                    response=connection.getresponse()
+                    return response.status,json.loads(response.read())
+                finally:
+                    connection.close()
+            scope={"owner":self.OWNER,"account":self.ACCOUNT}
+            entered=threading.Event(); release=threading.Event()
+            process=Mock(); process.poll.return_value=None
+            original=wu.create_restore_point
+            def hold_backup(*args):
+                backup=original(*args)
+                entered.set()
+                if not release.wait(6):
+                    raise ValueError("Fixture backup timeout")
+                return backup
+            try:
+                revision=post("/api/recovery/capture-status",scope)[1]["restore_revision"]
+                first=post("/api/recovery/capture",{**scope,"values":self.values(),"expected":None,"revision":revision})[1]
+                begin={**scope,"generation":first["digest"],"revision":revision}
+                capture={**scope,"values":self.values(2),"expected":first["digest"],"revision":revision}
+                install={"confirm":"run_installer"}
+                # A recovery request holding the admission gate rejects Setup.
+                original_status=updater.recovery.capture_status
+                def hold_status(*args):
+                    entered.set()
+                    if not release.wait(6):
+                        raise ValueError("Fixture recovery timeout")
+                    return original_status(*args)
+                results=[]
+                with (patch.object(updater.recovery,"capture_status",side_effect=hold_status),
+                      patch.object(wu,"running_on_windows",return_value=True),
+                      patch.object(wu.subprocess,"Popen",return_value=process) as launch):
+                    pending=threading.Thread(target=lambda:results.append(post("/api/recovery/capture-status",scope)),daemon=True); pending.start()
+                    try:
+                        self.assertTrue(entered.wait(3))
+                        self.assertEqual(post("/api/update/install",install)[0],409)
+                        launch.assert_not_called()
+                    finally:
+                        release.set(); pending.join(8)
+                    self.assertEqual(results[0][0],200)
+                # Native filesystem failures must have a bounded JSON error,
+                # not an interrupted HTTP response or a false launch.
+                with (patch.object(wu,"running_on_windows",return_value=True),
+                      patch.object(wu.os,"fsync",side_effect=OSError("fixture flush failure")),
+                      patch.object(wu.subprocess,"Popen") as launch):
+                    code,error=post("/api/update/install",install)
+                    self.assertEqual(code,400)
+                    self.assertIn("backup could not be written",error["error"])
+                    self.assertNotIn("fixture flush failure",error["error"])
+                    launch.assert_not_called()
+                self.assertEqual(updater.snapshot()["status"],"ready_to_install")
+                entered.clear(); release.clear(); results.clear()
+                # Hold after a real verified backup, before launching Setup.
+                with (patch.object(wu,"create_restore_point",side_effect=hold_backup),
+                      patch.object(wu,"running_on_windows",return_value=True),
+                      patch.object(wu.subprocess,"Popen",return_value=process) as launch):
+                    pending=threading.Thread(target=lambda:results.append(post("/api/update/install",install)),daemon=True); pending.start()
+                    try:
+                        self.assertTrue(entered.wait(3))
+                        self.assertEqual(post("/api/recovery/begin-restore",begin)[0],409)
+                        self.assertEqual(post("/api/recovery/capture",capture)[0],409)
+                        self.assertEqual(post("/api/update/install",install)[0],409)
+                        self.assertIsNone(updater.recovery.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
+                        launch.assert_not_called()
+                    finally:
+                        release.set(); pending.join(8)
+                    self.assertEqual(results[0][0],200)
+                    launch.assert_called_once()
+                # The HTTP admission gate is now free, but live Setup still
+                # owns mutation admission; read-only evidence is accessible.
+                self.assertEqual(post("/api/recovery/preview",scope)[0],200)
+                self.assertEqual(post("/api/recovery/export-generation",{**scope,"generation":first["digest"]})[0],200)
+                for endpoint,body in (("capture",capture),("begin-restore",begin),
+                    ("adopt-import",scope),("finish-restore",scope),("abandon-restore",scope)):
+                    self.assertEqual(post("/api/recovery/"+endpoint,body)[0],409,endpoint)
+                before=updater.recovery.preview(self.OWNER,self.ACCOUNT)
+                self.assertEqual(before["generation"]["digest"],first["digest"])
+                self.assertIsNone(before["restore_pending"])
+                process.poll.return_value=0
+                self.assertEqual(post("/api/recovery/capture",capture)[0],200)
+                self.assertEqual(updater.snapshot()["status"],"installer_exited")
+                self.assertEqual(updater.recovery.preview(self.OWNER,self.ACCOUNT)["generation"]["values"],self.values(2))
+            finally:
+                release.set(); server.shutdown(); server.server_close(); worker.join(5)
 
     def test_export_import_roundtrip_and_rejects_scope_tamper_and_duplicates(self):
         with TemporaryDirectory() as tmp:

@@ -20954,7 +20954,7 @@ const controls={
  check:el('igcWindowsUpdatesCheck'),download:el('igcWindowsUpdatesDownload'),
  cancel:el('igcWindowsUpdatesCancel'),install:el('igcWindowsUpdatesInstall'),
  close:el('igcWindowsUpdatesClose')};
-let opened=false,busy=false;
+let opened=false,busy=false,lastState=null,actionError='',serial=0;
 async function call(action,payload){
  const response=await fetch('http://127.0.0.1:'+port+'/api/update/'+action,{
   method:payload?'POST':'GET',mode:'cors',cache:'no-store',
@@ -20965,10 +20965,11 @@ async function call(action,payload){
  return data;
 }
 function render(state){
+ lastState=state;
  const status=String(state?.status||'unavailable');
  el('igcWindowsUpdatesVersions').textContent='Current: v'+String(state?.current||'unknown')+
   ' · Latest: '+String(state?.latest||'not known');
- el('igcWindowsUpdatesStatus').textContent=String(state?.message||status);
+ el('igcWindowsUpdatesStatus').textContent=actionError||String(state?.message||status);
  el('igcWindowsUpdatesProgress').value=Math.max(0,Math.min(100,Number(state?.progress||0)));
  controls.check.disabled=busy||status==='checking'||status==='downloading'||status==='preparing_install'||status==='installer_started';
  controls.download.disabled=busy||status!=='update_available';
@@ -20985,16 +20986,32 @@ function render(state){
  button.textContent=status==='update_available'?'↻ Updates available':'↻ Updates';
 }
 async function status(){
- try{render(await call('status'))}
- catch(e){el('igcWindowsUpdatesStatus').textContent='Update check unavailable: '+e.message}
+ if(busy)return;
+ const ticket=++serial;
+ try{
+  const state=await call('status');
+  if(!busy&&ticket===serial)render(state);
+ }catch(e){
+  if(!busy&&ticket===serial&&!actionError)el('igcWindowsUpdatesStatus').textContent='Update check unavailable: '+e.message;
+ }
 }
 async function action(name,payload){
  if(busy)return;
- busy=true;
+ ++serial;busy=true;actionError='';
+ if(lastState)render(lastState);
  try{
+  if(name==='install'){
+   el('igcWindowsUpdatesStatus').textContent='Verifying current workspace recovery before Setup…';
+   if(typeof window.igcPrepareWindowsUpdateRecovery!=='function'||await window.igcPrepareWindowsUpdateRecovery()!==true)
+    throw Error('Current workspace recovery is not verified. Open Windows local recovery and retry.');
+  }
   render(await call(name,payload||{}));
- }catch(e){el('igcWindowsUpdatesStatus').textContent=e.message}
- finally{busy=false;await status()}
+ }catch(e){actionError=String(e.message||e);el('igcWindowsUpdatesStatus').textContent=actionError}
+ finally{
+  busy=false;
+  if(lastState)render(lastState);
+  await status();
+ }
 }
 function close(){
  opened=false;
@@ -21012,7 +21029,7 @@ controls.check.addEventListener('click',()=>action('check'));
 controls.download.addEventListener('click',()=>action('download'));
 controls.cancel.addEventListener('click',()=>action('cancel'));
 controls.install.addEventListener('click',()=>{
- if(window.confirm('Run the verified Windows Setup now? Save any open work first. You can cancel from the Windows installer wizard.'))
+ if(window.confirm('Run the verified Windows Setup now? Current workspace recovery will be verified first. Save any open work and pause automations. You can cancel from the Windows installer wizard.'))
   action('install',{confirm:'run_installer'});
 });
 controls.close.addEventListener('click',close);
