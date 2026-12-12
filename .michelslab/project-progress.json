@@ -5884,6 +5884,14 @@
     "latest_public_release": "v120.83",
     "release_hold": true,
     "physical_acceptance": false,
-    "master_sync": "Pending canonical two-report receipt"
+    "master_sync": "MASTER_SYNC_BLOCKED: canonical receipt PR #257 awaiting governance CI; no bypass; recheck exact head and current base before merge",
+    "master_receipt": {
+      "pr": 257,
+      "head": "73f0e88aacd5e5dfd661b7d93d65a47cc7c8cac7",
+      "base": "0cf45a71bd9ede33ae52c3466dc4b405ad57d768",
+      "run": 49007369621,
+      "status": "queued"
+    },
+    "remaining_scope": "Desktop ZIP delta legacy consumers still need coverage/account provenance review; no claim of full P0 closure."
   }
 }
