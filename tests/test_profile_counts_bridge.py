@@ -75,7 +75,7 @@ class ProfileCountsBridgeTests(unittest.TestCase):
         self.assertNotIn("user-A", str(a))
         self.assertNotIn("ig-one", str(a))
         p.owner,p.account,p.usernames="user-A","ig-one",["some.user"]
-        self.assertEqual(self.request("/api/results"), {"rows": [], "owner": "user-A", "account": "ig-one"})
+        self.assertEqual(self.request("/api/results"), {"rows": [], "owner": "user-A", "account": "ig-one", "job_id": ""})
         for endpoint in ("/api/following", "/api/history?offset=0&size=1000"):
             response = self.request(endpoint)
             self.assertEqual((response["owner"], response["account"]), ("user-A", "ig-one"))
@@ -660,6 +660,10 @@ class ProfileCountsBridgeTests(unittest.TestCase):
         renewed=self.request("/api/load",body=a)
         self.assertTrue(first["job_id"])
         self.assertNotEqual(first["job_id"],renewed["job_id"])
+        for endpoint in ("/api/results","/api/following","/api/history?offset=0&size=1000"):
+            evidence=self.request(endpoint)
+            self.assertEqual(evidence["job_id"],renewed["job_id"])
+            self.assertEqual((evidence["owner"],evidence["account"]),("A","ig-a"))
         c.status="login"
         before=c.snapshot()
         current={"owner":"A","account":"ig-a","job_id":renewed["job_id"]}

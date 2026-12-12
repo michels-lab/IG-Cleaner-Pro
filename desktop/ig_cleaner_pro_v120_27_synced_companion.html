@@ -18014,9 +18014,10 @@ function countsScopeCheck(s){
 function countsScopeCurrent(s){
  try{countsScopeCheck(s);return true}catch{return false}
 }
-function countsEvidenceScope(s,response){
+function countsEvidenceScope(s,response,jobId){
  countsScopeCheck(s);
  if(!response||response.owner!==s.owner||response.account!==s.account)throw Error('Profile Counts response belongs to another Instagram workspace or has no verified identity.');
+ if(jobId!==undefined&&(!jobId||response.job_id!==jobId))throw Error('Native collection changed during synchronization; retry in the selected workspace.');
 }
 let countsIngestTail=Promise.resolve();
 function countsIngest(s,work){
@@ -18632,12 +18633,14 @@ window.igcCountsRobotPoll=async function(){
    robotStatus(state.owner?'The robot belongs to another Instagram workspace. Select the correct account before syncing.':'No verified robot workspace. Saved local measurements are independent.',true);return;
   }
   {
-   const follows=await bridgeRequest('following');countsEvidenceScope(ctx,follows);
+   const {job_id:jobId}=countsControlBody(ctx,state);
+   const follows=await scopedCountsBridge(ctx,'following');countsEvidenceScope(ctx,follows,jobId);
+   const data=await scopedCountsBridge(ctx,'results');countsEvidenceScope(ctx,data,jobId);
+   if(!Array.isArray(data.rows))throw Error('Windows returned invalid Profile Counts rows.');
+   // Validate both native responses before publishing discovery or results.
    if(state.queue_source==='instagram'&&follows.handle&&Array.isArray(follows.usernames)&&follows.usernames.length){
     storeDiscovered(follows.usernames,follows.handle,follows.complete);
    }
-   const data=await bridgeRequest('results');countsEvidenceScope(ctx,data);
-   if(!Array.isArray(data.rows))throw Error('Windows returned invalid Profile Counts rows.');
    await applyRobotRows(data.rows,ctx);countsScopeCheck(ctx);
    window.igcCountsRender();
   }
@@ -18768,13 +18771,14 @@ window.igcCountsRobotSyncHistory=async function(){
  if(!robot){robotStatus('Open the installed Windows app to sync saved measurements.',true);return}
  let ctx;
  try{
-  ctx=captureCountsScope();const state=await scopedCountsBridge(ctx,'status');countsEvidenceScope(ctx,state);
+  ctx=captureCountsScope();const state=await scopedCountsBridge(ctx,'status');
+  const {job_id:jobId}=countsControlBody(ctx,state);
   await countsHydrate(ctx);countsScopeCheck(ctx);
   let offset=0,total=0,inserted=0,unverifiable=0;
   const pageSize=1000;
   while(true){
    countsScopeCheck(ctx);
-   const page=await scopedCountsBridge(ctx,'history?offset='+offset+'&size='+pageSize);countsEvidenceScope(ctx,page);
+   const page=await scopedCountsBridge(ctx,'history?offset='+offset+'&size='+pageSize);countsEvidenceScope(ctx,page,jobId);
    if(!Array.isArray(page.rows)||page.rows.length>pageSize)throw Error('Windows returned invalid dated history; page not written.');
    // The native cursor advances by the complete physical page, including
    // explicitly unverifiable legacy records. Validate it before any write.

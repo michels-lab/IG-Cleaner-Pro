@@ -809,7 +809,7 @@ class Collector:
         with self.lock:
             data = read(*args)
             payload = {"rows": data} if isinstance(data, list) else dict(data)
-            return {**payload, "owner": self.owner, "account": self.account}
+            return {**payload, "owner": self.owner, "account": self.account, "job_id": self.job_id}
 
     def results(self):
         with self.lock:

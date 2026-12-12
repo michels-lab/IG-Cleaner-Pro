@@ -278,7 +278,8 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
      checked_at:'2026-10-12T01:00:00+00:00',approximate:'false'}
    ]};
   }
-  if(['following','results'].includes(action)||url.includes('/api/history?'))value={...value,owner:'owner_A',account:'ig_A'};
+  if(action==='status')value={job_id:'job_A_1',...value};
+  if(['following','results'].includes(action)||url.includes('/api/history?'))value={...value,owner:'owner_A',account:'ig_A',job_id:'job_A_1'};
   if(responseOverride)value=await responseOverride(action,value)||value;
   return {ok:true,json:async()=>value};
  };
@@ -462,6 +463,24 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert.equal(robotElements.igcCountsResume.disabled,true);
  bridgeIdentity.active='ig_A';bridgeIdentity.generation=1;
  const beforeForeign=JSON.stringify([...bridgeStore.entries()]);
+ // Native A-B-A is independent of renderer generation. The following
+ // response is from the observed job, while results come from a later job.
+ for(const endpoint of ['following','results','history']){
+  responseOverride=async(action,value)=>{
+   if(action==='status')return {...value,queue_source:'instagram'};
+   if(action==='following')return {...value,usernames:['new.native.profile'],complete:true,
+    job_id:endpoint==='following'?'job_A_2':'job_A_1'};
+   if(action==='results'&&endpoint==='results')return {...value,job_id:'job_A_2',
+    rows:[{...value.rows[0],followers:'9999',checked_at:'2026-12-10T00:00:00Z'}]};
+   if(action.startsWith('history?')&&endpoint==='history')return {...value,job_id:'job_A_2',
+    rows:[{...value.rows[0],followers:'9999',checked_at:'2026-12-10T00:00:00Z'}]};
+   return value;
+  };
+  if(endpoint==='history')await bridgeCtx.window.igcCountsRobotSyncHistory();
+  else await bridgeCtx.window.igcCountsRobotPoll();
+  assert.equal(JSON.stringify([...bridgeStore.entries()]),beforeForeign,'Mixed native jobs must not publish '+endpoint+' evidence');
+  assert.match(robotElements.igcCountsRobotStatus.textContent,/native collection changed/i);
+ }
  responseOverride=async(action,value)=>action==='results'?{...value,owner:'owner_A',account:'ig_B',rows:[{...value.rows[0],followers:'9999',checked_at:'2026-12-10T00:00:00Z'}]}:value;
  await bridgeCtx.window.igcCountsRobotPoll();
  assert.equal(JSON.stringify([...bridgeStore.entries()]),beforeForeign,'Bridge evidence identity must match in the same response');

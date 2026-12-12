@@ -29,7 +29,7 @@ const {chromium}=require("playwright");
   if(req.headers.origin && req.headers.origin!=="null"){send(403,{error:"Non-local Origin"});return}
   if(req.headers["x-igc-bridge-token"]!==token){send(403,{error:"Invalid token"});return}
   if(req.url==="/api/status"){send(200,identity?{status:"running",message:"Running fixture",
-   owner:identity.owner,account:identity.account,progress:1,total:1,per_hour:50}:
+   owner:identity.owner,account:identity.account,job_id:identity.job_id,progress:1,total:1,per_hour:50}:
    {status:"idle",message:"Ready",owner:"",account:"",progress:0,total:0,per_hour:50});return}
   if(req.url==="/api/results"){send(200,{...identity,rows:results});return}
   if(req.url==="/api/following"){send(200,{...identity,handle:"fixture.owner",complete:false,usernames:[]});return}
@@ -65,7 +65,7 @@ const {chromium}=require("playwright");
    assert.equal(body.min_delay_seconds,72);
    assert.equal(body.pause_every,0);
    assert.equal(body.pause_minutes,0);
-   identity={owner:body.owner,account:body.account};
+   identity={owner:body.owner,account:body.account,job_id:"fixture-job-"+(queries+1)};
    queries++;
    send(200,{message:"Starting fixture",status:"starting",total:1,progress:0});
    return;
