@@ -46,24 +46,45 @@ assert.deepEqual(arr(ctx.focusBatchFill([olderFollower,fresh],[meta],20,"followe
 assert.deepEqual(arr(ctx.focusBatchFill([oldMutual,fresh],[stale],20,"mutual")),["fresh.user"]);
 assert.equal(ctx.isFollowerOpenableForFocus(previouslyOpened),true,
  "Opening Review cannot contaminate independent follower-side opener");
-const manual=code("function openSelectedPendingTabs()","function openAllSelectedTabs()");
-const opened=[];const filtered=[fresh,previouslyOpened,stale,meta];
-Object.assign(ctx,{
- filteredRows:filtered,selected:new Set(filtered.map(r=>r.username)),currentMode:"following",
- document:{getElementById:()=>({value:"not_following_back"})},
- nextOpenContext:null,window:{open:href=>opened.push(href)},sessionStats:{opened:0,openBatches:0},
- recordRowsHistory:(rows,event,details)=>rows.forEach(r=>
-   history[r.username]={opened:1,lastSection:details.kind,events:[{event,details}]}),
- actionSummaryCounts:()=>({bad:1,good:0}),contextLabel:()=>"manual",
- forceLiveRefresh:()=>{},logAction:()=>{},showVerifyPopup:()=>{},addBatchHistory:()=>{},
- msg:()=>{}
-});
-vm.runInContext(manual,ctx,{timeout:1500});
-ctx.openSelectedPendingTabs();
-assert.equal(opened.length,1,"Manual normal batch only opens an unseen account");
-ctx.openSelectedPendingTabs();
-assert.equal(opened.length,1,"The next batch must not reopen a previously opened profile");
-assert.equal(history["fresh.user"].lastSection,"main");
+// Run the real shared admission and journal implementation on both entrypoints.
+for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","index.html"]){
+ const html=fs.readFileSync(path.join(__dirname,"..",entry),"utf8");
+ const part=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return html.slice(i,j)};
+ const first=row("fresh.user"),old=row("opened.user"),own=row("own.user"),guarded=row("protected.user"),unknown={...row("unknown.user"),htmlUnknown:true};
+ const rows=[first,old,stale,meta,own,guarded,unknown],opened=[],raw=new Map();
+ let gen=1,denied=false,confirmations=0,changeOnConfirm=false;
+ const h={"opened.user":{opened:1,lastSection:"main",events:[{event:"open",details:{kind:"main"}}]}};
+ const c={...ctx,doneSet:new Set(["reviewed.stale"]),reviewedMeta:{"meta.reviewed":{mode:"followers"}},
+  filteredRows:rows,selected:new Set(rows.map(r=>r.username)),protectedSet:new Set(["protected.user"]),currentMode:"following",
+  document:{getElementById:()=>({value:"not_following_back"})},nextOpenContext:null,lastOpenedBatchMeta:null,
+  cleanUsername:u=>String(u||"").toLowerCase(),profileUrl:u=>"https://www.instagram.com/"+u+"/",
+  profileHistory:h,profileHistoryOf:u=>c.profileHistory[u]||null,igcProfileHistoryLoadError:false,LS_PROFILE_HISTORY:"history",
+  igcCompactHistoryText:JSON.stringify,igcObserveProfileHistory(value,scope){c.igcProfileHistoryBaseline={raw:value,scope}},
+  localStorage:{getItem:k=>raw.get(k)??null,setItem(k,v){if(denied)throw Error("quota");raw.set(k,v)},removeItem:k=>raw.delete(k)},
+  window:{open:href=>opened.push(href),IGC_INSTAGRAM_PROFILES:{owner:"fixture",active:"a",get generation(){return gen},accounts:[{account_key:"a",username:"own.user"}]}},
+  sessionStats:{opened:0,openBatches:0},actionSummaryCounts:()=>({bad:1,good:0}),contextLabel:()=>"manual",
+  forceLiveRefresh(){},logAction(){},showVerifyPopup(){},addBatchHistory(){},msg(){},
+  confirm(){confirmations++;if(changeOnConfirm)gen+=2;return true}
+ };
+ raw.set("history",JSON.stringify(h));vm.createContext(c);
+ vm.runInContext(part("function igcLocalLedgerScope()","// The second-pass visit ledger"),c);
+ vm.runInContext(part("function igcStageHistoryEvents(","function igcReadCohortForMutation("),c);
+ vm.runInContext(part("function ensureProfileHistory(","function recordRowsHistory("),c);
+ vm.runInContext(part("function igcManualReviewIdentity(","function igcManualReviewState("),c);
+ vm.runInContext(part("function isPreviouslyHandledForNormalFocus(","function allMainFocusOpenableRows()"),c);
+ vm.runInContext(part("function igcManualOpenCandidates(","// Alias por compatibilidad"),c);
+ c.igcObserveProfileHistory(raw.get("history"),c.igcLocalLedgerScope());
+ denied=true;assert.equal(c.openSelectedPendingTabs(),false);assert.equal(opened.length,0);assert.equal(c.sessionStats.opened,0);assert.equal(c.profileHistory,h);
+ denied=false;assert.equal(c.openSelectedPendingTabs(),true);assert.deepEqual(opened,[first.href]);assert.equal(c.profileHistory["fresh.user"].lastSection,"main");
+ assert.equal(c.openSelectedPendingTabs(),false);assert.equal(opened.length,1);
+ c.selected=new Set(["fresh.user","own.user","opened.user"]);changeOnConfirm=true;
+ assert.equal(c.openAllSelectedTabs(),false);assert.equal(confirmations,1);assert.equal(opened.length,1);
+ changeOnConfirm=false;c.igcObserveProfileHistory(raw.get("history"),c.igcLocalLedgerScope());
+ assert.equal(c.openAllSelectedTabs(),true);assert.equal(confirmations,2);assert.equal(opened.length,3);
+ assert.equal(c.profileHistory["opened.user"].events.at(-1).event,"reopen");
+ assert(!opened.includes(own.href));assert.equal(c.sessionStats.opened,3);
+ console.log("PASS "+entry+": scoped admission, no repeats, own exclusion, durable journal and stale confirmation rejection");
+}
 for(const kind of ["main","mutual","followers","pending"]){
  const predicate={main:"isMainFocusOpenable",mutual:"isMutualOpenableForFocus",
   followers:"isFollowerOpenableForFocus",pending:"isPendingOpenableForFocus"}[kind];
@@ -74,7 +95,7 @@ assert(src.includes("function openRecheckNotFollowingN("),
  "Explicit Recheck must still exist");
 assert(src.includes("Recheck explícito: \${already.length} de \${rows.length}"),
  "Open all selected must warn about already reviewed profiles before explicit re-open");
-assert(src.includes("recordRowsHistory(already,'reopen',{kind,label:'manual all selected'})"),
+assert(src.includes("type:prior.has(row.username)?'reopen':'open'"),
  "Explicit re-open still records the visit in the scoped journal");
 console.log("PASS: Review, Mutuals, Followers, Pending ordinary batches never repeat handled profiles; explicit Recheck preserved");
 

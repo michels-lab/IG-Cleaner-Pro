@@ -8154,53 +8154,65 @@ function undoLastVerificationBatch(){
 }
 
 
-function openSelectedPendingTabs(){
-  let rows=filteredRows.filter(r=>selected.has(r.username) && !isDoneValid(r));
-
-  // Blindaje extra cuando estás en following + filtro no me siguen:
-  // evita abrir perfiles que sí te siguen por selección vieja o filtro extraño.
-  const strictView=currentMode==='following' && document.getElementById('filterSelect')?.value==='not_following_back';
-  if(strictView){
-    const before=rows.length;
-    rows=rows.filter(r=>!r.followsBack && !r.relationGood);
-    const removed=before-rows.length;
-    if(removed>0)msg(`Blindaje: ${removed} perfiles que sí te siguen fueron excluidos antes de abrir.`, 'w');
+// Same admission and durable attempt ledger for Desktop and standalone HTML.
+// This is user-initiated link navigation; a request is not proof of a tab or review.
+function igcManualOpenCandidates(all){
+  const kind=currentMode==='following'?'main':'followers';
+  const identity=window.IGC_INSTAGRAM_PROFILES;
+  const own=cleanUsername(identity?.accounts?.find(x=>x.account_key===identity.active)?.username||'');
+  const seen=new Set();
+  return filteredRows.filter(row=>{
+    const u=row?.username;
+    if(!u||u===own||seen.has(u)||!selected.has(u)||row.href!==profileUrl(u,''))return false;
+    if(!all&&(protectedSet.has(u)||isSnoozed(row)||isInActiveFocus(row,kind)||
+      isPreviouslyHandledForNormalFocus(row,kind)))return false;
+    if(!all&&currentMode==='following'&&document.getElementById('filterSelect')?.value==='not_following_back'&&
+      (row.followsBack||row.relationGood||row.htmlUnknown))return false;
+    seen.add(u);return true;
+  });
+}
+function igcCommitManualOpenAttempts(events,scope){
+  try{
+    const history=igcStageHistoryEvents(events,scope);
+    if(!igcCommitLedgerPlan([history.entry],scope))return false;
+    profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope);
+    return true;
+  }catch(error){msg('Open request history could not be saved; no profiles opened.','w');return false;}
+}
+function igcOpenManualSelection(all){
+  const scope=igcLocalLedgerScope(),mode=currentMode,kind=mode==='following'?'main':'followers';
+  const rows=igcManualOpenCandidates(all);
+  if(!rows.length){msg('No eligible selected profiles to open. Use explicit Recheck for previously handled profiles.','w');return false;}
+  const handled=row=>isPreviouslyHandledForNormalFocus(row,kind);
+  const already=all?rows.filter(handled):[];
+  const fingerprints=rows.map(igcManualReviewIdentity),oldHandled=already.map(r=>r.username);
+  if(rows.length>50&&!confirm(`You are about to request ${rows.length} profile links. Continue?`))return false;
+  if(already.length&&!confirm(`Recheck explícito: ${already.length} de ${rows.length} perfiles ya estaban revisados o abiertos. ¿Reabrirlos?`))return false;
+  const current=igcManualOpenCandidates(all);
+  if(scope!==igcLocalLedgerScope()||mode!==currentMode||
+    JSON.stringify(current.map(igcManualReviewIdentity))!==JSON.stringify(fingerprints)||
+    (all&&JSON.stringify(current.filter(handled).map(r=>r.username))!==JSON.stringify(oldHandled))){
+    msg('Selection or workspace changed. No profiles opened.','w');return false;
   }
-
-  if(!rows.length){
-    msg('No hay seleccionados visibles pendientes/no revisados para abrir.', 'w');
-    return;
-  }
-  if(rows.length>50 && !confirm(`Vas a abrir ${rows.length} pestañas no revisadas. ¿Continuar?`))return;
-  const ctx=nextOpenContext||{source:'manual',label:'manual'};
+  const prior=new Set(oldHandled),label=all?'manual all selected':'manual unreviewed';
+  const events=current.map(row=>({user:row.username,type:prior.has(row.username)?'reopen':'open',details:{kind,label}}));
+  if(!igcCommitManualOpenAttempts(events,scope)||scope!==igcLocalLedgerScope())return false;
+  const ctx=all?{source:'todo seleccionado',label:'todo seleccionado'}:(nextOpenContext||{source:'manual',label:'manual'});
   nextOpenContext=null;
-  rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
-  sessionStats.opened+=rows.length; sessionStats.openBatches+=1; forceLiveRefresh(`${rows.length} pestañas no revisadas abiertas`);
-  const counts=actionSummaryCounts(rows);
-  lastOpenedBatchMeta={...ctx,count:rows.length,openedAt:Date.now(),mode:currentMode,bad:counts.bad,good:counts.good};
-  logAction('open',`Se abrieron ${rows.length} perfiles (${contextLabel(ctx)})`,{count:rows.length,source:contextLabel(ctx),bad:counts.bad,good:counts.good});
-  showVerifyPopup(rows);
-  addBatchHistory('no revisados', rows);
-  msg(`${rows.length} pestañas no revisadas abiertas.`, 's');
+  let errors=0;
+  for(const row of current){try{window.open(row.href,'_blank','noopener,noreferrer')}catch(error){errors++}}
+  sessionStats.opened+=current.length;sessionStats.openBatches+=1;
+  const counts=actionSummaryCounts(current);
+  lastOpenedBatchMeta={...ctx,count:current.length,openedAt:Date.now(),mode,bad:counts.bad,good:counts.good};
+  logAction('open',`Recorded ${current.length} profile-open requests`,{count:current.length,source:contextLabel(ctx),bad:counts.bad,good:counts.good});
+  showVerifyPopup(current);
+  addBatchHistory(all?'todo seleccionado':'no revisados',current);
+  forceLiveRefresh(`${current.length} profile-open requests recorded`);
+  msg(errors?'Some link requests failed. Check the browser before confirming.':`${current.length} link requests recorded. Check the browser before confirming.`,'i');
+  return true;
 }
-
-function openAllSelectedTabs(){
-  const rows=filteredRows.filter(r=>selected.has(r.username));
-  if(!rows.length){
-    msg('No hay cuentas seleccionadas visibles para abrir.','w');
-    return;
-  }
-  if(rows.length>50 && !confirm(`Vas a abrir ${rows.length} pestañas seleccionadas. ¿Continuar?`))return;
-  const ctx={source:'todo seleccionado',label:'todo seleccionado'};
-  rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
-  sessionStats.opened+=rows.length; sessionStats.openBatches+=1; forceLiveRefresh(`${rows.length} pestañas seleccionadas abiertas`);
-  const counts=actionSummaryCounts(rows);
-  lastOpenedBatchMeta={...ctx,count:rows.length,openedAt:Date.now(),mode:currentMode,bad:counts.bad,good:counts.good};
-  logAction('open',`Se abrieron ${rows.length} perfiles seleccionados`,{count:rows.length,source:'todo seleccionado',bad:counts.bad,good:counts.good});
-  showVerifyPopup(rows);
-  addBatchHistory('todo seleccionado', rows);
-  msg(`${rows.length} pestañas seleccionadas abiertas.`, 's');
-}
+function openSelectedPendingTabs(){return igcOpenManualSelection(false);}
+function openAllSelectedTabs(){return igcOpenManualSelection(true);}
 
 // Alias por compatibilidad con versiones anteriores / atajos si existieran.
 function openSelectedTabs(){
