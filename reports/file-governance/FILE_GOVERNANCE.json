@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "bc1a6bbb9a999c890518d01d3e1058093bf32edd864da8108c52f500a2af5166",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "4fa1863cf45bc87a0573572a1c368910aeb01370d6945e4ed08ddb85f86965b6",
+  "evidence_fingerprint": "bc5861933ed00720bf70437d827a1a3ebd47104ec1b682cb6c396f4228cce263",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -210,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "181fc4c9fd7dfa4131512f5b5ef0a61319edf525"
+      "blob": "f5c29d3f11d6c362f7751004db6609b374aa22c6"
     },
     {
       "path": ".michelslab/project.yml",
@@ -252,14 +253,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "02cffc15abd9ca78274b90d4c64727823d0a0e88"
+      "blob": "8c331842a0129206a896e7f5b1852c4222971183"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "93096c337b21550e13b4d947daad5f0bf41c7012"
+      "blob": "e9044b0e48019efe7783af69db16caf0340e0388"
     },
     {
       "path": "README_SYNC.md",
@@ -910,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "6ac21465a98abfeade988d919cef3357864cbbad"
+      "blob": "4df698bcd383d15ff844ca9bf913c3596f96bc4e"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1589,7 +1590,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "94c5a644806800bef674742d125fbd9ed8394f27"
+      "blob": "4d9a6e5d8217e2743c70c7658ba1c03da49ca175"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1638,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "a4537566e04c4d7d2b61d78e5a5142b249bfeab6"
+      "blob": "c83ff01554b44a4296950d51488c2cb9a410dd73"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -3185,7 +3186,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "1a645396589511f30707b41042f2fb79a148aaf3"
+      "blob": "6d50fa908cfe4f78abb79a2566648295916420e9"
     },
     {
       "path": "tests/test_action_click_wal.py",
@@ -3388,14 +3389,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "b7529e57f0b451ce356ee892706c3221d589c45e"
+      "blob": "1039b4cfff8fc3b093bd952bed3aad9878796eb0"
     },
     {
       "path": "tests/test_dual_chrome_sessions.py",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "d564b7e215cff163e27a6d7a4f85e7544e783029"
+      "blob": "40366fd43eeaf05e510f043dc9eee7ef72658977"
     },
     {
       "path": "tests/test_dual_lane_terminal_status.py",
@@ -3717,7 +3718,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "bd9eccf80d82c89b1047386bfb02a9d07d379176"
+      "blob": "e407a2362a1d258c4e4404780e69e66b5090ea2a"
     },
     {
       "path": "tools/android_about_visual_evidence.py",
@@ -3815,21 +3816,21 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0b5254250bc6b559de4d19d7e9fd90b5c2584186"
+      "blob": "aaf75acc2f9ac54c8715d4961cec4dc6fbcbc039"
     },
     {
       "path": "tools/dual_chrome_sessions.py",
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "b58a5d703bf94dd7646e69fd5afd7bf48e07ad3e"
+      "blob": "16a9a4deaa05284cd3bf7f3d4dabd62e07182739"
     },
     {
       "path": "tools/dual_robot_lanes.py",
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c769a27982ab52c3b01abfa7eaa616043a0427dc"
+      "blob": "05e76e3e74606741b3f1dbdec4d6433596dcc0f5"
     },
     {
       "path": "tools/ig_cleaner_desktop.py",
@@ -4086,6 +4087,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "d8f66daa4407ca98",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "7 implementation/config paths changed since this log's last commit; examples: tests/test_action_chrome_profiles.py, tests/test_dual_action_workspaces.py, tests/test_dual_chrome_sessions.py, tools/action_chrome_profiles.py, tools/dual_action_workspaces.py, tools/dual_chrome_sessions.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
