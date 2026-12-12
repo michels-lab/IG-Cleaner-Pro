@@ -17934,23 +17934,44 @@ function countsRows(db,scope){
   const rows=Object.create(null);
   const tx=db.transaction(COUNTS_STORE,'readonly');
   const q=tx.objectStore(COUNTS_STORE).index('scope').openCursor(IDBKeyRange.only(scope));
-  q.onsuccess=()=>{const c=q.result;if(!c)return;rows[c.value.username]=c.value.record;c.continue()};
+  q.onsuccess=()=>{try{const c=q.result;if(!c)return;const v=c.value;assertCountsEnvelope(v,scope,v.username);rows[v.username]=v.record;c.continue()}catch(e){try{tx.abort()}catch{}reject(e)}};
   q.onerror=()=>reject(q.error||Error('Cannot read historical counts'));
   tx.oncomplete=()=>resolve(rows);
   tx.onerror=()=>reject(tx.error||Error('Counts database read failed'));
   tx.onabort=()=>reject(tx.error||Error('Counts database read aborted'));
  });
 }
-async function countsPersist(db,s,entries){
+function assertCountsEnvelope(row,scope,username){
+ if(!row||row.id!==scope+'\u0000'+username||row.scope!==scope||row.username!==username||
+    !username||normalize(username)!==username||!row.record||row.record.username!==username)
+  throw Error('Invalid latest count identity; original records preserved.');
+}
+function countsSame(a,b){
+ if(a===undefined||b===undefined)return a===b;
+ const canonical=v=>JSON.stringify(v,(_k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x);
+ return canonical(a)===canonical(b);
+}
+function countsExpected(records,u){return Object.hasOwn(records,u)?records[u]:undefined}
+function countsConflict(){return Error('Latest count changed in another window; retry. Conflicting record preserved.')}
+function countsInvalidate(s){hydration.delete(s.identity);countsCache.delete(s.key)}
+async function countsPersist(db,s,entries,expected){
  const scope=s.key;countsScopeCheck(s);
  // Bounded transactions; a failure is surfaced and does not erase legacy data.
  for(let i=0;i<entries.length;i+=500){
   countsScopeCheck(s);const chunk=entries.slice(i,i+500);
   await new Promise((resolve,reject)=>{
    const tx=db.transaction(COUNTS_STORE,'readwrite'),st=tx.objectStore(COUNTS_STORE);
-   for(const [username,record] of chunk)st.put({
-    id:scope+'\u0000'+username,scope,username,record
-   });
+   const abort=e=>{try{tx.abort()}catch{}reject(e)};
+   try{for(const [username,record] of chunk){
+    const id=scope+'\u0000'+username,q=st.get(id);
+    q.onsuccess=()=>{try{
+     countsScopeCheck(s);
+     if(q.result!==undefined)assertCountsEnvelope(q.result,scope,username);
+     if(!countsSame(q.result?.record,countsExpected(expected,username)))throw countsConflict();
+     st.put({id,scope,username,record});
+    }catch(e){abort(e)}};
+    q.onerror=()=>abort(q.error||Error('Latest count read failed.'));
+   }}catch(e){abort(e)}
    tx.oncomplete=resolve;
    tx.onerror=()=>reject(tx.error||Error('IndexedDB storage write failed'));
    tx.onabort=()=>reject(tx.error||Error('IndexedDB transaction aborted'));
@@ -18118,35 +18139,48 @@ async function countsHydrate(s=captureCountsScope()){
    countsScopeCheck(s);
    if(!db){countsCache.set(scope,old);return false}
    const stored=await countsRows(db,scope);countsScopeCheck(s);
-   const upgrades=[];
+   const expected=Object.assign(Object.create(null),stored),upgrades=[];
    for(const [u,r] of Object.entries(old))if(!stored[u]||!newerCounts(stored[u],r)){
     if(stored[u]&&historyValid(stored[u])&&r.status!=='ok')continue;
     stored[u]=r;upgrades.push([u,r]);
    }
-   await countsPersist(db,s,upgrades);countsScopeCheck(s);
+   await countsPersist(db,s,upgrades,expected);countsScopeCheck(s);
    countsCache.set(scope,stored);return true;
   }finally{if(db)db.close()}
  })();
  hydration.set(s.identity,task);
  try{const result=await task;countsScopeCheck(s);return result}catch(e){
-  hydration.delete(s.identity);
+  countsInvalidate(s);
   window.IGC_COUNTS_STORAGE_ERROR='Storage migration failed; original records were retained: '+e.message;
   throw e;
  }
 }
 async function write(records,changes=Object.entries(records),s=captureCountsScope()){
- countsScopeCheck(s);const scope=s.key,db=await countsDb();
+ countsScopeCheck(s);const scope=s.key,expected=read(),db=await countsDb();
  try{
   countsScopeCheck(s);
   if(!db){
-   const encoded=JSON.stringify({schema:SCHEMA,records,updatedAt:new Date().toISOString()});
+   const raw=window.localStorage.getItem(scope),doc=raw===null?null:JSON.parse(raw);
+   if(raw!==null&&(doc?.schema!==SCHEMA||!doc.records||typeof doc.records!=='object'||Array.isArray(doc.records)))
+    throw Error('Unreadable latest count fallback; original preserved.');
+   const merged=Object.assign(Object.create(null),doc?.records||{});
+   for(const [username,record] of changes){
+    if(!countsSame(merged[username],countsExpected(expected,username)))throw countsConflict();
+    merged[username]=record;
+   }
+   const encoded=JSON.stringify({schema:SCHEMA,records:merged,updatedAt:new Date().toISOString()});
+   countsScopeCheck(s);
+   if(window.localStorage.getItem(scope)!==raw)throw countsConflict();
    window.localStorage.setItem(scope,encoded);countsScopeCheck(s);
    if(window.localStorage.getItem(scope)!==encoded)throw Error('Latest count persistence could not be confirmed.');
+   countsCache.set(scope,merged);
   }else{
-   await countsPersist(db,s,changes);countsScopeCheck(s);
+   await countsPersist(db,s,changes,expected);countsScopeCheck(s);
+   const verified=await countsRows(db,scope);countsScopeCheck(s);
+   countsCache.set(scope,verified);
   }
-  countsCache.set(scope,records);
- }finally{if(db)db.close()}
+ }catch(e){countsInvalidate(s);throw e}
+ finally{if(db)db.close()}
  countsCommitHint(s);
 }
 function countsStorageError(error){
@@ -18197,7 +18231,7 @@ window.igcCountsImportFile=async function(input){
   const allowed=new Set(members());
   if(!allowed.size)throw Error('Load the Following list in the active Instagram workspace first.');
   await countsHydrate(s);countsScopeCheck(s);
-  const current={...read()},updates=new Map(),archive=[];
+  const current=Object.assign(Object.create(null),read()),updates=new Map(),archive=[];
   let ignored=0,older=0;
   for(const cells of rows){
    const get=n=>indexes[n]<0?'':String(cells[indexes[n]]??'').trim(),
@@ -18263,7 +18297,7 @@ function robotStatus(message,bad=false){
 async function applyRobotRows(rows,s=captureCountsScope()){
  return countsIngest(s,async()=>{
  await countsHydrate(s);countsScopeCheck(s);
- const allowed=new Set(members()),current={...read()},archive=[],changes=[];
+ const allowed=new Set(members()),current=Object.assign(Object.create(null),read()),archive=[],updates=new Map();
  let applied=0;
  for(const r of rows||[]){
   const u=normalize(r.username),f=validCount(r.followers),g=validCount(r.following);
@@ -18274,19 +18308,21 @@ async function applyRobotRows(rows,s=captureCountsScope()){
   const incoming={username:u,followers:f,following:g,checked_at:stamp,
    status:r.status,source:'instagram_visible_profile_browser',
    approximate:r.approximate===true||r.approximate==='true'};
-  if(current[u]?.checked_at&&Number.isFinite(Date.parse(current[u].checked_at))&&
-     Date.parse(current[u].checked_at)>=Date.parse(stamp))continue;
-  if(historyValid(current[u])&&incoming.status!=='ok')continue;
-  if(historyValid(current[u]))archive.push(current[u]);
-  if(historyValid(incoming))archive.push(incoming);
-  changes.push([u,incoming]);
-  applied++;
+  const prior=updates.get(u)||current[u];
+  // Preserve distinct successful observations, even if a newer row won.
+  if(historyValid(incoming)&&(!prior||countsHistoryEvidence(prior)!==countsHistoryEvidence(incoming)))archive.push(incoming);
+  if(prior?.checked_at&&Number.isFinite(Date.parse(prior.checked_at))&&
+     Date.parse(prior.checked_at)>=Date.parse(stamp))continue;
+  if(historyValid(prior)&&incoming.status!=='ok')continue;
+  if(historyValid(prior))archive.push(prior);
+  updates.set(u,incoming);
  }
- if(changes.length){
+ const changes=[...updates];applied=changes.length;
+ if(changes.length||archive.length){
   // A failed historical write must never falsely claim that old data was kept.
   const archived=await historyPersist(archive,s);countsScopeCheck(s);if(archived)countsCommitHint(s);
   for(const [u,r] of changes)current[u]=r;
-  await write(current,changes,s);
+  if(changes.length)await write(current,changes,s);
   countsScopeCheck(s);window.igcCountsRender();
  }
  return applied;

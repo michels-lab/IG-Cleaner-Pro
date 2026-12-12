@@ -129,6 +129,17 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  const altered='username,followers,following,checked_at,source,status,approximate\npublic.user,1234,222,2026-10-11T12:00:00+00:00,contradictory,ok,true\n';
  await ctx.window.igcCountsImportFile({files:[{text:async()=>altered}],value:'altered'});
  assert.equal(JSON.stringify([...store.entries()]),beforeLate,'Conflicting dated provenance preserved');
+ // Simulate a stale no-IndexedDB writer and a disjoint external record.
+ const external=JSON.parse(store.get(onlyKey));
+ external.records['public.user']={username:'public.user',followers:'1800',following:'300',checked_at:'2026-11-01T00:00:00Z',source:'external',status:'ok',approximate:false};
+ external.records['third.user']={username:'third.user',followers:'12',following:'4',checked_at:'2026-11-01T00:00:00Z',source:'external',status:'ok',approximate:false};
+ store.set(onlyKey,JSON.stringify(external));
+ const staleCsv='username,followers,following,checked_at,source,status,approximate\npublic.user,1600,280,2026-10-20T00:00:00Z,fixture,ok,false\n';
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>staleCsv}],value:'stale'});
+ assert.equal(JSON.parse(store.get(onlyKey)).records['public.user'].followers,'1800','Fallback CAS rejects stale latest');
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>staleCsv}],value:'retry'});
+ assert.equal(ctx.window.igcCountsGetRecord('public.user').followers,'1800','Retry hydrates concurrent latest');
+ assert.equal(JSON.parse(store.get(onlyKey)).records['third.user'].followers,'12','Unrelated evidence preserved');
  // Simulate the actual local control protocol, including account-scoped sync.
  const bridgeStore=new Map(),requests=[];
  let staged=null;
