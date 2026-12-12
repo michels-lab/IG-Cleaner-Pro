@@ -141,3 +141,58 @@ const same=(list,prior)=>assert.deepEqual(Array.from(list,x=>x.username),prior);
  same(ctx.followingRaw,["correct.workspace"]);
  console.log("PASS: partial ZIP retains lists, and delayed import aborts on workspace/account switch without Pending or Following writes");
 })().catch(error=>{console.error(error);process.exitCode=1});
+
+;(async()=>{
+ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","index.html"]){
+  const html=fs.readFileSync(path.join(__dirname,"..",entry),"utf8");
+  const take=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,entry+" "+a);return html.slice(i,j)};
+  let generation=1,files={followingInput:{files:[{name:"following.json"}]},followersInput:{files:[{name:"followers.json"}]}};
+  const beforeFollowing=[{username:"old.following"}],beforeFollowers=[{username:"old.follower"}];
+  let marks=0,builds=0,evals=0,nav=0;const callbacks=[];
+  const c={console:{error(){},warn(){}},document:{getElementById:id=>files[id]||null,querySelectorAll:()=>[]},
+    followingRaw:beforeFollowing,followersRaw:beforeFollowers,followingMap:new Map(),followersMap:new Map(),
+    diagData:[{prior:true}],selected:new Set(),igcPendingImportScope:()=>String(generation),igcLocalLedgerScope:()=>String(generation),
+    msg(){},buildRows(){builds++},setFullDateRange(){},applyFilters(){},autoCleanGarbageStates(){},
+    showPostProcessNavPopup(){nav++},setTimeout:fn=>callbacks.push(fn),renderDiag(){},renderFocusLab(){},
+    internalSnapshot:null,oldFollowersRaw:[],igcRenderPrecisionAudit(){},
+    igcMarkLocalSnapshotsDirty(){marks++},igcEvaluateHtmlEvidence:async opts=>{assert.equal(opts.records[0].file,files.followersInput.files[0]);evals++;return {}},
+    parseFiles:async(f,kind,opts)=>{opts.guard();opts.diagnostics.push({kind});return [{username:kind+".new"}]}
+  };c.window=c;vm.createContext(c);
+  vm.runInContext(take("let igcManualImportBusy=false;","function buildRows(){"),c);
+  let initial=c.parseFiles;
+  c.parseFiles=async(f,kind,opts)=>{if(kind==="followers")throw Error("unreadable second file");return initial(f,kind,opts)};
+  assert.equal(await c.processFiles(),false);assert.equal(c.followingRaw,beforeFollowing);assert.equal(c.followersRaw,beforeFollowers);assert.equal(c.diagData[0].prior,true);assert.equal(marks,0);assert.equal(builds,0);
+  c.parseFiles=async(f,kind,opts)=>{if(kind==="followers")generation+=2;return [{username:"stale"}]};
+  assert.equal(await c.processFiles(),false);assert.equal(c.followingRaw,beforeFollowing);assert.equal(c.followersRaw,beforeFollowers);assert.equal(evals,0);
+  c.parseFiles=async(f,kind,opts)=>{if(kind==="followers")files.followersInput.files=[{name:"replacement.json"}];return [{username:"stale"}]};
+  assert.equal(await c.processFiles(),false);assert.equal(c.followingRaw,beforeFollowing);
+  c.parseFiles=initial;c.IGC_ZIP_IMPORT={busy:true};assert.equal(await c.processFiles(),false);c.IGC_ZIP_IMPORT.busy=false;
+  assert.equal(await c.processFiles(),true);assert.equal(c.followingRaw[0].username,"following.new");assert.equal(c.followersRaw[0].username,"followers.new");assert.equal(marks,1);assert.equal(builds,1);assert.equal(navsafe(),1);assert.equal(evals,1);
+  function navsafe(){return nav}
+  // Real shared parser, synthetic detector/extractor fixtures.
+  const p={diagData:[],readFile:async f=>f,expectedCategory:x=>x,categoryMatches:(a,b)=>a===b||b==="unknown",detectPayload:f=>f.payload,
+    parseDetected:(p)=>p.rows||[],dedupe:rows=>Array.from(new Map(rows.map(x=>[x.username,x])).values()),
+    extractFromJSON:e=>e?.username?[{username:e.username}]:[],diagEntry:(f,t,p,u)=>({name:f.name,count:u.length}),
+    TYPE_LABELS:{},msg(){}};p.window=p;vm.createContext(p);
+  vm.runInContext(take("  window.parseFiles=async function(files,type,options={}){","  window.extractPendingRequestsFromRaw="),p);
+  const shard=(data,rows=[],category="followers",format="json")=>({name:"fixture.json",payload:{data,rows,category,format}});
+  const strict={diagnostics:[],guard(){},strictRelationships:true};
+  const good=shard([{username:"ok"}],[{username:"ok"}]);
+  assert.equal((await p.parseFiles([good],"followers",strict))[0].username,"ok");
+  for(const bad of [shard([{}]),shard([{username:"ok"},{}],[{username:"ok"}]),shard({relationships_following:[{username:"wrong"}]},[{username:"wrong"}]),shard(null,[],"followers","invalid-json"),shard([],[{username:"fake"}],"following")])
+   await assert.rejects(()=>p.parseFiles([good,bad],"followers",strict),/Se conservaron las listas anteriores/);
+  assert.equal((await p.parseFiles([shard([])],"followers",strict)).length,0);assert.equal(p.diagData.length,0);
+  console.log("PASS "+entry+": staged manual import, second-file error, ABA, input replacement, ZIP interlock and strict per-shard parser");
+ }
+ // The original ZIP wrapper accepted undefined after read failures and used
+ // current globals after an account switch. Verify the real outer wrapper.
+ const get=(a,b)=>{const i=html.indexOf(a,html.indexOf("function importDelta()")),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i);return html.slice(i,j)};
+ let scope=0,result=false,save=0,render=0;
+ const c={igcLocalLedgerScope:()=>String(scope),igcHandleZipInput:async()=>result,saveCurrent:async()=>{save++},renderImportDelta(){render++},igcV125RunAudit(){},perfStatus(){},msg(){}};
+ c.window=c;vm.createContext(c);vm.runInContext(get("const oldZip=window.igcHandleZipInput;","const oldManual=window.processFiles;"),c);
+ assert.equal(await c.igcHandleZipInput({name:"bad.zip"}),false);result=undefined;assert.equal(await c.igcHandleZipInput({name:"bad.zip"}),false);assert.equal(save,0);assert.equal(render,0);
+ result={preservedFollowing:true,preservedFollowers:true};await c.igcHandleZipInput({name:"pending.zip"});assert.equal(save,0);
+ result={preservedFollowing:false,preservedFollowers:true};await c.igcHandleZipInput({name:"following.zip"});assert.equal(save,1);
+ const late=c.igcHandleZipInput({name:"late.zip"});scope+=2;assert.equal(await late,false);assert.equal(save,1);
+ console.log("PASS: ZIP historical receipt rejects failed, unrelated and ABA completions");
+})().catch(error=>{console.error(error);process.exitCode=1});
