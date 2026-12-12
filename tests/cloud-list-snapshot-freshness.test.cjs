@@ -362,7 +362,53 @@ async function testLocalSnapshotLedger(html){
  restoreRefusal.state.failWrite=true;
  await rejects(()=>restoreRefusal.api.snapshotMergeRows([a]),/transaction refusal/);
  check(restoreRefusal.data.size===0,'Refused restore does not report success');
+ const coverage=fixture([{...a,followersEvidence:'html_partial'}],[]);
+ const full=await coverage.api.saveSnap({...a,followersEvidence:'complete_or_json'});
+ check(full.id!==a.id,'Changing coverage creates distinct observation');
+ same(coverage.data.get(a.id),{...a,followersEvidence:'html_partial'},'Original partial provenance is immutable');
+ check(coverage.data.size===2,'Both coverage observations retained');
  console.log('PASS: shared local snapshot ledger, '+checks+' directed assertions');
  return checks;
 }
 testLocalSnapshotLedger(html).catch(e=>{console.error(e);process.exitCode=1});
+
+async function testSnapshotComparisonAuthority(html){
+ const start=html.indexOf('function syncCompare(a,b){'),end=html.indexOf('function showList(',start);
+ const source=html.slice(start,end);
+ let checks=0;const check=(ok,msg)=>{checks++;if(!ok)throw Error(msg)};
+ const row=(id,followersEvidence,followers)=>({id,savedAt:'2026-12-01T00:00:00Z',followersEvidence,followers:followers.map(x=>[x,1]),following:[['fixture_a',1],['fixture_b',1]],pending:[]});
+ const a=row('rel_a','complete_or_json',['fixture_a']),b=row('rel_b','html_partial',['fixture_b']),legacy=row('rel_legacy','legacy',['fixture_b']);
+ const state={scope:'scope-a',selection:['rel_a','rel_b'],logs:0,lists:[],waiting:[]};
+ const H={snapshots:[a,b,legacy],snapshotScope:'scope-a',snapshotError:'',perf:{}};
+ const window={};const host={textContent:'',innerHTML:''};
+ const document={getElementById:id=>id==='igcV125SnapA'?{value:state.selection[0]}:id==='igcV125SnapB'?{value:state.selection[1]}:host};
+ const worker=(a,b)=>new Promise(resolve=>state.waiting.push(()=>resolve(api.syncCompare(a,b))));
+ const canonical=v=>JSON.stringify(v);
+ const guard=s=>{if(s!==state.scope)throw Error('workspace changed')};
+ // Override only asynchronous worker delivery. Difference and rendering
+ // authority are the exact production implementations.
+ const api=new Function('H','window','document','snapshotLedgerScope','snapshotLedgerCheck','snapshotLedgerCanonical','msg','logAction','snapLabel','showList','e','deferredWorker',source+';workerCompare=deferredWorker;return {syncCompare,snapshotComparisonPresentation,snapshotFollowersComplete,invalidateSnapshotComparison,reconcileSnapshotComparison}')(
+ H,window,document,()=>state.scope,guard,canonical,()=>{},()=>state.logs++,x=>x.id,(...v)=>state.lists.push(v),String,worker);
+ const res=api.syncCompare(a,b);check(res.followersLost[0]==='fixture_a'&&res.followersGained[0]==='fixture_b','Difference engine retains observed evidence');
+ const presentation=api.snapshotComparisonPresentation(a,b);check(presentation.labels.followersLost.includes('no verificables')&&presentation.labels.noBackAdded.includes('Posibles'),'Partial posterior never labels absence as certain');
+ check(api.snapshotComparisonPresentation(legacy,a).labels.followersGained.includes('no visibles antes'),'Unknown anterior cannot prove a gain');
+ check(api.snapshotComparisonPresentation(legacy,b).note.includes('ambos snapshots'),'Both incomplete scopes are explained');
+ let pending=window.igcV125CompareSelected();state.selection=['rel_a','rel_legacy'];state.waiting.shift()();await pending;
+ check(!H.comparison&&state.logs===0,'Changed selection rejects stale result and log');
+ state.selection=['rel_a','rel_b'];pending=window.igcV125CompareSelected();api.invalidateSnapshotComparison();state.waiting.shift()();await pending;
+ check(!H.comparison&&state.logs===0,'A-B-A selection epoch rejects stale result');
+ pending=window.igcV125CompareSelected();state.scope='scope-b';state.waiting.shift()();await pending;
+ check(!H.comparison&&state.logs===0,'Changed workspace rejects delayed result');
+ state.scope='scope-a';pending=window.igcV125CompareSelected();H.snapshots=[a,{...b,importCount:2},legacy];state.waiting.shift()();await pending;
+ check(!H.comparison&&state.logs===0,'Changed saved row rejects stale result');
+ H.snapshots=[a,b,legacy];const first=window.igcV125CompareSelected(),second=window.igcV125CompareSelected();
+ state.waiting.pop()();await second;state.waiting.shift()();await first;
+ check(H.comparison?.b.id===b.id&&state.logs===1,'Only latest comparison may publish and log');
+ check(host.innerHTML.includes('no verificables'),'Real renderer applies uncertainty labels');
+ window.igcV125ShowComparisonList('followersLost');
+ check(state.lists.length===1&&state.lists[0][0].includes('no verificables'),'Drilldown preserves same evidence wording');
+ state.scope='scope-b';window.igcV125ShowComparisonList('followersLost');
+ check(state.lists.length===1&&!H.comparison,'Stale drilldown blocked');
+ console.log('PASS: snapshot comparison authority, '+checks+' directed assertions');return checks;
+}
+testSnapshotComparisonAuthority(html).catch(e=>{console.error(e);process.exitCode=1});
