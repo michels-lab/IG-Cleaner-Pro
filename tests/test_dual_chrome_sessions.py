@@ -81,11 +81,11 @@ class DualChromeSessionTests(unittest.TestCase):
             server = build_server(Collector(counts, session), "test-only-token", 0)
             try:
                 profiles = server.dual_chrome_sessions.root
-                self.assertFalse(profiles.is_relative_to(counts),
+                self.assertFalse(profiles.is_relative_to(counts.resolve()),
                     "Manual Chrome cookies must not enter exported counters or activity logs.")
-                self.assertEqual(profiles.parent.parent, session.parent,
+                self.assertEqual(profiles.parent.parent, session.parent.resolve(),
                     "Chrome logins must be managed under the browser-session parent.")
-                self.assertNotEqual(profiles, session,
+                self.assertNotEqual(profiles, session.resolve(),
                     "Separate manual accounts must never use legacy robot cookies.")
             finally:
                 server.server_close()

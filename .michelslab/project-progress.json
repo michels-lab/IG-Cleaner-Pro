@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#486 integrated; #487 transactional import 5/6 workflows green, installed Windows pending; #488 native snapshot ingress, exact CI pending.",
-  "last_source_merge": "1e4530c78785e92df613b5a11b61ff2762aa28b8",
+  "phase": "#487 9905483 real startup bundle regression; 1/6 workflows SUCCESS at checkpoint. #489 6b01cb8 canonical Chrome path regression; 4/5 workflows SUCCESS at checkpoint.",
+  "last_source_merge": "225998cb251a5207b4a628ce787cf1ee29cc2e46",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "#487 finish exact installed Windows CI, compare base and integrate; #488 exact CI then reconcile combined source. Audit HTML import-delta provenance/rendering after #487; five physical milestones remain, v120.84 held.",
+  "next_step": "#487/#489 exact Windows installed gate and remaining CI; converge source trees without reusing stale green. Retain #448/#371/#360/#377/#164 and release hold.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4933,7 +4933,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "#487 finish exact installed Windows CI, compare base and integrate; #488 exact CI then reconcile combined source. Audit HTML import-delta provenance/rendering after #487; five physical milestones remain, v120.84 held.",
+  "next_audit": "#487/#489 exact Windows installed gate and remaining CI; converge source trees without reusing stale green. Retain #448/#371/#360/#377/#164 and release hold.",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -5916,5 +5916,168 @@
     "release_hold": true,
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: prior receipt #257 base moved, reconcile row"
+  },
+  "granada_20261212_zip_snapshot_authority": {
+    "date": "2026-12-12",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "merged_pr": 488,
+    "merged_sha": "225998cb251a5207b4a628ce787cf1ee29cc2e46",
+    "merged_head": "d86ee4bf19998bebcd7ff5c8482290d60e7514cf",
+    "merged_checks": "4/4 workflows, 84/84 native updater tests",
+    "candidate_pr": 487,
+    "candidate_head": "070e1748bca3d9ba970dba6c8cbafa662d47b878",
+    "intermediate_head": "5199314181ce2f3cca12228c80230e3761632554",
+    "focused_source_assertions": 15,
+    "hosted_runs": [
+      {
+        "id": 49013463725,
+        "name": "Android Developer Edition runtime",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49013463768,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49013463712,
+        "name": "Profile Counts feature tests",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49013463805,
+        "name": "Android About rendered UI",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49013463828,
+        "name": "Desktop rendered UI",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 49013463863,
+        "name": "IG Cleaner Pro CI",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "postmerge_android": "FAILED twice; 12/12 focus-missing, zero compositor captures; no gate weakening",
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED: prior receipt #257 failed stale dashboard; reconcile exact current JSON/Markdown",
+    "intermediate_candidate_3bb1e82": {
+      "head": "3bb1e827e7f6f7e759611ec84c5934a4311a2c6c",
+      "failed_ci": 49013088938,
+      "reason": "old extracted regression helper names missing"
+    },
+    "fixture_assertions": {
+      "ledger": 82,
+      "comparison": 16,
+      "total": 98
+    },
+    "postmerge_windows": "SUCCESS 49012042504"
+  },
+  "granada_20261212_chrome_directory_admission": {
+    "date": "2026-12-12",
+    "progress_before": 58,
+    "progress_after": 58,
+    "pr": 489,
+    "head_sha": "dd748cdbe4827206b6e3348f4cc5fc93c864ba0c",
+    "local": "8/8 isolated source-helper cases PASS; full hosted QA pending",
+    "previous_pr": 487,
+    "previous_head": "070e1748bca3d9ba970dba6c8cbafa662d47b878",
+    "windows_retry": 49013463768,
+    "source_merged": false,
+    "release": "v120.83",
+    "master_sync": "MASTER_SYNC_BLOCKED until current-base canonical receipt verified",
+    "final_checkpoint": {
+      "heads": {
+        "487": "9905483b19d6b6f011998f3697e992453c4a5e9c",
+        "489": "6b01cb83c75fc03b1d92a5e84067e36feac11452"
+      },
+      "runs": {
+        "487": [
+          {
+            "id": 49023686358,
+            "name": "Insta Cleaner integrated Windows app preview",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 49023686319,
+            "name": "Profile Counts feature tests",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 49023686316,
+            "name": "Desktop rendered UI",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 49023686313,
+            "name": "Android Developer Edition runtime",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 49023686339,
+            "name": "IG Cleaner Pro CI",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 49023686314,
+            "name": "Android About rendered UI",
+            "status": "in_progress",
+            "conclusion": null
+          }
+        ],
+        "489": [
+          {
+            "id": 49023229550,
+            "name": "Profile Counts feature tests",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 49023229600,
+            "name": "Insta Cleaner integrated Windows app preview",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 49023229542,
+            "name": "Android About rendered UI",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 49023229540,
+            "name": "IG Cleaner Pro CI",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 49023229534,
+            "name": "Desktop rendered UI",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "windows_original_failure": "Old fake HTML lacks required Vault anchors; modal blocked launcher until timeout; real source and 12 new negative combinations committed",
+      "master_previous_receipt": "ada451f23c5ea5766ca48ab0d8295764dec9d9ba",
+      "master_successor": "pending receipt"
+    }
   }
 }

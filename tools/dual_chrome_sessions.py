@@ -4,7 +4,6 @@ Not parallel relationship-changing robots; action WAL and leases stay unchanged.
 """
 from __future__ import annotations
 
-import hashlib
 import os
 import re
 import shutil
@@ -14,8 +13,10 @@ from pathlib import Path
 
 try:
     from .profile_counts_robot import valid_username
+    from .action_chrome_profiles import private_profile_directory
 except ImportError:
     from profile_counts_robot import valid_username
+    from action_chrome_profiles import private_profile_directory
 
 ACCOUNT_KEY = re.compile(r"^(legacy|ig_[a-z0-9_-]{8,64})$")
 APP_OWNER = re.compile(r"^u_[a-z0-9]+_[0-9]{1,4}$")
@@ -36,7 +37,7 @@ class DualChromeSessions:
     """Each app owner + Instagram workspace gets a different user-data-dir."""
 
     def __init__(self, data_dir, *, chrome_locator=installed_chrome, launcher=subprocess.Popen):
-        self.root = Path(data_dir) / "isolated-instagram-sessions-v1"
+        self.root = Path(data_dir).resolve() / "isolated-instagram-sessions-v1"
         self.chrome_locator = chrome_locator
         self.launcher = launcher
         self.lock = threading.RLock()
@@ -53,8 +54,10 @@ class DualChromeSessions:
         return key, valid_username(raw_handle)
 
     def directory(self, owner, account):
-        digest = hashlib.sha256((owner + "\0" + account).encode("utf-8")).hexdigest()[:32]
-        return self.root / digest
+        if (not isinstance(owner, str) or not APP_OWNER.fullmatch(owner)
+                or not isinstance(account, str) or not ACCOUNT_KEY.fullmatch(account)):
+            raise ValueError("Invalid owner or Instagram workspace for Chrome.")
+        return private_profile_directory(self.root, owner, account)
 
     def open_pair(self, data):
         if not isinstance(data, dict):
@@ -74,6 +77,9 @@ class DualChromeSessions:
             raise ValueError("Chrome profile directory collision.")
         chrome = self.chrome_locator()
         with self.lock:
+            # Recheck after the Chrome locator and immediately before creating directories.
+            left = self.directory(owner, primary[0])
+            right = self.directory(owner, secondary[0])
             # Do not touch the existing robot's persisted Chrome session.
             left.mkdir(parents=True, exist_ok=True)
             right.mkdir(parents=True, exist_ok=True)
@@ -82,12 +88,12 @@ class DualChromeSessions:
                         "--new-window", "--user-data-dir=" + str(folder),
                         "https://www.instagram.com/"]
             try:
-                first_process = self.launcher(args(left))
+                first_process = self.launcher(args(self.directory(owner, primary[0])))
             except Exception as exc:
                 raise ValueError("Chrome window A did not launch; B was not attempted. "
                                  "No Instagram action was performed.") from exc
             try:
-                self.launcher(args(right))
+                self.launcher(args(self.directory(owner, secondary[0])))
             except Exception as exc:
                 # A may already be open while B fails. Clean up only the child
                 # process JUST spawned by this request, if it is still alive;

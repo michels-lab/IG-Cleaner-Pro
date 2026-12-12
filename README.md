@@ -1,6 +1,6 @@
 # Estado vigente — 12-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #486 integrado (4/4 workflows, 6/6 jobs). #487: importación acotada a cuenta/fuente, cobertura histórica y contrato de adaptadores Vault; CI final pendiente. v120.84 held. 58% (7/12 P0). [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Sin nueva release ni aceptación física.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #487 import/snapshot and real startup bundle regression: 9905483, 1/6 workflows SUCCESS at checkpoint. #489 Chrome directory isolation: 6b01cb8, 4/5 workflows SUCCESS at checkpoint. 58% (7/12 P0); v120.84 held. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.
 
 ---
 

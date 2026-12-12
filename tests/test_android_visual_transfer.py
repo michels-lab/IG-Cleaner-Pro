@@ -64,6 +64,24 @@ class PrivateAndroidEvidenceTests(unittest.TestCase):
             "home-wide-initial.png", "about-wide-complete.png"
         ))
 
+    def test_visual_session_is_isolated_but_full_instrumentation_stays_required(self):
+        script = (ROOT / "tools/run_android_about_ui.sh").read_text(encoding="utf-8")
+        source = (ROOT / "android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java").read_text(encoding="utf-8")
+        self.assertIn("for viewport in compact wide", script)
+        self.assertIn("for suite in visual functional", script)
+        self.assertIn("selector=class", script)
+        self.assertIn("selector=notClass", script)
+        self.assertIn("expected=2", script)
+        self.assertIn("expected=15", script)
+        self.assertLess(script.index("adb shell wm dismiss-keyguard"), script.index("for suite in visual functional"))
+        self.assertIn("device.wakeUp()", source)
+        self.assertIn('device.executeShellCommand("wm dismiss-keyguard")', source)
+        self.assertIn("focusedWindowDiagnostic()", source)
+        self.assertIn("hasWindowFocus()", source)
+        self.assertIn("registerFrameCommitCallback", source)
+        self.assertIn("takeScreenshot()", source)
+        self.assertIn("differentContent(previousSurface, candidate)", source)
+
     def test_missing_private_screenshot_must_not_publish_partial_results(self):
         calls = []
         def pretend(command, **kwargs):

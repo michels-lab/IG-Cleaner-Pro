@@ -74,12 +74,17 @@ class DualRobotLanes:
                 raise ValueError("Stop the previous supervised Chrome robot lanes first.")
             if self.owner is not None and self.owner != owner:
                 raise ValueError("Another app owner has an existing supervised session; restart InstaCleaner.")
+            # Admit the entire pair before publishing any owner or lane state.
+            folders = {account: self.sessions.directory(owner, account)
+                       for account, _ in (first, second)}
+            if folders[first[0]] == folders[second[0]]:
+                raise ValueError("The two robot browsers have colliding sessions.")
             self.owner = owner
             self.started_at = time.time()
             self.lanes = {}
             for account, handle in (first, second):
                 # Same account never shares a browser profile with the other lane.
-                folder = self.sessions.directory(owner, account)
+                folder = folders[account]
                 ev = threading.Event()
                 lane = dict(account=account, expected_handle=handle,
                             session_dir=folder, stop=ev, thread=None,
@@ -87,9 +92,6 @@ class DualRobotLanes:
                             message="Starting an isolated Chrome session.",
                             updated_at=self.started_at)
                 self.lanes[account] = lane
-            if self.lanes[first[0]]["session_dir"] == self.lanes[second[0]]["session_dir"]:
-                self.lanes.clear()
-                raise ValueError("The two robot browsers have colliding sessions.")
             for account in (first[0], second[0]):
                 thread = threading.Thread(
                     target=self._run_guarded, args=(account,), daemon=True,
@@ -108,11 +110,16 @@ class DualRobotLanes:
         with self.lock:
             lane = self.lanes[account]
             folder, handle, stop = lane["session_dir"], lane["expected_handle"], lane["stop"]
+            owner = self.owner
         try:
             # Cross-process admission: only one Playwright worker may own THIS
             # owner/workspace Chrome folder. The sibling account has its own lease.
+            if self.sessions.directory(owner, account) != folder:
+                raise ValueError("The bound Chrome directory changed.")
             with ChromeLaneLease(folder):
                 if not stop.is_set():
+                    if self.sessions.directory(owner, account) != folder:
+                        raise ValueError("The bound Chrome directory changed.")
                     self.runner(account, handle, folder, stop)
         except ChromeLaneBusy:
             self._report(account, "blocked",
