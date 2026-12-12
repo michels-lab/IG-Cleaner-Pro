@@ -12186,6 +12186,15 @@ function igcRelationshipOrderText(row,kind='main'){
 }
 // A historical projection is usable only for the exact imported account,
  // generation, list references and evidence. A scope change must never revive it.
+function igcZipObservationCurrent(observed){
+  return !!observed&&observed.scope===igcLocalLedgerScope()&&observed.following===followingRaw&&
+    observed.followers===followersRaw&&observed.pending===pendingRequestsRaw&&observed.coverage===igcFollowersEvidence();
+}
+function igcZipObservationCoverage(observed){
+  return {following:observed.followingComplete===true,
+    followers:observed.followersImported===true&&igcFollowersComplete(observed.coverage),
+    pending:observed.pendingComplete===true};
+}
 function igcCurrentZipDelta(){
   const d=zipRelationDelta;
   return d&&d.scope===igcLocalLedgerScope()&&d.current===lastZipRelationSnapshot&&
@@ -12209,7 +12218,7 @@ function igcZipChangeInfo(row,kind='main'){
   if(d.followersComparable&&!curF&&oldF&&!row.htmlUnknown)return known('Te seguía en el ZIP anterior · ahora ya no');
   if(d.followingComparable&&curW&&!oldW)return known('Lo empezaste a seguir desde el último ZIP');
   if(d.followingComparable&&!curW&&oldW)return known('Ya no lo sigues desde el último ZIP');
-  if(oldF&&!curF&&(!d.followersComparable||row.htmlUnknown))
+  if(d.previousFollowersObserved&&oldF&&!curF&&(!d.followersComparable||row.htmlUnknown))
     return {text:'En el ZIP anterior aparecía como follower · estado actual no verificable'+suffix,historical:true,changed:false};
   return empty;
 }
@@ -12324,20 +12333,17 @@ function igcCaptureZipRelationshipHistory(zipName='',observed){
   // Legacy baselines without identity/coverage are not evidence of absence.
   zipRelationDelta=null;
   const scope=igcLocalLedgerScope();
-  if(!observed||observed.scope!==scope||observed.following!==followingRaw||
-     observed.followers!==followersRaw||observed.pending!==pendingRequestsRaw)return null;
+  if(!igcZipObservationCurrent(observed))return null;
   const identity=JSON.parse(scope).slice(0,2);
   if(identity.length!==2||identity.some(v=>typeof v!=='string'||!v))return null;
   const accountScope=JSON.stringify(identity),raw=localStorage.getItem(LS_LAST_ZIP_RELATIONS);
   const previous=JSON.parse(raw??'null');
   if(JSON.stringify(previous)!==JSON.stringify(lastZipRelationSnapshot))throw Error('Previous ZIP baseline changed; reload this workspace.');
-  const coverage=igcFollowersEvidence();
-  const complete={following:observed.followingComplete===true,
-    followers:observed.followersImported===true&&igcFollowersComplete(coverage),
-    pending:observed.pendingComplete===true};
+  const coverage=observed.coverage,complete=igcZipObservationCoverage(observed);
   const rows=list=>list.map(u=>({username:u.username,timestamp:u.timestamp||0}));
   const current={version:'v120.23',savedAt:new Date().toISOString(),zipName:String(zipName||''),
-    accountScope,coverage:complete,followersEvidence:observed.followersImported===true?coverage:'unknown',
+    accountScope,coverage:complete,followersObserved:observed.followersImported===true,
+    followersEvidence:observed.followersImported===true?coverage:'unknown',
     following:rows(followingRaw),followers:rows(followersRaw),pending:rows(pendingRequestsRaw)};
   const names=list=>{
     if(!Array.isArray(list)||list.some(x=>!x||typeof x.username!=='string'||! /^[a-z0-9._]{1,30}$/i.test(x.username)))return null;
@@ -12358,6 +12364,7 @@ function igcCaptureZipRelationshipHistory(zipName='',observed){
   zipRelationDelta={scope,current,following:followingRaw,followers:followersRaw,pending:pendingRequestsRaw,coverage,
     source:'zip',previousSavedAt:previous.savedAt,previousZipName:previous.zipName||'',
     oldFollowing,oldFollowers,oldPending,currentFollowing,currentFollowers,currentPending,
+    previousFollowersObserved:previous.followersObserved===true||previous.coverage.followers===true,
     followingComparable:complete.following&&previous.coverage.following===true,
     followersComparable:complete.followers&&previous.coverage.followers===true,
     pendingComparable:complete.pending&&previous.coverage.pending===true};
@@ -15353,6 +15360,7 @@ async function applyZipCore(groups,zipName,expectedScope=zipImportScope()){
   }
   assertZipImportScope(expectedScope);
   const historyReceipt={scope:expectedScope.identity,following:followingRaw,followers:followersRaw,pending:pendingRequestsRaw,
+    coverage:window.igcObservedFollowersCoverage?.()||'unknown',
     followingComplete:newFollowing!==null&&followSources.every(x=>x.payload?.format==='json'),
     followersImported:newFollowers!==null,
     pendingComplete:!!groups.pending_follow_requests?.length&&groups.pending_follow_requests.every(x=>x.payload?.format==='json'&&Array.isArray(x.payload?.data?.relationships_follow_requests_sent))};
@@ -15387,7 +15395,7 @@ async function applyZipCore(groups,zipName,expectedScope=zipImportScope()){
   ]);
   logAction('import',`Export ZIP importado: ${importedFollowing} following · ${importedFollowers} followers · ${pendingCount} pending`,{count:importedFollowing+importedFollowers+pendingCount+extrasCount,source:'instagram zip',file:zipName,following:importedFollowing,followers:importedFollowers,pending:pendingCount,extras:extrasCount});
   return {following:importedFollowing,followers:importedFollowers,pending:pendingCount,extras,
-          preservedFollowing:newFollowing===null, preservedFollowers:newFollowers===null};
+          preservedFollowing:newFollowing===null, preservedFollowers:newFollowers===null,historyReceipt};
 }
 window.igcHandleZipInput=async function(file){
   if(!file||ZIP_STATE.busy||igcManualImportBusy)return false;
@@ -15824,8 +15832,39 @@ function relationSignature(fw=followingRaw,fr=followersRaw,pe=pendingRequestsRaw
 function compact(list){return (list||[]).map(x=>[clean(x?.username),Number(x?.timestamp||0)]).filter(x=>x[0])}
 function names(list){return (list||[]).map(x=>Array.isArray(x)?clean(x[0]):clean(x?.username)).filter(Boolean)}
 function snapLabel(s){const d=new Date(s.savedAt||Date.now());const dt=Number.isNaN(d.getTime())?'fecha desconocida':d.toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'});return `${dt}${s.zipName?` · ${s.zipName}`:''}`}
-function currentSnapshot(zipName='',source='zip'){const sig=relationSignature();return {id:'rel_'+sig,signature:sig,version:V,savedAt:new Date().toISOString(),lastImportedAt:new Date().toISOString(),source,zipName:String(zipName||''),followersEvidence:igcFollowersEvidence(),following:compact(followingRaw),followers:compact(followersRaw),pending:compact(pendingRequestsRaw),counts:{following:followingRaw.length,followers:followersRaw.length,pending:pendingRequestsRaw.length}}}
-function legacySnapshot(obj,source='legacy'){if(!obj)return null;const fw=obj.following||[],fr=obj.followers||[],pe=obj.pending||[];let h=2166136261>>>0;for(const arr of [fw,fr,pe])for(const x of arr||[]){h=hashSeed(h,x?.username);h=hashSeed(h,x?.timestamp||0)}const sig=(h>>>0).toString(36);return {id:'legacy_'+sig,signature:sig,version:obj.version||'legacy',savedAt:obj.savedAt||new Date().toISOString(),lastImportedAt:obj.savedAt||new Date().toISOString(),source,zipName:obj.zipName||'',followersEvidence:igcFollowersComplete(obj.followersEvidence)?obj.followersEvidence:obj.followersEvidence==='html_partial'?'html_partial':'legacy',following:compact(fw),followers:compact(fr),pending:compact(pe),counts:{following:fw.length,followers:fr.length,pending:pe.length}}}
+function snapshotCoverage(row){
+ const unknown={following:false,followers:false,pending:false};
+ if(!row)return unknown;
+ const explicit=row.listCoverage;
+ if(explicit===undefined)return {...unknown,followers:igcFollowersComplete(row.followersEvidence)};
+ if(!explicit||typeof explicit!=='object'||Array.isArray(explicit)||Object.keys(explicit).length!==3||
+    !['following','followers','pending'].every(k=>typeof explicit[k]==='boolean'))return unknown;
+ return {following:explicit.following,followers:explicit.followers&&igcFollowersComplete(row.followersEvidence),pending:explicit.pending};
+}
+function snapshotHasObservation(row){
+ return !!row&&(!!(row.following?.length||row.followers?.length||row.pending?.length)||Object.values(snapshotCoverage(row)).some(Boolean));
+}
+function currentSnapshot(zipName='',source='manual',receipt=null){
+ if(source==='zip'&&!igcZipObservationCurrent(receipt))throw Error('ZIP observation changed; snapshot not saved.');
+ const coverage=receipt?igcZipObservationCoverage(receipt):{following:false,followers:igcFollowersComplete(igcFollowersEvidence()),pending:false};
+ const followersEvidence=receipt?(receipt.followersImported?receipt.coverage:'unknown'):igcFollowersEvidence();
+ const sig=relationSignature(),stamp=new Date().toISOString();
+ return {id:'rel_'+sig,signature:sig,version:V,savedAt:stamp,lastImportedAt:stamp,source,zipName:String(zipName||''),
+  listCoverage:coverage,followersEvidence,following:compact(followingRaw),followers:compact(followersRaw),pending:compact(pendingRequestsRaw),
+  counts:{following:followingRaw.length,followers:followersRaw.length,pending:pendingRequestsRaw.length}};
+}
+function legacySnapshot(obj,source='legacy'){
+ if(!obj)return null;
+ if(obj.accountScope!==undefined&&obj.accountScope!==JSON.stringify(JSON.parse(igcLocalLedgerScope()).slice(0,2)))return null;
+ const fw=obj.following||[],fr=obj.followers||[],pe=obj.pending||[];let h=2166136261>>>0;
+ for(const arr of [fw,fr,pe])for(const x of arr||[]){h=hashSeed(h,x?.username);h=hashSeed(h,x?.timestamp||0)}
+ const sig=(h>>>0).toString(36),stamp=obj.savedAt||new Date().toISOString();
+ const followersEvidence=igcFollowersComplete(obj.followersEvidence)?obj.followersEvidence:obj.followersEvidence==='html_partial'?'html_partial':'legacy';
+ const row={id:'legacy_'+sig,signature:sig,version:obj.version||'legacy',savedAt:stamp,lastImportedAt:stamp,source,zipName:obj.zipName||'',
+  followersEvidence,following:compact(fw),followers:compact(fr),pending:compact(pe),counts:{following:fw.length,followers:fr.length,pending:pe.length}};
+ if(obj.coverage!==undefined)row.listCoverage=snapshotCoverage({listCoverage:obj.coverage,followersEvidence});
+ return row;
+}
 function openDb(){return new Promise((resolve,reject)=>{try{const req=indexedDB.open(SNAP_DB,1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(SNAP_STORE)){const st=db.createObjectStore(SNAP_STORE,{keyPath:'id'});st.createIndex('savedAt','savedAt',{unique:false})}};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)}catch(err){reject(err)}})}
 // One snapshot ledger contract for the workspace and native Vault.
 function snapshotLedgerScope(){
@@ -15937,7 +15976,7 @@ async function dbDelete(id){
  });
 }
 function snapshotRelationshipEvidence(row){
- return snapshotLedgerCanonical({following:row.following,followers:row.followers,pending:row.pending,followersEvidence:row.followersEvidence??null});
+ return snapshotLedgerCanonical({following:row.following,followers:row.followers,pending:row.pending,followersEvidence:row.followersEvidence??null,listCoverage:row.listCoverage??null});
 }
 function snapshotResolveIdentity(row,ledger){
  snapshotLedgerRows([row]);
@@ -15967,7 +16006,7 @@ function snapshotResolveIdentity(row,ledger){
  return {...row,id};
 }
 async function saveSnap(s){
- if(!s||!(s.following?.length||s.followers?.length||s.pending?.length))return null;
+ if(!snapshotHasObservation(s))return null;
  return snapshotLedgerJob(async scope=>{
   const ledger=await snapshotReadLedger(true);snapshotLedgerCheck(scope,ledger.raw);
   const resolved=snapshotResolveIdentity(s,ledger);
@@ -16045,7 +16084,10 @@ async function snapshotMergeRows(rows){
   return rows.map(row=>row.id);
  });
 }
-async function saveCurrent(zipName='',source='zip'){if(!(followingRaw.length||followersRaw.length||pendingRequestsRaw.length))return null;return saveSnap(currentSnapshot(zipName,source))}
+async function saveCurrent(zipName='',source='manual',receipt=null){
+ const s=currentSnapshot(zipName,source,receipt);
+ return snapshotHasObservation(s)?saveSnap(s):null;
+}
 let snapshotReadEpoch=0;
 async function refreshSnaps(){
  const ticket=++snapshotReadEpoch,scope=igcLocalLedgerScope();
@@ -16087,18 +16129,13 @@ function workerCompare(a,b){
   try{url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));w=new Worker(url);H.perf.worker=true;w.onmessage=ev=>done(ev.data);w.onerror=fallback;timer=setTimeout(fallback,1500);w.postMessage({a,b})}catch{fallback()}
  });
 }
-function snapshotFollowersComplete(row){return row?.followersEvidence==='complete_or_json'||row?.followersEvidence==='html'}
 function snapshotComparisonPresentation(a,b){
- const before=snapshotFollowersComplete(a),after=snapshotFollowersComplete(b);
- return {labels:{
-  followersGained:before?'Followers nuevos en snapshot':'Followers no visibles antes',
-  followersLost:after?'Followers ausentes después':'Followers no verificables después',
-  followingAdded:'Following nuevo en snapshot',followingRemoved:'Following no visible después',
-  pendingAdded:'Pending nuevos en snapshot',pendingResolved:'Pending no visibles después',
-  mutualsAdded:before?'Mutuals nuevos en snapshot':'Mutuals no verificables antes',
-  mutualsLost:after?'Mutuals ausentes después':'Mutuals no verificables después',
-  noBackAdded:after?'Nuevos no-followbacks en snapshot':'Posibles no-followbacks (cobertura incompleta)'
- },note:(!before||!after?'Cobertura de followers incompleta o desconocida en '+(!before&&!after?'ambos snapshots':!before?'el snapshot anterior':'el snapshot posterior')+'. Las ausencias no prueban un cambio real. ':'')+'Diferencias entre observaciones; no son acciones confirmadas de Instagram.'};
+ const before=snapshotCoverage(a),after=snapshotCoverage(b);
+ const f=before.followers&&after.followers,w=before.following&&after.following,p=before.pending&&after.pending,m=f&&w;
+ return {known:{followersGained:f,followersLost:f,followingAdded:w,followingRemoved:w,pendingAdded:p,pendingResolved:p,mutualsAdded:m,mutualsLost:m,noBackAdded:m},
+  labels:{followersGained:'New followers',followersLost:'Followers no longer visible',followingAdded:'New following',followingRemoved:'No longer following',
+   pendingAdded:'New pending',pendingResolved:'Pending no longer visible',mutualsAdded:'New mutuals',mutualsLost:'Mutuals no longer visible',noBackAdded:'New non-followbacks'},
+  note:(!(f&&w&&p)?'Some source lists are incomplete, retained or unknown. Unknown differences are not counts and cannot be opened. ':'')+'Differences between observations; not confirmed Instagram actions.'};
 }
 let snapshotComparisonEpoch=0;
 function snapshotSelection(){return [document.getElementById('igcV125SnapA')?.value,document.getElementById('igcV125SnapB')?.value]}
@@ -16131,12 +16168,12 @@ function renderCompareResults(){
  const host=document.getElementById('igcV125CompareResults'),c=H.comparison;
  if(!host||!snapshotComparisonCurrent(c)){if(c)invalidateSnapshotComparison();return}
  const {a,b,res,presentation}=c;
- host.innerHTML='<div class="note" style="margin-top:10px">'+e(snapLabel(a))+' → <b>'+e(snapLabel(b))+'</b> · '+e(presentation.note)+'</div><div class="igc-v125-grid">'+Object.entries(presentation.labels).map(([k,l])=>'<button class="igc-v125-card clickable" type="button" onclick="igcV125ShowComparisonList(\''+k+'\')"><b>'+String(res[k]?.length||0)+'</b><span>'+e(l)+'</span></button>').join('')+'</div>';
+ host.innerHTML='<div class="note" style="margin-top:10px">'+e(snapLabel(a))+' → <b>'+e(snapLabel(b))+'</b> · '+e(presentation.note)+'</div><div class="igc-v125-grid">'+Object.entries(presentation.labels).map(([k,l])=>presentation.known[k]?'<button class="igc-v125-card clickable" type="button" onclick="igcV125ShowComparisonList(\''+k+'\')"><b>'+String(res[k]?.length||0)+'</b><span>'+e(l)+'</span></button>':'<button class="igc-v125-card" type="button" disabled><b>—</b><span>'+e(l)+' · not verifiable</span></button>').join('')+'</div>';
 }
 window.igcV125ShowComparisonList=k=>{
  const c=H.comparison;
  if(!snapshotComparisonCurrent(c)){invalidateSnapshotComparison();return}
- if(!Object.hasOwn(c.presentation.labels,k))return;
+ if(!Object.hasOwn(c.presentation.labels,k)||c.presentation.known[k]!==true)return false;
  showList(c.presentation.labels[k],c.res[k]||[],'Comparación '+snapLabel(c.a)+' → '+snapLabel(c.b)+' · '+c.presentation.note);H.comparisonList=true;
 };
 function showList(title,users,sub=''){H.comparisonList=false;const m=document.getElementById('igcV125ListModal'),h=document.getElementById('igcV125ListTitle'),body=document.getElementById('igcV125ListBody'),q=document.getElementById('igcV125ListSearch');if(!m||!body)return;h.textContent=`${title} · ${users.length}`;body.dataset.users=JSON.stringify(users);body.dataset.sub=sub;body.innerHTML=users.slice(0,1200).map(u=>`<div class="igc-v125-list-row" data-u="${e(u)}"><div><a href="https://www.instagram.com/${encodeURIComponent(u)}/" target="_blank" rel="noopener">@${e(u)}</a><small>${e(sub)}</small></div><button class="igc-mini-btn" onclick="igcOpenProfileDossier('${e(u)}')">Ficha</button></div>`).join('')||'<div class="igc-portable-report-empty">Sin perfiles.</div>';q.value='';m.classList.add('open');m.setAttribute('aria-hidden','false')}
@@ -16239,7 +16276,10 @@ const oldZip=window.igcHandleZipInput;if(typeof oldZip==='function')window.igcHa
  // Do not label a Pending-only or extras-only import as a fresh observation
  // of the retained relationship lists. The Pending ledger has its own history.
  if(!r.preservedFollowing||!r.preservedFollowers){
-  try{await saveCurrent(file?.name||'','zip')}catch(e){if(scope===igcLocalLedgerScope())msg('ZIP importado; snapshot histórico no guardado: '+String(e.message||e),'w')}
+  try{
+   if(!igcZipObservationCurrent(r.historyReceipt))throw Error('ZIP observation changed; snapshot not saved.');
+   await saveCurrent(file?.name||'','zip',r.historyReceipt);
+  }catch(e){if(scope===igcLocalLedgerScope())msg('ZIP imported; historical snapshot not saved: '+String(e.message||e),'w')}
  }
  if(scope!==igcLocalLedgerScope())return false;
  renderImportDelta();igcV125RunAudit();perfStatus();return r;

@@ -200,11 +200,14 @@ const same=(list,prior)=>assert.deepEqual(Array.from(list,x=>x.username),prior);
  // current globals after an account switch. Verify the real outer wrapper.
  const get=(a,b)=>{const i=html.indexOf(a,html.indexOf("function importDelta()")),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i);return html.slice(i,j)};
  let scope=0,result=false,save=0,render=0;
- const c={igcLocalLedgerScope:()=>String(scope),igcHandleZipInput:async()=>result,saveCurrent:async()=>{save++},renderImportDelta(){render++},igcV125RunAudit(){},perfStatus(){},msg(){}};
+ const c={igcLocalLedgerScope:()=>String(scope),igcZipObservationCurrent:r=>r===scope,
+  igcHandleZipInput:async()=>result,saveCurrent:async(name,source,r)=>{assert.equal(r,scope);save++},renderImportDelta(){render++},igcV125RunAudit(){},perfStatus(){},msg(){}};
  c.window=c;vm.createContext(c);vm.runInContext(get("const oldZip=window.igcHandleZipInput;","const oldManual=window.processFiles;"),c);
  assert.equal(await c.igcHandleZipInput({name:"bad.zip"}),false);result=undefined;assert.equal(await c.igcHandleZipInput({name:"bad.zip"}),false);assert.equal(save,0);assert.equal(render,0);
  result={preservedFollowing:true,preservedFollowers:true};await c.igcHandleZipInput({name:"pending.zip"});assert.equal(save,0);
- result={preservedFollowing:false,preservedFollowers:true};await c.igcHandleZipInput({name:"following.zip"});assert.equal(save,1);
+ result={preservedFollowing:false,preservedFollowers:true,historyReceipt:scope};await c.igcHandleZipInput({name:"following.zip"});assert.equal(save,1);
+ result={preservedFollowing:false,preservedFollowers:true,historyReceipt:-1};await c.igcHandleZipInput({name:"same-account-replaced.zip"});assert.equal(save,1);
+ result.historyReceipt=scope;
  const late=c.igcHandleZipInput({name:"late.zip"});scope+=2;assert.equal(await late,false);assert.equal(save,1);
  console.log("PASS: ZIP historical receipt rejects failed, unrelated and ABA completions");
 })().catch(error=>{console.error(error);process.exitCode=1});
@@ -248,12 +251,12 @@ const same=(list,prior)=>assert.deepEqual(Array.from(list,x=>x.username),prior);
   H:{importDelta:null},document:{getElementById:()=>({style:{},innerHTML:""})},ensurePanels(){},e:s=>String(s),
   compareLabels:{},showList(){opened++},igcReviewChangeInfo:()=>({changed:false})};
  c.window=c;vm.createContext(c);
- vm.runInContext(take("function igcCurrentZipDelta(){","function igcRelationEvidence("),c);
+ vm.runInContext(take("function igcZipObservationCurrent(","function igcRelationEvidence("),c);
  vm.runInContext(take("function igcCaptureZipRelationshipHistory(","window.igcCaptureZipRelationshipHistory="),c);
  vm.runInContext(take("function importDelta(){","// Keep profile/audit/snapshot UI fresh"),c);
  vm.runInContext(take("function igcIsNewChange(","function igcBatchQuality("),c);
  const capture=(options={})=>c.igcCaptureZipRelationshipHistory("fixture.zip",{scope:c.igcLocalLedgerScope(),
-  following:c.followingRaw,followers:c.followersRaw,pending:c.pendingRequestsRaw,
+  following:c.followingRaw,followers:c.followersRaw,pending:c.pendingRequestsRaw,coverage,
   followingComplete:true,followersImported:true,pendingComplete:true,...options});
  assert.equal(capture(),null);
  c.followersRaw=[];coverage="html_partial";
@@ -286,4 +289,34 @@ const same=(list,prior)=>assert.deepEqual(Array.from(list,x=>x.username),prior);
  assert(!html.includes("s.counts?.following??names(s.following).length"));
  assert(!html.includes("s.counts?.followers??names(s.followers).length"));
  console.log("PASS Desktop: scoped ZIP projection, partial old/current evidence, stale cards, Pending source, denied storage, and legacy baselines");
+})()
+
+;(function(){
+ const take=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return html.slice(i,j)};
+ let generation=1,coverage="complete_or_json";
+ const c={console,Date,JSON,Map,Set,Intl,V:"fixture",followingRaw:[],followersRaw:[],pendingRequestsRaw:[],
+  igcLocalLedgerScope:()=>JSON.stringify(["u_fixture_9","ig_fixture_a",generation]),
+  igcFollowersEvidence:()=>coverage,igcFollowersComplete:v=>v==="complete_or_json"||v==="html",
+  relationSignature:()=>"fixture",compact:rows=>rows.map(x=>[x.username,x.timestamp||0]),hashSeed:(h,x)=>h};
+ vm.createContext(c);
+ vm.runInContext(take("function igcZipObservationCurrent(","function igcRelationEvidence("),c);
+ vm.runInContext(take("function snapshotCoverage(","function openDb(){"),c);
+ vm.runInContext(take("function snapshotComparisonPresentation(","let snapshotComparisonEpoch="),c);
+ const receipt=()=>({scope:c.igcLocalLedgerScope(),following:c.followingRaw,followers:c.followersRaw,pending:c.pendingRequestsRaw,
+  followingComplete:true,followersImported:true,pendingComplete:true,coverage});
+ const all=c.currentSnapshot("empty.zip","zip",receipt());assert.equal(c.snapshotHasObservation(all),true);
+ assert.equal(all.listCoverage.following,true);assert.equal(all.listCoverage.followers,true);assert.equal(all.listCoverage.pending,true);
+ const partial=c.currentSnapshot("following-only.zip","zip",{...receipt(),followersImported:false,pendingComplete:false});
+ assert.equal(partial.followersEvidence,"unknown");assert.equal(partial.listCoverage.pending,false);
+ let p=c.snapshotComparisonPresentation(all,partial);
+ assert.equal(p.known.followingRemoved,true);assert.equal(p.known.followersLost,false);assert.equal(p.known.pendingResolved,false);assert.equal(p.known.noBackAdded,false);
+ p=c.snapshotComparisonPresentation(all,all);assert(Object.values(p.known).every(Boolean));
+ const old={followersEvidence:"complete_or_json"};
+ p=c.snapshotComparisonPresentation(old,all);assert.equal(p.known.followersLost,true);assert.equal(p.known.followingRemoved,false);
+ const stale=receipt();c.followersRaw=[{username:"replacement"}];assert.throws(()=>c.currentSnapshot("stale.zip","zip",stale),/observation changed/);
+ const changed=receipt();coverage="html_partial";assert.throws(()=>c.currentSnapshot("stale.zip","zip",changed),/observation changed/);
+ const aba=receipt();generation+=2;assert.throws(()=>c.currentSnapshot("aba.zip","zip",aba),/observation changed/);
+ const legacy={accountScope:'["u_foreign_9","ig_fixture_b"]',followers:[],following:[],pending:[]};
+ assert.equal(c.legacySnapshot(legacy),null);
+ console.log("PASS Desktop: exact ZIP-to-snapshot receipt, verified empty observations, retained lists, per-list history comparability and foreign legacy baseline");
 })()
