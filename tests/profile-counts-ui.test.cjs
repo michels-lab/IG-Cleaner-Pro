@@ -265,7 +265,7 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
   } else if(action==='load'){
    value={status:'idle',message:'Saved rows loaded',owner:'owner_A',account:'ig_A',total:1,progress:1};
   } else if(action==='status'){
-   value=statusOverride||{status:'complete',message:'Done',owner:'owner_A',account:'ig_A',queue_source:'imported',total:1,progress:1,max_per_window:200,window_minutes:5,min_delay_seconds:5,pause_every:10,pause_minutes:2};
+   value=statusOverride||{status:'complete',message:'Done',owner:'owner_A',account:'ig_A',job_id:'job_A_1',queue_source:'imported',total:1,progress:1,max_per_window:200,window_minutes:5,min_delay_seconds:5,pause_every:10,pause_minutes:2};
   } else if(url.includes('/api/history?')){
     value={rows:[{username:'public.user',followers:'2222',following:'123',
       checked_at:'2026-05-10T10:00:00Z',status:'ok',source:'windows',approximate:'false'}],
@@ -413,6 +413,22 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert(requests.some(r=>r.url.endsWith('/stop')),'Pause must call bridge');
  await bridgeCtx.window.igcCountsRobotContinue();
  assert(requests.some(r=>r.url.endsWith('/continue')),'Resume must call bridge');
+ await bridgeCtx.window.igcCountsRobotLoginReady();
+ for(const endpoint of ['config','stop','continue','resume']){
+  const command=requests.filter(r=>r.url.endsWith('/'+endpoint)).at(-1);
+  assert(command,'Expected scoped '+endpoint);
+  const body=JSON.parse(command.options.body);
+  assert.equal(body.owner,'owner_A');assert.equal(body.account,'ig_A');
+  assert.equal(body.job_id,'job_A_1','Control must carry the observed native job identity');
+ }
+ const commandsBefore=requests.filter(r=>/\/(stop|resume|continue|config)$/.test(r.url)).length;
+ bridgeIdentity.active='ig_B';
+ await bridgeCtx.window.igcCountsRobotStop();
+ await bridgeCtx.window.igcCountsRobotLoginReady();
+ await bridgeCtx.window.igcCountsRobotContinue();
+ await bridgeCtx.window.igcCountsRobotSaveConfig();
+ assert.equal(requests.filter(r=>/\/(stop|resume|continue|config)$/.test(r.url)).length,commandsBefore,'Foreign workspace cannot control current native job');
+ bridgeIdentity.active='ig_A';
  await bridgeCtx.window.igcCountsRobotLoad();
  const restore=requests.find(r=>r.url.endsWith('/load'));
  assert(restore,'UI must recover saved rows without launching browser');

@@ -18548,6 +18548,15 @@ async function scopedCountsBridge(s,endpoint,body){
  countsScopeCheck(s);
  return result;
 }
+async function countsControlIdentity(s){
+ const state=await scopedCountsBridge(s,'status');
+ return countsControlBody(s,state);
+}
+function countsControlBody(s,state){
+ countsEvidenceScope(s,state);
+ if(typeof state.job_id!=='string'||!state.job_id)throw Error('No verified collection identity. Refresh the installed Windows controller.');
+ return {owner:s.owner,account:s.account,job_id:state.job_id};
+}
 function scopedCountsFailure(s,message){
  if(!s||countsScopeCurrent(s))robotStatus(message,true);
 }
@@ -18739,12 +18748,16 @@ window.igcCountsRobotStart=async function(){
  }catch(e){scopedCountsFailure(ctx,'Could not start: '+e.message)}
 };
 window.igcCountsRobotLoginReady=async function(){
- try{const result=await bridgeRequest('resume',{});robotStatus(result.message)}
- catch(e){robotStatus(e.message,true)}
+ let ctx;
+ try{ctx=captureCountsScope();const identity=await countsControlIdentity(ctx);
+  const result=await scopedCountsBridge(ctx,'resume',identity);robotStatus(result.message)}
+ catch(e){scopedCountsFailure(ctx,e.message)}
 };
 window.igcCountsRobotStop=async function(){
- try{const result=await bridgeRequest('stop',{});robotStatus(result.message);await window.igcCountsRobotPoll()}
- catch(e){robotStatus(e.message,true)}
+ let ctx;
+ try{ctx=captureCountsScope();const identity=await countsControlIdentity(ctx);
+  const result=await scopedCountsBridge(ctx,'stop',identity);robotStatus(result.message);await window.igcCountsRobotPoll()}
+ catch(e){scopedCountsFailure(ctx,e.message)}
 };
 window.igcCountsRobotReaudit=async function(){
  if(!robot){robotStatus('Open the installed Insta Cleaner Pro Windows app.',true);return}
@@ -18810,7 +18823,8 @@ window.igcCountsRobotContinue=async function(){
  let ctx;
  try{
   ctx=captureCountsScope();
-  const result=await scopedCountsBridge(ctx,'continue',{owner:ctx.owner,account:ctx.account,...robotConfig()});
+  const identity=await countsControlIdentity(ctx);
+  const result=await scopedCountsBridge(ctx,'continue',{...identity,...robotConfig()});
   igcRobotAutoIdentity=ctx.identity;
   robotStatus(result.message);await window.igcCountsRobotPoll();
  }catch(e){scopedCountsFailure(ctx,'Could not resume: '+e.message)}
@@ -18823,7 +18837,7 @@ window.igcCountsRobotSaveConfig=async function(){
   if(robot){
    const state=await scopedCountsBridge(ctx,'status');
    if(state.owner===ctx.owner&&state.account===ctx.account){
-    const result=await scopedCountsBridge(ctx,'config',{owner:ctx.owner,account:ctx.account,...config});
+    const result=await scopedCountsBridge(ctx,'config',{...countsControlBody(ctx,state),...config});
     robotStatus(result.message);return;
    }
   }
