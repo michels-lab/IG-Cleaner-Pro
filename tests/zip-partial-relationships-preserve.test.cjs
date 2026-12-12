@@ -155,7 +155,7 @@ const same=(list,prior)=>assert.deepEqual(Array.from(list,x=>x.username),prior);
     msg(){},buildRows(){builds++},setFullDateRange(){},applyFilters(){},autoCleanGarbageStates(){},
     showPostProcessNavPopup(){nav++},setTimeout:fn=>callbacks.push(fn),renderDiag(){},renderFocusLab(){},
     internalSnapshot:null,oldFollowersRaw:[],igcRenderPrecisionAudit(){},
-    igcMarkLocalSnapshotsDirty(){marks++},igcEvaluateHtmlEvidence:async opts=>{assert.equal(opts.records[0].file,files.followersInput.files[0]);evals++;return {}},
+    igcCompleteFollowersDiagnostics:()=>true,igcMarkLocalSnapshotsDirty(){marks++},igcEvaluateHtmlEvidence:async opts=>{assert.equal(opts.records[0].file,files.followersInput.files[0]);evals++;return {}},
     parseFiles:async(f,kind,opts)=>{opts.guard();opts.diagnostics.push({kind});return [{username:kind+".new"}]}
   };c.window=c;vm.createContext(c);
   vm.runInContext(take("let igcManualImportBusy=false;","function buildRows(){"),c);
@@ -172,13 +172,25 @@ const same=(list,prior)=>assert.deepEqual(Array.from(list,x=>x.username),prior);
   // Real shared parser, synthetic detector/extractor fixtures.
   const p={diagData:[],readFile:async f=>f,expectedCategory:x=>x,categoryMatches:(a,b)=>a===b||b==="unknown",detectPayload:f=>f.payload,
     parseDetected:(p)=>p.rows||[],dedupe:rows=>Array.from(new Map(rows.map(x=>[x.username,x])).values()),
-    extractFromJSON:e=>e?.username?[{username:e.username}]:[],diagEntry:(f,t,p,u)=>({name:f.name,count:u.length}),
+    cleanUsername:s=>/^[a-z0-9._]{1,30}$/i.test(s)?s.toLowerCase():"",profileUrl:u=>"https://www.instagram.com/"+u+"/",
+    parseTimestamp:n=>Number(n)||0,diagEntry:(f,t,p,u)=>({name:f.name,count:u.length}),
     TYPE_LABELS:{},msg(){}};p.window=p;vm.createContext(p);
-  vm.runInContext(take("  window.parseFiles=async function(files,type,options={}){","  window.extractPendingRequestsFromRaw="),p);
+  vm.runInContext(take("function igcPendingIdentity(values,urls){","function igcPendingNativeRows("),p);
+  vm.runInContext(take("  function canonicalRelationshipRow(entry,source){","  window.extractPendingRequestsFromRaw="),p);
   const shard=(data,rows=[],category="followers",format="json")=>({name:"fixture.json",payload:{data,rows,category,format}});
   const strict={diagnostics:[],guard(){},strictRelationships:true};
   const good=shard([{username:"ok"}],[{username:"ok"}]);
   assert.equal((await p.parseFiles([good],"followers",strict))[0].username,"ok");
+  const native=shard([{title:"",string_list_data:[{value:"ok",href:"https://www.instagram.com/ok/",timestamp:3}]}]);
+  assert.equal((await p.parseFiles([native],"followers",strict))[0].timestamp,3);
+  for(const invalid of [
+    {title:"one",string_list_data:[{value:"two"}]},
+    {string_list_data:[{value:"ok",href:"https://www.instagram.com/other/"}]},
+    {string_list_data:[{value:"ok",href:"https://example.com/ok/"}]},
+    {string_list_data:[{value:"ok"},{}]},
+    {name:"display_only"},
+    {title:"ok",string_list_data:[]}
+  ])await assert.rejects(()=>p.parseFiles([shard([invalid])],"followers",strict),/Se conservaron las listas anteriores/);
   for(const bad of [shard([{}]),shard([{username:"ok"},{}],[{username:"ok"}]),shard({relationships_following:[{username:"wrong"}]},[{username:"wrong"}]),shard(null,[],"followers","invalid-json"),shard([],[{username:"fake"}],"following")])
    await assert.rejects(()=>p.parseFiles([good,bad],"followers",strict),/Se conservaron las listas anteriores/);
   assert.equal((await p.parseFiles([shard([])],"followers",strict)).length,0);assert.equal(p.diagData.length,0);
@@ -195,4 +207,30 @@ const same=(list,prior)=>assert.deepEqual(Array.from(list,x=>x.username),prior);
  result={preservedFollowing:false,preservedFollowers:true};await c.igcHandleZipInput({name:"following.zip"});assert.equal(save,1);
  const late=c.igcHandleZipInput({name:"late.zip"});scope+=2;assert.equal(await late,false);assert.equal(save,1);
  console.log("PASS: ZIP historical receipt rejects failed, unrelated and ABA completions");
+})().catch(error=>{console.error(error);process.exitCode=1});
+
+;(async()=>{
+ for(const entry of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","index.html"]){
+  const html=fs.readFileSync(path.join(__dirname,"..",entry),"utf8");
+  const take=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,entry+" "+a);return html.slice(i,j)};
+  let scope=1,coverage="html_partial",ui=0;
+  const c={followingRaw:[{username:"old"}],followersRaw:[{username:"present"}],
+   oldFollowersRaw:[],internalSnapshot:{following:[{username:"old"}],followers:[{username:"old"},{username:"present"}]},
+   compareLost:[],compareGained:[],compareStayed:[],snapLostFollowers:[],snapGainedFollowers:[],snapNewFollowing:[],snapRemovedFollowing:[],
+   igcLocalLedgerScope:()=>String(scope),igcPendingImportScope:()=>String(scope),igcObservedFollowersCoverage:()=>coverage,
+   msg(){},renderSnapshotInfo(){ui++},renderCompare(){ui++},applyFilters(){},document:{getElementById:()=>({})},
+   parseFiles:async()=>[{username:"old"}]};c.window=c;vm.createContext(c);
+  vm.runInContext(take("function igcCompleteFollowersDiagnostics(diagnostics){","function calcPriority(row){"),c);
+  vm.runInContext(take("function runSnapshotComparison(){","function renderSnapshotInfo(){"),c);
+  vm.runInContext(take("async function loadOldFollowersCompare(input){","function renderCompareList("),c);
+  c.runSnapshotComparison();assert.equal(c.snapLostFollowers.length,0);assert.equal(c.snapshotLostSet().size,0);
+  coverage="complete_or_json";c.runSnapshotComparison();assert.equal(c.snapshotLostSet().has("old"),true);
+  c.followersRaw=[{username:"different"}];assert.equal(c.snapshotLostSet().size,0);
+  c.runSnapshotComparison();assert(c.snapshotLostSet().size>0);scope+=2;assert.equal(c.snapshotLostSet().size,0);
+  const input={files:[{}],value:"selected"};
+  c.parseFiles=async()=>{scope+=2;return [{username:"foreign"}]};assert.equal(await c.loadOldFollowersCompare(input),false);assert.equal(c.oldFollowersRaw.length,0);
+  c.parseFiles=async()=>[{username:"old"}];assert.equal(await c.loadOldFollowersCompare(input),true);assert.equal(c.compareLost.length,1);
+  coverage="html_partial";c.runFollowersComparison();assert.equal(c.compareLost.length,0);assert.equal(c.snapshotLostSet().size,0);
+  console.log("PASS "+entry+": historical comparison coverage, stale projections, and delayed old-followers import");
+ }
 })().catch(error=>{console.error(error);process.exitCode=1});
