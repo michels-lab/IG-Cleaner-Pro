@@ -143,6 +143,31 @@ const {chromium}=require("playwright");
    assert.deepEqual((await historyFor("legacy.older")).map(r=>r.followers).sort(),["81","92"],"Both successful observations must be archived exactly once");
    assert.equal(await page.evaluate(scope=>localStorage.getItem(scope),key),reverseBytes,"Legacy bytes remain untouched");
   }
+  // Older installs could have matching primary and legacy latest bytes
+  // but no dated archive at all. Equality cannot prove archive coverage.
+  const equalBytes=await page.evaluate(async scope=>{
+   const row={username:"legacy.equal",followers:"63",following:"8",checked_at:"2026-09-01T00:00:00Z",status:"ok",source:"fixture",approximate:false};
+   const db=await new Promise((res,rej)=>{const q=indexedDB.open("ig_cleaner_profile_counts_v2",1);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)});
+   try{await new Promise((res,rej)=>{const tx=db.transaction("records","readwrite");
+    tx.objectStore("records").put({id:scope+String.fromCharCode(0)+row.username,scope,username:row.username,record:row});
+    tx.oncomplete=res;tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error);
+   })}finally{db.close()}
+   const doc=JSON.parse(localStorage.getItem(scope));doc.records[row.username]=row;
+   const raw=JSON.stringify(doc);localStorage.setItem(scope,raw);return raw;
+  },key);
+  assert.equal((await historyFor("legacy.equal")).length,0);
+  const recoveryHints=await page.evaluate(async()=>{
+   const original=window.igcScheduleWindowsRecovery;let hints=0;
+   window.igcScheduleWindowsRecovery=()=>hints++;
+   try{
+    await window.igcCountsRefresh();const first=hints;
+    await window.igcCountsRefresh();return [first,hints];
+   }finally{window.igcScheduleWindowsRecovery=original}
+  });
+  assert.deepEqual(recoveryHints,[1,1],"First repair requests capture; duplicate refresh does not");
+  assert.deepEqual((await historyFor("legacy.equal")).map(r=>r.followers),["63"],"Matching legacy and primary must repair missing archive exactly once");
+  assert.equal((await idbRecord("legacy.equal"))?.followers,"63");
+  assert.equal(await page.evaluate(scope=>localStorage.getItem(scope),key),equalBytes);
   const newHistory=await historyFor("new.user");
   assert.equal(newHistory.length,3,
     "Initial count + older snapshot + newer snapshot must all persist independently");

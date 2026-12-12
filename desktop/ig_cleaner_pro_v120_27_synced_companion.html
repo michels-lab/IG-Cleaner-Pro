@@ -18329,10 +18329,10 @@ async function countsHydrate(s=captureCountsScope()){
     if(countsEqualMomentConflict(prior,r))
      throw Error('Conflicting legacy and primary latest count; original records preserved.');
     const upgrade=countsPrefer(r,prior);
-    // Legacy and primary are independent evidence stores. An older
-    // successful legacy observation must enter the dated ledger even
-    // when it cannot advance the latest projection.
-    if(!upgrade&&(!historyValid(r)||countsHistoryEvidence(r)===countsHistoryEvidence(prior)))continue;
+    // Latest equality is not proof of a dated archive. Older migrations
+    // could have populated both latest stores before history existed.
+    // Reconcile both successful observations idempotently, independent
+    // of whether the latest record needs to change.
     if(historyValid(prior))archive.push(prior);
     if(historyValid(r))archive.push(r);
     if(upgrade)upgrades.push([u,r]);
