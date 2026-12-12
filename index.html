@@ -7017,7 +7017,8 @@ function igcReadCohortForMutation(expectedBatch){
       const saved=igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(raw)));
       if(['kind','label','openedAt','reviewMode','reviewCycleEpoch','auditBatchId'].some(key=>saved[key]!==expectedBatch[key])||
          saved.rows.length!==expectedBatch.rows?.length||
-         saved.rows.some((row,i)=>row.username!==expectedBatch.rows[i]?.username))
+         saved.rows.some((row,i)=>row.username!==expectedBatch.rows[i]?.username||
+           JSON.stringify(safeBatchRow(row))!==JSON.stringify(safeBatchRow(expectedBatch.rows[i]))))
         throw Error('Saved Focus cohort differs from active session');
     }
   }
@@ -7044,8 +7045,7 @@ function igcCommitSnoozeRows(rows,kind,days,label='',finish=false){
         if(activeFocusBatch.kind!==kind||existing.length!==seen.size||existing.some(row=>!seen.has(cleanUsername(row.username))))
           throw Error('Active cohort differs from the pause cohort');
       }
-      cohortRaw=igcReadCohortForMutation();
-      if(!activeFocusBatch&&cohortRaw!==null)throw Error('Saved cohort not loaded');
+      cohortRaw=igcReadCohortForMutation(activeFocusBatch||null);
     }
     history=igcStageHistoryEvents([...seen].map(user=>({user,type:'snooze',details:{kind,label,days}})),scope);
   }catch(error){
@@ -10208,19 +10208,21 @@ function cleanupResolvedActiveBatch(reason='auto'){
 }
 
 function forceClearActiveBatchOnly(){
-  if(!activeFocusBatch || !activeFocusBatch.rows?.length){
-    msg('No hay tanda activa que limpiar.','i');
-    return;
+  const batch=activeFocusBatch,scope=igcLocalLedgerScope();
+  if(!batch?.rows?.length){msg('No hay tanda activa que limpiar.','i');return false;}
+  let raw;
+  try{raw=igcReadCohortForMutation(batch);}catch(error){
+    msg('La tanda guardada cambió. No eliminé nada; recupera la cuenta vigente.','w');return false;
   }
-  const label=activeFocusBatch.label||'tanda activa';
-  clearActiveFocusBatch();
-  closeSafeFocusPopup?.();
-  closeFocusDialogAfterDecision?.();
-  renderActiveBatchDock?.();
-  renderPendingRequests?.();
-  renderFollowersMutualTab?.();
-  updateSessionPanel?.();
-  msg(`Tanda activa borrada: ${label}. No se borraron revisiones guardadas.`, 'w');
+  if(!confirm('¿Eliminar SOLO esta tanda activa? No se borrarán revisiones, historial ni perfiles abiertos. Para permitir un nuevo intento usa Cancel batch.'))return false;
+  if(scope!==igcLocalLedgerScope()||batch!==activeFocusBatch){
+    msg('La cuenta o la tanda cambió; no eliminé nada.','w');return false;
+  }
+  if(!igcCommitLedgerPlan([{key:LS_ACTIVE_FOCUS_BATCH,expected:raw,raw:null}],scope))return false;
+  activeFocusBatch=null;activeExtraReviewBatch=null;igcObserveFocusStorage(null);
+  closeSafeFocusPopup?.();closeFocusDialogAfterDecision?.();
+  renderActiveBatchDock?.();renderPendingRequests?.();renderFollowersMutualTab?.();updateSessionPanel?.();
+  msg('Solo eliminé la tanda activa; revisiones e intentos anteriores conservados.','w');return true;
 }
 
 function recoverSectionActiveBatch(kind){
@@ -11472,8 +11474,9 @@ function downloadFile(name,content,type){
 function askActiveBatchBeforeNewFocus(label){
   if(!activeFocusBatch || !activeFocusBatch.rows || !activeFocusBatch.rows.length)return true;
 
-  const oldLabel=activeFocusBatch.label||'tanda activa';
-  const pending=typeof activeBatchPendingRows==='function'?activeBatchPendingRows(activeFocusBatch):activeFocusBatch.rows;
+  const previous=activeFocusBatch,scope=igcLocalLedgerScope();
+  const oldLabel=previous.label||'tanda activa';
+  const pending=typeof activeBatchPendingRows==='function'?activeBatchPendingRows(previous):previous.rows;
   const pendingCount=pending?.length||activeFocusBatch.rows.length;
 
   const choice=prompt(
@@ -11487,12 +11490,17 @@ function askActiveBatchBeforeNewFocus(label){
   );
 
   if(choice===null || String(choice).trim()==='3')return false;
+  if(scope!==igcLocalLedgerScope()||previous!==activeFocusBatch){
+    msg('La cuenta o la tanda cambió. No cancelé ni abrí perfiles.','w');return false;
+  }
   if(String(choice).trim()==='1'){
     recoverActiveFocusBatch?.();
     return false;
   }
   if(String(choice).trim()==='2'){
-    clearActiveFocusBatch();
+    // Replacement is the same owner-confirmed unconfirmed result as Cancel.
+    // Never leave a permanent open attempt or discard a competing cohort.
+    if(!igcCommitFocusUnconfirmed(previous,true,'cancelled_for_new_focus'))return false;
     closeSafeFocusPopup?.();
     closeFocusDialogAfterDecision?.();
     return true;
@@ -12151,7 +12159,7 @@ function igcCommitFocusDecision(batch,decision,finish=false,singleUser=null){
   try{
     if(finish){
       if(batch!==activeFocusBatch||batch!==activeExtraReviewBatch)throw Error('Stale Focus cohort');
-      const cohortRaw=igcReadCohortForMutation();
+      const cohortRaw=igcReadCohortForMutation(batch);
       if(cohortRaw===null)throw Error('Missing saved Focus cohort');
       const details={kind,label:batch.label,decision,mode:batch.reviewMode==='double'?'double_check':(batch.reviewMode||'')};
       history=igcStageHistoryEvents([...seen].map(user=>({user,type:'review',details})),scope);
@@ -12212,7 +12220,7 @@ function igcCommitFocusUnconfirmed(batch,finish=false,reason='not_reviewed'){
     entries.push(history.entry);
     if(finish){
       if(batch!==activeFocusBatch)throw Error('Stale Focus cohort');
-      const raw=igcReadCohortForMutation();
+      const raw=igcReadCohortForMutation(batch);
       if(raw===null)throw Error('Missing saved Focus cohort');
       entries.push({key:LS_ACTIVE_FOCUS_BATCH,expected:raw,raw:null});
     }

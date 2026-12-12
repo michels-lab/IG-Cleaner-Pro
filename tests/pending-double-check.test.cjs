@@ -71,6 +71,7 @@ const ctx={
 };
 ctx.window=ctx;ctx.window.open=url=>{opened.push({account,url});return null};
 vm.createContext(ctx);
+vm.runInContext(extract("function safeBatchRow(","// The saved raw cohort is the last version"),ctx);
 vm.runInContext(extract("function activeBatchRowResolved(row,kind){","function pruneResolvedActiveFocusBatch(){"),ctx);
 vm.runInContext(extract("function igcLocalLedgerScope(){","// Stage protection and optional review history"),ctx);
 vm.runInContext(extract("function igcStageHistoryEvents(","function igcCommitSnoozeRows("),ctx);

@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#477 merged; exact 6/6 workflows, 9/9 checks SUCCESS; postmerge 4/5 SUCCESS at checkpoint. #478 durable latest-count CAS, ordered observations, explicit refresh and scope-fenced exports 46f2721e: 0/6 exact workflows SUCCESS at checkpoint.",
-  "last_source_merge": "46118dfeebeb61b26db37b76017dd1009c0be83d",
+  "phase": "#479 5/6 exact workflows; Android About failed twice. #480 durable Focus cohort and prepared-preview authority, a77aace3 exact CI pending; v120.84 held.",
+  "last_source_merge": "75507df2614813adb2ed92eb6024c8808b762773",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "#478 real Chromium/Windows installed and complete exact CI; finish #477 postmerge Windows; #448/#416 and five physical P0 gates remain. v120.84 held.",
+  "next_step": "#479 exact CI, real Chromium migration/Vault and installed Windows, reconcile current main before merge; #448/#416 and five physical P0 gates remain; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4847,5 +4847,159 @@
     "release_hold": true,
     "physical_acceptance": false,
     "master_sync": "Previous master PR #241 failed owing to foreign evidence in unrelated Michel's Life row; reentry on same PR."
+  },
+  "granada_20261211_counts_migration_vault": {
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "merged_pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/478",
+    "merge_sha": "75507df2614813adb2ed92eb6024c8808b762773",
+    "exact_candidate_checks": "6/6 workflows; 9/9 checks SUCCESS",
+    "postmerge": [
+      {
+        "id": 48926282028,
+        "name": "File Steward - tracked-tree audit",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48926282055,
+        "name": "IG Cleaner Pro CI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48926281998,
+        "name": "Desktop rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48926282050,
+        "name": "Android About rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48926282085,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "candidate_pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/479",
+    "candidate_head": "95e2db7d6bdb81b08128356806ecdd91086ff002",
+    "candidate_checks": [
+      {
+        "id": 48927271240,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48927271228,
+        "name": "IG Cleaner Pro CI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48927271140,
+        "name": "Android Developer Edition runtime",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48927271132,
+        "name": "Android About rendered UI",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48927271179,
+        "name": "Profile Counts feature tests",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48927271143,
+        "name": "Desktop rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "v8_adapted_assertions": 221,
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
+  },
+  "next_audit": "Finish exact #480 Windows/CI; diagnose #479 Android compositor failure without weakening tests; merge only green candidates with reconciled source; retain five physical acceptance gates and release hold.",
+  "granada_20261211_focus_durable_authority": {
+    "pr": 480,
+    "head": "a77aace3ba07cc81189726269f75a943131111da",
+    "commits": [
+      "08137c1112386e16c7b65c8a732a27ebeeaf4ff2",
+      "51d2bbc63304e2ce54015bf1dc2740559c03af0b",
+      "a77aace3ba07cc81189726269f75a943131111da"
+    ],
+    "runs": [
+      {
+        "name": "Insta Cleaner integrated Windows app preview",
+        "id": 48931100487,
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48931100487"
+      },
+      {
+        "name": "Profile Counts feature tests",
+        "id": 48931100228,
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48931100228"
+      },
+      {
+        "name": "IG Cleaner Pro CI",
+        "id": 48931100206,
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48931100206"
+      },
+      {
+        "name": "Android About rendered UI",
+        "id": 48931099935,
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48931099935"
+      },
+      {
+        "name": "Desktop rendered UI",
+        "id": 48931099886,
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48931099886"
+      },
+      {
+        "name": "Android Developer Edition runtime",
+        "id": 48931099887,
+        "status": "in_progress",
+        "conclusion": null,
+        "url": "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48931099887"
+      }
+    ],
+    "previous_pr": 479,
+    "previous_exact": "5/6, Android About retry failed",
+    "adapted_assertions": [
+      3923,
+      150,
+      37
+    ],
+    "physical_acceptance": false,
+    "evidence": [
+      "https://github.com/michels-lab/IG-Cleaner-Pro/pull/479",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/pull/480",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/commit/a77aace3ba07cc81189726269f75a943131111da",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48930507711",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/48927271132"
+    ]
   }
 }
