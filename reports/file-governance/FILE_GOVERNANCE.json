@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 9,
-  "inventory_fingerprint": "c7556e2775438e33a5f43034579d0ba503bc556af0daf4c42c5649b3c8e11f00",
-  "evidence_fingerprint": "3cdca73fd3f4602cd43a7c10f3ceac8dcedffce77221e111a01746ed613c731f",
+  "inventory_fingerprint": "1787a1972bf79af4b557fa455dd9fb0c907f4092cadbd201ccc988210930b062",
+  "evidence_fingerprint": "9e817a8f5bc5c3dd8d53b31fd28bf0fee36f0f2f548c3f57925e1f7d6f1b2b01",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "381efa4dc86e0588aa2824448c27577bc21a6e05"
+      "blob": "a7730e9302e6069e5f84ddbb3d15341b636124eb"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,7 +253,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "f9f5add25c11a33e219713743ee00dc08f51a85b"
+      "blob": "345c7cd49eedfb1fe4fea1a23f57430d71ff307c"
     },
     {
       "path": "README.md",
@@ -883,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "4d08e74d05a8ee8995bbc5cc59d4a67bcff0edd1"
+      "blob": "1f7dfbf25ee87010a763c10263900089ee4716d6"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -911,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "6109fc2ff760489ecfd7ebef3996e2adeeea1093"
+      "blob": "9257569cfc0224125ae8bc24af631466ccfa2e92"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1590,7 +1590,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "b916f2fd152ae6b3ed1b7ea78a7e9b5795d6c014"
+      "blob": "a9fb21aae8db50f4b343f0cd7468ee671a792ad0"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1639,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "63a1aa2d149998b61cd6a9d62f1bec8dc62bb1ae"
+      "blob": "4f1311a6458277d8a28a70a43e85e20e9a9c8d67"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2619,7 +2619,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "24e559ee103be8c2119a77d340235140550eb305"
+      "blob": "644e55c8b05bba3946de401a3b6e82948c9504a2"
     },
     {
       "path": "tests/cloud-owner-global-lifecycle-aba.test.cjs",
@@ -3676,7 +3676,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "ea50444feb7271c73102c61ffc0033c9e2bf0baa"
+      "blob": "2a5c1df131c4561a34cc5c13bb30ea994547b044"
     },
     {
       "path": "tests/windows-local-recovery-ui.test.cjs",
@@ -3830,7 +3830,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "bee9bd7459407f217c97f387c436d756d7ba3436"
+      "blob": "5ed8cc30fc6e478f72224196e5785c04737f5726"
     },
     {
       "path": "tools/ig_structured_probe.py",
@@ -4110,11 +4110,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "8c90f8e1509d2bfd",
+      "id": "99cb1c91a64b4c0b",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "5 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/focus-default-reviewed.test.cjs, tests/focus-standalone-cohort-recovery.test.cjs, tests/manual-reviewed-atomic-storage.test.cjs",
+      "observation": "4 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/cloud-list-snapshot-freshness.test.cjs, tests/windows-local-recovery-browser.py, tools/ig_cleaner_desktop.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
