@@ -688,12 +688,8 @@ window.igcWindowsMergeSnapshots=rows=>snapshotMergeRows(rows);
 
 WINDOWS_DURABLE_COUNTS_HOOK = r"""
 
-function windowsCountsScope(){
- const p=window.IGC_INSTAGRAM_PROFILES;
- if(!p||igcOwnerFingerprint()!==p.owner)throw Error('Counts recovery owner changed.');
- return {identity:JSON.stringify([p.owner,p.active,p.generation]),key:key()};
-}
-function windowsCountsCheck(s){const n=windowsCountsScope();if(n.identity!==s.identity||n.key!==s.key)throw Error('Counts recovery workspace changed.');}
+function windowsCountsScope(){return captureCountsScope()}
+function windowsCountsCheck(s){countsScopeCheck(s)}
 function windowsCountRecord(row,history=false){
  if(!row||typeof row!=='object'||Array.isArray(row))throw Error('Invalid saved Profile Counts record.');
  const username=normalize(row.username),followers=validCount(row.followers),following=validCount(row.following),
@@ -729,7 +725,7 @@ async function windowsCountsRead(s){
  let stored;
  try{windowsCountsCheck(s);stored=await countsRows(db,s.key);}finally{db.close();}
  windowsCountsCheck(s);
- const dated=await historyRead();
+ const dated=await historyRead(undefined,s);
  windowsCountsCheck(s);
  if(window.localStorage.getItem(s.key)!==legacyRaw||window.localStorage.getItem(historyName)!==fallbackRaw)throw Error('Counts fallback changed during read.');
  const fallback=fallbackRaw===null?[]:JSON.parse(fallbackRaw);

@@ -40,7 +40,7 @@ def open_page(browser, url, origin):
     # app timers, including the robot status reader, run normally.
     page.add_init_script("""(() => {
       const timeout = window.setTimeout.bind(window), interval=window.setInterval.bind(window);
-      window.setTimeout=(fn,ms,...args)=>ms===1500&&String(fn).includes('igcRecoveryStartup')?0:timeout(fn,ms,...args);
+      window.setTimeout=(fn,ms,...args)=>(ms===1500&&String(fn).includes('igcRecoveryStartup')||ms===250&&String(fn).includes('dispatchCaptureHint'))?0:timeout(fn,ms,...args);
       window.setInterval=(fn,ms,...args)=>ms===10000&&String(fn).includes('evidence(collect()')?0:interval(fn,ms,...args);
     })()""")
     page.goto(url, wait_until="domcontentloaded", timeout=60000)

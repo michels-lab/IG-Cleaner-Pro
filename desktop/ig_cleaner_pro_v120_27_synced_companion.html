@@ -15550,7 +15550,7 @@ async function saveSnap(s){
     snapshotWriteFallback(verified,[next,...verified.fallback]);
    }
   }
-  await refreshSnaps();snapshotLedgerCheck(scope);return next;
+  await refreshSnaps();snapshotLedgerCheck(scope);try{window.igcScheduleWindowsRecovery?.()}catch{}return next;
  });
 }
 // Restore through the same serialized snapshot ledger as normal imports.
@@ -15991,7 +15991,7 @@ async function add(raw,{allowDuplicate=false,scope=captureAuditScope()}={}){
   if(!allowDuplicate&&dedupeRecent(e))return null;
   await dbPutMany([e],scope);requireAuditReady(scope);
   A.events=[e,...A.events].sort((a,b)=>Number(b.ts)-Number(a.ts));
-  scheduleRender();return e;
+  scheduleRender();try{window.igcScheduleWindowsRecovery?.()}catch{}return e;
  });
 }
 async function mergeAuditRows(rows,scope=captureAuditScope()){
@@ -16001,7 +16001,7 @@ async function mergeAuditRows(rows,scope=captureAuditScope()){
   const missing=newAuditEvidence(norm);
   await dbPutMany(missing,scope);requireAuditReady(scope);
   A.events=[...A.events,...missing].sort((a,b)=>Number(b.ts)-Number(a.ts));
-  scheduleRender();return {ok:true,count:norm.length};
+  scheduleRender();if(missing.length)try{window.igcScheduleWindowsRecovery?.()}catch{}return {ok:true,count:norm.length};
  });
 }
 function batchInfo(details={}){const b=A.batchCtx||activeFocusBatch||activeExtraReviewBatch||{};return {batchId:String(details.batchId||b.auditBatchId||b.id||''),batchLabel:String(details.label||b.label||''),batchSize:Number(details.batchSize||b.rows?.length||0),module:String(details.kind||details.section||b.kind||moduleNow())}}
@@ -16022,7 +16022,7 @@ async function addReviewEvent(username,details={}){
   if(!dedupeRecent(reviewed))rows.push(reviewed);
   await dbPutMany(rows,scope);requireAuditReady(scope);
   A.events=[...rows,...A.events].sort((a,b)=>Number(b.ts)-Number(a.ts));
-  scheduleRender();
+  scheduleRender();if(rows.length)try{window.igcScheduleWindowsRecovery?.()}catch{}
  });
 }
 function auditUsername(value){
@@ -17880,6 +17880,26 @@ const SCHEMA='ig-cleaner-profile-counts-v1',COLUMNS=['username','followers','fol
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function context(){const p=window.IGC_INSTAGRAM_PROFILES;return {owner:String(p?.owner||'signed_out'),account:String(p?.active||'legacy')}}
 function key(){const p=context();return 'igc_profile_counts_v1__'+encodeURIComponent(p.owner)+'__'+encodeURIComponent(p.account)}
+// Pin owner/account/generation before asynchronous evidence reads.
+function captureCountsScope(){
+ const p=window.IGC_INSTAGRAM_PROFILES,ctx=context();
+ if(typeof igcOwnerFingerprint==='function'&&p&&igcOwnerFingerprint()!==p.owner)throw Error('Profile Counts workspace owner changed.');
+ return {...ctx,key:key(),identity:JSON.stringify([ctx.owner,ctx.account,Number(p?.generation??0)])};
+}
+function countsScopeCheck(s){
+ const current=captureCountsScope();
+ if(current.identity!==s.identity||current.key!==s.key)throw Error('Profile Counts workspace changed; retry in the original account.');
+}
+function countsEvidenceScope(s,response){
+ countsScopeCheck(s);
+ if(!response||response.owner!==s.owner||response.account!==s.account)throw Error('Profile Counts response belongs to another Instagram workspace or has no verified identity.');
+}
+let countsIngestTail=Promise.resolve();
+function countsIngest(s,work){
+ const result=countsIngestTail.then(()=>{countsScopeCheck(s);return work(s)});
+ countsIngestTail=result.catch(()=>{});return result;
+}
+function countsCommitHint(s){countsScopeCheck(s);try{window.igcScheduleWindowsRecovery?.()}catch{}}
 function normalize(u){const v=String(u||'').trim().replace(/^@/,'').toLowerCase();return USER.test(v)?v:''}
 function discoveredKey(){return 'igc_profile_discovered_v1__'+encodeURIComponent(context().owner)+'__'+encodeURIComponent(context().account)}
 function discovered(){try{const v=JSON.parse(window.localStorage.getItem(discoveredKey())||'null');return v?.schema==='igc-browser-following-v1'&&Array.isArray(v.usernames)?v.usernames.map(normalize).filter(Boolean):[]}catch{return []}}
@@ -17921,10 +17941,11 @@ function countsRows(db,scope){
   tx.onabort=()=>reject(tx.error||Error('Counts database read aborted'));
  });
 }
-async function countsPersist(db,scope,entries){
+async function countsPersist(db,s,entries){
+ const scope=s.key;countsScopeCheck(s);
  // Bounded transactions; a failure is surfaced and does not erase legacy data.
  for(let i=0;i<entries.length;i+=500){
-  const chunk=entries.slice(i,i+500);
+  countsScopeCheck(s);const chunk=entries.slice(i,i+500);
   await new Promise((resolve,reject)=>{
    const tx=db.transaction(COUNTS_STORE,'readwrite'),st=tx.objectStore(COUNTS_STORE);
    for(const [username,record] of chunk)st.put({
@@ -17934,12 +17955,13 @@ async function countsPersist(db,scope,entries){
    tx.onerror=()=>reject(tx.error||Error('IndexedDB storage write failed'));
    tx.onabort=()=>reject(tx.error||Error('IndexedDB transaction aborted'));
   });
+  countsScopeCheck(s);
  }
 }
 // Separate append-only history database keeps current-profile indexes and
 // legacy backups untouched. No arbitrary account/profile limit is imposed.
 const HISTORY_DB='ig_cleaner_profile_counts_history_v1',HISTORY_STORE='measurements';
-function historyKey(){return 'igc_profile_counts_history_fallback_v1__'+key()}
+function historyKey(scope=key()){return 'igc_profile_counts_history_fallback_v1__'+scope}
 function historyId(scope,r){return scope+'\u0000'+r.username+'\u0000'+r.checked_at+'\u0000'+r.followers+'\u0000'+r.following}
 function historyValid(r){return !!r&&r.status==='ok'&&normalize(r.username)&&
  validCount(r.followers)!==null&&validCount(r.followers)!==''&&
@@ -17960,63 +17982,86 @@ function historyDb(){
   q.onblocked=()=>reject(Error('Close other Insta Cleaner windows blocking a history database upgrade'));
  });
 }
-async function historyPersist(entries){
- const scope=key(),rows=(entries||[]).filter(historyValid).map(r=>({
+function countsHistoryEvidence(r){return JSON.stringify([r.username,String(r.followers),String(r.following),r.checked_at,r.status,String(r.source||''),r.approximate===true||r.approximate==='true'])}
+function countsHistoryIndex(rows,s){
+ if(!Array.isArray(rows))throw Error('Unreadable dated measurement ledger; original preserved.');
+ const map=new Map();
+ for(const row of rows){
+  if(!historyValid(row)||row.scope!==s.key||row.id!==historyId(s.key,row)||row.profile!==s.key+'\u0000'+row.username)throw Error('Foreign or malformed dated measurement identity.');
+  const prior=map.get(row.id);
+  if(prior&&countsHistoryEvidence(prior)!==countsHistoryEvidence(row))throw Error('Conflicting dated measurement evidence; original preserved.');
+  if(!prior)map.set(row.id,row);
+ }
+ return map;
+}
+async function historyPersist(entries,s=captureCountsScope()){
+ countsScopeCheck(s);
+ const scope=s.key,name=historyKey(scope),raw=window.localStorage.getItem(name);
+ const fallback=countsHistoryIndex(raw===null?[]:JSON.parse(raw),s);
+ const rows=(entries||[]).filter(historyValid).map(r=>({
   id:historyId(scope,r),scope,profile:scope+'\u0000'+r.username,
   username:r.username,followers:String(r.followers),following:String(r.following),
   checked_at:r.checked_at,source:r.source||'instagram_visible_profile_browser',
   status:'ok',approximate:r.approximate===true||r.approximate==='true'
  }));
- if(!rows.length)return 0;
+ const incoming=countsHistoryIndex(rows,s);
+ if(!incoming.size)return 0;
+ const merged=countsHistoryIndex([...fallback.values(),...incoming.values()],s);
+ const check=()=>{countsScopeCheck(s);if(window.localStorage.getItem(name)!==raw)throw Error('Dated measurement fallback changed; retry.')};
  const db=await historyDb();
- if(!db){
-  // Compatibility mode for environments without IndexedDB. Explicit quota
-  // errors are surfaced; history is never truncated to a fixed record count.
-  const name=historyKey(),previous=JSON.parse(window.localStorage.getItem(name)||'[]');
-  const merged=new Map(previous.map(r=>[r.id,r]));
-  for(const row of rows)merged.set(row.id,row);
-  window.localStorage.setItem(name,JSON.stringify([...merged.values()]));
-  return rows.length;
- }
  try{
-  for(let i=0;i<rows.length;i+=500){
+  check();
+  if(!db){
+   const next=JSON.stringify([...merged.values()]);
+   window.localStorage.setItem(name,next);countsScopeCheck(s);
+   if(window.localStorage.getItem(name)!==next)throw Error('Dated measurement persistence could not be confirmed.');
+   return incoming.size;
+  }
+  const values=[...incoming.values()];
+  for(let i=0;i<values.length;i+=500){
+   check();
    await new Promise((resolve,reject)=>{
     const tx=db.transaction(HISTORY_STORE,'readwrite'),st=tx.objectStore(HISTORY_STORE);
-    for(const row of rows.slice(i,i+500))st.put(row);
-    tx.oncomplete=resolve;
-    tx.onabort=()=>reject(tx.error||Error('History storage transaction was aborted'));
+    const abort=e=>{try{tx.abort()}catch{}reject(e)};
+    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('History storage transaction was aborted'));
     tx.onerror=()=>reject(tx.error||Error('History storage transaction failed'));
+    try{for(const row of values.slice(i,i+500)){
+     const q=st.get(row.id);
+     q.onsuccess=()=>{try{check();if(q.result)countsHistoryIndex([q.result,row],s);else if(!fallback.has(row.id))st.add(row)}catch(e){abort(e)}};
+     q.onerror=()=>abort(q.error||Error('Cannot inspect dated measurement.'));
+    }}catch(e){abort(e)}
    });
+   check();
   }
-  return rows.length;
- }finally{db.close()}
+  return incoming.size;
+ }finally{if(db)db.close()}
 }
-async function historyRead(username){
- const scope=key(),u=username?normalize(username):'';
+async function historyRead(username,s=captureCountsScope()){
+ countsScopeCheck(s);
+ const u=username?normalize(username):'';
  if(username&&!u)return [];
+ const name=historyKey(s.key),raw=window.localStorage.getItem(name),fallback=countsHistoryIndex(raw===null?[]:JSON.parse(raw),s);
  const db=await historyDb();
- if(!db){
-  const rows=JSON.parse(window.localStorage.getItem(historyKey())||'[]');
-  return rows.filter(r=>!u||r.username===u).sort((a,b)=>
-   Date.parse(a.checked_at)-Date.parse(b.checked_at));
- }
- try{return await new Promise((resolve,reject)=>{
-  const rows=[],tx=db.transaction(HISTORY_STORE,'readonly');
-  const store=tx.objectStore(HISTORY_STORE);
-  const request=u?store.index('profile').openCursor(IDBKeyRange.only(scope+'\u0000'+u)):
-   store.index('scope').openCursor(IDBKeyRange.only(scope));
-  request.onsuccess=()=>{const c=request.result;if(!c)return;rows.push(c.value);c.continue()};
-  request.onerror=()=>reject(request.error||Error('Cannot read dated measurements'));
-  tx.oncomplete=()=>resolve(rows.sort((a,b)=>Date.parse(a.checked_at)-Date.parse(b.checked_at)));
-  tx.onabort=()=>reject(tx.error||Error('History read aborted'));
-  tx.onerror=()=>reject(tx.error||Error('History read failed'));
- })}finally{db.close()}
+ try{
+  countsScopeCheck(s);let rows=[];
+  if(db)rows=await new Promise((resolve,reject)=>{
+   const out=[],tx=db.transaction(HISTORY_STORE,'readonly'),store=tx.objectStore(HISTORY_STORE);
+   const request=u?store.index('profile').openCursor(IDBKeyRange.only(s.key+'\u0000'+u)):
+    store.index('scope').openCursor(IDBKeyRange.only(s.key));
+   request.onsuccess=()=>{const cursor=request.result;if(!cursor)return;out.push(cursor.value);cursor.continue()};
+   request.onerror=()=>reject(request.error||Error('Cannot read dated measurements'));
+   tx.oncomplete=()=>resolve(out);tx.onabort=()=>reject(tx.error||Error('History read aborted'));tx.onerror=()=>reject(tx.error||Error('History read failed'));
+  });
+  countsScopeCheck(s);
+  if(window.localStorage.getItem(name)!==raw)throw Error('Dated measurement fallback changed during read.');
+  return [...countsHistoryIndex([...rows,...fallback.values()],s).values()].filter(row=>!u||row.username===u).sort((a,b)=>Date.parse(a.checked_at)-Date.parse(b.checked_at));
+ }finally{if(db)db.close()}
 }
-async function profileTimeline(u){
- const rows=await historyRead(u),latest=read()[u];
+async function profileTimeline(u,s=captureCountsScope()){
+ const rows=await historyRead(u,s);countsScopeCheck(s);const latest=read()[u];
  // A v120.46 latest-only record can be viewed/exported even before a new
  // history import. Its original backup and most recent reading are preserved.
- if(historyValid(latest)&&!rows.some(r=>historyId(key(),r)===historyId(key(),latest)))
+ if(historyValid(latest)&&!rows.some(r=>historyId(s.key,r)===historyId(s.key,latest)))
   rows.push({...latest});
  return rows.sort((a,b)=>Date.parse(a.checked_at)-Date.parse(b.checked_at));
 }
@@ -18028,8 +18073,9 @@ window.igcCountsViewHistory=async function(){
  // Historical profiles remain inspectable even after they leave Following.
  // The database is scoped by the selected Insta Cleaner owner/account.
  try{
-  await countsHydrate();
-  const rows=await profileTimeline(u);
+  const s=captureCountsScope();await countsHydrate(s);
+  const rows=await profileTimeline(u,s);countsScopeCheck(s);
+  if(normalize(document.getElementById('igcCountsHistoryUser')?.value)!==u)return;
   if(!rows.length){target.textContent='No successful dated measurements for @'+u+'.';return}
   const recent=rows.slice(-10);
   target.textContent='@'+u+' · '+rows.length+' saved measurements (showing most recent '+recent.length+')\n'+
@@ -18044,11 +18090,11 @@ window.igcCountsViewHistory=async function(){
 };
 window.igcCountsExportHistory=async function(){
  try{
-  await countsHydrate();
-  const all=read(),rows=await historyRead();
+  const s=captureCountsScope();await countsHydrate(s);
+  const all=read(),rows=await historyRead(undefined,s);countsScopeCheck(s);
   const seen=new Set(rows.map(r=>r.id));
   for(const [u,old] of Object.entries(all)){if(historyValid(old)){
-   const id=historyId(key(),old);
+   const id=historyId(s.key,old);
    if(!seen.has(id)){rows.push({...old,id});seen.add(id)}
   }}
   rows.sort((a,b)=>a.username.localeCompare(b.username)||
@@ -18063,40 +18109,45 @@ window.igcCountsExportHistory=async function(){
 };
 
 function newerCounts(a,b){return Date.parse(a?.checked_at||'')>=Date.parse(b?.checked_at||'')}
-async function countsHydrate(){
- const scope=key();
- if(hydration.has(scope))return hydration.get(scope);
+async function countsHydrate(s=captureCountsScope()){
+ countsScopeCheck(s);const scope=s.key;
+ if(hydration.has(s.identity)){const result=await hydration.get(s.identity);countsScopeCheck(s);return result}
  const task=(async()=>{
   const old=legacyRecords(scope),db=await countsDb();
-  if(!db){countsCache.set(scope,old);return false}
   try{
-   const stored=await countsRows(db,scope);
+   countsScopeCheck(s);
+   if(!db){countsCache.set(scope,old);return false}
+   const stored=await countsRows(db,scope);countsScopeCheck(s);
    const upgrades=[];
    for(const [u,r] of Object.entries(old))if(!stored[u]||!newerCounts(stored[u],r)){
+    if(stored[u]&&historyValid(stored[u])&&r.status!=='ok')continue;
     stored[u]=r;upgrades.push([u,r]);
    }
-   await countsPersist(db,scope,upgrades);
-   countsCache.set(scope,stored);
-   return true;
-  }finally{db.close()}
+   await countsPersist(db,s,upgrades);countsScopeCheck(s);
+   countsCache.set(scope,stored);return true;
+  }finally{if(db)db.close()}
  })();
- hydration.set(scope,task);
- try{return await task}catch(e){
-  hydration.delete(scope);
+ hydration.set(s.identity,task);
+ try{const result=await task;countsScopeCheck(s);return result}catch(e){
+  hydration.delete(s.identity);
   window.IGC_COUNTS_STORAGE_ERROR='Storage migration failed; original records were retained: '+e.message;
   throw e;
  }
 }
-async function write(records,changes=Object.entries(records)){
- const scope=key(),db=await countsDb();
- if(!db){
-  // Legacy-only environments remain compatible, but quota errors are NEVER hidden.
-  window.localStorage.setItem(scope,JSON.stringify({schema:SCHEMA,records,updatedAt:new Date().toISOString()}));
- }else{
-  try{await countsPersist(db,scope,changes)}
-  finally{db.close()}
- }
- countsCache.set(scope,records);
+async function write(records,changes=Object.entries(records),s=captureCountsScope()){
+ countsScopeCheck(s);const scope=s.key,db=await countsDb();
+ try{
+  countsScopeCheck(s);
+  if(!db){
+   const encoded=JSON.stringify({schema:SCHEMA,records,updatedAt:new Date().toISOString()});
+   window.localStorage.setItem(scope,encoded);countsScopeCheck(s);
+   if(window.localStorage.getItem(scope)!==encoded)throw Error('Latest count persistence could not be confirmed.');
+  }else{
+   await countsPersist(db,s,changes);countsScopeCheck(s);
+  }
+  countsCache.set(scope,records);
+ }finally{if(db)db.close()}
+ countsCommitHint(s);
 }
 function countsStorageError(error){
  const message='Profile Counts storage failed. Previous saved data was kept. Export a backup or free device storage: '+error.message;
@@ -18136,15 +18187,17 @@ window.igcCountsExportResults=async function(){try{await countsHydrate();const a
 window.igcCountsImportFile=async function(input){
  const file=input?.files?.[0];if(!file)return;
  try{
-  const rows=parseCSV(await file.text()),
+  const s=captureCountsScope(),raw=await file.text();countsScopeCheck(s);
+  await countsIngest(s,async()=>{
+  const rows=parseCSV(raw),
    headers=(rows.shift()||[]).map(v=>v.trim().toLowerCase()),
    indexes=Object.fromEntries(COLUMNS.map(n=>[n,headers.indexOf(n)]));
   if(['username','followers','following','checked_at','status'].some(n=>indexes[n]<0))
    throw Error('CSV must contain username, followers, following, checked_at and status.');
   const allowed=new Set(members());
   if(!allowed.size)throw Error('Load the Following list in the active Instagram workspace first.');
-  await countsHydrate();
-  const current=read(),updates=new Map(),archive=[];
+  await countsHydrate(s);countsScopeCheck(s);
+  const current={...read()},updates=new Map(),archive=[];
   let ignored=0,older=0;
   for(const cells of rows){
    const get=n=>indexes[n]<0?'':String(cells[indexes[n]]??'').trim(),
@@ -18170,14 +18223,15 @@ window.igcCountsImportFile=async function(input){
    updates.set(username,row);
   }
   for(const [username] of updates)if(historyValid(current[username]))archive.push(current[username]);
-  const archived=await historyPersist(archive);
+  const archived=await historyPersist(archive,s);countsScopeCheck(s);if(archived)countsCommitHint(s);
   const changes=[];
   for(const [username,row] of updates){current[username]=row;changes.push([username,row])}
-  if(changes.length)await write(current,changes);
-  window.igcCountsRender();
+  if(changes.length)await write(current,changes,s);
+  countsScopeCheck(s);window.igcCountsRender();
   setMessage('Updated '+changes.length+' latest counts; archived '+archived+
    ' dated measurements. Retained '+older+' older rows and ignored '+ignored+
    ' foreign/invalid rows. Previous successful measurements remain available.');
+  });
  }catch(err){countsStorageError(err)}
  finally{input.value=''}
 };
@@ -18206,9 +18260,10 @@ function robotStatus(message,bad=false){
  const el=document.getElementById('igcCountsRobotStatus');
  if(el){el.textContent=message;el.style.color=bad?'var(--red)':'var(--muted)'}
 }
-async function applyRobotRows(rows){
- await countsHydrate();
- const allowed=new Set(members()),current=read(),archive=[],changes=[];
+async function applyRobotRows(rows,s=captureCountsScope()){
+ return countsIngest(s,async()=>{
+ await countsHydrate(s);countsScopeCheck(s);
+ const allowed=new Set(members()),current={...read()},archive=[],changes=[];
  let applied=0;
  for(const r of rows||[]){
   const u=normalize(r.username),f=validCount(r.followers),g=validCount(r.following);
@@ -18229,12 +18284,13 @@ async function applyRobotRows(rows){
  }
  if(changes.length){
   // A failed historical write must never falsely claim that old data was kept.
-  await historyPersist(archive);
+  const archived=await historyPersist(archive,s);countsScopeCheck(s);if(archived)countsCommitHint(s);
   for(const [u,r] of changes)current[u]=r;
-  await write(current,changes);
-  window.igcCountsRender();
+  await write(current,changes,s);
+  countsScopeCheck(s);window.igcCountsRender();
  }
  return applied;
+ });
 }
 window.igcCountsGetRecord=function(username){
  const u=normalize(username);return u?read()[u]||null:null;
@@ -18254,20 +18310,20 @@ window.igcCountsRobotPoll=async function(){
  if(!robot||robotBusy)return;
  robotBusy=true;
  try{
-  const state=await bridgeRequest('status');
-  const ctx=context();
+  const ctx=captureCountsScope(),state=await bridgeRequest('status');countsScopeCheck(ctx);
   if(state.owner && (state.owner!==ctx.owner||state.account!==ctx.account)){
    const fallback=document.getElementById('igcCountsAuthFallback');
    if(fallback)fallback.style.display='none';
    robotStatus('The robot belongs to another Instagram workspace. Select the correct account before syncing.',true);return;
   }
   if(state.owner){
-   const follows=await bridgeRequest('following');
+   const follows=await bridgeRequest('following');countsEvidenceScope(ctx,follows);
    if(state.queue_source==='instagram'&&follows.handle&&Array.isArray(follows.usernames)&&follows.usernames.length){
     storeDiscovered(follows.usernames,follows.handle,follows.complete);
    }
-   const data=await bridgeRequest('results');
-   await applyRobotRows(data.rows);
+   const data=await bridgeRequest('results');countsEvidenceScope(ctx,data);
+   if(!Array.isArray(data.rows))throw Error('Windows returned invalid Profile Counts rows.');
+   await applyRobotRows(data.rows,ctx);countsScopeCheck(ctx);
    window.igcCountsRender();
   }
   const good=Number(state.successful??state.progress??0),total=Number(state.total||0);
@@ -18386,22 +18442,16 @@ window.igcCountsRobotReaudit=async function(){
 };
 window.igcCountsRobotSyncHistory=async function(){
  if(!robot){robotStatus('Open the installed Windows app to sync saved measurements.',true);return}
- const ctx=context();
  try{
-  const state=await bridgeRequest('status');
-  if(state.owner!==ctx.owner||state.account!==ctx.account)
-   throw Error('Windows robot identity differs from the selected Instagram workspace.');
-  await countsHydrate();
+  const ctx=captureCountsScope(),state=await bridgeRequest('status');countsEvidenceScope(ctx,state);
+  await countsHydrate(ctx);countsScopeCheck(ctx);
   let offset=0,total=0;
   const seen=new Set();
   while(true){
-   if(context().owner!==ctx.owner||context().account!==ctx.account)
-    throw Error('Instagram workspace changed during history synchronization.');
-   const page=await bridgeRequest('history?offset='+offset+'&size=1000');
-   if(context().owner!==ctx.owner||context().account!==ctx.account)
-    throw Error('Instagram workspace changed during history synchronization.');
+   countsScopeCheck(ctx);
+   const page=await bridgeRequest('history?offset='+offset+'&size=1000');countsEvidenceScope(ctx,page);
    if(!Array.isArray(page.rows))throw Error('Windows returned invalid history data.');
-   if(page.rows.length){await historyPersist(page.rows);total+=page.rows.length}
+   if(page.rows.length){const archived=await historyPersist(page.rows,ctx);countsScopeCheck(ctx);if(archived)countsCommitHint(ctx);total+=archived}
    robotStatus('Synchronizing Windows dated measurements: '+total+' rows saved.');
    if(page.next_offset==null)break;
    if(!Number.isSafeInteger(page.next_offset)||page.next_offset<=offset||seen.has(page.next_offset))

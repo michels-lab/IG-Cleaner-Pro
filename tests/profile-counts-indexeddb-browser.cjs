@@ -71,6 +71,17 @@ const {chromium}=require("playwright");
    await window.igcCountsImportFile({files:[{text:async()=>contents}],value:"new"});
   },csv);
   assert.equal((await idbRecord("new.user"))?.followers,"1200","CSV import persisted to IndexedDB");
+  // A read started under A must not be admitted after an A-B-A generation
+  // change. The registry epoch is advanced in the isolated browser fixture,
+  // not by loading a real account or manipulating live Instagram.
+  await page.evaluate(async()=>{
+   let release;
+   const delayed=window.igcCountsImportFile({files:[{text:()=>new Promise(resolve=>release=resolve)}],value:"late"});
+   igcInstagramSwitchGeneration+=2;
+   release("username,followers,following,checked_at,source,status,approximate\nnew.user,9999,9999,2026-12-10T00:00:00Z,fixture,ok,false\n");
+   await delayed;
+  });
+  assert.equal((await idbRecord("new.user"))?.followers,"1200","A-B-A delayed CSV cannot write stale latest into real IndexedDB");
   // Re-audit import: older rows are archived, never allowed to downgrade latest.
   // The prior v120.47 latest count is also retained in the new append-only DB.
   const historyCsv="username,followers,following,checked_at,source,status,approximate\n"+

@@ -75,7 +75,10 @@ class ProfileCountsBridgeTests(unittest.TestCase):
         self.assertNotIn("user-A", str(a))
         self.assertNotIn("ig-one", str(a))
         p.owner,p.account,p.usernames="user-A","ig-one",["some.user"]
-        self.assertEqual(self.request("/api/results")["rows"],[])
+        self.assertEqual(self.request("/api/results"), {"rows": [], "owner": "user-A", "account": "ig-one"})
+        for endpoint in ("/api/following", "/api/history?offset=0&size=1000"):
+            response = self.request(endpoint)
+            self.assertEqual((response["owner"], response["account"]), ("user-A", "ig-one"))
 
     def test_load_saved_count_rows_without_starting_instagram(self):
         from profile_counts_robot import save_results

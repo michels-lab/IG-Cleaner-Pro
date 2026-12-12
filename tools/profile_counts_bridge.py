@@ -781,6 +781,13 @@ class Collector:
                 return {"rows": [], "next_offset": None}
             return read_dated_page(dated_history_path(self.result_path()), offset, size)
 
+    def scoped_evidence(self, read, *args):
+        """Bind read-only evidence and owner/account under the same lock."""
+        with self.lock:
+            data = read(*args)
+            payload = {"rows": data} if isinstance(data, list) else dict(data)
+            return {**payload, "owner": self.owner, "account": self.account}
+
     def results(self):
         with self.lock:
             if not self.owner or not self.account:
@@ -935,18 +942,18 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
             if self.path == "/api/status":
                 self._send(200, collector.snapshot())
             elif self.path == "/api/results":
-                self._send(200, {"rows": collector.results()})
+                self._send(200, collector.scoped_evidence(collector.results))
             elif self.path.startswith("/api/history?"):
                 from urllib.parse import urlsplit, parse_qs
                 qs = parse_qs(urlsplit(self.path).query)
                 try:
                     offset = int(qs.get("offset", ["0"])[0])
                     size = int(qs.get("size", ["1000"])[0])
-                    self._send(200, collector.dated_history(offset, size))
+                    self._send(200, collector.scoped_evidence(collector.dated_history, offset, size))
                 except (ValueError, TypeError) as exc:
                     self._send(400, {"error": str(exc)})
             elif self.path == "/api/following":
-                self._send(200, collector.following())
+                self._send(200, collector.scoped_evidence(collector.following))
             elif self.path == "/api/actions/status":
                 self._send(200, actions.snapshot())
             elif self.path.startswith("/api/actions/dual-robots/status?") and not developer_mode:
