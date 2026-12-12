@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#487 exact 070e174 five of six workflows green; Windows retry in progress. #489 shared Chrome profile directory admission implemented, isolated 8/8 cases PASS, hosted QA pending.",
+  "phase": "#487 9905483 real startup bundle regression; 1/6 workflows SUCCESS at checkpoint. #489 6b01cb8 canonical Chrome path regression; 4/5 workflows SUCCESS at checkpoint.",
   "last_source_merge": "225998cb251a5207b4a628ce787cf1ee29cc2e46",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "#487 complete installed Windows retry 49013463768 and integrate only on exact green; #489 exact CI including NTFS junction, package, account isolation. Retain #448/#371/#360/#377/#164, explicit hold.",
+  "next_step": "#487/#489 exact Windows installed gate and remaining CI; converge source trees without reusing stale green. Retain #448/#371/#360/#377/#164 and release hold.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4933,7 +4933,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "#487 complete installed Windows retry 49013463768 and integrate only on exact green; #489 exact CI including NTFS junction, package, account isolation. Retain #448/#371/#360/#377/#164, explicit hold.",
+  "next_audit": "#487/#489 exact Windows installed gate and remaining CI; converge source trees without reusing stale green. Retain #448/#371/#360/#377/#164 and release hold.",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -5997,6 +5997,87 @@
     "windows_retry": 49013463768,
     "source_merged": false,
     "release": "v120.83",
-    "master_sync": "MASTER_SYNC_BLOCKED until current-base canonical receipt verified"
+    "master_sync": "MASTER_SYNC_BLOCKED until current-base canonical receipt verified",
+    "final_checkpoint": {
+      "heads": {
+        "487": "9905483b19d6b6f011998f3697e992453c4a5e9c",
+        "489": "6b01cb83c75fc03b1d92a5e84067e36feac11452"
+      },
+      "runs": {
+        "487": [
+          {
+            "id": 49023686358,
+            "name": "Insta Cleaner integrated Windows app preview",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 49023686319,
+            "name": "Profile Counts feature tests",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 49023686316,
+            "name": "Desktop rendered UI",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 49023686313,
+            "name": "Android Developer Edition runtime",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 49023686339,
+            "name": "IG Cleaner Pro CI",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 49023686314,
+            "name": "Android About rendered UI",
+            "status": "in_progress",
+            "conclusion": null
+          }
+        ],
+        "489": [
+          {
+            "id": 49023229550,
+            "name": "Profile Counts feature tests",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 49023229600,
+            "name": "Insta Cleaner integrated Windows app preview",
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "id": 49023229542,
+            "name": "Android About rendered UI",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 49023229540,
+            "name": "IG Cleaner Pro CI",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 49023229534,
+            "name": "Desktop rendered UI",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      "windows_original_failure": "Old fake HTML lacks required Vault anchors; modal blocked launcher until timeout; real source and 12 new negative combinations committed",
+      "master_previous_receipt": "ada451f23c5ea5766ca48ab0d8295764dec9d9ba",
+      "master_successor": "pending receipt"
+    }
   }
 }

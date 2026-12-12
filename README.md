@@ -1,6 +1,6 @@
 # Estado vigente — 12-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #487 import/snapshot authority: exact 070e174 5/6 workflows PASS; Windows attempt 2 pending after cancellation. #489 Chrome directory isolation: exact dd748cd, 8/8 isolated helper cases PASS; hosted QA pending. 58% (7/12 P0); v120.84 held. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #487 import/snapshot and real startup bundle regression: 9905483, 1/6 workflows SUCCESS at checkpoint. #489 Chrome directory isolation: 6b01cb8, 4/5 workflows SUCCESS at checkpoint. 58% (7/12 P0); v120.84 held. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.
 
 ---
 
