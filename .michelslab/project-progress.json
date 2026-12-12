@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#486 integrated 4/4 workflows, 6/6 jobs; #487 scoped manual/ZIP imports, native recovery hooks and historical evidence, final candidate CI pending.",
+  "phase": "#486 integrated; #487 transactional import 5/6 workflows green, installed Windows pending; #488 native snapshot ingress, exact CI pending.",
   "last_source_merge": "1e4530c78785e92df613b5a11b61ff2762aa28b8",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "#487 exact final CI and installed Windows Vault regression; integrate only after required green. #448/#371/#360 remain; five post-release acceptance milestones, v120.84 held.",
+  "next_step": "#487 finish exact installed Windows CI, compare base and integrate; #488 exact CI then reconcile combined source. Audit HTML import-delta provenance/rendering after #487; five physical milestones remain, v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4933,7 +4933,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "Complete exact #485 hosted CI and integrate if all gates pass; #448/#416 and five physical P0 acceptance milestones remain. v120.84 held; master #245 synchronized, next receipt records #484 merge and #485 candidate.",
+  "next_audit": "#487 finish exact installed Windows CI, compare base and integrate; #488 exact CI then reconcile combined source. Audit HTML import-delta provenance/rendering after #487; five physical milestones remain, v120.84 held.",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -5893,5 +5893,28 @@
       "status": "queued"
     },
     "remaining_scope": "Desktop ZIP delta legacy consumers still need coverage/account provenance review; no claim of full P0 closure."
+  },
+  "granada_20261212_vault_snapshot_ingress": {
+    "date": "2026-12-12",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "pr": 488,
+    "head": "d86ee4bf19998bebcd7ff5c8482290d60e7514cf",
+    "integrated": false,
+    "isolated_probe": "16 negative shapes rejected, legacy unchanged and reimport valid; not full CI",
+    "candidate_runs": [
+      49009458145,
+      49009458092,
+      49009458180,
+      49009458120
+    ],
+    "prior_pr": 487,
+    "prior_exact_head": "15a69df7abade548e2fa62d0eeb2b7d4378ad0bb",
+    "prior_ci": "5/6 workflows success; installed Windows in progress",
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED: prior receipt #257 base moved, reconcile row"
   }
 }
