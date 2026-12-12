@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#483 integrated, 6/6 exact candidate workflows. #484 scoped manual review/undo, Pending identity admission, atomic chronological history; exact candidate CI pending.",
+  "phase": "#483 integrated. #484 manual review/undo, Pending admission and chronological history extended with individual checkbox/unmark and unified manual navigation/reopen admission; final exact CI pending.",
   "last_source_merge": "46f83333aeed63f068c08f2966676469f349e1de",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Complete exact #484 CI, fix failures and integrate if green. #448/#416 and five physical P0 gates remain. MASTER_SYNC_BLOCKED (unrelated FoamLens evidence in current master).",
+  "next_step": "Verify exact #484 current head and combined base, fix any red CI and integrate if gates pass. #448/#416 and five P0 acceptance milestones remain. MASTER_SYNC_BLOCKED: foreign FoamLens primary evidence; canonical master receipt.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -5444,5 +5444,68 @@
     "master_sha": "719139ccd7d4f2e6c3037b75e33d7d353de95bbf",
     "master_failure": "https://github.com/michels-lab/Michel-Software-Standards/actions/runs/48946137594",
     "limitations": "No physical accounts, no new release, no cross-tab ACID, undo receipt is in memory, candidate exact CI required."
+  },
+  "granada_20261212_manual_review_navigation_convergence": {
+    "date": "2026-12-12",
+    "source_pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/484",
+    "branch": "granada/manual-review-receipt-20261212",
+    "base_main_sha": "babf87e5cb3814e30b42125aa42447038a755472",
+    "source_head_sha": "6668062c1064611ed068edeafe14e1126602b611",
+    "prior_source_sha": "65c420f4625055649f292395bfaa5231a510179c",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "scope": "Manual review checkbox/unmark/receipt + shared manual open and explicit reopen journal, source parity and quota failure compensation",
+    "directed_v8": {
+      "tested_sha": "d29eb31c2a3bfa9a720cdc6a9c261ecad9f7007b",
+      "assertion_calls": 259,
+      "limitations": "adapted V8 fixtures, not full Node or physical browser"
+    },
+    "exact_head_workflows": [
+      {
+        "id": 48993065540,
+        "name": "Android Developer Edition runtime",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48993065502,
+        "name": "Android About rendered UI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48993065499,
+        "name": "Profile Counts feature tests",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48993065521,
+        "name": "Desktop rendered UI",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48993065485,
+        "name": "IG Cleaner Pro CI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48993065497,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "integrated": false,
+    "latest_public_release": "v120.83",
+    "release_hold": true,
+    "owner_physical_acceptance": "pending_post_release",
+    "master_sync": "MASTER_SYNC_BLOCKED",
+    "master_sha": "f70bfd83693d23b5b1fb154014acb206b7685b3d",
+    "master_sync_cause": "Foreign primary FoamLens evidence and canonical receipt dispatch unavailable; local DNS unavailable"
   }
 }
