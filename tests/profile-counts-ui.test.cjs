@@ -112,6 +112,23 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  ctx.window.igcCountsRender();
  assert(summary.some(s=>s.includes('0 with data')),'Different app login must not inherit counts');
 
+ // Pin deferred CSV before first await, including A-B-A.
+ identity.owner='owner_A';identity.active='ig_A';identity.generation=10;
+ const beforeLate=JSON.stringify([...store.entries()]);
+ let releaseFile;
+ const late=ctx.window.igcCountsImportFile({files:[{text:()=>new Promise(resolve=>releaseFile=resolve)}],value:'late'});
+ identity.active='ig_B';identity.generation++;
+ releaseFile(csv);await late;
+ assert.equal(JSON.stringify([...store.entries()]),beforeLate,'A delayed CSV cannot write to B');
+ identity.active='ig_A';identity.generation++;
+ let releaseAba;
+ const lateAba=ctx.window.igcCountsImportFile({files:[{text:()=>new Promise(resolve=>releaseAba=resolve)}],value:'aba'});
+ identity.active='ig_B';identity.generation++;identity.active='ig_A';identity.generation++;
+ releaseAba(csv);await lateAba;
+ assert.equal(JSON.stringify([...store.entries()]),beforeLate,'A-B-A delayed CSV cannot write to renewed A');
+ const altered='username,followers,following,checked_at,source,status,approximate\npublic.user,1234,222,2026-10-11T12:00:00+00:00,contradictory,ok,true\n';
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>altered}],value:'altered'});
+ assert.equal(JSON.stringify([...store.entries()]),beforeLate,'Conflicting dated provenance preserved');
  // Simulate the actual local control protocol, including account-scoped sync.
  const bridgeStore=new Map(),requests=[];
  let staged=null;
@@ -139,7 +156,7 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
   igcCountsPause:{disabled:false},igcCountsResume:{disabled:false}
  };
  const bridgeIdentity={owner:'owner_A',active:'ig_A'};
- let statusOverride=null;
+ let statusOverride=null,responseOverride=null;
  const mockFetch=async(url,options)=>{
   requests.push({url,options});
   assert.match(url,/^http:\/\/127\.0\.0\.1:32111\/api\//);
@@ -180,6 +197,8 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
      checked_at:'2026-10-12T01:00:00+00:00',approximate:'false'}
    ]};
   }
+  if(['following','results'].includes(action)||url.includes('/api/history?'))value={...value,owner:'owner_A',account:'ig_A'};
+  if(responseOverride)value=await responseOverride(action,value)||value;
   return {ok:true,json:async()=>value};
  };
  const bridgeCtx={
@@ -296,6 +315,19 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert.equal(Array.from(bridgeStore.keys()).filter(k=>k.startsWith('igc_profile_counts_v1__')).length,1,
   'Polling another active Instagram must not save foreign profile-count results');
  assert.match(robotElements.igcCountsRobotStatus.textContent,/another Instagram/);
+ bridgeIdentity.active='ig_A';bridgeIdentity.generation=1;
+ const beforeForeign=JSON.stringify([...bridgeStore.entries()]);
+ responseOverride=async(action,value)=>action==='results'?{...value,owner:'owner_A',account:'ig_B',rows:[{...value.rows[0],followers:'9999',checked_at:'2026-12-10T00:00:00Z'}]}:value;
+ await bridgeCtx.window.igcCountsRobotPoll();
+ assert.equal(JSON.stringify([...bridgeStore.entries()]),beforeForeign,'Bridge evidence identity must match in the same response');
+ let releaseResults,entered;
+ const inResults=new Promise(resolve=>entered=resolve);
+ responseOverride=async(action,value)=>{if(action!=='results')return value;entered();return new Promise(resolve=>releaseResults=()=>resolve(value))};
+ const delayedPoll=bridgeCtx.window.igcCountsRobotPoll();await inResults;
+ bridgeIdentity.active='ig_B';bridgeIdentity.generation++;bridgeIdentity.active='ig_A';bridgeIdentity.generation++;
+ releaseResults();await delayedPoll;
+ assert.equal(JSON.stringify([...bridgeStore.entries()]),beforeForeign,'A-B-A delayed robot results cannot mutate latest or archive');
+ responseOverride=null;
  console.log('Profile Counts local bridge Start/Poll, token and account isolation: PASS');
  console.log('Profile Counts UI source parsing, CSV, and owner/profile isolation: PASS');
 })().catch(e=>{console.error(e);process.exitCode=1});

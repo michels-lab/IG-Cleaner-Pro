@@ -31,8 +31,8 @@ const {chromium}=require("playwright");
   if(req.url==="/api/status"){send(200,identity?{status:"running",message:"Running fixture",
    owner:identity.owner,account:identity.account,progress:1,total:1,per_hour:50}:
    {status:"idle",message:"Ready",owner:"",account:"",progress:0,total:0,per_hour:50});return}
-  if(req.url==="/api/results"){send(200,{rows:results});return}
-  if(req.url==="/api/following"){send(200,{handle:"fixture.owner",complete:false,usernames:[]});return}
+  if(req.url==="/api/results"){send(200,{...identity,rows:results});return}
+  if(req.url==="/api/following"){send(200,{...identity,handle:"fixture.owner",complete:false,usernames:[]});return}
   if(req.url==="/api/queue/init"&&req.method==="POST"){
    const chunks=[];for await(const chunk of req)chunks.push(chunk);
    const body=JSON.parse(Buffer.concat(chunks).toString("utf8"));

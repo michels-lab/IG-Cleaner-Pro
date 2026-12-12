@@ -1626,13 +1626,18 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             digest=store.capture(self.OWNER,self.ACCOUNT,values(snapshot),None)["digest"]
             for stale in ({**snapshot,"savedAt":"2026-12-09T12:00:00Z"},
                           {**snapshot,"lastImportedAt":"2026-12-08T12:00:00Z"},
-                          {**snapshot,"importCount":2}):
+                          {**snapshot,"importCount":2},
+                          {**snapshot,"followersEvidence":"complete_or_json"}):
                 with self.assertRaises(ValueError):
                     store.capture(self.OWNER,self.ACCOUNT,values(stale),digest)
                 self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
             later={**snapshot,"importCount":4,"lastImportedAt":"2026-12-09T13:00:00Z","source":"manual"}
             updated=store.capture(self.OWNER,self.ACCOUNT,values(later),digest)
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],updated["digest"])
+            # A new observation with different coverage has a separate identity.
+            observed={**later,"id":"rel_fixturecollision1","followersEvidence":"html_partial"}
+            next_generation=store.capture(self.OWNER,self.ACCOUNT,{**self.values(),key:json.dumps([later,observed])},updated["digest"])
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],next_generation["digest"])
 
     def test_audit_receipt_rejects_same_id_different_content_and_ignores_order(self):
         with TemporaryDirectory() as tmp:

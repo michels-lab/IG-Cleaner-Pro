@@ -236,7 +236,7 @@ async function testLocalSnapshotLedger(html){
   }};
   const openDb=async()=>{if(state.failOpen)throw Error('fixture IndexedDB unavailable');return db};
   let nonce=0;const crypto={getRandomValues(bytes){bytes.fill(0);bytes[15]=++nonce;return bytes}};
-  const api=new Function('window','igcOwnerFingerprint','localStorage','openDb','H','SNAP_STORE','SNAP_FALLBACK','refreshSnaps','crypto',source+';return {dbAll,dbDelete,saveSnap,snapshotReadLedger}')({IGC_INSTAGRAM_PROFILES:p},()=>state.owner,localStorage,openDb,H,'snapshots','fallback',async()=>{},crypto);
+  const api=new Function('window','igcOwnerFingerprint','localStorage','openDb','H','SNAP_STORE','SNAP_FALLBACK','refreshSnaps','crypto',source+';return {dbAll,dbDelete,saveSnap,snapshotReadLedger,snapshotMergeRows}')({IGC_INSTAGRAM_PROFILES:p},()=>state.owner,localStorage,openDb,H,'snapshots','fallback',async()=>{},crypto);
   return {api,p,state,data,H};
  }
  const a=row('a'),b=row('b');
@@ -336,7 +336,79 @@ async function testLocalSnapshotLedger(html){
  const countGuard=fixture([countRow],[]);
  await rejects(()=>countGuard.api.saveSnap(a),/Invalid saved snapshot import count/);
  same(countGuard.data.get(a.id),countRow,'Malformed count remains available for owner reconciliation');
+ const restoredFallback=fixture([], [a]);
+ same(await restoredFallback.api.snapshotMergeRows([a]),[a.id],'Fallback-only restore returns verified identity');
+ same([...restoredFallback.data.values()],[],'Identical fallback restore must not create redundant primary copy');
+ same(JSON.parse(restoredFallback.state.raw),[a],'Restore preserves original fallback bytes');
+ const continued=await restoredFallback.api.saveSnap(a);
+ check(continued.importCount===2,'Fallback reimport after restore still advances import count');
+ same([...restoredFallback.data.values()],[],'Reimport stays in the original store');
+ const restoredPrimary=fixture([a],[]);
+ same(await restoredPrimary.api.snapshotMergeRows([a]),[a.id],'Primary retry idempotent');
+ same([...restoredPrimary.data.values()],[a],'Primary retry preserves bytes');
+ await restoredPrimary.api.snapshotMergeRows([b]);
+ same([...restoredPrimary.data.values()],[a,b],'Missing snapshot restored into primary');
+ await rejects(()=>restoredPrimary.api.snapshotMergeRows([row('a',9)]),/Conflicting snapshot identity/);
+ same([...restoredPrimary.data.values()],[a,b],'Conflicting restore cannot replace original');
+ const restoreDrift=fixture([a],[]);
+ restoreDrift.state.putHook=()=>restoreDrift.data.delete(a.id);
+ await rejects(()=>restoreDrift.api.snapshotMergeRows([a]),/removed during restore/);
+ check(!restoreDrift.data.has(a.id),'Concurrent removal not silently resurrected');
+ const restoreAba=fixture([],[]);
+ restoreAba.state.putHook=()=>restoreAba.p.generation+=2;
+ await rejects(()=>restoreAba.api.snapshotMergeRows([a]),/workspace changed/);
+ check(restoreAba.data.size===0,'Late restore cannot write into changed account');
+ const restoreRefusal=fixture([],[]);
+ restoreRefusal.state.failWrite=true;
+ await rejects(()=>restoreRefusal.api.snapshotMergeRows([a]),/transaction refusal/);
+ check(restoreRefusal.data.size===0,'Refused restore does not report success');
+ const coverage=fixture([{...a,followersEvidence:'html_partial'}],[]);
+ const full=await coverage.api.saveSnap({...a,followersEvidence:'complete_or_json'});
+ check(full.id!==a.id,'Changing coverage creates distinct observation');
+ same(coverage.data.get(a.id),{...a,followersEvidence:'html_partial'},'Original partial provenance is immutable');
+ check(coverage.data.size===2,'Both coverage observations retained');
  console.log('PASS: shared local snapshot ledger, '+checks+' directed assertions');
  return checks;
 }
 testLocalSnapshotLedger(html).catch(e=>{console.error(e);process.exitCode=1});
+
+async function testSnapshotComparisonAuthority(html){
+ const start=html.indexOf('function syncCompare(a,b){'),end=html.indexOf('function showList(',start);
+ const source=html.slice(start,end);
+ let checks=0;const check=(ok,msg)=>{checks++;if(!ok)throw Error(msg)};
+ const row=(id,followersEvidence,followers)=>({id,savedAt:'2026-12-01T00:00:00Z',followersEvidence,followers:followers.map(x=>[x,1]),following:[['fixture_a',1],['fixture_b',1]],pending:[]});
+ const a=row('rel_a','complete_or_json',['fixture_a']),b=row('rel_b','html_partial',['fixture_b']),legacy=row('rel_legacy','legacy',['fixture_b']);
+ const state={scope:'scope-a',selection:['rel_a','rel_b'],logs:0,lists:[],waiting:[]};
+ const H={snapshots:[a,b,legacy],snapshotScope:'scope-a',snapshotError:'',perf:{}};
+ const window={};const host={textContent:'',innerHTML:''};
+ const document={getElementById:id=>id==='igcV125SnapA'?{value:state.selection[0]}:id==='igcV125SnapB'?{value:state.selection[1]}:host};
+ const worker=(a,b)=>new Promise(resolve=>state.waiting.push(()=>resolve(api.syncCompare(a,b))));
+ const canonical=v=>JSON.stringify(v);
+ const guard=s=>{if(s!==state.scope)throw Error('workspace changed')};
+ // Override only asynchronous worker delivery. Difference and rendering
+ // authority are the exact production implementations.
+ const api=new Function('H','window','document','snapshotLedgerScope','snapshotLedgerCheck','snapshotLedgerCanonical','msg','logAction','snapLabel','showList','e','deferredWorker',source+';workerCompare=deferredWorker;return {syncCompare,snapshotComparisonPresentation,snapshotFollowersComplete,invalidateSnapshotComparison,reconcileSnapshotComparison}')(
+ H,window,document,()=>state.scope,guard,canonical,()=>{},()=>state.logs++,x=>x.id,(...v)=>state.lists.push(v),String,worker);
+ const res=api.syncCompare(a,b);check(res.followersLost[0]==='fixture_a'&&res.followersGained[0]==='fixture_b','Difference engine retains observed evidence');
+ const presentation=api.snapshotComparisonPresentation(a,b);check(presentation.labels.followersLost.includes('no verificables')&&presentation.labels.noBackAdded.includes('Posibles'),'Partial posterior never labels absence as certain');
+ check(api.snapshotComparisonPresentation(legacy,a).labels.followersGained.includes('no visibles antes'),'Unknown anterior cannot prove a gain');
+ check(api.snapshotComparisonPresentation(legacy,b).note.includes('ambos snapshots'),'Both incomplete scopes are explained');
+ let pending=window.igcV125CompareSelected();state.selection=['rel_a','rel_legacy'];state.waiting.shift()();await pending;
+ check(!H.comparison&&state.logs===0,'Changed selection rejects stale result and log');
+ state.selection=['rel_a','rel_b'];pending=window.igcV125CompareSelected();api.invalidateSnapshotComparison();state.waiting.shift()();await pending;
+ check(!H.comparison&&state.logs===0,'A-B-A selection epoch rejects stale result');
+ pending=window.igcV125CompareSelected();state.scope='scope-b';state.waiting.shift()();await pending;
+ check(!H.comparison&&state.logs===0,'Changed workspace rejects delayed result');
+ state.scope='scope-a';pending=window.igcV125CompareSelected();H.snapshots=[a,{...b,importCount:2},legacy];state.waiting.shift()();await pending;
+ check(!H.comparison&&state.logs===0,'Changed saved row rejects stale result');
+ H.snapshots=[a,b,legacy];const first=window.igcV125CompareSelected(),second=window.igcV125CompareSelected();
+ state.waiting.pop()();await second;state.waiting.shift()();await first;
+ check(H.comparison?.b.id===b.id&&state.logs===1,'Only latest comparison may publish and log');
+ check(host.innerHTML.includes('no verificables'),'Real renderer applies uncertainty labels');
+ window.igcV125ShowComparisonList('followersLost');
+ check(state.lists.length===1&&state.lists[0][0].includes('no verificables'),'Drilldown preserves same evidence wording');
+ state.scope='scope-b';window.igcV125ShowComparisonList('followersLost');
+ check(state.lists.length===1&&!H.comparison,'Stale drilldown blocked');
+ console.log('PASS: snapshot comparison authority, '+checks+' directed assertions');return checks;
+}
+testSnapshotComparisonAuthority(html).catch(e=>{console.error(e);process.exitCode=1});

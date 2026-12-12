@@ -874,7 +874,7 @@ def _counts_records(value):
 
 def _protect_snapshot_history(previous, current):
     # Reimporting an identical relationship set legitimately updates
-    # lastImportedAt/importCount and provenance, but its original date
+    # lastImportedAt/importCount and source, but its coverage and original date
     # must not move and accumulated import evidence cannot shrink.
     old = _snapshot_records(previous)
     new = _snapshot_records(current)
@@ -885,6 +885,8 @@ def _protect_snapshot_history(previous, current):
         incoming = latest[row["id"]]
         if row["savedAt"] != incoming["savedAt"]:
             raise ValueError("Recovery would change the original snapshot date.")
+        if row.get("followersEvidence") != incoming.get("followersEvidence"):
+            raise ValueError("Recovery would change snapshot follower coverage evidence.")
         if type(row.get("importCount")) is int and row["importCount"] > 0:
             count = incoming.get("importCount")
             if type(count) is not int or count < row["importCount"]:
