@@ -4312,7 +4312,7 @@ let lastOpenedBatch=[];
 let lastOpenedBatchMeta=null;
 let nextOpenContext=null;
 let previousFilterStateBeforeProtected=null;
-let lastVerifiedBatchForUndo=[];
+let lastVerifiedBatchForUndo=null;
 let batchHistory=[];
 let actionLog=[];
 let dailyGoal=0;
@@ -7365,6 +7365,8 @@ function clearSelection(){selected.clear();renderTable();msg('Selection cleared.
 
 function showVerifyPopup(rows){
   lastOpenedBatch=rows.map(r=>r.username);
+  lastOpenedBatchMeta={...lastOpenedBatchMeta,scope:igcLocalLedgerScope(),mode:currentMode,
+    identities:rows.map(igcManualReviewIdentity)};
   const backdrop=document.getElementById('verifyModalBackdrop');
   const text=document.getElementById('verifyModalText');
   const list=document.getElementById('verifyModalList');
@@ -8018,10 +8020,44 @@ function actionSummaryCounts(rows){
 }
 
 
+// Manual verification uses a frozen account generation and relation receipt.
+// Undo is conditional compensation of this batch, not deletion of old reviews.
+function igcManualReviewIdentity(row){
+  return JSON.stringify([row.username,row.href,row.relation,!!row.relationGood,
+    !!row.followsBack,!!row.isFollower,!!row.iFollow,row.dateMain||0]);
+}
+function igcManualReviewState(user){
+  return {done:doneSet.has(user),meta:Object.hasOwn(reviewedMeta,user)?
+    JSON.parse(JSON.stringify(reviewedMeta[user])):null,hasMeta:Object.hasOwn(reviewedMeta,user)};
+}
+function igcManualReviewEqual(a,b){
+  return a.done===b.done&&a.hasMeta===b.hasMeta&&JSON.stringify(a.meta)===JSON.stringify(b.meta);
+}
+function igcCommitManualReviews(rows,reason,source){
+  const scope=igcLocalLedgerScope(),mode=currentMode;
+  const users=rows.map(r=>r.username);
+  if(!users.length||new Set(users).size!==users.length)return false;
+  const entries=rows.map(row=>({user:row.username,before:igcManualReviewState(row.username),
+    earned:!isDoneValid(row)}));
+  if(!saveReviewedState(()=>{
+    if(scope!==igcLocalLedgerScope()||mode!==currentMode)throw Error('Workspace changed');
+    for(const row of rows){
+      doneSet.add(row.username);
+      reviewedMeta[row.username]=makeReviewMeta(row,reason,source);
+    }
+    for(const entry of entries)entry.after=igcManualReviewState(entry.user);
+  }))return false;
+  if(scope!==igcLocalLedgerScope())return false;
+  lastVerifiedBatchForUndo={scope,entries};
+  return {count:entries.filter(e=>e.earned).length,users};
+}
 function rowsFromLastOpenedBatch(){
-  return lastOpenedBatch
-    .map(username=>rowByUsername(username))
-    .filter(Boolean);
+  const receipt=lastOpenedBatchMeta;
+  if(!receipt||receipt.scope!==igcLocalLedgerScope()||receipt.mode!==currentMode||
+     !Array.isArray(receipt.identities)||receipt.identities.length!==lastOpenedBatch.length)return [];
+  const rows=lastOpenedBatch.map(username=>rowByUsername(username));
+  if(rows.some((row,i)=>!row||igcManualReviewIdentity(row)!==receipt.identities[i]))return [];
+  return rows;
 }
 
 function reopenLastOpenedBatch(){
@@ -8049,41 +8085,25 @@ function closeVerifyPopup(clearBatch=false){
 }
 
 function confirmOpenedVerified(){
-  if(!lastOpenedBatch.length){
-    msg('No opened batch to mark verified.','w');
-    closeVerifyPopup();
+  const rows=rowsFromLastOpenedBatch();
+  if(!rows.length){
+    msg('Batch changed or belongs to another workspace. Open a new batch before confirming.','w');
     return;
   }
-
-  const reason=document.getElementById('verifyReasonSelect')?.value || '';
-  let c=0, good=0, bad=0;
-  if(!saveReviewedState(()=>{
-    lastOpenedBatch.forEach(username=>{
-      const row=rowByUsername(username);
-      if(row){
-        const wasValid=isDoneValid(row);
-        doneSet.add(username);
-        reviewedMeta[username]=makeReviewMeta(row,reason,contextLabel(lastOpenedBatchMeta));
-        if(!wasValid){c++;good++;}
-      }
-    });
-  }))return;
+  const ctx=lastOpenedBatchMeta;
+  const reason=document.getElementById('verifyReasonSelect')?.value||'';
+  const result=igcCommitManualReviews(rows,reason,contextLabel(ctx));
+  if(!result)return;
+  const c=result.count;
   sessionStats.reviewed+=c;
-  sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+good;
-  sessionStats.reviewedBad=(sessionStats.reviewedBad||0)+bad;
-  lastVerifiedBatchForUndo=[...lastOpenedBatch];
-
-  // Al verificar una tanda, se quita de selección para que no estorbe en el siguiente bloque.
-  lastOpenedBatch.forEach(u=>selected.delete(u));
-
-  const labels=relationLabels();
-  const ctx=lastOpenedBatchMeta||{source:'popup',label:'popup'};
-  const sourceLabel=contextLabel(ctx);
-  logAction('verify',`Se revisaron ${c} perfiles desde popup (${sourceLabel})`,{count:c,source:sourceLabel,openedCount:ctx.count||lastOpenedBatch.length,bad:ctx.bad||0,good:ctx.good||0,openedAt:ctx.openedAt||null});
+  sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+c;
+  result.users.forEach(u=>selected.delete(u));
+  logAction('verify',`Confirmed ${c} newly reviewed profiles from popup`,{count:c,
+    source:contextLabel(ctx),openedCount:ctx.count||rows.length,bad:ctx.bad||0,good:ctx.good||0,openedAt:ctx.openedAt||null});
   closeVerifyPopup(true);
   renderAll();
-  forceLiveRefresh(`${c} perfiles marcados como verificados desde popup`);
-  msg(`${c} batch profiles marked verified: ${bad} ${labels.badShort}, ${good} ${labels.goodShort}.`,'s');
+  forceLiveRefresh(`${c} profiles verified`);
+  msg(`${c} newly reviewed profiles saved.`,'s');
 }
 
 
@@ -8685,24 +8705,26 @@ function renderBatchHistory(){
 }
 
 function undoLastVerificationBatch(){
-  if(!lastVerifiedBatchForUndo.length){
-    msg('No previous verified batch can be undone.','w');
-    return;
+  const receipt=lastVerifiedBatchForUndo;
+  if(!receipt||receipt.scope!==igcLocalLedgerScope()){
+    msg('No verification receipt for this workspace.','w');return;
   }
-  let c=0;
+  // A subsequent decision, import or sync must never be overwritten by Undo.
+  if(receipt.entries.some(e=>!igcManualReviewEqual(igcManualReviewState(e.user),e.after))){
+    msg('Reviews changed since this batch. Undo refused; newer decisions preserved.','w');return;
+  }
   if(!saveReviewedState(()=>{
-    lastVerifiedBatchForUndo.forEach(username=>{
-      if(doneSet.has(username)){
-        doneSet.delete(username);
-        delete reviewedMeta[username];
-        c++;
-      }
-    });
+    if(receipt.scope!==igcLocalLedgerScope())throw Error('Workspace changed');
+    for(const {user,before} of receipt.entries){
+      if(before.done)doneSet.add(user);else doneSet.delete(user);
+      if(before.hasMeta)reviewedMeta[user]=before.meta;else delete reviewedMeta[user];
+    }
   }))return;
-  lastVerifiedBatchForUndo=[];
-  logAction('undo',`Se deshizo la última verificación: ${c} cuentas`,{count:c,source:'deshacer'});
+  lastVerifiedBatchForUndo=null;
+  const c=receipt.entries.length;
+  logAction('undo',`Restored previous review state for ${c} profiles`,{count:c,source:'undo'});
   renderAll();
-  msg(`Last verification undone: ${c} accounts are no longer marked verified.`, 's');
+  msg(`Previous review state restored for ${c} profiles.`,'s');
 }
 
 
@@ -8793,26 +8815,18 @@ function toggleDone(username,on){
 }
 
 function markSelectedDone(){
-  const reason=document.getElementById('manualReviewReasonSelect')?.value || '';
-  let c=0, good=0, bad=0;
-  if(!saveReviewedState(()=>{
-    visibleSelectedRows().forEach(row=>{
-      const u=row.username;
-      const wasValid=isDoneValid(row);
-      doneSet.add(u);
-      reviewedMeta[u]=makeReviewMeta(row,reason,'manual');
-      if(!wasValid){c++;good++;}
-    });
-  }))return;
+  const rows=visibleSelectedRows();
+  const reason=document.getElementById('manualReviewReasonSelect')?.value||'';
+  const result=igcCommitManualReviews(rows,reason,'manual');
+  if(!result)return;
+  const c=result.count;
   sessionStats.reviewed+=c;
-  sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+good;
-  sessionStats.reviewedBad=(sessionStats.reviewedBad||0)+bad;
-  lastVerifiedBatchForUndo=visibleSelectedRows().map(r=>r.username);
-  lastVerifiedBatchForUndo.forEach(u=>selected.delete(u));
-  logAction('verify_manual',`Se marcaron ${c} seleccionados visibles como revisados`,{count:c,source:'manual',bad,good});
+  sessionStats.reviewedGood=(sessionStats.reviewedGood||0)+c;
+  result.users.forEach(u=>selected.delete(u));
+  logAction('verify_manual',`Confirmed ${c} newly reviewed profiles`,{count:c,source:'manual',bad:0,good:c});
   renderAll();
-  forceLiveRefresh(`${c} seleccionados visibles marcados como verificados`);
-  msg(`${c} seleccionados visibles marcados como verificados inteligentes: ${bad} ${relationLabels().badShort}, ${good} ${relationLabels().goodShort}.`,'s');
+  forceLiveRefresh(`${c} profiles verified`);
+  msg(`${c} newly reviewed profiles saved.`,'s');
 }
 
 function unmarkSelectedDone(){
