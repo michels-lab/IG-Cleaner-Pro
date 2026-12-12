@@ -1047,12 +1047,17 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                 self._send(404, {"error": "Ruta desconocida."})
                 return
             is_recovery = self.path.startswith("/api/recovery/")
-            if is_recovery and not recovery_request_gate.acquire(blocking=False):
+            is_install = self.path == "/api/update/install"
+            # The backup and native recovery lifecycle share one admission
+            # boundary in this controller. No restore intent or capture can
+            # sneak in between the verified inventory and Setup launch.
+            owns_recovery_gate = is_recovery or is_install
+            if owns_recovery_gate and not recovery_request_gate.acquire(blocking=False):
                 self._drain_rejected_post_body()
-                self._send(409, {"error": "Another local recovery request is still running; retry after it finishes."})
+                self._send(409, {"error": "Another local recovery or Setup request is still running; retry after it finishes."})
                 return
             try:
-                if is_recovery:
+                if owns_recovery_gate:
                     from windows_updater import _unique_json
                     body = self._read_recovery_body()
                     try:
@@ -1123,6 +1128,16 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                     recovery = getattr(updater, "recovery", None)
                     if recovery is None:
                         raise ValueError("Recovery requires the installed Windows app.")
+                    # The gate spans the synchronous backup and launcher
+                    # request; once it returns, installer state continues
+                    # fencing writes until the launched process exits.
+                    # Preserve read-only inspection and export of evidence.
+                    if (self.path in ("/api/recovery/capture", "/api/recovery/adopt-import",
+                                      "/api/recovery/begin-restore", "/api/recovery/finish-restore",
+                                      "/api/recovery/abandon-restore")
+                            and updater.snapshot()["status"] in ("preparing_install", "installer_started")):
+                        self._send(409, {"error": "Windows Setup is active; finish it before changing saved recovery."})
+                        return
                     try:
                         if self.path == "/api/recovery/preview":
                             result = recovery.preview(data.get("owner"), data.get("account"))
@@ -1298,7 +1313,7 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
             except (ValueError, json.JSONDecodeError) as exc:
                 self._send(400, {"error": str(exc)})
             finally:
-                if is_recovery:
+                if owns_recovery_gate:
                     recovery_request_gate.release()
 
         def log_message(self, format, *args):

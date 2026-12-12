@@ -330,6 +330,11 @@ def create_restore_point(destination: Path, local_app_home: Path, robot_results:
             entries = {name: _zip_member_sha256(zipf, name) for name in inventory}
             zipf.writestr("BACKUP-CHECKSUMS.json", json.dumps({"schema": 1, "files": entries}, sort_keys=True))
         verify_restore_point(temp)
+        # Closing ZipFile flushes Python buffers, not the OS write cache.
+        # Do not advertise a restore point or launch Setup if its verified
+        # bytes cannot be flushed to the local filesystem.
+        with temp.open("r+b") as stream:
+            os.fsync(stream.fileno())
         if _restore_inventory(local_app_home, robot_results) != inventory:
             raise ValueError("Local update backup sources changed; pause active work and retry.")
         os.replace(temp, backup)
