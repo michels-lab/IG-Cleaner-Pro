@@ -1811,6 +1811,8 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 {"importCount":True}, {"importCount":0}, {"importCount":1.5},
                 {"importCount":9007199254740992}, {"following":[["fixture_a",-1]]},
                 {"pending":[["fixture_a",8640000000000001]]},
+                {"counts":None}, {"counts":{"following":"1"}},
+                {"counts":{"following":True}}, {"counts":{"followers":1}},
             ]
             for change in bad:
                 values = {**valid,key:json.dumps([{**snapshot,**change}])}
@@ -1831,7 +1833,8 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 with self.subTest(rotation=change), self.assertRaises(ValueError):
                     store.capture(self.OWNER,self.ACCOUNT,{**valid,key:json.dumps([{**snapshot,**change}])},digest)
                 self.assertEqual({p.name:p.read_bytes() for p in store._generations(scope)},before)
-            next_row = {**snapshot,"lastImportedAt":"2026-12-09T14:00:00+01:00","importCount":3}
+            next_row = {**snapshot,"lastImportedAt":"2026-12-09T14:00:00+01:00","importCount":3,
+                        "counts":{"following":1,"followers":0,"pending":0}}
             receipt = store.capture(self.OWNER,self.ACCOUNT,{**valid,key:json.dumps([next_row])},digest)
             self.assertNotEqual(receipt["digest"],digest)
 

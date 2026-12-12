@@ -972,7 +972,12 @@ def _validate_snapshot_ingress(parsed, previous):
         if "importCount" in row and (type(row["importCount"]) is not int
                                      or not 1 <= row["importCount"] <= 9007199254740991):
             raise ValueError("Invalid snapshot import count.")
+        counts = row.get("counts", {})
+        if not isinstance(counts, dict):
+            raise ValueError("Invalid snapshot relationship counts.")
         for kind in ("following", "followers", "pending"):
+            if kind in counts and (type(counts[kind]) is not int or counts[kind] != len(row[kind])):
+                raise ValueError("Snapshot relationship counts differ from evidence.")
             for _, stamp in row[kind]:
                 if stamp is not None and not 0 <= stamp <= 8640000000000000:
                     raise ValueError("Invalid snapshot relationship timestamp.")
