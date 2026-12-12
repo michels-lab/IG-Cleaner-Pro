@@ -1,6 +1,6 @@
-## Estado vigente — 12-dic-2026
+# Estado vigente — 12-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #481 merged (6/6 exact workflows, 9/9 jobs). #482 generation-fenced commands, late error isolation and history cursor admission corrected; exact CI pending. v120.84 held. 58% (7/12 P0). [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Sin release ni aceptación física.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #485 integrado (6/6 workflows, 9/9 jobs). #486: validación nativa de historial y evidencia JSON exacta; CI combinado pendiente. v120.84 held. 58% (7/12 P0). [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Sin nueva release ni aceptación física.
 
 ---
 

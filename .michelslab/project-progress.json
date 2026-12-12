@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#484 integrated after exact 6/6 CI; #485 conservative HTML coverage and stale decision receipt guard, exact candidate CI pending.",
-  "last_source_merge": "9f141a590b1880323c5a91dcfc7c63e13632300b",
+  "phase": "#485 integrated 6/6 workflows, 9/9 jobs; #486 native history validation and exact JSON evidence preservation, combined CI pending.",
+  "last_source_merge": "9b0b038f220b53b5bfcb5872e61a8baa55e70870",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Complete exact #485 hosted CI and integrate if all gates pass; #448/#416 and five physical P0 acceptance milestones remain. v120.84 held; master #245 synchronized, next receipt records #484 merge and #485 candidate.",
+  "next_step": "#486 exact combined hosted CI; integrate only on required green and safe base. #448/#371/#360 and five post-release acceptance milestones remain; v120.84 held.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -5671,5 +5671,82 @@
     "master_sync_pr": 245,
     "master_sync_merge": "464051c2ec3a4d7a07b27c9b7797a22e4874af81",
     "master_sync_postmerge_run": 48996577234
+  },
+  "granada_20261212_native_recovery_record_authority": {
+    "date": "2026-12-12",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "merged_pr": 485,
+    "merged_sha": "9b0b038f220b53b5bfcb5872e61a8baa55e70870",
+    "exact_candidate_sha": "0e618df78533b71d73618d9de4291f48e557fb40",
+    "exact_candidate_checks": "6/6 workflows; 9/9 jobs SUCCESS",
+    "postmerge": [
+      {
+        "id": 48997982519,
+        "name": "IG Cleaner Pro CI",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48997982419,
+        "name": "Desktop rendered UI",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48997982376,
+        "name": "File Steward - tracked-tree audit",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48997982410,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48997982428,
+        "name": "Android About rendered UI",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "candidate_pr": 486,
+    "source_head": "3b225909b53d9b71c04a57635c77a76d68cf8494",
+    "candidate_head": "f0a4bd9e22da7ad0b99a036e0debd9b268627c61",
+    "candidate_checks": [
+      {
+        "id": 48998147111,
+        "name": "Desktop rendered UI",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48998147058,
+        "name": "Android About rendered UI",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48998147035,
+        "name": "Insta Cleaner integrated Windows app preview",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48998147016,
+        "name": "IG Cleaner Pro CI",
+        "status": "in_progress",
+        "conclusion": null
+      }
+    ],
+    "initial_updater_tests": "82/82 PASS in job 150707490045",
+    "verified_combined_blobs": 577,
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "Pending canonical connector receipt PR"
   }
 }
