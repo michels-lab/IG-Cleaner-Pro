@@ -4,6 +4,7 @@ Real production build_server/ActionRobot code, mocked only for Chrome startup
 and relationship operations. No Instagram network traffic or account clicks.
 """
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 import sys
@@ -40,7 +41,116 @@ def request(account, handle, target):
     }
 
 
+def redirect_directory(link, target):
+    """Use actual NTFS junctions on Windows (no symlink privilege required)."""
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(link), str(target)],
+                       check=True, capture_output=True)
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
 class ActionChromeAccountIsolationTests(unittest.TestCase):
+    def test_profile_root_and_account_alias_rejected_in_both_resolvers(self):
+        from dual_chrome_sessions import DualChromeSessions
+        for factory in (ActionChromeProfiles, DualChromeSessions):
+            for level in ("root", "account"):
+                with self.subTest(factory=factory.__name__, level=level), TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    private = root / "private"
+                    private.mkdir()
+                    chooser = factory(private / "legacy")
+                    foreign = root / "foreign"
+                    foreign.mkdir()
+                    sentinel = foreign / "private-cookie"
+                    sentinel.write_bytes(b"untouched")
+                    chosen = chooser.directory(OWNER, A)
+                    link = chooser.root if level == "root" else chosen
+                    redirect_directory(link, foreign)
+                    with self.assertRaisesRegex(ValueError, "redirected or invalid"):
+                        chooser.directory(OWNER, A)
+                    self.assertEqual(sentinel.read_bytes(), b"untouched")
+                    self.assertTrue(link.exists())
+
+    def test_regular_file_in_account_path_is_not_a_profile(self):
+        from dual_chrome_sessions import DualChromeSessions
+        with TemporaryDirectory() as tmp:
+            for factory in (ActionChromeProfiles, DualChromeSessions):
+                chooser = factory(Path(tmp) / "legacy")
+                chosen = chooser.directory(OWNER, A)
+                chosen.parent.mkdir(parents=True, exist_ok=True)
+                chosen.write_bytes(b"preserve")
+                with self.assertRaisesRegex(ValueError, "redirected or invalid"):
+                    chooser.directory(OWNER, A)
+                self.assertEqual(chosen.read_bytes(), b"preserve")
+
+    def test_rejected_second_profile_cannot_partially_admit_manual_or_supervised_pair(self):
+        from dual_chrome_sessions import DualChromeSessions
+        from dual_robot_lanes import DualRobotLanes
+        with TemporaryDirectory() as tmp:
+            calls = []
+            sessions = DualChromeSessions(tmp, chrome_locator=lambda: Path("chrome.exe"),
+                                          launcher=lambda argv: calls.append(argv))
+            supervisor = DualRobotLanes(sessions, runner=lambda *args: calls.append(args))
+            pair = {"owner": OWNER,
+                    "primary": {"account": A, "expected_handle": "first.person"},
+                    "secondary": {"account": B, "expected_handle": "second.person"},
+                    "read_only_consent": True}
+            first = sessions.directory(OWNER, A)
+            second = sessions.directory(OWNER, B)
+            foreign = Path(tmp) / "foreign"
+            foreign.mkdir()
+            redirect_directory(second, foreign)
+            with self.assertRaisesRegex(ValueError, "redirected or invalid"):
+                sessions.open_pair({**pair, "confirmation": "dual-chrome:" + A + ":" + B})
+            with self.assertRaisesRegex(ValueError, "redirected or invalid"):
+                supervisor.start_pair({**pair, "acknowledge_no_actions": True,
+                                       "confirmation": "dual-robots:" + A + ":" + B})
+            self.assertIsNone(supervisor.owner)
+            self.assertEqual(supervisor.lanes, {})
+            self.assertEqual(calls, [])
+            self.assertFalse(first.exists())
+
+    def test_redirect_after_configuration_blocks_launch_without_mutating_history(self):
+        from dual_chrome_sessions import DualChromeSessions
+        from dual_action_workspaces import DualActionWorkspaces
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            collector = Collector(root / "journal", root / "legacy")
+            legacy = ActionRobot(collector, collector.data_dir, collector.session_dir)
+            sessions = DualChromeSessions(root / "browser")
+            manager = DualActionWorkspaces(sessions, collector, collector.data_dir, legacy)
+            pair = {"owner": OWNER,
+                    "primary": {"account": A, "expected_handle": "first.person"},
+                    "secondary": {"account": B, "expected_handle": "second.person"},
+                    "read_only_consent": True, "acknowledge_serial_actions": True,
+                    "confirmation": "dual-action-workspaces:" + A + ":" + B}
+            try:
+                manager.configure(pair)
+                robot = manager.workspaces[A]["robot"]
+                binding = manager._binding_file(OWNER)
+                before = binding.read_bytes()
+                foreign = root / "foreign"
+                foreign.mkdir()
+                redirect_directory(sessions.directory(OWNER, A), foreign)
+                with patch.object(robot, "start") as start, patch.object(robot, "open_profile") as open_profile:
+                    with self.assertRaisesRegex(ValueError, "redirected or invalid"):
+                        manager.start_one({"owner": OWNER, "account": A,
+                            "action": request(A, "first.person", "test.target"),
+                            "confirmation": "action-workspace-start:" + OWNER + ":" + A + ":cancel"})
+                    with self.assertRaisesRegex(ValueError, "redirected or invalid"):
+                        manager.open_review_one({"owner": OWNER, "account": A, "task": "cancel",
+                            "username": "test.target",
+                            "confirmation": "action-workspace-review:" + OWNER + ":" + A + ":test.target"})
+                    start.assert_not_called()
+                    open_profile.assert_not_called()
+                self.assertEqual(binding.read_bytes(), before)
+                self.assertEqual(list(foreign.iterdir()), [])
+                self.assertFalse(sessions.directory(OWNER, B).exists())
+            finally:
+                manager.shutdown()
+
     def test_directories_are_stable_separate_and_no_legacy_cookie_migration(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
