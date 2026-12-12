@@ -17918,7 +17918,7 @@ function countsLegacySnapshot(scope){
  if(doc?.schema!==SCHEMA||!doc.records||typeof doc.records!=='object'||Array.isArray(doc.records))
   throw Error('Unreadable legacy latest counts; original preserved.');
  for(const [u,row] of Object.entries(doc.records)){
-  if(!row||typeof row!=='object'||Array.isArray(row)||!u||normalize(u)!==u||row.username!==u)
+  if(!countsRecordValid(row,false,true)||row.username!==u)
    throw Error('Invalid legacy latest count identity; original preserved.');
   records[u]=row;
  }
@@ -17961,7 +17961,7 @@ function countsRows(db,scope){
 }
 function assertCountsEnvelope(row,scope,username){
  if(!row||row.id!==scope+'\u0000'+username||row.scope!==scope||row.username!==username||
-    !username||normalize(username)!==username||!row.record||row.record.username!==username)
+    !username||normalize(username)!==username||!countsRecordValid(row.record,false,true)||row.record.username!==username)
   throw Error('Invalid latest count identity; original records preserved.');
 }
 function countsSame(a,b){
@@ -18002,11 +18002,40 @@ async function countsPersist(db,s,entries,expected,guard=()=>{}){
 const HISTORY_DB='ig_cleaner_profile_counts_history_v1',HISTORY_STORE='measurements';
 function historyKey(scope=key()){return 'igc_profile_counts_history_fallback_v1__'+scope}
 function historyId(scope,r){return scope+'\u0000'+r.username+'\u0000'+r.checked_at+'\u0000'+r.followers+'\u0000'+r.following}
-function historyValid(r){return !!r&&r.status==='ok'&&normalize(r.username)&&
- validCount(r.followers)!==null&&validCount(r.followers)!==''&&
- validCount(r.following)!==null&&validCount(r.following)!==''&&
- /^\d{4}-\d\d-\d\dT/.test(String(r.checked_at||''))&&
- Number.isFinite(Date.parse(r.checked_at))}
+// Shared acceptance contract for CSV, native bridge, durable history and
+// Vault. Date.parse alone silently normalizes invalid calendar dates and
+// interprets timezone-free input using the current device's timezone.
+function countsTimestampValid(value){
+ if(typeof value!=='string')return false;
+ const m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d)(?:\.\d{1,6})?)?(?:Z|([+-])(\d\d):(\d\d))$/.exec(value);
+ if(!m)return false;
+ const year=Number(m[1]),month=Number(m[2]),day=Number(m[3]);
+ const leap=year%4===0&&(year%100!==0||year%400===0),days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
+ return year>0&&month>=1&&month<=12&&day>=1&&day<=days[month-1]&&Number(m[4])<24&&Number(m[5])<60&&Number(m[6]||0)<60&&Number(m[8]||0)<24&&Number(m[9]||0)<60&&Number.isFinite(Date.parse(value));
+}
+function countsRecordValid(r,historical=false,legacy=false){
+ if(!r||typeof r!=='object'||Array.isArray(r)||typeof r.username!=='string'||!r.username||normalize(r.username)!==r.username||
+    !['ok','unavailable','error'].includes(r.status)||(historical&&r.status!=='ok')||!countsTimestampValid(r.checked_at))return false;
+ for(const value of [r.followers,r.following]){
+  if(value!==undefined&&value!==null&&typeof value!=='string'&&typeof value!=='number')return false;
+  const count=validCount(value);
+  if(count===null||count!==String(value??'')||(r.status==='ok'&&!count))return false;
+ }
+ const missingSource=r.source===undefined||r.source===null||r.source==='';
+ return (missingSource?legacy:typeof r.source==='string'&&r.source.length<=128)&&
+  [true,false,'true','false',undefined].includes(r.approximate);
+}
+function historyValid(r){return countsRecordValid(r,true,true)}
+// The latest column is the last successful measurement when any exists;
+// a more recent failed attempt cannot erase or conceal measured counts.
+function countsPrefer(next,prior){
+ if(!prior)return true;
+ if((next.status==='ok')!==(prior.status==='ok'))return next.status==='ok';
+ return Date.parse(next.checked_at)>Date.parse(prior.checked_at);
+}
+function countsEqualMomentConflict(a,b){
+ return !!a&&!!b&&(a.status==='ok')===(b.status==='ok')&&Date.parse(a.checked_at)===Date.parse(b.checked_at)&&countsHistoryEvidence(a)!==countsHistoryEvidence(b);
+}
 function historyDb(){
  if(typeof indexedDB==='undefined')return Promise.resolve(null);
  return new Promise((resolve,reject)=>{
@@ -18025,6 +18054,12 @@ function historyDb(){
 // that the Windows browser obtained it.
 function countsSource(r){return r.source===undefined||r.source===null||r.source===''?'legacy_unspecified':String(r.source)}
 function countsHistoryEvidence(r){return JSON.stringify([r.username,String(r.followers),String(r.following),r.checked_at,r.status,countsSource(r),r.approximate===true||r.approximate==='true'])}
+function countsDatedRow(s,r){
+ if(!historyValid(r))throw Error('Invalid dated measurement; original history preserved.');
+ return {id:historyId(s.key,r),scope:s.key,profile:s.key+'\u0000'+r.username,
+  username:r.username,followers:String(r.followers),following:String(r.following),
+  checked_at:r.checked_at,source:countsSource(r),status:'ok',approximate:r.approximate===true||r.approximate==='true'};
+}
 function countsHistoryIndex(rows,s){
  if(!Array.isArray(rows))throw Error('Unreadable dated measurement ledger; original preserved.');
  const map=new Map();
@@ -18040,12 +18075,8 @@ async function historyPersist(entries,s=captureCountsScope(),{guard=()=>{},requi
  countsScopeCheck(s);guard();
  const scope=s.key,name=historyKey(scope),raw=window.localStorage.getItem(name);
  const fallback=countsHistoryIndex(raw===null?[]:JSON.parse(raw),s);
- const rows=(entries||[]).filter(historyValid).map(r=>({
-  id:historyId(scope,r),scope,profile:scope+'\u0000'+r.username,
-  username:r.username,followers:String(r.followers),following:String(r.following),
-  checked_at:r.checked_at,source:countsSource(r),
-  status:'ok',approximate:r.approximate===true||r.approximate==='true'
- }));
+ if(!Array.isArray(entries))throw Error('Invalid dated measurement collection.');
+ const rows=entries.map(r=>countsDatedRow(s,r));
  const incoming=countsHistoryIndex(rows,s);
  if(!incoming.size)return 0;
  const merged=countsHistoryIndex([...fallback.values(),...incoming.values()],s);
@@ -18101,13 +18132,15 @@ async function historyRead(username,s=captureCountsScope(),requireDb=false){
   return [...countsHistoryIndex([...rows,...fallback.values()],s).values()].filter(row=>!u||row.username===u).sort((a,b)=>Date.parse(a.checked_at)-Date.parse(b.checked_at));
  }finally{if(db)db.close()}
 }
+function countsCompleteHistory(rows,latest,s){
+ // Same identity with different provenance is a conflict, not an excuse
+ // to silently omit one side from the timeline or downloaded evidence.
+ const additional=latest.filter(historyValid).map(r=>countsDatedRow(s,r));
+ return [...countsHistoryIndex([...rows,...additional],s).values()];
+}
 async function profileTimeline(u,s=captureCountsScope()){
- const rows=await historyRead(u,s);countsScopeCheck(s);const latest=read()[u];
- // A v120.46 latest-only record can be viewed/exported even before a new
- // history import. Its original backup and most recent reading are preserved.
- if(historyValid(latest)&&!rows.some(r=>historyId(s.key,r)===historyId(s.key,latest)))
-  rows.push({...latest});
- return rows.sort((a,b)=>Date.parse(a.checked_at)-Date.parse(b.checked_at));
+ const rows=await historyRead(u,s);countsScopeCheck(s);
+ return countsCompleteHistory(rows,[read()[u]],s).sort((a,b)=>Date.parse(a.checked_at)-Date.parse(b.checked_at));
 }
 let countsHistoryViewEpoch=0;
 window.igcCountsViewHistory=async function(){
@@ -18136,12 +18169,8 @@ window.igcCountsViewHistory=async function(){
 };
 window.igcCountsExportHistory=async function(){
  try{
-  const s=captureCountsScope(),all=await countsReload(s),rows=await historyRead(undefined,s);countsScopeCheck(s);
-  const seen=new Set(rows.map(r=>r.id));
-  for(const [u,old] of Object.entries(all)){if(historyValid(old)){
-   const id=historyId(s.key,old);
-   if(!seen.has(id)){rows.push({...old,id});seen.add(id)}
-  }}
+  const s=captureCountsScope(),all=await countsReload(s),durable=await historyRead(undefined,s);countsScopeCheck(s);
+  const rows=countsCompleteHistory(durable,Object.values(all),s);
   rows.sort((a,b)=>a.username.localeCompare(b.username)||
    Date.parse(a.checked_at)-Date.parse(b.checked_at));
   await downloadLargeCSV(filename('historical-measurements'),function*(){
@@ -18153,7 +18182,6 @@ window.igcCountsExportHistory=async function(){
  }catch(e){countsStorageError(e)}
 };
 
-function newerCounts(a,b){return Date.parse(a?.checked_at||'')>=Date.parse(b?.checked_at||'')}
 async function countsHydrate(s=captureCountsScope()){
  countsScopeCheck(s);const scope=s.key;
  if(hydration.has(s.identity)){const result=await hydration.get(s.identity);countsScopeCheck(s);return result}
@@ -18166,10 +18194,9 @@ async function countsHydrate(s=captureCountsScope()){
    const upgrades=[],archive=[];
    for(const [u,r] of Object.entries(legacy.records)){
     const prior=stored[u];
-    if(prior&&Date.parse(prior.checked_at)===Date.parse(r.checked_at)&&countsHistoryEvidence(prior)!==countsHistoryEvidence(r))
+    if(countsEqualMomentConflict(prior,r))
      throw Error('Conflicting legacy and primary latest count; original records preserved.');
-    if(prior&&newerCounts(prior,r))continue;
-    if(prior&&historyValid(prior)&&r.status!=='ok')continue;
+    if(!countsPrefer(r,prior))continue;
     // Before replacing a primary record, preserve both successful
     // observations in the dated ledger. Never claim an unknown source.
     if(historyValid(prior))archive.push(prior);
@@ -18292,18 +18319,17 @@ window.igcCountsImportFile=async function(input){
    if(followers===null||following===null||
       !['ok','error','unavailable'].includes(status)||
       (status==='ok'&&(followers===''||following===''))||
-      !/^\d{4}-\d\d-\d\dT/.test(stamp)||!Number.isFinite(Date.parse(stamp))){
+      !countsTimestampValid(stamp)||!['','true','false'].includes(get('approximate'))){
     ignored++;continue;
    }
    const row={username,followers,following,checked_at:stamp,
-    source:get('source')||'instagram_visible_profile_extension',status,
+    source:get('source')||'csv_unspecified',status,
     approximate:get('approximate')==='true'};
+   if(!countsRecordValid(row)){ignored++;continue}
    // Older rows still belong in the historical archive, not the latest column.
    if(historyValid(row))archive.push(row);
    const existing=updates.get(username)||current[username];
-   if(existing?.checked_at&&Number.isFinite(Date.parse(existing.checked_at))&&
-      Date.parse(existing.checked_at)>=Date.parse(stamp)){older++;continue}
-   if(historyValid(existing)&&row.status!=='ok'){older++;continue}
+   if(!countsPrefer(row,existing)){older++;continue}
    updates.set(username,row);
   }
   for(const [username] of updates)if(historyValid(current[username]))archive.push(current[username]);
@@ -18354,16 +18380,15 @@ async function applyRobotRows(rows,s=captureCountsScope()){
   if(!u||!allowed.has(u)||f===null||g===null||!['ok','unavailable','error'].includes(r.status))continue;
   if(r.status==='ok'&&(f===''||g===''))continue;
   const stamp=String(r.checked_at||'');
-  if(!/^\d{4}-\d\d-\d\dT/.test(stamp)||!Number.isFinite(Date.parse(stamp)))continue;
+  if(!countsTimestampValid(stamp))continue;
   const incoming={username:u,followers:f,following:g,checked_at:stamp,
-   status:r.status,source:'instagram_visible_profile_browser',
+   status:r.status,source:r.source??'windows_bridge_unspecified',
    approximate:r.approximate===true||r.approximate==='true'};
+  if(!countsRecordValid(incoming)||![true,false,'true','false',undefined].includes(r.approximate))continue;
   const prior=updates.get(u)||current[u];
   // Preserve distinct successful observations, even if a newer row won.
   if(historyValid(incoming)&&(!prior||countsHistoryEvidence(prior)!==countsHistoryEvidence(incoming)))archive.push(incoming);
-  if(prior?.checked_at&&Number.isFinite(Date.parse(prior.checked_at))&&
-     Date.parse(prior.checked_at)>=Date.parse(stamp))continue;
-  if(historyValid(prior)&&incoming.status!=='ok')continue;
+  if(!countsPrefer(incoming,prior))continue;
   if(historyValid(prior))archive.push(prior);
   updates.set(u,incoming);
  }
@@ -18536,8 +18561,8 @@ window.igcCountsRobotSyncHistory=async function(){
   while(true){
    countsScopeCheck(ctx);
    const page=await bridgeRequest('history?offset='+offset+'&size=1000');countsEvidenceScope(ctx,page);
-   if(!Array.isArray(page.rows))throw Error('Windows returned invalid history data.');
-   if(page.rows.length){const archived=await historyPersist(page.rows,ctx);countsScopeCheck(ctx);if(archived)countsCommitHint(ctx);total+=archived}
+   if(!Array.isArray(page.rows)||page.rows.some(row=>!countsRecordValid(row,true)))throw Error('Windows returned invalid dated history; page not written.');
+   if(page.rows.length){const archived=await countsIngest(ctx,()=>historyPersist(page.rows,ctx));countsScopeCheck(ctx);if(archived)countsCommitHint(ctx);total+=archived}
    robotStatus('Synchronizing Windows dated measurements: '+total+' rows saved.');
    if(page.next_offset==null)break;
    if(!Number.isSafeInteger(page.next_offset)||page.next_offset<=offset||seen.has(page.next_offset))

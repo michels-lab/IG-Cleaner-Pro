@@ -165,6 +165,27 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert.equal(store.get(initialHistoryKey),archiveBeforeCorrupt,'Malformed latest cannot admit new history');
  assert.match(elements.igcCountsFootnote.textContent,/storage failed/i);
  store.set(onlyKey,savedBeforeCorrupt);await ctx.window.igcCountsRefresh();
+ // A later failed attempt must not hide an older first successful measurement.
+ const firstFailure='username,followers,following,checked_at,source,status,approximate\nsecond.user,,,2026-12-01T00:00:00Z,fixture,error,false\n';
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>firstFailure}],value:'failed'});
+ const firstSuccess='username,followers,following,checked_at,source,status,approximate\nsecond.user,25,4,2026-11-01T00:00:00Z,fixture,ok,false\n';
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>firstSuccess}],value:'verified'});
+ assert.equal(ctx.window.igcCountsGetRecord('second.user').followers,'25','Older successful evidence outranks a later failed attempt');
+ const beforeInvalid=JSON.stringify([...store.entries()]);
+ const invalidDates='username,followers,following,checked_at,source,status,approximate\npublic.user,9999,5,2026-12-09T12:00:00,fixture,ok,false\npublic.user,9998,5,2026-11-31T12:00:00Z,fixture,ok,false\n';
+ await ctx.window.igcCountsImportFile({files:[{text:async()=>invalidDates}],value:'invalid'});
+ assert.equal(JSON.stringify([...store.entries()]),beforeInvalid,'Timezone-free or impossible dates must not enter the recoverable ledger');
+ // Conflicting latest vs dated provenance must not be silently hidden in a CSV.
+ const conflictDoc=JSON.parse(store.get(onlyKey)),rawBeforeConflict=store.get(onlyKey);
+ conflictDoc.records['public.user']={...JSON.parse(store.get(initialHistoryKey)).find(x=>x.followers==='1400'),source:'conflict'};
+ delete conflictDoc.records['public.user'].scope;delete conflictDoc.records['public.user'].id;delete conflictDoc.records['public.user'].profile;
+ store.set(onlyKey,JSON.stringify(conflictDoc));
+ await ctx.window.igcCountsRefresh();
+ const beforeExport=clicked;
+ await ctx.window.igcCountsExportHistory();
+ assert.equal(clicked,beforeExport,'Contradictory history may not be exported as complete');
+ assert.match(elements.igcCountsFootnote.textContent,/conflicting dated measurement/i);
+ store.set(onlyKey,rawBeforeConflict);await ctx.window.igcCountsRefresh();
  // Simulate the actual local control protocol, including account-scoped sync.
  const bridgeStore=new Map(),requests=[];
  let staged=null;
@@ -371,6 +392,14 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert.equal(bridgeCtx.window.igcCountsGetRecord('public.user').followers,'5000','Out-of-order repeated profile rows cannot downgrade latest');
  const orderedArchive=JSON.parse(bridgeStore.get(robotHistoryKey));
  assert(orderedArchive.some(row=>row.followers==='5000')&&orderedArchive.some(row=>row.followers==='4000'),'Both distinct dated observations survive');
+ responseOverride=async(action,value)=>action.startsWith('history?')?{...value,rows:[
+  {...value.rows[0],followers:'7777',checked_at:'2026-12-01T00:00:00Z'},
+  {...value.rows[0],followers:'8888',checked_at:'2026-12-02T00:00:00'}
+ ]}:value;
+ const beforeBadPage=JSON.stringify([...bridgeStore.entries()]);
+ await bridgeCtx.window.igcCountsRobotSyncHistory();
+ assert.equal(JSON.stringify([...bridgeStore.entries()]),beforeBadPage,'A malformed dated bridge page is not partially admitted');
+ assert.match(robotElements.igcCountsRobotStatus.textContent,/invalid dated history/i);
  responseOverride=null;
  console.log('Profile Counts local bridge Start/Poll, token and account isolation: PASS');
  console.log('Profile Counts UI source parsing, CSV, and owner/profile isolation: PASS');

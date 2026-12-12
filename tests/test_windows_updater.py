@@ -2119,6 +2119,25 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertIsNone(store.preview(self.OWNER,self.ACCOUNT)["restore_pending"])
 
 
+    def test_profile_counts_first_success_can_replace_a_newer_failed_attempt(self):
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            k = wu.RECOVERY_COUNTS
+            failed = {"username":"fixture_a","followers":"","following":"",
+                      "checked_at":"2026-12-09T13:00:00Z","status":"error",
+                      "source":"fixture","approximate":False}
+            successful = {**failed,"followers":"42","following":"3",
+                          "checked_at":"2026-12-09T12:00:00Z","status":"ok"}
+            first = {**self.values(),k:json.dumps({"latest":[failed],"history":[]})}
+            digest = store.capture(self.OWNER,self.ACCOUNT,first,None)["digest"]
+            recovered = {**first,k:json.dumps({"latest":[successful],"history":[successful]})}
+            digest = store.capture(self.OWNER,self.ACCOUNT,recovered,digest)["digest"]
+            with self.assertRaisesRegex(ValueError,"downgrade"):
+                store.capture(self.OWNER,self.ACCOUNT,
+                              {**first,k:json.dumps({"latest":[failed],"history":[successful]})},digest)
+            self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
+
+
     def test_empty_compact_history_and_count_envelopes_are_not_recovery_evidence(self):
         with TemporaryDirectory() as tmp:
             store = wu.WorkspaceRecovery(Path(tmp))

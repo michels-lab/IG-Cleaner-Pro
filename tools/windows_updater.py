@@ -942,7 +942,13 @@ def _protect_counts(previous, current):
         raise ValueError("Recovery would discard or change dated Profile Counts evidence.")
     for user, (old, stamp) in old_latest.items():
         new, new_stamp = new_latest[user]
-        if new_stamp < stamp or (new_stamp == stamp and old != new) or (old["status"] == "ok" and new["status"] != "ok"):
+        # Latest denotes the last successful measurement whenever one
+        # exists; a failed attempt is not a measurement and cannot displace it.
+        if old["status"] == "ok" and new["status"] != "ok":
+            raise ValueError("Recovery would downgrade latest Profile Counts.")
+        if old["status"] != "ok" and new["status"] == "ok":
+            continue
+        if new_stamp < stamp or (new_stamp == stamp and old != new):
             raise ValueError("Recovery would downgrade latest Profile Counts.")
 
 
