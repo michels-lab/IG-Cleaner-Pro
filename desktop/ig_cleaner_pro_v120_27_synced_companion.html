@@ -18215,28 +18215,31 @@ async function historyPersist(entries,s=captureCountsScope(),{guard=()=>{},requi
   check();
   if(!db){
    if(requireDb)throw Error('Dated measurement IndexedDB unavailable.');
+   const added=[...incoming.keys()].filter(id=>!fallback.has(id)).length;
+   if(!added)return 0;
    const next=JSON.stringify([...merged.values()]);
    window.localStorage.setItem(name,next);countsScopeCheck(s);guard();
    if(window.localStorage.getItem(name)!==next)throw Error('Dated measurement persistence could not be confirmed.');
-   return incoming.size;
+   return added;
   }
-  const values=[...incoming.values()];
+  const values=[...incoming.values()];let added=0;
   for(let i=0;i<values.length;i+=500){
    check();
-   await new Promise((resolve,reject)=>{
+   const inserted=await new Promise((resolve,reject)=>{
     const tx=db.transaction(HISTORY_STORE,'readwrite'),st=tx.objectStore(HISTORY_STORE);
+    let count=0;
     const abort=e=>{try{tx.abort()}catch{}reject(e)};
-    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('History storage transaction was aborted'));
+    tx.oncomplete=()=>resolve(count);tx.onabort=()=>reject(tx.error||Error('History storage transaction was aborted'));
     tx.onerror=()=>reject(tx.error||Error('History storage transaction failed'));
     try{for(const row of values.slice(i,i+500)){
      const q=st.get(row.id);
-     q.onsuccess=()=>{try{check();if(q.result)countsHistoryIndex([q.result,row],s);else if(!fallback.has(row.id))st.add(row)}catch(e){abort(e)}};
+     q.onsuccess=()=>{try{check();if(q.result)countsHistoryIndex([q.result,row],s);else if(!fallback.has(row.id)){st.add(row);count++}}catch(e){abort(e)}};
      q.onerror=()=>abort(q.error||Error('Cannot inspect dated measurement.'));
     }}catch(e){abort(e)}
    });
-   check();
+   check();added+=inserted;
   }
-  return incoming.size;
+  return added;
  }finally{if(db)db.close()}
 }
 async function historyRead(username,s=captureCountsScope(),requireDb=false){
@@ -18334,10 +18337,10 @@ async function countsHydrate(s=captureCountsScope()){
     if(historyValid(r))archive.push(r);
     if(upgrade)upgrades.push([u,r]);
    }
-   if(archive.length){await historyPersist(archive,s,{guard,requireDb:true});guard()}
+   const archived=archive.length?await historyPersist(archive,s,{guard,requireDb:true}):0;guard();
    await countsPersist(db,s,upgrades,stored,guard);guard();
    const verified=upgrades.length||archive.length?await countsRows(db,scope):stored;guard();
-   countsCache.set(scope,verified);if(upgrades.length||archive.length)countsCommitHint(s);return true;
+   countsCache.set(scope,verified);if(upgrades.length||archived)countsCommitHint(s);return true;
   }finally{if(db)db.close()}
  })();
  hydration.set(s.identity,task);
@@ -18457,13 +18460,14 @@ window.igcCountsImportFile=async function(input){
     source:get('source')||'csv_unspecified',status,
     approximate:get('approximate')==='true'};
    if(!countsRecordValid(row)){ignored++;continue}
-   // Older rows still belong in the historical archive, not the latest column.
-   if(historyValid(row))archive.push(row);
+   // Archive both successful observations, even when latest does not
+   // change. Legacy primary-only evidence must not depend on a future upgrade.
    const existing=updates.get(username)||current[username];
+   if(historyValid(existing))archive.push(existing);
+   if(historyValid(row))archive.push(row);
    if(!countsPrefer(row,existing)){older++;continue}
    updates.set(username,row);
   }
-  for(const [username] of updates)if(historyValid(current[username]))archive.push(current[username]);
   const archived=await historyPersist(archive,s);countsScopeCheck(s);if(archived)countsCommitHint(s);
   const changes=[];
   for(const [username,row] of updates){current[username]=row;changes.push([username,row])}
@@ -18478,14 +18482,25 @@ window.igcCountsImportFile=async function(input){
 };
 let countsPage=0;
 window.igcCountsSetPage=function(next,reset=false){countsPage=reset?0:Math.max(0,countsPage+next);window.igcCountsRender()};
-window.igcCountsRender=function(){const body=document.getElementById('igcCountsRows'),sum=document.getElementById('igcCountsSummary');if(!body||!sum)return;const users=members(),stored=read(),measured=users.filter(u=>stored[u]?.status==='ok').length,failed=users.filter(u=>stored[u]&&stored[u].status!=='ok').length;sum.replaceChildren();for(const label of [users.length+' profiles in Following',measured+' with data',(users.length-measured-failed)+' pending',failed+' unavailable / error']){const el=document.createElement('span');el.textContent=label;sum.appendChild(el)}const q=String(document.getElementById('igcCountsQuery')?.value||'').toLowerCase(),filter=document.getElementById('igcCountsFilter')?.value||'all',chosen=users.filter(u=>{const s=stored[u]?.status||'pending';return u.includes(q)&&(filter==='all'||(filter==='pending'&&s==='pending')||(filter==='ok'&&s==='ok')||(filter==='other'&&s!=='ok'&&s!=='pending'))});const pageSize=250,totalPages=Math.max(1,Math.ceil(chosen.length/pageSize));countsPage=Math.min(countsPage,totalPages-1);const offset=countsPage*pageSize;body.innerHTML=chosen.slice(offset,offset+pageSize).map(u=>{const r=stored[u]||{},status=r.status||'pending',stamp=r.checked_at?new Date(r.checked_at):null,date=stamp&&!Number.isNaN(stamp.getTime())?stamp.toLocaleString('es-MX'):'—',fmt=n=>(n===undefined||n===null||n==='')?'—':Number(n).toLocaleString('es-MX'),suffix=r.approximate?' ≈':'';return '<tr><td><a href="https://www.instagram.com/'+u+'/" target="_blank" rel="noopener noreferrer">@'+esc(u)+'</a></td><td>'+esc(fmt(r.followers))+suffix+'</td><td>'+esc(fmt(r.following))+suffix+'</td><td>'+esc(date)+'</td><td>'+esc(status)+'</td></tr>'}).join('')||'<tr><td colspan="5">No profiles match these filters.</td></tr>';const info=document.getElementById('igcCountsPageInfo');if(info)info.textContent='Page '+(countsPage+1)+' / '+totalPages+' · '+chosen.length.toLocaleString('en-US')+' profiles';const prev=document.getElementById('igcCountsPagePrev'),next=document.getElementById('igcCountsPageNext');if(prev)prev.disabled=countsPage===0;if(next)next.disabled=countsPage>=totalPages-1;setMessage('Showing '+(chosen.length?offset+1:0)+'–'+Math.min(chosen.length,offset+pageSize)+' of '+chosen.length+' matches. All imported profiles are included in analytics; pages limit only rendered rows.')};
+window.igcCountsRender=function(){if(robot)try{robotScopeVisible(captureCountsScope())}catch{clearRobotMetrics()}const body=document.getElementById('igcCountsRows'),sum=document.getElementById('igcCountsSummary');if(!body||!sum)return;const users=members(),stored=read(),measured=users.filter(u=>stored[u]?.status==='ok').length,failed=users.filter(u=>stored[u]&&stored[u].status!=='ok').length;sum.replaceChildren();for(const label of [users.length+' profiles in Following',measured+' with data',(users.length-measured-failed)+' pending',failed+' unavailable / error']){const el=document.createElement('span');el.textContent=label;sum.appendChild(el)}const q=String(document.getElementById('igcCountsQuery')?.value||'').toLowerCase(),filter=document.getElementById('igcCountsFilter')?.value||'all',chosen=users.filter(u=>{const s=stored[u]?.status||'pending';return u.includes(q)&&(filter==='all'||(filter==='pending'&&s==='pending')||(filter==='ok'&&s==='ok')||(filter==='other'&&s!=='ok'&&s!=='pending'))});const pageSize=250,totalPages=Math.max(1,Math.ceil(chosen.length/pageSize));countsPage=Math.min(countsPage,totalPages-1);const offset=countsPage*pageSize;body.innerHTML=chosen.slice(offset,offset+pageSize).map(u=>{const r=stored[u]||{},status=r.status||'pending',stamp=r.checked_at?new Date(r.checked_at):null,date=stamp&&!Number.isNaN(stamp.getTime())?stamp.toLocaleString('es-MX'):'—',fmt=n=>(n===undefined||n===null||n==='')?'—':Number(n).toLocaleString('es-MX'),suffix=r.approximate?' ≈':'';return '<tr><td><a href="https://www.instagram.com/'+u+'/" target="_blank" rel="noopener noreferrer">@'+esc(u)+'</a></td><td>'+esc(fmt(r.followers))+suffix+'</td><td>'+esc(fmt(r.following))+suffix+'</td><td>'+esc(date)+'</td><td>'+esc(status)+'</td></tr>'}).join('')||'<tr><td colspan="5">No profiles match these filters.</td></tr>';const info=document.getElementById('igcCountsPageInfo');if(info)info.textContent='Page '+(countsPage+1)+' / '+totalPages+' · '+chosen.length.toLocaleString('en-US')+' profiles';const prev=document.getElementById('igcCountsPagePrev'),next=document.getElementById('igcCountsPageNext');if(prev)prev.disabled=countsPage===0;if(next)next.disabled=countsPage>=totalPages-1;setMessage('Showing '+(chosen.length?offset+1:0)+'–'+Math.min(chosen.length,offset+pageSize)+' of '+chosen.length+' matches. All imported profiles are included in analytics; pages limit only rendered rows.')};
 
 // Optional desktop control bridge. Only local host (127.0.0.1) and a temporary
 // launcher-provided random token; credentials and Instagram cookies never enter JS.
 const bridgeHash=String(window.location.hash||'').replace(/^#/,'');
 const bridgeMatch=/(?:^|&)igc-robot=(\d{2,5})\.([A-Za-z0-9_-]{20,})(?:&|$)/.exec(bridgeHash);
 const robot=bridgeMatch?{port:Number(bridgeMatch[1]),token:bridgeMatch[2]}:null;
-let robotBusy=false;
+let robotBusy=false,robotVisibleIdentity=null;
+function clearRobotMetrics(){
+ const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=0;
+ for(const id of ['igcCountsMetricAnalyzed','igcCountsMetricSuccess','igcCountsMetricPending','igcCountsMetricErrors','igcCountsMetricUnavailable','igcCountsMetricRemaining','igcCountsRobotCurrent','igcCountsRobotPercent']){
+  const el=document.getElementById(id);if(el)el.textContent='—';
+ }
+ for(const id of ['igcCountsPause','igcCountsResume']){const el=document.getElementById(id);if(el)el.disabled=true}
+ const fallback=document.getElementById('igcCountsAuthFallback');if(fallback)fallback.style.display='none';
+}
+function robotScopeVisible(s){
+ if(robotVisibleIdentity!==s.identity){clearRobotMetrics();robotVisibleIdentity=s.identity;robotStatus('Waiting for verified robot status in this workspace.')}
+}
 async function bridgeRequest(endpoint,body){
  if(!robot)throw Error('The Windows robot is not connected.');
  const response=await fetch('http://127.0.0.1:'+robot.port+'/api/'+endpoint,{
@@ -18517,10 +18532,11 @@ async function applyRobotRows(rows,s=captureCountsScope()){
    approximate:r.approximate===true||r.approximate==='true'};
   if(!countsRecordValid(incoming)||![true,false,'true','false',undefined].includes(r.approximate))continue;
   const prior=updates.get(u)||current[u];
-  // Preserve distinct successful observations, even if a newer row won.
-  if(historyValid(incoming)&&(!prior||countsHistoryEvidence(prior)!==countsHistoryEvidence(incoming)))archive.push(incoming);
-  if(!countsPrefer(incoming,prior))continue;
+  // The archive is independent of latest advancement. Repeated verified
+  // rows also repair missing dated evidence without rewriting existing rows.
   if(historyValid(prior))archive.push(prior);
+  if(historyValid(incoming))archive.push(incoming);
+  if(!countsPrefer(incoming,prior))continue;
   updates.set(u,incoming);
  }
  const changes=[...updates];applied=changes.length;
@@ -18549,16 +18565,18 @@ window.igcCountsRobotLoad=async function(){
  }catch(e){robotStatus('Could not restore saved results: '+e.message,true)}
 };
 window.igcCountsRobotPoll=async function(){
- if(!robot||robotBusy)return;
+ if(!robot)return;
+ let ctx;
+ try{ctx=captureCountsScope();robotScopeVisible(ctx)}catch(e){clearRobotMetrics();robotStatus('Robot workspace could not be verified.',true);return}
+ if(robotBusy)return;
  robotBusy=true;
  try{
-  const ctx=captureCountsScope(),state=await bridgeRequest('status');countsScopeCheck(ctx);
-  if(state.owner && (state.owner!==ctx.owner||state.account!==ctx.account)){
-   const fallback=document.getElementById('igcCountsAuthFallback');
-   if(fallback)fallback.style.display='none';
-   robotStatus('The robot belongs to another Instagram workspace. Select the correct account before syncing.',true);return;
+  const state=await bridgeRequest('status');countsScopeCheck(ctx);
+  if(state.owner!==ctx.owner||state.account!==ctx.account){
+   clearRobotMetrics();
+   robotStatus(state.owner?'The robot belongs to another Instagram workspace. Select the correct account before syncing.':'No verified robot workspace. Saved local measurements are independent.',true);return;
   }
-  if(state.owner){
+  {
    const follows=await bridgeRequest('following');countsEvidenceScope(ctx,follows);
    if(state.queue_source==='instagram'&&follows.handle&&Array.isArray(follows.usernames)&&follows.usernames.length){
     storeDiscovered(follows.usernames,follows.handle,follows.complete);
@@ -18608,7 +18626,11 @@ window.igcCountsRobotPoll=async function(){
         ? 'Instagram login could not be verified yet. Sign in using the Chrome opened by Insta Cleaner; detection will not navigate away from login. You can Pause at any time.'
         : (state.message||state.status))+' · '+good+'/'+total+' with counts ('+percentage+'% analyzed)'+pacing,
     stalled||verificationBlocked||verificationWaiting);
- }catch(e){countsStorageError(e)}
+ }catch(e){
+  // A late A or A-B-A response cannot overwrite B's counters or status.
+  try{countsScopeCheck(ctx)}catch{ return }
+  clearRobotMetrics();countsStorageError(e);
+ }
  finally{robotBusy=false}
 };
 function robotPaceKey(){const ctx=context();return 'igc_robot_pacing_v1__'+encodeURIComponent(ctx.owner)+'__'+encodeURIComponent(ctx.account)}
@@ -18687,7 +18709,7 @@ window.igcCountsRobotSyncHistory=async function(){
  try{
   const ctx=captureCountsScope(),state=await bridgeRequest('status');countsEvidenceScope(ctx,state);
   await countsHydrate(ctx);countsScopeCheck(ctx);
-  let offset=0,total=0,unverifiable=0;
+  let offset=0,total=0,inserted=0,unverifiable=0;
   const seen=new Set();
   while(true){
    countsScopeCheck(ctx);
@@ -18703,7 +18725,7 @@ window.igcCountsRobotSyncHistory=async function(){
     if(!countsRecordValid(row,true))throw Error('Windows returned invalid dated history; page not written.');
     valid.push(row);
    }
-   if(valid.length){const archived=await countsIngest(ctx,()=>historyPersist(valid,ctx));countsScopeCheck(ctx);if(archived)countsCommitHint(ctx);total+=archived}
+   if(valid.length){const archived=await countsIngest(ctx,()=>historyPersist(valid,ctx));countsScopeCheck(ctx);if(archived)countsCommitHint(ctx);inserted+=archived;total+=valid.length}
    unverifiable+=unknown;
    robotStatus('Synchronizing Windows dated measurements: '+total+' verified rows; '+unverifiable+' unverifiable retained in native archive.',unverifiable>0);
    if(page.next_offset==null)break;
@@ -18712,7 +18734,7 @@ window.igcCountsRobotSyncHistory=async function(){
    seen.add(page.next_offset);offset=page.next_offset;
   }
   if(unverifiable)robotStatus('Partial synchronization: '+total+' verified dated Windows measurements; '+unverifiable+' unverifiable retained in the native archive. Recheck those measurements before use.',true);
-  else robotStatus('Synchronized '+total+' dated Windows measurements; previous history preserved.');
+  else robotStatus('Synchronized '+total+' dated Windows measurements; '+inserted+' newly archived. Previous history preserved.');
  }catch(e){countsStorageError(e)}
 };
 window.igcCountsRobotConnect=async function(){

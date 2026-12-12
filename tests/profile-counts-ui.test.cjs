@@ -308,6 +308,17 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  await bridgeCtx.window.igcCountsRobotSyncHistory();
  assert(requests.some(r=>r.url.includes('/api/history?offset=0&size=1000')),
   'Paginated token-protected local history retrieval expected');
+ const firstSync=JSON.stringify([...bridgeStore.entries()]);
+ let duplicateWrites=0,recoveryHints=0;
+ const originalSet=bridgeCtx.window.localStorage.setItem;
+ bridgeCtx.window.localStorage.setItem=(k,v)=>{duplicateWrites++;originalSet(k,v)};
+ bridgeCtx.window.igcScheduleWindowsRecovery=()=>recoveryHints++;
+ await bridgeCtx.window.igcCountsRobotSyncHistory();
+ assert.equal(JSON.stringify([...bridgeStore.entries()]),firstSync,'Repeated sync must leave durable bytes unchanged');
+ assert.equal(duplicateWrites,0,'Duplicate history must not rewrite storage');
+ assert.equal(recoveryHints,0,'Duplicate history must not trigger a recovery capture');
+ assert.match(robotElements.igcCountsRobotStatus.textContent,/0 newly archived/);
+ bridgeCtx.window.localStorage.setItem=originalSet;
  const afterSync=Array.from(bridgeStore.entries()).filter(([k])=>
   k.startsWith('igc_profile_counts_history_fallback_v1__'));
  assert(afterSync.some(([,v])=>JSON.parse(v).some(row=>row.followers==='2222')),
@@ -378,6 +389,11 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert.equal(Array.from(bridgeStore.keys()).filter(k=>k.startsWith('igc_profile_counts_v1__')).length,1,
   'Polling another active Instagram must not save foreign profile-count results');
  assert.match(robotElements.igcCountsRobotStatus.textContent,/another Instagram/);
+ for(const id of ['igcCountsMetricAnalyzed','igcCountsMetricSuccess','igcCountsMetricPending','igcCountsMetricErrors','igcCountsMetricUnavailable','igcCountsMetricRemaining','igcCountsRobotCurrent','igcCountsRobotPercent'])
+  assert.equal(robotElements[id].textContent,'—','Foreign workspace must clear '+id);
+ assert.equal(robotElements.igcCountsRobotProgress.value,0);
+ assert.equal(robotElements.igcCountsPause.disabled,true);
+ assert.equal(robotElements.igcCountsResume.disabled,true);
  bridgeIdentity.active='ig_A';bridgeIdentity.generation=1;
  const beforeForeign=JSON.stringify([...bridgeStore.entries()]);
  responseOverride=async(action,value)=>action==='results'?{...value,owner:'owner_A',account:'ig_B',rows:[{...value.rows[0],followers:'9999',checked_at:'2026-12-10T00:00:00Z'}]}:value;
@@ -388,8 +404,10 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  responseOverride=async(action,value)=>{if(action!=='results')return value;entered();return new Promise(resolve=>releaseResults=()=>resolve(value))};
  const delayedPoll=bridgeCtx.window.igcCountsRobotPoll();await inResults;
  bridgeIdentity.active='ig_B';bridgeIdentity.generation++;bridgeIdentity.active='ig_A';bridgeIdentity.generation++;
+ robotElements.igcCountsRobotStatus.textContent='New workspace status';
  releaseResults();await delayedPoll;
  assert.equal(JSON.stringify([...bridgeStore.entries()]),beforeForeign,'A-B-A delayed robot results cannot mutate latest or archive');
+ assert.equal(robotElements.igcCountsRobotStatus.textContent,'New workspace status','Late error must not overwrite the new workspace status');
  responseOverride=async(action,value)=>action==='results'?{...value,rows:[
   {...value.rows[0],followers:'5000',checked_at:'2026-12-05T00:00:00Z'},
   {...value.rows[0],followers:'4000',checked_at:'2026-12-04T00:00:00Z'}
