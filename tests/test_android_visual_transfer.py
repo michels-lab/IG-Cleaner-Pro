@@ -92,7 +92,9 @@ class PrivateAndroidEvidenceTests(unittest.TestCase):
         # fixture. This proves control flow only, never real Android pixels.
         script = ROOT / "tools/run_android_about_ui.sh"
         for scenario in ("pass", "visual_count", "functional_count",
-                         "false_green", "wide_transport"):
+                         "false_green", "wide_transport",
+                         "launcher_recovered", "launcher_persistent",
+                         "foreign_anr", "window_transport"):
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 bin_dir = root / "bin"
@@ -107,6 +109,19 @@ class PrivateAndroidEvidenceTests(unittest.TestCase):
 import os, sys
 from pathlib import Path
 args = sys.argv[1:]
+scenario = os.environ["IGC_SUITE_FIXTURE"]
+if args[:4] == ["shell", "dumpsys", "window", "windows"]:
+    if scenario == "window_transport":
+        sys.exit(7)
+    if scenario == "foreign_anr":
+        print("Window #6 Window{fixture Application Not Responding: com.michelslab.igcleaner.beta}")
+    elif scenario == "launcher_persistent" or (scenario == "launcher_recovered" and not Path("launcher-restarted").exists()):
+        print("Window #6 Window{fixture Application Not Responding: com.google.android.apps.nexuslauncher}")
+    else:
+        print("Window #1 Window{fixture healthy}")
+if args == ["shell", "am", "force-stop", "com.google.android.apps.nexuslauncher"]:
+    with Path("launcher-restarted").open("a") as out:
+        out.write("restart\\n")
 if args[:3] == ["shell", "am", "instrument"]:
     viewport = args[args.index("viewport") + 1]
     suite = "visual" if "class" in args else "functional"
@@ -139,12 +154,14 @@ for viewport in ("compact", "wide"):
                            IGC_SUITE_FIXTURE=scenario)
                 result = subprocess.run(["bash", str(script)], cwd=root, env=env,
                                         capture_output=True, text=True, timeout=25)
-                calls = (root / "calls").read_text().splitlines()
-                if scenario == "pass":
+                calls = (root / "calls").read_text().splitlines() if (root / "calls").exists() else []
+                if scenario in ("pass", "launcher_recovered"):
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertEqual(calls, ["compact:visual", "compact:functional",
                                              "wide:visual", "wide:functional"])
                     self.assertTrue((root / "collector-called").exists())
+                    if scenario == "launcher_recovered":
+                        self.assertEqual((root / "launcher-restarted").read_text().splitlines(), ["restart"])
                 else:
                     self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertFalse((root / "collector-called").exists())
@@ -154,7 +171,13 @@ for viewport in ("compact", "wide"):
                     expected_calls = (["compact:visual", "compact:functional", "wide:visual"]
                                       if scenario == "wide_transport" else
                                       ["compact:visual", "compact:functional"]
-                                      if scenario == "functional_count" else ["compact:visual"])
+                                      if scenario == "functional_count" else []
+                                      if scenario in ("launcher_persistent", "foreign_anr", "window_transport")
+                                      else ["compact:visual"])
+                    if scenario == "launcher_persistent":
+                        self.assertEqual((root / "launcher-restarted").read_text().splitlines(), ["restart"])
+                    if scenario in ("foreign_anr", "window_transport"):
+                        self.assertFalse((root / "launcher-restarted").exists())
                     self.assertEqual(calls, expected_calls)
 
     def test_missing_private_screenshot_must_not_publish_partial_results(self):

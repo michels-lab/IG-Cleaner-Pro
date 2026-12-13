@@ -47,11 +47,13 @@ public class AboutRenderTest {
     private String focusedWindowDiagnostic() {
         try {
             UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
-            String state = device.executeShellCommand("dumpsys window windows");
+            String state = device.executeShellCommand("dumpsys window");
             StringBuilder result = new StringBuilder("screenOn=" + device.isScreenOn());
             for (String line : state.split("\\r?\\n")) {
                 String trimmed = line.trim();
-                if (trimmed.startsWith("mCurrentFocus=") || trimmed.startsWith("mFocusedApp=")) {
+                if (trimmed.startsWith("mCurrentFocus=") || trimmed.startsWith("mFocusedApp=")
+                        || trimmed.contains("Application Not Responding:")
+                        || trimmed.contains("Application Error:")) {
                     result.append("; ").append(trimmed);
                 }
             }
