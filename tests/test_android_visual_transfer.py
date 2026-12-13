@@ -114,9 +114,11 @@ if args[:4] == ["shell", "dumpsys", "window", "windows"]:
     if scenario == "window_transport":
         sys.exit(7)
     if scenario == "foreign_anr":
+        print("Window #5 Window{fixture Application Not Responding: com.google.android.apps.nexuslauncher}")
         print("Window #6 Window{fixture Application Not Responding: com.michelslab.igcleaner.beta}")
     elif scenario == "launcher_persistent" or (scenario == "launcher_recovered" and not Path("launcher-restarted").exists()):
-        print("Window #6 Window{fixture Application Not Responding: com.google.android.apps.nexuslauncher}")
+        print("  Window #6 Window{fixture Application Not Responding: com.google.android.apps.nexuslauncher}")
+        print("    Surface(name=Application Not Responding: com.google.android.apps.nexuslauncher)/@0x123")
     else:
         print("Window #1 Window{fixture healthy}")
 if args == ["shell", "am", "force-stop", "com.google.android.apps.nexuslauncher"]:

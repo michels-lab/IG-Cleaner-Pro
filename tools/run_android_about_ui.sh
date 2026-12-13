@@ -28,22 +28,25 @@ capture_failure() {
 # Recover only that exact process before instrumentation; never dismiss app
 # ANRs or retry failed application tests. Three clean inventories are required.
 prepare_launcher() {
-  local viewport="$1" state attempt clean=0 recovered=0
+  local viewport="$1" state headers attempt clean=0 recovered=0
   local dir="artifacts/android-about-diagnostics/$viewport"
   local launcher="com.google.android.apps.nexuslauncher"
   mkdir -p "$dir"
   for attempt in 1 2 3 4 5 6; do
-    if ! state="$(adb shell dumpsys window windows)" || ! grep -Fq 'Window #' <<< "$state"; then
+    if ! state="$(adb shell dumpsys window windows)" ||
+        ! headers="$(grep -E '^[[:space:]]*Window #[0-9]+ Window\{' <<< "$state")"; then
       echo "::error::Cannot inspect emulator windows before $viewport"
       return 1
     fi
     printf '%s\n' "$state" > "$dir/preflight-window-$attempt.txt"
-    if grep -E 'Application Not Responding:|Application Error:' <<< "$state" \
+    # Only window headers identify distinct windows. Surface/debug lines repeat
+    # ANR titles with different suffixes and are not separate error dialogs.
+    if grep -E 'Application Not Responding:|Application Error:' <<< "$headers" \
         | grep -Fv "Application Not Responding: $launcher}" >/dev/null; then
       echo "::error::Unexpected system/app error window before $viewport"
       return 1
     fi
-    if grep -Fq "Application Not Responding: $launcher}" <<< "$state"; then
+    if grep -Fq "Application Not Responding: $launcher}" <<< "$headers"; then
       if [[ "$recovered" -eq 1 ]]; then
         echo "::error::Pixel Launcher ANR persists after one isolated restart"
         return 1
