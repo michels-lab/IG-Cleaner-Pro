@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#489 integrated/postmerge 5/5; #487 combined exact 5/6 workflows SUCCESS, Android visual PASS; #490 native private-path authority 3/5 workflows SUCCESS.",
-  "last_source_merge": "1af36e42066daac3a484d137b0aac1d3f1ab682f",
+  "phase": "#487 integrated (6/6 exact); #490 combined base 3/5 SUCCESS; #491 private backup file authority implemented, CI pending.",
+  "last_source_merge": "24e4040f10187bbd37ce6ba2babca67492ecdc16",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "#487 exact Windows and integration; #490 exact Windows/NTFS and combined base validation; hold preserved.",
+  "next_step": "Verify exact postmerge #487 and combined #490 Windows/Android; integrate #490 then reconcile #491, exact Windows/CI; release hold unchanged.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6262,5 +6262,24 @@
     "master_previous_merge": "e4fd2b5a48737be8dcb1295478a2f3bebaab22b6",
     "release_hold": true,
     "physical_acceptance": false
+  },
+  "granada_20261212_import_merge_backup_private_identity": {
+    "before": 58,
+    "after": 58,
+    "merged_pr": 487,
+    "merge_sha": "24e4040f10187bbd37ce6ba2babca67492ecdc16",
+    "exact_head": "1474b052d3f1d3067738cd279a53108f179d6732",
+    "exact_ci": "6/6 SUCCESS",
+    "postmerge": "3/5 at checkpoint",
+    "candidate_pr": 490,
+    "candidate_head": "8115e4a39916d54410a295731f05a0b25a0afdf8",
+    "candidate_ci": "3/5 at checkpoint",
+    "new_pr": 491,
+    "new_head": "ccbdec85563ef7994c66ed01a2d43d4b54065d70",
+    "new_ci": "4 in progress",
+    "isolated_source_checks": 4,
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED until successor canonical receipt merge"
   }
 }
