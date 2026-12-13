@@ -972,6 +972,12 @@ def _validate_snapshot_ingress(parsed, previous):
         if "importCount" in row and (type(row["importCount"]) is not int
                                      or not 1 <= row["importCount"] <= 9007199254740991):
             raise ValueError("Invalid snapshot import count.")
+        if "listCoverage" in row:
+            coverage = row["listCoverage"]
+            if (not isinstance(coverage, dict) or set(coverage) != {"following", "followers", "pending"}
+                    or any(type(value) is not bool for value in coverage.values())
+                    or (coverage["followers"] and row.get("followersEvidence") not in ("complete_or_json", "html"))):
+                raise ValueError("Invalid snapshot list coverage.")
         counts = row.get("counts", {})
         if not isinstance(counts, dict):
             raise ValueError("Invalid snapshot relationship counts.")
@@ -1000,6 +1006,8 @@ def _protect_snapshot_history(previous, current):
             raise ValueError("Recovery would change the original snapshot date.")
         if _recovery_bytes(row.get("followersEvidence")) != _recovery_bytes(incoming.get("followersEvidence")):
             raise ValueError("Recovery would change snapshot follower coverage evidence.")
+        if _recovery_bytes(row.get("listCoverage")) != _recovery_bytes(incoming.get("listCoverage")):
+            raise ValueError("Recovery would change snapshot list coverage evidence.")
         if type(row.get("importCount")) is int and row["importCount"] > 0:
             count = incoming.get("importCount")
             if type(count) is not int or count < row["importCount"]:

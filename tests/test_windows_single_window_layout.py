@@ -358,7 +358,10 @@ class WindowsIndependentWindowTests(unittest.TestCase):
             root = Path(tmp)
             source = root / "source.html"
             output = root / "app" / "IG-Cleaner-Pro.html"
-            source.write_bytes(b"<html><body>" + b"X" * 101000 + b"</body></html>")
+            source.write_bytes(b"<html><body>" + b"X" * 101000 +
+                               b"window.igcCountsStorageReady=countsHydrate;" +
+                               b"async function snapshotMergeRows(rows){" +
+                               b"window.igcAuditDebugState=A;</body></html>")
             app.prepare_html(source, output, automation_activity=True)
             native = output.read_text()
             self.assertIn("igcAutomationActivitySection", native)
@@ -371,6 +374,44 @@ class WindowsIndependentWindowTests(unittest.TestCase):
             self.assertEqual(original, output.read_bytes())
             app.prepare_html(source, output, automation_activity=False)
             self.assertEqual(output.read_bytes(), source.read_bytes())
+
+    def test_native_vault_hooks_use_stable_ledger_boundaries_and_fail_closed(self):
+        # Real distributable source, not a mock of the hook marker. Refactoring
+        # migrate() must not silently disable the entire snapshot adapter.
+        html = ROOT / "desktop/ig_cleaner_pro_v120_27_synced_companion.html"
+        original = html.read_bytes()
+        markers = (
+            b"window.igcCountsStorageReady=countsHydrate;",
+            b"async function snapshotMergeRows(rows){",
+            b"window.igcAuditDebugState=A;",
+        )
+        for marker in markers:
+            self.assertEqual(original.count(marker), 1)
+        with TemporaryDirectory() as tmp:
+            source = Path(tmp) / "candidate.html"
+            output = Path(tmp) / "existing.html"
+            # Replace just the migrate body prefix, preserving the canonical
+            # ledger function. Former exact-body hook silently disappeared.
+            import re
+            refactored, count = re.subn(rb"async function migrate\(\)\{", b"async function migrate(){ /* changed body */ ", original, count=1)
+            self.assertEqual(count, 1)
+            source.write_bytes(refactored)
+            app.prepare_html(source, output, automation_activity=True)
+            valid = output.read_bytes()
+            for hook in (b"window.igcWindowsMergeSnapshots=rows=>snapshotMergeRows(rows);",
+                         b"window.igcWindowsReadDurableAudit=async function()",
+                         b"function windowsCountsLedger(s)"):
+                self.assertEqual(valid.count(hook), 1)
+            for marker in markers:
+                for replacement in (b"/* absent */", marker + marker):
+                    with self.subTest(marker=marker, replacement=replacement):
+                        source.write_bytes(refactored.replace(marker, replacement))
+                        with self.assertRaisesRegex(ValueError, "Required Windows recovery adapter anchor"):
+                            app.prepare_html(source, output, automation_activity=True)
+                        self.assertEqual(output.read_bytes(), valid)
+            source.write_bytes(refactored)
+            app.prepare_html(source, output, automation_activity=False)
+            self.assertEqual(output.read_bytes(), refactored)
 
     def test_product_exposes_actual_startup_account_choice_not_legacy_double_cards(self):
         chooser = (ROOT / "tools/windows_workspace_picker.py").read_text(encoding="utf-8")

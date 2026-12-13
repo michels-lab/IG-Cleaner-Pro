@@ -848,15 +848,18 @@ def prepare_html(source: Path, destination: Path, *, automation_activity=False) 
         raise ValueError("The bundled interface is incomplete.")
     if automation_activity:
         # One statistics/history disclosure for this window's account only.
-        counts_marker = b"window.igcCountsStorageReady=countsHydrate;"
-        if incoming.count(counts_marker) == 1:
-            incoming = incoming.replace(counts_marker, WINDOWS_DURABLE_COUNTS_HOOK.encode("utf-8") + counts_marker, 1)
-        snapshot_marker = b"async function migrate(){try{const all=await dbAll();"
-        if incoming.count(snapshot_marker) == 1:
-            incoming = incoming.replace(snapshot_marker, WINDOWS_DURABLE_SNAPSHOT_HOOK.encode("utf-8") + snapshot_marker, 1)
-        audit_marker = b"window.igcAuditDebugState=A;"
-        if incoming.count(audit_marker) == 1:
-            incoming = incoming.replace(audit_marker, WINDOWS_DURABLE_AUDIT_HOOK.encode("utf-8") + audit_marker, 1)
+        # Each adapter is required by the installed Vault, not optional
+        # decoration. Anchor on the owning ledger's stable public/function
+        # boundary, never the first statements of a mutable function body.
+        hooks = (
+            (b"window.igcCountsStorageReady=countsHydrate;", WINDOWS_DURABLE_COUNTS_HOOK, "Counts"),
+            (b"async function snapshotMergeRows(rows){", WINDOWS_DURABLE_SNAPSHOT_HOOK, "Snapshots"),
+            (b"window.igcAuditDebugState=A;", WINDOWS_DURABLE_AUDIT_HOOK, "Audit"),
+        )
+        for anchor, hook, label in hooks:
+            if incoming.count(anchor) != 1:
+                raise ValueError("Required Windows recovery adapter anchor is missing or ambiguous: " + label)
+            incoming = incoming.replace(anchor, hook.encode("utf-8") + anchor, 1)
         marker = b"</body>"
         position = incoming.rfind(marker)
         if position < 0 or b"igcAutomationActivityPanel" in incoming:

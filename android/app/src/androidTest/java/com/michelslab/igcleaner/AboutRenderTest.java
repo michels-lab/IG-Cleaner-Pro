@@ -14,6 +14,7 @@ import androidx.test.uiautomator.UiDevice;
 
 import com.google.android.material.appbar.MaterialToolbar;
 
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -34,6 +35,32 @@ import static org.junit.Assert.assertTrue;
  */
 @RunWith(AndroidJUnit4.class)
 public class AboutRenderTest {
+    @Before
+    public void prepareInteractiveEmulator() throws Exception {
+        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        device.wakeUp();
+        device.executeShellCommand("wm dismiss-keyguard");
+        device.waitForIdle(5000);
+        assertTrue("Visual QA requires an interactive display", device.isScreenOn());
+    }
+
+    private String focusedWindowDiagnostic() {
+        try {
+            UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+            String state = device.executeShellCommand("dumpsys window windows");
+            StringBuilder result = new StringBuilder("screenOn=" + device.isScreenOn());
+            for (String line : state.split("\\r?\\n")) {
+                String trimmed = line.trim();
+                if (trimmed.startsWith("mCurrentFocus=") || trimmed.startsWith("mFocusedApp=")) {
+                    result.append("; ").append(trimmed);
+                }
+            }
+            return result.toString();
+        } catch (Exception e) {
+            return "window diagnostics unavailable: " + e.getClass().getSimpleName();
+        }
+    }
+
     private Rect requireVisibleView(View view, String name, int minimumWidth, int minimumHeight) {
         assertNotNull(name + " missing from actual window", view);
         assertEquals(name + " marked hidden", View.VISIBLE, view.getVisibility());
@@ -197,7 +224,7 @@ public class AboutRenderTest {
         }
         assertNotNull("Emulator never rendered distinct focused " + surface
                 + " app pixels; attempts=12 actual-compositor-captures=" + captures
-                + " rejection-reasons=" + rejected, frame);
+                + " rejection-reasons=" + rejected + (frame == null ? "; " + focusedWindowDiagnostic() : ""), frame);
         String viewport = InstrumentationRegistry.getArguments().getString("viewport", "unknown");
         File dir = new File(InstrumentationRegistry.getInstrumentation().getTargetContext()
                 .getFilesDir(), "igc-ui-capture");

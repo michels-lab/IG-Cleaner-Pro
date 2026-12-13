@@ -207,7 +207,9 @@ const snapshot=(x,name,source,capturedAt)=>{
 async function testLocalSnapshotLedger(html){
  const start=html.indexOf('function snapshotLedgerScope(){'),end=html.indexOf('async function saveCurrent(',start);
  if(start<0||end<0)throw Error('Missing canonical local snapshot ledger');
- const source=html.slice(start,end);
+ const helperStart=html.indexOf('function snapshotCoverage(row){'),helperEnd=html.indexOf('function currentSnapshot(',helperStart);
+ if(helperStart<0||helperEnd<0)throw Error('Missing canonical coverage helpers');
+ const source=html.slice(helperStart,helperEnd)+html.slice(start,end);
  let checks=0;
  const check=(ok,message)=>{checks++;if(!ok)throw Error(message)};
  const same=(a,b,message)=>check(JSON.stringify(a)===JSON.stringify(b),message);
@@ -236,7 +238,7 @@ async function testLocalSnapshotLedger(html){
   }};
   const openDb=async()=>{if(state.failOpen)throw Error('fixture IndexedDB unavailable');return db};
   let nonce=0;const crypto={getRandomValues(bytes){bytes.fill(0);bytes[15]=++nonce;return bytes}};
-  const api=new Function('window','igcOwnerFingerprint','localStorage','openDb','H','SNAP_STORE','SNAP_FALLBACK','refreshSnaps','crypto',source+';return {dbAll,dbDelete,saveSnap,snapshotReadLedger,snapshotMergeRows}')({IGC_INSTAGRAM_PROFILES:p},()=>state.owner,localStorage,openDb,H,'snapshots','fallback',async()=>{},crypto);
+  const api=new Function('window','igcOwnerFingerprint','localStorage','openDb','H','SNAP_STORE','SNAP_FALLBACK','refreshSnaps','crypto','igcFollowersComplete',source+';return {dbAll,dbDelete,saveSnap,snapshotReadLedger,snapshotMergeRows}')({IGC_INSTAGRAM_PROFILES:p},()=>state.owner,localStorage,openDb,H,'snapshots','fallback',async()=>{},crypto,v=>v==='complete_or_json'||v==='html');
   return {api,p,state,data,H};
  }
  const a=row('a'),b=row('b');
@@ -367,6 +369,18 @@ async function testLocalSnapshotLedger(html){
  check(full.id!==a.id,'Changing coverage creates distinct observation');
  same(coverage.data.get(a.id),{...a,followersEvidence:'html_partial'},'Original partial provenance is immutable');
  check(coverage.data.size===2,'Both coverage observations retained');
+ const empty={...row('empty'),following:[],followers:[],pending:[],followersEvidence:'complete_or_json',
+  listCoverage:{following:true,followers:true,pending:true}};
+ const emptyLedger=fixture([],[]);
+ const persistedEmpty=await emptyLedger.api.saveSnap(empty);
+ check(persistedEmpty?.id===empty.id,'A verified empty observation must persist');
+ same(emptyLedger.data.get(empty.id),persistedEmpty,'Verified empty readback');
+ const unknownEmpty={...empty,id:'rel_unknown',followersEvidence:'unknown',listCoverage:{following:false,followers:false,pending:false}};
+ check(await emptyLedger.api.saveSnap(unknownEmpty)===null,'Unproven empty lists must not become observations');
+ const changedCoverage={...empty,listCoverage:{following:false,followers:true,pending:true}};
+ const distinct=await emptyLedger.api.saveSnap(changedCoverage);
+ check(distinct.id!==empty.id,'Per-list coverage changes require an independent observation ID');
+ same(emptyLedger.data.get(empty.id),persistedEmpty,'Original per-list coverage remains immutable');
  console.log('PASS: shared local snapshot ledger, '+checks+' directed assertions');
  return checks;
 }
@@ -374,7 +388,9 @@ testLocalSnapshotLedger(html).catch(e=>{console.error(e);process.exitCode=1});
 
 async function testSnapshotComparisonAuthority(html){
  const start=html.indexOf('function syncCompare(a,b){'),end=html.indexOf('function showList(',start);
- const source=html.slice(start,end);
+ const helperStart=html.indexOf('function snapshotCoverage(row){'),helperEnd=html.indexOf('function currentSnapshot(',helperStart);
+ if(helperStart<0||helperEnd<0)throw Error('Missing canonical coverage helpers');
+ const source=html.slice(helperStart,helperEnd)+html.slice(start,end);
  let checks=0;const check=(ok,msg)=>{checks++;if(!ok)throw Error(msg)};
  const row=(id,followersEvidence,followers)=>({id,savedAt:'2026-12-01T00:00:00Z',followersEvidence,followers:followers.map(x=>[x,1]),following:[['fixture_a',1],['fixture_b',1]],pending:[]});
  const a=row('rel_a','complete_or_json',['fixture_a']),b=row('rel_b','html_partial',['fixture_b']),legacy=row('rel_legacy','legacy',['fixture_b']);
@@ -387,12 +403,17 @@ async function testSnapshotComparisonAuthority(html){
  const guard=s=>{if(s!==state.scope)throw Error('workspace changed')};
  // Override only asynchronous worker delivery. Difference and rendering
  // authority are the exact production implementations.
- const api=new Function('H','window','document','snapshotLedgerScope','snapshotLedgerCheck','snapshotLedgerCanonical','msg','logAction','snapLabel','showList','e','deferredWorker',source+';workerCompare=deferredWorker;return {syncCompare,snapshotComparisonPresentation,snapshotFollowersComplete,invalidateSnapshotComparison,reconcileSnapshotComparison}')(
- H,window,document,()=>state.scope,guard,canonical,()=>{},()=>state.logs++,x=>x.id,(...v)=>state.lists.push(v),String,worker);
+ const api=new Function('H','window','document','snapshotLedgerScope','snapshotLedgerCheck','snapshotLedgerCanonical','msg','logAction','snapLabel','showList','e','deferredWorker','igcFollowersComplete',source+';workerCompare=deferredWorker;return {syncCompare,snapshotComparisonPresentation,snapshotCoverage,invalidateSnapshotComparison,reconcileSnapshotComparison}')(
+ H,window,document,()=>state.scope,guard,canonical,()=>{},()=>state.logs++,x=>x.id,(...v)=>state.lists.push(v),String,worker,v=>v==='complete_or_json'||v==='html');
  const res=api.syncCompare(a,b);check(res.followersLost[0]==='fixture_a'&&res.followersGained[0]==='fixture_b','Difference engine retains observed evidence');
- const presentation=api.snapshotComparisonPresentation(a,b);check(presentation.labels.followersLost.includes('no verificables')&&presentation.labels.noBackAdded.includes('Posibles'),'Partial posterior never labels absence as certain');
- check(api.snapshotComparisonPresentation(legacy,a).labels.followersGained.includes('no visibles antes'),'Unknown anterior cannot prove a gain');
- check(api.snapshotComparisonPresentation(legacy,b).note.includes('ambos snapshots'),'Both incomplete scopes are explained');
+ const presentation=api.snapshotComparisonPresentation(a,b);check(!presentation.known.followersLost&&!presentation.known.noBackAdded,'Partial posterior cannot certify a loss or non-followback');
+ check(!api.snapshotComparisonPresentation(legacy,a).known.followersGained,'Unknown anterior cannot prove a gain');
+ check(api.snapshotComparisonPresentation(legacy,b).note.includes('unknown'),'Incomplete evidence is explicitly explained');
+ const fullCoverage={following:true,followers:true,pending:true};
+ const verifiedA={...a,listCoverage:fullCoverage};
+ const verifiedB={...b,id:'rel_verified',followersEvidence:'complete_or_json',listCoverage:fullCoverage};
+ check(Object.values(api.snapshotComparisonPresentation(verifiedA,verifiedB).known).every(Boolean),'Two complete observations permit every relationship category');
+ check(!api.snapshotComparisonPresentation(a,verifiedB).known.followingRemoved,'Legacy following coverage cannot certify absence');
  let pending=window.igcV125CompareSelected();state.selection=['rel_a','rel_legacy'];state.waiting.shift()();await pending;
  check(!H.comparison&&state.logs===0,'Changed selection rejects stale result and log');
  state.selection=['rel_a','rel_b'];pending=window.igcV125CompareSelected();api.invalidateSnapshotComparison();state.waiting.shift()();await pending;
@@ -404,11 +425,16 @@ async function testSnapshotComparisonAuthority(html){
  H.snapshots=[a,b,legacy];const first=window.igcV125CompareSelected(),second=window.igcV125CompareSelected();
  state.waiting.pop()();await second;state.waiting.shift()();await first;
  check(H.comparison?.b.id===b.id&&state.logs===1,'Only latest comparison may publish and log');
- check(host.innerHTML.includes('no verificables'),'Real renderer applies uncertainty labels');
+ check(host.innerHTML.includes('disabled')&&host.innerHTML.includes('not verifiable')&&host.innerHTML.includes('<b>—</b>'),'Real renderer represents uncertainty as unknown, not zero');
  window.igcV125ShowComparisonList('followersLost');
- check(state.lists.length===1&&state.lists[0][0].includes('no verificables'),'Drilldown preserves same evidence wording');
+ check(state.lists.length===0,'Unknown drilldown must not offer actionable profiles');
+ H.snapshots=[verifiedA,verifiedB,legacy];state.selection=[verifiedA.id,verifiedB.id];
+ pending=window.igcV125CompareSelected();state.waiting.shift()();await pending;
+ check(H.comparison?.b.id===verifiedB.id&&state.logs===2,'Verified observations still publish normally');
+ window.igcV125ShowComparisonList('followersLost');
+ check(state.lists.length===1&&state.lists[0][0]==='Followers no longer visible'&&state.lists[0][1][0]==='fixture_a','Verified drilldown uses actual lost profile evidence');
  state.scope='scope-b';window.igcV125ShowComparisonList('followersLost');
- check(state.lists.length===1&&!H.comparison,'Stale drilldown blocked');
+ check(state.lists.length===1&&!H.comparison,'Stale verified drilldown blocked');
  console.log('PASS: snapshot comparison authority, '+checks+' directed assertions');return checks;
 }
 testSnapshotComparisonAuthority(html).catch(e=>{console.error(e);process.exitCode=1});
