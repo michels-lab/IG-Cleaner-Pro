@@ -113,3 +113,37 @@ ctx.activeExtraReviewBatch=null;clean();
 assert.equal(ctx.reopenSafeFocusBatch(),false);
 noRequests();
 console.log("PASS: real Active/Safe Focus reopen, review-first, no resolved reopens, per-popup exception isolation, durable batch and quota warnings");
+
+
+ // Source parity: stale durable identities are not navigation authority.
+ for(const file of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","index.html"]){
+  const source=fs.readFileSync(path.join(__dirname,"..",file),"utf8");
+  const a=source.indexOf("function igcReopenSavedFocusBatch("),b=source.indexOf("function reopenActiveFocusBatch(",a);
+  assert(a>=0&&b>a);
+  const row=u=>({username:u,href:"https://www.instagram.com/"+u.toLowerCase()+"/"});
+  function run(kind,rows,{pending=rows,protectedNames=[],aba=false}={}){
+   const trace=[],cohort={kind,label:"fixture",rows},registry={owner:"fixture-owner",active:"A",generation:1,accounts:[{account_key:"A",username:"owner.profile"}]};
+   const ctx={console,activeFocusBatch:cohort,activeBatchRowResolved:()=>false,
+    pendingRequestsRaw:pending,protectedSet:new Set(protectedNames),
+    window:{IGC_INSTAGRAM_PROFILES:registry,open:u=>trace.push("tab:"+u)},
+    igcEnsurePendingOpenedBeforeTabs:()=>{trace.push("ledger");return true},
+    showSafeFocusPopup:()=>{trace.push("modal");if(aba)registry.generation+=2;return true},
+    recordRowsHistory:()=>trace.push("history"),logAction:()=>trace.push("audit"),forceLiveRefresh:()=>{},msg:()=>{}};
+   vm.createContext(ctx);vm.runInContext(source.slice(a,b),ctx);
+   const prior=JSON.stringify(cohort),result=ctx.igcReopenSavedFocusBatch(cohort);
+   assert.equal(JSON.stringify(cohort),prior);assert.equal(ctx.activeFocusBatch,cohort);
+   return {result,trace};
+  }
+  for(const [kind,targets,opts] of [
+   ["main",[row("owner.profile")],{}],
+   ["main",[row("ok"),row("OK")],{}],
+   ["main",[{...row("ok"),href:"https://www.instagram.com/wrong/"}],{}],
+   ["pending",[row("gone")],{pending:[]}],
+   ["pending",[row("ok")],{protectedNames:["ok"]}]
+  ]){
+   const x=run(kind,targets,opts);assert.equal(x.result,false);assert.deepEqual(x.trace,[]);
+  }
+  const changed=run("main",[row("ok")],{aba:true});assert.equal(changed.result,false);assert.deepEqual(changed.trace,["modal"]);
+  const valid=run("pending",[row("ok")]);assert.equal(valid.result,true);assert.deepEqual(valid.trace,["ledger","modal","tab:https://www.instagram.com/ok/","history","audit"]);
+  console.log("PASS "+file+": saved Focus target authority, stale Pending and ABA");
+ }

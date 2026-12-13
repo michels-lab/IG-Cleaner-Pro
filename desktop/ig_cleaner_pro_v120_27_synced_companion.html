@@ -4901,6 +4901,29 @@ function igcReopenSavedFocusBatch(batch){
   if(!unresolved.length){
     msg('La tanda ya no contiene perfiles pendientes de revisión.','i');return false;
   }
+  // A persisted cohort is historical evidence, not permission to navigate
+  // to an arbitrary URL or to a Pending profile removed by a newer import.
+  // Fail the whole reopening request, preserving the original cohort.
+  const registryScope=()=>{const p=window.IGC_INSTAGRAM_PROFILES;
+    return JSON.stringify([p?.owner??null,p?.active??'legacy',p?.generation??null]);};
+  const scope=registryScope();
+  const eligible=rows=>{
+    const p=window.IGC_INSTAGRAM_PROFILES;
+    const own=String((Array.isArray(p?.accounts)?p.accounts.find(a=>a?.account_key===p.active)?.username:'')||'').trim().replace(/^@/,'').toLowerCase();
+    const pending=batch.kind==='pending'?(typeof pendingRequestsRaw!=='undefined'&&Array.isArray(pendingRequestsRaw)?
+      new Set(pendingRequestsRaw.map(r=>String(r?.username||'').toLowerCase())):null):null;
+    const seen=new Set();
+    return rows.every(row=>{
+      const user=typeof row?.username==='string'?row.username.toLowerCase():'';
+      if(!/^[a-z0-9._]{1,30}$/.test(user)||user===own||seen.has(user)||
+        row.href!=='https://www.instagram.com/'+user+'/'||
+        (batch.kind==='pending'&&(!pending?.has(user)||(typeof protectedSet!=='undefined'&&protectedSet?.has(user)))))return false;
+      seen.add(user);return true;
+    });
+  };
+  if(!eligible(unresolved)){
+    msg('La tanda contiene una identidad, enlace o solicitud Pending que ya no es admisible. No abrí perfiles; conservé la tanda.','w');return false;
+  }
   if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs({kind:batch.kind,rows:unresolved,reviewMode:batch.reviewMode}))return false;
   if(batch.kind==='main'&&['recheck','double'].includes(batch.reviewMode)&&
      !igcEnsureRecheckCycleRows({...batch,rows:unresolved}))return false;
@@ -4916,6 +4939,16 @@ function igcReopenSavedFocusBatch(batch){
     console.error('Focus: recovery modal not available',error);
     msg('No se pudo mostrar Reviewed. Conservé la tanda guardada; recupera el panel antes de abrir perfiles.','w');
     return false;
+  }
+  // The dialog can prune already-resolved rows; it must not authorize a
+  // different account, changed target list, or changed Pending membership.
+  const current=activeFocusBatch;
+  const remaining=current?.rows?.filter(row=>row&&!activeBatchRowResolved(row,current.kind));
+  if(registryScope()!==scope||current?.kind!==batch.kind||current?.label!==batch.label||
+     !remaining||remaining.length!==unresolved.length||
+     remaining.some((row,i)=>row.username!==unresolved[i].username||row.href!==unresolved[i].href)||
+     !eligible(remaining)){
+    msg('La cuenta o los perfiles cambiaron durante la recuperación. No solicité pestañas.','w');return false;
   }
   let rejected=0;
   for(const row of unresolved){
