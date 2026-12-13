@@ -24,6 +24,51 @@ capture_failure() {
   echo "Rejected debug-emulator diagnostics only; not release evidence." > "$dir/REJECTED.txt"
 }
 
+# External Pixel Launcher ANR covered the app on run 49080312361.
+# Recover only that exact process before instrumentation; never dismiss app
+# ANRs or retry failed application tests. Three clean inventories are required.
+prepare_launcher() {
+  local viewport="$1" state headers attempt clean=0 recovered=0
+  local dir="artifacts/android-about-diagnostics/$viewport"
+  local launcher="com.google.android.apps.nexuslauncher"
+  mkdir -p "$dir"
+  for attempt in 1 2 3 4 5 6; do
+    if ! state="$(adb shell dumpsys window windows)" ||
+        ! headers="$(grep -E '^[[:space:]]*Window #[0-9]+ Window\{' <<< "$state")"; then
+      echo "::error::Cannot inspect emulator windows before $viewport"
+      return 1
+    fi
+    printf '%s\n' "$state" > "$dir/preflight-window-$attempt.txt"
+    # Only window headers identify distinct windows. Surface/debug lines repeat
+    # ANR titles with different suffixes and are not separate error dialogs.
+    if grep -E 'Application Not Responding:|Application Error:' <<< "$headers" \
+        | grep -Fv "Application Not Responding: $launcher}" >/dev/null; then
+      echo "::error::Unexpected system/app error window before $viewport"
+      return 1
+    fi
+    if grep -Fq "Application Not Responding: $launcher}" <<< "$headers"; then
+      if [[ "$recovered" -eq 1 ]]; then
+        echo "::error::Pixel Launcher ANR persists after one isolated restart"
+        return 1
+      fi
+      echo "Recovering external Pixel Launcher ANR before $viewport instrumentation"
+      adb shell am force-stop "$launcher" || return 1
+      adb shell am start -W -a android.intent.action.MAIN \
+        -c android.intent.category.HOME -p "$launcher" || return 1
+      recovered=1
+      clean=0
+    else
+      clean=$((clean + 1))
+      if [[ "$clean" -ge 3 ]]; then
+        return 0
+      fi
+    fi
+    sleep 1
+  done
+  echo "::error::Emulator launcher did not remain free of error dialogs"
+  return 1
+}
+
 for viewport in compact wide; do
   if [[ "$viewport" == compact ]]; then
     adb shell wm size 720x1280
@@ -40,6 +85,10 @@ for viewport in compact wide; do
   sleep 3
   logfile="artifacts/visual/android/instrumentation-$viewport.txt"
   : > "$logfile"
+  if ! prepare_launcher "$viewport"; then
+    capture_failure "$viewport"
+    exit 1
+  fi
   for suite in visual functional; do
     if [[ "$suite" == visual ]]; then
       selector=class

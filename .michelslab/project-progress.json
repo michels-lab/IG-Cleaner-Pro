@@ -3,14 +3,14 @@
   "project": "IG Cleaner Pro",
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
-  "as_of": "2026-12-12",
+  "as_of": "2026-12-13",
   "scope": "P0 12 milestones; v120.83 published; five physical acceptance gates pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#487 integrated (6/6 exact); #490 combined base 3/5 SUCCESS; #491 private backup file authority implemented, CI pending.",
-  "last_source_merge": "24e4040f10187bbd37ce6ba2babca67492ecdc16",
+  "phase": "#491 integrated 4/4 exact; #493 3/4 exact (installed Windows pending); #492 immutable Focus authority and #494 distinct Android ANR window parser updated, fresh CI pending.",
+  "last_source_merge": "72bb36e0ed00323747c3b44d67eca76b0a4f653d",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact postmerge #487 and combined #490 Windows/Android; integrate #490 then reconcile #491, exact Windows/CI; release hold unchanged.",
+  "next_step": "Converge #493 installed Windows, #494 native QA and #492 immutable Focus on exact current main; retain v120.84 hold and five physical acceptance milestones.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6281,5 +6281,47 @@
     "release_hold": true,
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED until successor canonical receipt merge"
+  },
+  "granada_20261213_native_window_merge_focus_reopen": {
+    "before": 58,
+    "after": 58,
+    "merged_pr": 490,
+    "merge_sha": "13ee363833488979b9927d6ccc9b5fac61c80527",
+    "exact_head": "8115e4a39916d54410a295731f05a0b25a0afdf8",
+    "exact_ci": "5/5 SUCCESS",
+    "postmerge": "3/5 at checkpoint",
+    "candidate_pr": 491,
+    "candidate_head": "50f60106554f907a9ca0a7238d0f8473ff396143",
+    "candidate_ci": "2/4 at checkpoint",
+    "new_pr": 492,
+    "new_head": "560c0b727fa171b6d1c9ea6f7536a38e6306d307",
+    "new_ci": "6 pending",
+    "old_failures_reproduced": 12,
+    "corrected_negatives": 12,
+    "positive_controls": 2,
+    "release_hold": true,
+    "physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED until reconciled canonical receipt merge"
+  },
+  "granada_20261213_backup_merge_launcher_binding": {
+    "as_of": "2026-12-13",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "phase": "#491 integrated 4/4 exact; #493 3/4 exact (installed Windows pending); #492 immutable Focus authority and #494 distinct Android ANR window parser updated, fresh CI pending.",
+    "evidence": [
+      "https://github.com/michels-lab/IG-Cleaner-Pro/pull/491",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/49080126482",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/pull/493",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/49081064341",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/pull/492",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/commit/8ee01818a4260635044038c4c96416cfb9a2b3fa",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/pull/494",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/commit/83d8df0995368df8ac9c980e58557d1634cc5038",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/49080312361"
+    ],
+    "master_sync": "MASTER_SYNC_BLOCKED: new canonical receipt not merged at checkpoint",
+    "release_hold": true
   }
 }
