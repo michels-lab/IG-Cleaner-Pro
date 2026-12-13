@@ -3,6 +3,8 @@
 No Instagram login, external requests or relationship clicks.
 """
 import json
+import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -187,6 +189,70 @@ class IsolatedWorkspaceTests(unittest.TestCase):
             restarted.start_one({**command(),
                                  "action": {**action(), "expected_handle": "other.person"}})
         self.assertFalse(any(restarted._alive(l["robot"]) for l in restarted.workspaces.values()))
+
+    def test_private_binding_file_cannot_read_or_overwrite_another_storage_identity(self):
+        # Same owner inside the JSON is not sufficient: storage must also
+        # belong to the exact canonical local workspace.
+        self.manager.configure(config())
+        binding = self.manager._binding_file(OWNER)
+        original = binding.read_bytes()
+        outside = self.root / "outside-binding.json"
+        outside.write_bytes(original)
+        binding.unlink()
+        os.link(outside, binding)
+        restarted = DualActionWorkspaces(
+            DualChromeSessions(self.root / "browser"),
+            self.collector, self.collector.data_dir, self.legacy)
+        self.addCleanup(restarted.shutdown)
+        with self.assertRaisesRegex(ValueError, "Private workspace path"):
+            restarted.status(OWNER)
+        self.assertIsNone(restarted.owner)
+        self.assertEqual(restarted.workspaces, {})
+        with self.assertRaisesRegex(ValueError, "Private workspace path"):
+            self.manager.configure(config())
+        self.assertEqual(binding.read_bytes(), original)
+        self.assertEqual(outside.read_bytes(), original)
+        self.assertTrue(os.path.samefile(binding, outside))
+        self.assertFalse(self.sessions.root.exists())
+        self.assertFalse(any(self.manager._alive(x["robot"]) for x in self.manager.workspaces.values()))
+
+    def test_private_binding_directory_redirect_refuses_cold_restore_and_configure(self):
+        self.manager.configure(config())
+        binding = self.manager._binding_file(OWNER)
+        original = binding.read_bytes()
+        directory = binding.parent
+        outside = self.root / "outside-bindings"
+        directory.rename(outside)
+        if sys.platform == "win32":
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(directory), str(outside)],
+                           check=True, capture_output=True)
+        else:
+            directory.symlink_to(outside, target_is_directory=True)
+        try:
+            restarted = DualActionWorkspaces(
+                DualChromeSessions(self.root / "browser"),
+                self.collector, self.collector.data_dir, self.legacy)
+            self.addCleanup(restarted.shutdown)
+            with self.assertRaisesRegex(ValueError, "Private workspace path"):
+                restarted.status(OWNER)
+            with self.assertRaisesRegex(ValueError, "Private workspace path"):
+                restarted.configure(config())
+            self.assertIsNone(restarted.owner)
+            self.assertEqual(restarted.workspaces, {})
+            self.assertEqual((outside / binding.name).read_bytes(), original)
+            self.assertEqual(list(outside.iterdir()), [outside / binding.name])
+            self.assertFalse(self.sessions.root.exists())
+        finally:
+            if sys.platform == "win32":
+                directory.rmdir()
+            else:
+                directory.unlink()
+            outside.rename(directory)
+        # Legitimate identity metadata remains recoverable after removing
+        # the synthetic alias; there is no reset or re-approval of actions.
+        self.assertTrue(restarted.status(OWNER)["bindings_restored_from_disk"])
+        self.assertFalse(restarted.status(OWNER)["parallel_mutations_enabled"])
+        self.assertEqual(binding.read_bytes(), original)
 
     def test_cold_restart_shows_original_40_vs_replanned_10_and_scoped_warnings(self):
         """After Windows reopens, original 40 must not look like an empty job."""
