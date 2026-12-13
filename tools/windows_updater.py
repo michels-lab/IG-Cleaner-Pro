@@ -216,6 +216,10 @@ def _source_fingerprint(path: Path):
     info = path.lstat()
     if _is_linked(info) or not stat.S_ISREG(info.st_mode):
         raise ValueError("Update backup source is not a regular local file.")
+    # lstat sees hard links as ordinary files. Enforce exclusive identity
+    # before inventory/read and after read at the shared source boundary.
+    if info.st_nlink != 1:
+        raise ValueError("Update backup source has multiple hard links; preserve original storage.")
     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
@@ -1159,7 +1163,7 @@ def _compare_recovery_ledgers(current, saved):
 
 def _read_recovery(path, scope=None):
     fingerprint = _source_fingerprint(path)
-    if path.stat().st_nlink != 1 or path.stat().st_size > RECOVERY_DOCUMENT_LIMIT:
+    if fingerprint[2] > RECOVERY_DOCUMENT_LIMIT:
         raise ValueError("Invalid recovery file.")
     try:
         # Bound the actual read as well as the preflight stat; the file may
@@ -1216,7 +1220,7 @@ def _read_restore_state(path, workspace, scope=None):
         fingerprint = _source_fingerprint(path)
     except FileNotFoundError:
         return None
-    if path.stat().st_nlink != 1 or path.stat().st_size > 4096:
+    if fingerprint[2] > 4096:
         raise ValueError("Invalid restore intent; preserve it for inspection.")
     # Bound the actual read too: a file can grow after the stat check.
     try:
