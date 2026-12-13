@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "3429770fb5e53832e1a78280a138e6615a6a980ae9d41f8e77b11e9193c96e04",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "fecd130f9271348954f60cf67dae5f033d130c26a21df9bff82d94a8276013bd",
+  "evidence_fingerprint": "118fcb5b2cfebf0b4823eb36b9246de50d2be46bd0df09da83d9221b64cd52f5",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -3185,7 +3186,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6d50fa908cfe4f78abb79a2566648295916420e9"
+      "blob": "8d345522229965c5a7bf3c25d9333777e203008d"
     },
     {
       "path": "tests/test_action_click_wal.py",
@@ -3717,7 +3718,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e407a2362a1d258c4e4404780e69e66b5090ea2a"
+      "blob": "c79a61b031f84a8d53165d788b91a8fd7c7d8478"
     },
     {
       "path": "tools/android_about_visual_evidence.py",
@@ -4039,7 +4040,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "5dbe1df76a17113522d08b3615652c7483c2aa6d"
+      "blob": "a9f8384d414caa94272064e9673f0577accbadc6"
     }
   ],
   "findings": [
@@ -4086,6 +4087,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "fc0de1165e677bb7",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "3 implementation/config paths changed since this log's last commit; examples: tests/test_action_chrome_profiles.py, tools/action_chrome_profiles.py, tools/windows_workspace_picker.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
