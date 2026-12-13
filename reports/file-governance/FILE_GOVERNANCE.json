@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 6,
-  "inventory_fingerprint": "4fa1863cf45bc87a0573572a1c368910aeb01370d6945e4ed08ddb85f86965b6",
-  "evidence_fingerprint": "bc5861933ed00720bf70437d827a1a3ebd47104ec1b682cb6c396f4228cce263",
+  "inventory_fingerprint": "f17965361966206396d15ce5899d87ecb92858bce5b72f95ca174a5f202d328b",
+  "evidence_fingerprint": "2100c7a0222f7217167cb387735e04f27682c727e6fd4f9097c4693d96964870",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +211,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "f5c29d3f11d6c362f7751004db6609b374aa22c6"
+      "blob": "d76f36d76128e84b1643868c59e2f7eee4d3c1bb"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,14 +253,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "8c331842a0129206a896e7f5b1852c4222971183"
+      "blob": "3c2e122b6698cf873ddfdf10c9fde1e3a45fb9b8"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "e9044b0e48019efe7783af69db16caf0340e0388"
+      "blob": "b53d3e588967a490cc95d3b61b889d5c33f546b0"
     },
     {
       "path": "README_SYNC.md",
@@ -281,7 +281,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "78607f484c62e43ec9239dddd7803d47fe750d3d"
+      "blob": "ac655fc25f1a30a06beaf76f1ccffe4cbd17fd60"
     },
     {
       "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/DeveloperEditionTest.java",
@@ -883,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "d8b824a2bc76abcf778964fdebfc20f411900e30"
+      "blob": "23c948088bb5fae545c1c0ed7eb34b3e01082f30"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -911,7 +911,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "4df698bcd383d15ff844ca9bf913c3596f96bc4e"
+      "blob": "43a1492f42c41e215d5099e8acb2196b594ce6b8"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1590,7 +1590,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "4d9a6e5d8217e2743c70c7658ba1c03da49ca175"
+      "blob": "b509742dd9353980d6a55d1ae843a9c8aacd0b33"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1639,7 +1639,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "c83ff01554b44a4296950d51488c2cb9a410dd73"
+      "blob": "2672a876db0422db1389f3be3c20b617e9919261"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2290,7 +2290,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "53d9f5422ecf2d69cf9b6f8f80514b53ba99597a"
+      "blob": "19861d05ff26fb01ad9853a386aea02622215752"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2472,7 +2472,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "53dbf7047fb5b866806d4ef2f9afa49a9f0b6e9c"
+      "blob": "64b42a3bbb1bdbd9181e645d26c9f4719d79d732"
     },
     {
       "path": "tests/android-native-english-contract.py",
@@ -2619,7 +2619,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "55d3480227ec2b50c0ce607673afda55c6998ff8"
+      "blob": "0c14238a23e25e6319753d66d51bbc38c4e176cc"
     },
     {
       "path": "tests/cloud-owner-global-lifecycle-aba.test.cjs",
@@ -3291,7 +3291,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "37a4c7f7d0d09621fd78d0ee56121d2832b975b6"
+      "blob": "56b70605a32e14c7133a25f6e9bd1a3a548cd15d"
     },
     {
       "path": "tests/test_android_workspace_sync_races.py",
@@ -3536,7 +3536,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "9d1c46b34ba53e4359d4b7cfff68d378f8afd999"
+      "blob": "1a184f1303195c3367841a68111b0cf02223ce1f"
     },
     {
       "path": "tests/test_profile_actions_chromium.py",
@@ -3648,14 +3648,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f6e0d8d8b74e4f8320327f39c89c5975ad11bdfb"
+      "blob": "03f9346d2f4156b5a718bee274fe42a9bbdefaed"
     },
     {
       "path": "tests/test_windows_updater.py",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3ba54db936a5b5e51e93a9de84c9f454327f1d68"
+      "blob": "0b82020c65d6b53eba46cdfefa3fedf6e76f0378"
     },
     {
       "path": "tests/windows-automations-owner-contract.py",
@@ -3711,7 +3711,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "960dcf54a3bec2b3b8f2924e4e9e0fd05af7f720"
+      "blob": "933cc217df47a43f9b88ca3f8045d9c3575051d4"
     },
     {
       "path": "tools/action_chrome_profiles.py",
@@ -3837,7 +3837,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "ee73e91c2a5b6b2a9a26d819c0ee9f3ed840ceab"
+      "blob": "44be22c49666ec5442aafd0497cea624e3098b6b"
     },
     {
       "path": "tools/ig_structured_probe.py",
@@ -3956,7 +3956,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "053633c0349d3bfe54991997ed45721d98abe39b"
+      "blob": "8ed3e71b71fe49df9e99fec6df21c3579da6151d"
     },
     {
       "path": "tools/run_android_developer_ui.sh",
@@ -4033,7 +4033,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "114b632869a264b6174bd3d9366891bd69d955a0"
+      "blob": "8bee0cfd165829305970c7ab6080ce62065eb669"
     },
     {
       "path": "tools/windows_workspace_picker.py",
@@ -4090,11 +4090,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "d8f66daa4407ca98",
+      "id": "3da8f98f105bce20",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "7 implementation/config paths changed since this log's last commit; examples: tests/test_action_chrome_profiles.py, tests/test_dual_action_workspaces.py, tests/test_dual_chrome_sessions.py, tools/action_chrome_profiles.py, tools/dual_action_workspaces.py, tools/dual_chrome_sessions.py",
+      "observation": "13 implementation/config paths changed since this log's last commit; examples: android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java, desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/android-contract.py, tests/cloud-list-snapshot-freshness.test.cjs, tests/test_android_visual_transfer.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
