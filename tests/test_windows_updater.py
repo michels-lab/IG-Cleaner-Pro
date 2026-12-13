@@ -342,6 +342,55 @@ class WindowsUpdaterTests(unittest.TestCase):
                 self.assertNotIn("robot/linked.json",z.namelist())
                 self.assertNotIn(b"COOKIE-LIKE PRIVATE CONTENT",b"".join(z.read(n) for n in z.namelist()))
 
+    def test_restore_point_rejects_hardlinked_private_evidence_before_setup(self):
+        for relative in ("app/IG-Cleaner-Pro.html",
+                         "app/second-window/IG-Cleaner-Pro.html",
+                         "robots/history.json", "robots/history.csv",
+                         "robots/history.done"):
+            with self.subTest(relative=relative), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                home, robots = root/"app", root/"robots"
+                home.mkdir(); robots.mkdir()
+                original = root/"outside-private"
+                original.write_bytes(b"synthetic private bytes")
+                alias = root/relative
+                alias.parent.mkdir(parents=True, exist_ok=True)
+                alias.hardlink_to(original)
+                installer = root/"Setup.exe"
+                installer.write_bytes(b"verified")
+                m = wu.WindowsUpdater("120.53", home, robots)
+                m.downloaded = installer
+                m.expected_sha = hashlib.sha256(b"verified").hexdigest()
+                m.state["status"] = "ready_to_install"
+                with (patch.object(wu,"running_on_windows",return_value=True),
+                      patch.object(wu.subprocess,"Popen") as launch):
+                    with self.assertRaisesRegex(ValueError,"hard links"):
+                        m.install()
+                    launch.assert_not_called()
+                self.assertEqual(m.snapshot()["status"], "ready_to_install")
+                self.assertEqual(original.read_bytes(), b"synthetic private bytes")
+                self.assertEqual(alias.read_bytes(), original.read_bytes())
+                self.assertFalse(list((home/"backups").glob("*.zip")))
+                self.assertEqual(installer.read_bytes(), b"verified")
+
+    def test_restore_point_rechecks_link_count_after_read(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp); robots = root/"robots"; robots.mkdir()
+            evidence = robots/"history.json"
+            evidence.write_bytes(b"synthetic evidence")
+            original_write = zipfile.ZipFile.write
+            def write(archive, path, *args, **kwargs):
+                result = original_write(archive, path, *args, **kwargs)
+                if Path(path) == evidence:
+                    (root/"late-alias").hardlink_to(evidence)
+                return result
+            with patch.object(zipfile.ZipFile,"write",write):
+                with self.assertRaisesRegex(ValueError,"hard links"):
+                    wu.create_restore_point(root/"backups",root,robots,"120.53")
+            self.assertFalse(list((root/"backups").iterdir()))
+            self.assertEqual(evidence.read_bytes(), b"synthetic evidence")
+            self.assertEqual((root/"late-alias").read_bytes(), evidence.read_bytes())
+
     def test_restore_rejects_windows_aliases_and_duplicate_manifest_keys(self):
         with TemporaryDirectory() as tmp:
             backup=Path(tmp)/"bad.zip"

@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#490 integrated 5/5 exact; #491 reconciled 2/4 SUCCESS; #492 Focus reopen target identity and Pending membership implemented, CI pending.",
-  "last_source_merge": "13ee363833488979b9927d6ccc9b5fac61c80527",
+  "phase": "#491 integrated 4/4 exact; #493 3/4 exact (installed Windows pending); #492 immutable Focus authority and #494 distinct Android ANR window parser updated, fresh CI pending.",
+  "last_source_merge": "72bb36e0ed00323747c3b44d67eca76b0a4f653d",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify combined #491 Windows/Android; integrate then reconcile #492 and verify exact Windows/CI. Explicit v120.84 hold preserved.",
+  "next_step": "Converge #493 installed Windows, #494 native QA and #492 immutable Focus on exact current main; retain v120.84 hold and five physical acceptance milestones.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6302,5 +6302,26 @@
     "release_hold": true,
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED until reconciled canonical receipt merge"
+  },
+  "granada_20261213_backup_merge_launcher_binding": {
+    "as_of": "2026-12-13",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "phase": "#491 integrated 4/4 exact; #493 3/4 exact (installed Windows pending); #492 immutable Focus authority and #494 distinct Android ANR window parser updated, fresh CI pending.",
+    "evidence": [
+      "https://github.com/michels-lab/IG-Cleaner-Pro/pull/491",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/49080126482",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/pull/493",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/49081064341",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/pull/492",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/commit/8ee01818a4260635044038c4c96416cfb9a2b3fa",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/pull/494",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/commit/83d8df0995368df8ac9c980e58557d1634cc5038",
+      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/49080312361"
+    ],
+    "master_sync": "MASTER_SYNC_BLOCKED: new canonical receipt not merged at checkpoint",
+    "release_hold": true
   }
 }
