@@ -1,6 +1,6 @@
 # Estado vigente — 12-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #489 integrado, 5/5 CI exacta y Windows instalado PASS. #487 Windows 5/6 prior, combined Chrome + Android visual instrumentation candidate 1474b05 exact QA pending. 58% (7/12 P0); v120.84 retenida. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #489 integrated/postmerge 5/5 SUCCESS; #487 1474b05 5/6 workflows SUCCESS, Android visual PASS; #490 30db41a 3/5 workflows SUCCESS. 58% (7/12 P0); v120.84 held. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.
 
 ---
 

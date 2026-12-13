@@ -1,3 +1,13 @@
+## 2026-12-12 — Granada checkpoint: Android visual PASS and native private storage authority
+
+**58% → 58% (7/12 P0).** FINAL v120.83 (9 assets); explicit v120.84 hold; owner review post-release. No real Instagram action or data reset.
+- #489 integrated 1af36e42066daac3a484d137b0aac1d3f1ab682f, exact and postmerge 5/5 SUCCESS, [installed Windows](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/49026496383) and [Android About](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/49026496362) included.
+- #487 [1474b05](https://github.com/michels-lab/IG-Cleaner-Pro/commit/1474b052d3f1d3067738cd279a53108f179d6732), 5/6 workflows SUCCESS at checkpoint. [Android job 150802439667](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/49027191620/job/150802439667) actual APK: 2 visual + 15 functional tests per compact and wide, 34 reported, four distinct compositor screenshots, manifest PASS; five shell orchestration cases also PASS. Alternate setup validated in this run; exact previous focus-loss cause not proven. Combined Windows [49027191777](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/49027191777) still subject to exact result.
+- Independent [#490](https://github.com/michels-lab/IG-Cleaner-Pro/pull/490) [30db41a](https://github.com/michels-lab/IG-Cleaner-Pro/commit/30db41a681b089b4311ef0174fc7d46167b0e015), 3 files +136/-22. Native pair overlap guard missed a private child redirect to unrelated physical storage. Centralize canonical private path admission for owner/account Chrome and native window roots, reject intermediate/leaf redirects, NTFS reparse points and hard-linked UI files; preserve intentional whole-root relocation and bytes. Four new tests (five directory cases, two hardlinks, root relocation and native main() refusal before copy/controller/Chrome) PASS on [Profile Counts job 150803629755](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/49027568832/job/150803629755). No overlapping #487 paths; no active local adversary guarantee. Exact 3/5 workflows SUCCESS at checkpoint; Windows installed and NTFS still require exact result.
+- Master receipt [#262](https://github.com/michels-lab/Michel-Software-Standards/pull/262) integrated at [e4fd2b5](https://github.com/michels-lab/Michel-Software-Standards/commit/e4fd2b5a48737be8dcb1295478a2f3bebaab22b6) with 2/2 canonical jobs SUCCESS. Successor receipt for #490/Android evidence required.
+
+---
+
 ## 2026-12-12 — Granada convergence: Chrome isolation integrated, full Windows and Android instrumented recovery
 
 **58% → 58% (7/12 P0).** Stable FINAL v120.83, nine assets, v120.84 explicit hold; owner review post-release. No live Instagram action, no data reset, no new release.

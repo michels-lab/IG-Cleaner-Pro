@@ -10,6 +10,9 @@ import ig_cleaner_desktop as native
 from profile_counts_bridge import Collector, build_server
 
 
+DESKTOP_SOURCE = Path(__file__).resolve().parents[1] / "desktop" / "ig_cleaner_pro_v120_27_synced_companion.html"
+
+
 class DesktopAppTests(unittest.TestCase):
     def test_stable_html_path_preserves_data_and_avoids_unnecessary_overwrite(self):
         with TemporaryDirectory() as tmp:
@@ -212,7 +215,7 @@ class DesktopAppTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             ui = root / "ui.html"
-            ui.write_bytes(b"<html><body>" + b"A"*100_001 + b"</body></html>")
+            ui.write_bytes(DESKTOP_SOURCE.read_bytes())
             chrome = root / "chrome.exe"
             chrome.write_bytes(b"stub")
             class FakeProcess:
@@ -221,14 +224,64 @@ class DesktopAppTests(unittest.TestCase):
             with (patch.object(native, "bundled_html", return_value=ui),
                   patch.object(native, "app_home", return_value=root / "app"),
                   patch.object(native, "chrome_path", return_value=chrome),
+                  patch.object(native.Path, "home", return_value=root / "fixture-home"),
+                  patch.object(native, "WindowsUpdater"),
+                  patch.object(native, "alert") as warning,
                   patch.object(native, "stop_safely", wraps=native.stop_safely) as stop,
                   patch.object(native.subprocess, "Popen", return_value=FakeProcess()) as launch):
                 result = native.main(['--workspace', 'primary'])
-            self.assertEqual(result, 0)
+            self.assertEqual(result, 0, warning.call_args)
+            warning.assert_not_called()
             self.assertEqual(launch.call_count, 1)
             self.assertTrue(launch.call_args.args[0][-1].startswith("--app=file:"))
             self.assertEqual(stop.call_count, 1)
+            prepared = native.ui_document_path(root / "app", "primary", native.BUNDLED_HTML).read_bytes()
+            for hook in (native.WINDOWS_DURABLE_COUNTS_HOOK, native.WINDOWS_DURABLE_SNAPSHOT_HOOK,
+                         native.WINDOWS_DURABLE_AUDIT_HOOK):
+                self.assertIn(hook.encode("utf-8"), prepared)
 
+
+    def test_startup_rejects_missing_or_duplicate_vault_anchors_before_launch(self):
+        original = DESKTOP_SOURCE.read_bytes()
+        anchors = (b"window.igcCountsStorageReady=countsHydrate;",
+                   b"async function snapshotMergeRows(rows){",
+                   b"window.igcAuditDebugState=A;")
+        for workspace in ("primary", "secondary"):
+            for anchor in anchors:
+                self.assertEqual(original.count(anchor), 1)
+                for replacement in (b"", anchor + anchor):
+                    with self.subTest(workspace=workspace, anchor=anchor, replacement=replacement), TemporaryDirectory() as tmp:
+                        root = Path(tmp)
+                        home = root / "app"
+                        source = root / "bundle.html"
+                        source.write_bytes(original.replace(anchor, replacement, 1))
+                        destination = native.ui_document_path(home, workspace, native.BUNDLED_HTML)
+                        destination.parent.mkdir(parents=True)
+                        previous = b"previous workspace UI"
+                        destination.write_bytes(previous)
+                        history = destination.parent / "owner-history.json"
+                        history.write_bytes(b"retain owner history")
+                        with (patch.object(native.Path, "home", return_value=root / "fixture-home"),
+                              patch.object(native, "app_home", return_value=home),
+                              patch.object(native, "bundled_html", return_value=source),
+                              patch.object(native, "acquire_single_instance", return_value="fixture-slot"),
+                              patch.object(native, "release_single_instance") as release,
+                              patch.object(native, "chrome_path") as browser,
+                              patch.object(native, "window_collector") as collector,
+                              patch.object(native, "WindowsUpdater") as updater,
+                              patch.object(native, "build_server") as server,
+                              patch.object(native.subprocess, "Popen") as spawn,
+                              patch.object(native, "alert") as warning):
+                            self.assertEqual(native.main(["--workspace", workspace]), 1)
+                        release.assert_called_once_with("fixture-slot")
+                        warning.assert_called_once()
+                        self.assertIn("Stage: prepare_ui", warning.call_args.args[0])
+                        self.assertNotIn(str(root), warning.call_args.args[0])
+                        for call in (browser, collector, updater, server, spawn):
+                            call.assert_not_called()
+                        self.assertEqual(destination.read_bytes(), previous)
+                        self.assertEqual(history.read_bytes(), b"retain owner history")
+                        self.assertEqual(set(destination.parent.iterdir()), {destination, history})
 
     def test_interface_and_preview_instructions_use_integrated_executable(self):
         root = Path(__file__).resolve().parents[1]
@@ -254,7 +307,7 @@ class DesktopAppTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             ui = root / "ui.html"
-            ui.write_bytes(b"<html><body>" + b"X" * 101000 + b"</body></html>")
+            ui.write_bytes(DESKTOP_SOURCE.read_bytes())
             chrome = root / "chrome.exe"
             chrome.write_bytes(b"stub")
             server = Mock()
@@ -388,7 +441,7 @@ class DesktopAppTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             source = root / "bundle.html"
-            source.write_bytes(b"<html><body>" + b"A"*100_001 + b"</body></html>")
+            source.write_bytes(DESKTOP_SOURCE.read_bytes())
             chrome = root / "chrome.exe"
             chrome.write_bytes(b"stub")
             home = root / "PRIVATE_MACHINE_HOME"

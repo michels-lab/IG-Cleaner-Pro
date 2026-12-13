@@ -1813,6 +1813,9 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 {"pending":[["fixture_a",8640000000000001]]},
                 {"counts":None}, {"counts":{"following":"1"}},
                 {"counts":{"following":True}}, {"counts":{"followers":1}},
+                {"listCoverage":None}, {"listCoverage":{"following":True}},
+                {"listCoverage":{"following":1,"followers":False,"pending":False}},
+                {"listCoverage":{"following":True,"followers":True,"pending":False}},
             ]
             for change in bad:
                 values = {**valid,key:json.dumps([{**snapshot,**change}])}
@@ -1873,7 +1876,8 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             for stale in ({**snapshot,"savedAt":"2026-12-09T12:00:00Z"},
                           {**snapshot,"lastImportedAt":"2026-12-08T12:00:00Z"},
                           {**snapshot,"importCount":2},
-                          {**snapshot,"followersEvidence":"complete_or_json"}):
+                          {**snapshot,"followersEvidence":"complete_or_json"},
+                          {**snapshot,"listCoverage":{"following":True,"followers":False,"pending":False}}):
                 with self.assertRaises(ValueError):
                     store.capture(self.OWNER,self.ACCOUNT,values(stale),digest)
                 self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],digest)
@@ -1881,7 +1885,8 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             updated=store.capture(self.OWNER,self.ACCOUNT,values(later),digest)
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],updated["digest"])
             # A new observation with different coverage has a separate identity.
-            observed={**later,"id":"rel_fixturecollision1","followersEvidence":"html_partial"}
+            observed={**later,"id":"rel_fixturecollision1","followersEvidence":"html_partial",
+                      "listCoverage":{"following":True,"followers":False,"pending":False}}
             next_generation=store.capture(self.OWNER,self.ACCOUNT,{**self.values(),key:json.dumps([later,observed])},updated["digest"])
             self.assertEqual(store.preview(self.OWNER,self.ACCOUNT)["generation"]["digest"],next_generation["digest"])
 

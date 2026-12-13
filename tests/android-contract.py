@@ -185,7 +185,15 @@ request_scope_tests = (ROOT / "android/app/src/androidTest/java/com/michelslab/i
 for token in ("scopedTransportDiscardsLateSuccessAndNeverRefreshesDifferentOwner",
               "sameScopeRefreshRetainsFrozenPathAndUpsertDoesNotMutateInput"):
     assert token in request_scope_tests, f"Missing native request-scope instrumentation: {token}"
-assert "OK \\(17 tests\\)" in (ROOT / "tools/run_android_about_ui.sh").read_text(encoding="utf-8"), "Android instrumentation must cover the full public native suite including the Developer-only test class skipped on the public flavor"
+visual_runner = (ROOT / "tools/run_android_about_ui.sh").read_text(encoding="utf-8")
+# Visual isolation must keep the entire public inventory: both About tests
+# plus all other classes, including the flavor-specific skipped tests.
+for token in ('for viewport in compact wide', 'for suite in visual functional',
+              'selector=class', 'expected=2', 'selector=notClass', 'expected=15',
+              '-e "$selector" com.michelslab.igcleaner.AboutRenderTest'):
+    assert token in visual_runner, f"Android instrumentation coverage missing: {token}"
+assert 'if ! grep -Eq "^OK ' in visual_runner, "Each native suite must prove its exact test count"
+assert visual_runner.index('for suite in visual functional') < visual_runner.index('python3 tools/collect_android_about_screenshots.py')
 print("Android UX/Focus/privacy/About regression contract passed.")
 
 # Real Home screens must now be checked in the packaged Android runtime.
