@@ -51,6 +51,92 @@ def redirect_directory(link, target):
         link.symlink_to(target, target_is_directory=True)
 
 
+class NativeWindowPathAdmissionTests(unittest.TestCase):
+    def test_native_browser_and_ui_parent_cannot_redirect_to_unrelated_storage(self):
+        import windows_workspace_picker as picker
+        for relative, root_kind in (
+                ("workspace-browser", "home"), ("workspace-browser-secondary", "home"),
+                ("instagram-browser", "legacy"), ("instagram-browser-secondary", "legacy"),
+                ("second-window", "home")):
+            with self.subTest(relative=relative), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                home, legacy = root / "app", root / "legacy"
+                foreign = root / "foreign"
+                foreign.mkdir()
+                marker = foreign / "IG-Cleaner-Pro.html"
+                marker.write_bytes(b"foreign UI and private history")
+                redirect_directory((home if root_kind == "home" else legacy) / relative,
+                                   foreign)
+                with self.assertRaisesRegex(ValueError, "redirected or invalid"):
+                    picker.validate_workspace_paths(home, legacy)
+                self.assertEqual(marker.read_bytes(), b"foreign UI and private history")
+                self.assertEqual(list(foreign.iterdir()), [marker])
+
+    def test_native_ui_cannot_alias_an_unrelated_file_by_hard_link(self):
+        import os
+        import windows_workspace_picker as picker
+        for slot in ("primary", "secondary"):
+            with self.subTest(slot=slot), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                home, legacy = root / "app", root / "legacy"
+                foreign = root / "foreign.html"
+                foreign.write_bytes(b"preserve unrelated data")
+                page = picker.ui_document_path(home, slot)
+                page.parent.mkdir(parents=True)
+                os.link(foreign, page)
+                with self.assertRaisesRegex(ValueError, "redirected or invalid"):
+                    picker.validate_workspace_paths(home, legacy)
+                self.assertEqual(page.read_bytes(), b"preserve unrelated data")
+                self.assertEqual(foreign.read_bytes(), page.read_bytes())
+
+    def test_native_allows_whole_root_relocation_without_touching_private_children(self):
+        import windows_workspace_picker as picker
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home, legacy = root / "app", root / "legacy"
+            actual_home, actual_legacy = root / "actual-app", root / "actual-legacy"
+            actual_home.mkdir()
+            actual_legacy.mkdir()
+            redirect_directory(home, actual_home)
+            redirect_directory(legacy, actual_legacy)
+            primary = picker.chrome_workspace_path(home, "primary")
+            primary.mkdir()
+            marker = primary / "History"
+            marker.write_bytes(b"owner history")
+            picker.validate_workspace_paths(home, legacy)
+            self.assertEqual(marker.read_bytes(), b"owner history")
+            self.assertFalse(picker.chrome_workspace_path(home, "secondary").exists())
+            self.assertFalse(picker.instagram_robot_session_path(legacy, "secondary").exists())
+
+    def test_normal_native_launcher_rejects_foreign_ui_before_controller_or_copy(self):
+        import ig_cleaner_desktop as native
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home, foreign = root / "app", root / "foreign"
+            foreign.mkdir()
+            marker = foreign / native.BUNDLED_HTML
+            marker.write_bytes(b"do not overwrite")
+            redirect_directory(home / "second-window", foreign)
+            with (patch.object(native.Path, "home", return_value=root / "user-home"),
+                  patch.object(native, "app_home", return_value=home),
+                  patch.object(native, "bundled_html", return_value=root / "bundle.html"),
+                  patch.object(native, "acquire_single_instance", return_value="fixture-slot"),
+                  patch.object(native, "release_single_instance") as release,
+                  patch.object(native, "prepare_html") as prepare,
+                  patch.object(native, "chrome_path") as chrome,
+                  patch.object(native, "build_server") as server,
+                  patch.object(native.subprocess, "Popen") as spawn,
+                  patch.object(native, "alert") as alert):
+                self.assertEqual(native.main(["--workspace", "secondary"]), 1)
+                release.assert_called_once_with("fixture-slot")
+                for call in (prepare, chrome, server, spawn):
+                    call.assert_not_called()
+                alert.assert_called_once()
+                self.assertIn("Stage: workspace_paths", alert.call_args.args[0])
+            self.assertEqual(marker.read_bytes(), b"do not overwrite")
+            self.assertTrue((home / "second-window").exists())
+
+
 class ActionChromeAccountIsolationTests(unittest.TestCase):
     def test_profile_root_and_account_alias_rejected_in_both_resolvers(self):
         from dual_chrome_sessions import DualChromeSessions

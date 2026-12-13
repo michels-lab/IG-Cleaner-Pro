@@ -1,6 +1,6 @@
 # Estado vigente — 12-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #489 integrated/postmerge 5/5 SUCCESS; #487 1474b05 5/6 workflows SUCCESS, Android visual PASS; #490 30db41a 3/5 workflows SUCCESS. 58% (7/12 P0); v120.84 held. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #487 integrated (6/6 exact); #490 combined base 3/5 SUCCESS; #491 private backup file authority implemented, CI pending. 58% (7/12 P0); v120.84 held. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.
 
 ---
 

@@ -10,6 +10,8 @@ from pathlib import Path
 import stat
 import sys
 
+from action_chrome_profiles import canonical_private_path
+
 WORKSPACES = ("primary", "secondary")
 
 
@@ -57,12 +59,12 @@ def validate_workspace_paths(home: Path, legacy: Path, *, developer=False,
     candidates = []
     for slot in WORKSPACES:
         candidates.extend((
-            (chrome_workspace_path(root, slot), True),
-            (instagram_robot_session_path(robot_root, slot), True),
-            (ui_document_path(root, slot, filename), False),
+            (root, chrome_workspace_path(root, slot), True),
+            (robot_root, instagram_robot_session_path(robot_root, slot), True),
+            (root, ui_document_path(root, slot, filename), False),
         ))
     resolved = []
-    for path, directory in candidates:
+    for base, path, directory in candidates:
         target = path.resolve()
         try:
             info = path.stat()
@@ -82,6 +84,15 @@ def validate_workspace_paths(home: Path, legacy: Path, *, developer=False,
                     or (directory and other.is_relative_to(target))):
                 raise ValueError("Configured account window paths overlap; preserve both sessions and review storage.")
         resolved.append((target, directory, info))
+
+    # Distinct physical targets are necessary, not sufficient: a single
+    # non-overlapping path could still redirect to someone else's browser or
+    # unrelated UI. Preserve whole-root relocation but refuse redirected
+    # private children, including second-window and UI hard links.
+    canonical_roots = {base: base.resolve() for base, _, _ in candidates}
+    for base, path, directory in candidates:
+        canonical_private_path(canonical_roots[base], path.relative_to(base),
+                               directory=directory)
 
 
 def instance_mutex_name(workspace: str, *, developer: bool = False) -> str:
