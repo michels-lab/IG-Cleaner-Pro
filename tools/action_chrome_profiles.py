@@ -16,33 +16,50 @@ import stat
 from pathlib import Path
 
 
-def private_profile_directory(root, owner, account):
-    """Return the original scoped directory, never a redirected cookie store.
+def canonical_private_path(root, relative, *, directory=True):
+    """Admit an exact private path beneath an already canonical trusted root.
 
-    The caller owns the canonical parent. Reject symlinks, Windows junctions,
-    other reparse points, non-directories and resolved-path changes in the
-    private root or account directory. Missing paths are fine: this function
-    never creates, moves, reads or deletes a browser profile.
+    Reject redirected children, including intermediate directories, NTFS
+    junctions/reparse points and unexpected types. A UI file must not have
+    another hard-link name. Missing paths are allowed, without creating
+    anything. The trusted root itself may have been relocated by its owner;
+    callers resolve it once, not each child to an arbitrary new location.
     """
-    root = Path(root)
-    digest = hashlib.sha256((owner + "\0" + account).encode("utf-8")).hexdigest()[:32]
-    folder = root / digest
+    root, relative = Path(root), Path(relative)
+    if (not root.is_absolute() or relative.is_absolute() or relative.drive
+            or not relative.parts or ".." in relative.parts):
+        raise ValueError("Private workspace path is redirected or invalid.")
     try:
-        for candidate in (root, folder):
+        if root.resolve() != root:
+            raise ValueError("Private workspace path is redirected or invalid.")
+        candidate = root
+        for index, part in enumerate(relative.parts):
+            candidate = candidate / part
+            expected_directory = directory or index < len(relative.parts) - 1
             try:
                 info = candidate.lstat()
             except FileNotFoundError:
                 info = None
-            if info is not None and (
-                    not stat.S_ISDIR(info.st_mode)
-                    or getattr(info, "st_file_attributes", 0)
-                    & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)):
-                raise ValueError("Private Chrome profile directory is redirected or invalid.")
+            if info is not None:
+                expected_type = (stat.S_ISDIR(info.st_mode) if expected_directory
+                                 else stat.S_ISREG(info.st_mode))
+                if (not expected_type
+                        or getattr(info, "st_file_attributes", 0)
+                        & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+                        or (not expected_directory and info.st_nlink > 1)):
+                    raise ValueError("Private workspace path is redirected or invalid.")
             if candidate.resolve() != candidate:
-                raise ValueError("Private Chrome profile directory is redirected or invalid.")
+                raise ValueError("Private workspace path is redirected or invalid.")
     except (OSError, RuntimeError) as exc:
-        raise ValueError("Cannot safely resolve the private Chrome profile directory.") from exc
-    return folder
+        raise ValueError("Cannot safely resolve the private workspace path.") from exc
+    return candidate
+
+
+def private_profile_directory(root, owner, account):
+    """Return the original owner/account path; never follow a cookie-store alias."""
+    root = Path(root)
+    digest = hashlib.sha256((owner + "\0" + account).encode("utf-8")).hexdigest()[:32]
+    return canonical_private_path(root.parent, Path(root.name) / digest)
 
 
 class ActionChromeProfiles:
