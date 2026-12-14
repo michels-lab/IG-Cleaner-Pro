@@ -12296,7 +12296,14 @@ function showSafeFocusPopup(kind,rows,label){
   const textEl=document.getElementById('safeFocusText');if(textEl)textEl.textContent=text;
   const decision=document.getElementById('safeFocusDecision');if(decision)decision.value='reviewed';
   const preview=document.getElementById('safeConfirmPreview');if(preview)preview.innerHTML=`<b>Confirmación segura:</b> esta tanda tiene ${rows.length} perfiles de ${kind==='pending'?'Pending':kind==='followers'?'Followers':kind==='mutual'?'Mutuos':'Following'}. Guardar decisión marcará todos esos perfiles con la opción elegida.`;
-  list.innerHTML=(rows||[]).map(r=>`<div class="safe-focus-row"><div class="igc-focus-ident"><span class="igc-avatar">${esc((r.username||'?').slice(0,1).toUpperCase())}</span><div><b>@${esc(r.username)}</b><small>${esc(focusContextText(r,kind))}</small></div></div><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></div>`).join('');
+  list.innerHTML=(rows||[]).map((r,i)=>`<div class="safe-focus-row"><div class="igc-focus-ident"><span class="igc-avatar">${esc((r.username||'?').slice(0,1).toUpperCase())}</span><div><b>@${esc(r.username)}</b><small>${esc(focusContextText(r,kind))}</small></div></div><button type="button" class="link" data-igc-review-member="${i}">Abrir</button></div>`).join('');
+  const frozen={kind:saved.kind,label:saved.label,openedAt:saved.openedAt,reviewMode:saved.reviewMode,
+    reviewCycleEpoch:saved.reviewCycleEpoch,rows:rows.map(r=>({username:r.username,href:r.href}))};
+  list.onclick=event=>{
+    const button=event.target?.closest?.('button[data-igc-review-member]');
+    if(!button||!list.contains(button)||view.style.display!=='flex')return;
+    igcOpenReviewedFocusMember(saved,scope,frozen,Number(button.dataset.igcReviewMember));
+  };
   igcSetFocusRecoveryUI(false);
   if(activeFocusBatch!==saved||(scope!==null&&igcLocalLedgerScope()!==scope)||
      ((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady()))throw Error('Review workspace changed');
@@ -12309,6 +12316,33 @@ function showSafeFocusPopup(kind,rows,label){
     try{hide('safeFocusPopup')}catch{}
     msg('No se pudo mostrar la tanda de revisión. Conservé la tanda guardada; recupérala antes de confirmar.','w');return false;
   }
+}
+function igcOpenReviewedFocusMember(batch,scope,frozen,index){
+  const reject=()=>{msg('The account, saved batch or profile changed. Recover the current batch before opening a profile.','w');return false;};
+  const same=()=>scope!==null&&igcLocalLedgerScope()===scope&&batch===activeFocusBatch&&batch===activeExtraReviewBatch&&
+    ['kind','label','openedAt','reviewMode','reviewCycleEpoch'].every(k=>batch[k]===frozen[k])&&
+    Array.isArray(batch.rows)&&batch.rows.length===frozen.rows.length&&
+    batch.rows.every((row,i)=>row?.username===frozen.rows[i].username&&row?.href===frozen.rows[i].href);
+  const authorized=()=>{
+    if(!same()||!igcFocusStorageReady()||!Number.isInteger(index)||index<0||index>=frozen.rows.length)return false;
+    const row=batch.rows[index],user=String(row.username).toLowerCase();
+    if(activeBatchRowResolved(row,batch.kind)||!igcSavedFocusTargetsEligible(batch.kind,[row])||
+       batch.rows.filter(r=>String(r.username).toLowerCase()===user).length!==1)return false;
+    try{return igcReadCohortForMutation(batch)!==null&&same()}catch{return false}
+  };
+  if(!authorized())return reject();
+  const target=frozen.rows[index],one={...batch,rows:[batch.rows[index]]};
+  if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs(one))return false;
+  if(batch.kind==='main'&&['recheck','double'].includes(batch.reviewMode)&&!igcEnsureRecheckCycleRows(one))return false;
+  if(!authorized())return reject();
+  try{window.open(target.href,'_blank','noopener,noreferrer')}
+  catch{msg('Browser rejected the individual profile request. The saved batch is unchanged.','w');return false;}
+  // A request is not proof of a visible tab or a completed review.
+  if(igcLocalLedgerScope()!==scope)return false;
+  try{recordRowsHistory([target],'reopen',{kind:frozen.kind,label:frozen.label})}
+  catch{msg('Profile opening was requested, but history could not be saved.','w')}
+  msg('Profile opening requested. Confirm a review only after checking the actual profile.','i');
+  return true;
 }
 function reopenSafeFocusBatch(){return igcReopenSavedFocusBatch(activeExtraReviewBatch)}
 function markSafeFocusNotReviewed(){
