@@ -3,14 +3,14 @@
   "project": "IG Cleaner Pro",
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
-  "as_of": "2026-12-13",
+  "as_of": "2026-12-14",
   "scope": "P0 12 milestones; v120.83 published; five physical acceptance gates pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#491 integrated 4/4 exact; #493 3/4 exact (installed Windows pending); #492 immutable Focus authority and #494 distinct Android ANR window parser updated, fresh CI pending.",
-  "last_source_merge": "72bb36e0ed00323747c3b44d67eca76b0a4f653d",
+  "phase": "#492 and #494 integrated (6/6 workflows, 9/9 jobs exact); #493 combined 3/4 SUCCESS, Windows pending; #495 HTML session target authority corrected, 13 directed V8 cases, hosted CI pending.",
+  "last_source_merge": "899daf871a862185ed31d7da66e39c2ce2483e59",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Converge #493 installed Windows, #494 native QA and #492 immutable Focus on exact current main; retain v120.84 hold and five physical acceptance milestones.",
+  "next_step": "Verify exact #493 installed Windows and #495 hosted CI, reconcile latest main before merge; preserve release hold and post-release owner review.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6323,5 +6323,27 @@
     ],
     "master_sync": "MASTER_SYNC_BLOCKED: new canonical receipt not merged at checkpoint",
     "release_hold": true
+  },
+  "granada_20261214_focus_overlay_convergence": {
+    "date": "2026-12-14",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "merged_prs": [
+      492,
+      494
+    ],
+    "merge_sha": "899daf871a862185ed31d7da66e39c2ce2483e59",
+    "tested_head": "6dc3ea8d33dd603cf55d91d26064072b0c110f0b",
+    "exact_workflows": "6/6 SUCCESS",
+    "exact_jobs": "9/9 SUCCESS",
+    "candidate_493": "190e1180e6b5ba3490a8acf1a868efe20b71e83c",
+    "candidate_493_ci": "3/4 SUCCESS; Windows pending",
+    "candidate_495": "c6abd652ba90fb193a783c4a3e9e45f0ed0fb13d",
+    "directed_v8_cases": 13,
+    "candidate_495_ci": "pending",
+    "latest_public_release": "v120.83",
+    "master_sync": "MASTER_SYNC_BLOCKED; existing #272 receipt needs reconciliation and exact validation"
   }
 }

@@ -1,6 +1,6 @@
-# Estado vigente — 13-dic-2026
+# Estado vigente — 14-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #491 integrated 4/4 exact; #493 3/4 exact (installed Windows pending); #492 immutable Focus authority and #494 distinct Android ANR window parser updated, fresh CI pending. 58% (7/12 P0); v120.84 held. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #492 and #494 integrated (6/6 workflows, 9/9 jobs exact); #493 combined 3/4 SUCCESS, Windows pending; #495 HTML session target authority corrected, 13 directed V8 cases, hosted CI pending. 58% (7/12 P0); v120.84 held. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.
 
 ---
 
