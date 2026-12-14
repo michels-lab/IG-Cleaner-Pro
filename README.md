@@ -1,6 +1,6 @@
 # Estado vigente — 14-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #496 postmerge 5/5 SUCCESS; #497 backup identity merged; #498 combined Reviewed and #499 staged recovery validation in CI. 58% (7/12 P0); v120.84 held. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #497 postmerge 5/5 SUCCESS; #498 Reviewed integrated 6/6 workflows and 9/9 jobs; #499 combined native recovery and #500 Windows UI staging in CI. 58% (7/12 P0); v120.84 held. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.
 
 ---
 
