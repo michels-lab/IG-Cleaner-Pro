@@ -14576,15 +14576,22 @@ function fsReopenTargets(rows){
   const authorized=()=>FS.scope===scope&&scope===igcLocalLedgerScope()&&FS.cohort===batch&&
     FS.kind===kind&&FS.label===label&&FS.cohortOpenedAt===openedAt&&
     batch===activeFocusBatch&&batch?.reviewMode===mode&&batch?.reviewCycleEpoch===epoch&&
-    expected.every((r,i)=>rows[i]?.username===r.username&&rows[i]?.href===r.href&&
-      !FS.results[r.username]&&fsCurrentCohort(r)&&
-      FS.rows.some(s=>s.username===r.username&&s.href===r.href)&&
-      batch.rows.filter(s=>s.username===r.username&&s.href===r.href).length===1)&&
+    Array.isArray(batch?.rows)&&expected.every((r,i)=>{
+      const sameUser=s=>String(s?.username||'').toLowerCase()===String(r.username||'').toLowerCase();
+      const members=batch.rows.filter(sameUser),overlay=FS.rows.filter(sameUser);
+      // Resolve against the durable row including relationship provenance,
+      // not the reduced username/href navigation snapshot.
+      return rows[i]?.username===r.username&&rows[i]?.href===r.href&&!FS.results[r.username]&&
+        members.length===1&&members[0].username===r.username&&members[0].href===r.href&&
+        overlay.length===1&&overlay[0].username===r.username&&overlay[0].href===r.href&&
+        fsCurrentCohort(members[0]);
+    })&&
     igcSavedFocusTargetsEligible(kind,expected);
   if(!authorized()){
     msg('La sesión contiene perfiles o enlaces que ya no son admisibles. Conservé la tanda sin solicitar pestañas.','w');return false;
   }
   if(kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs({kind,rows:expected,reviewMode:mode}))return false;
+  if(kind==='main'&&['recheck','double'].includes(mode)&&!igcEnsureRecheckCycleRows({...batch,rows:expected}))return false;
   if(!authorized()){
     msg('La cuenta o la tanda cambió durante el guardado. No solicité pestañas.','w');return false;
   }

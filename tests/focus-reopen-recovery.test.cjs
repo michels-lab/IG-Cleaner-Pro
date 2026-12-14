@@ -175,9 +175,13 @@ console.log("PASS: real Active/Safe Focus reopen, review-first, no resolved reop
     if(scenario==="stale-href")batch.rows[0].href="https://www.instagram.com/wrong/";
     if(scenario==="duplicate"){FS.rows.push({...FS.rows[0]});}
     if(scenario==="resolved")FS.results[user]={action:"reviewed"};
+    if(scenario==="canonical-reviewed")batch.rows[0].relation="confirmed";
+    if(scenario==="canonical-duplicate")batch.rows.push({...batch.rows[0],username:"TARGET"});
+    if(scenario==="cycle-change"){batch.reviewMode="double";batch.reviewCycleEpoch=7;}
     const ctx={FS,activeFocusBatch:batch,fsCurrent:()=>FS.rows[0],igcLocalLedgerScope:()=>scope,igcFocusStorageReady:()=>true,
-      activeBatchRowResolved:()=>false,protectedSet:new Set(scenario==="protected"?["TARGET"]:[]),pendingRequestsRaw:scenario==="pending-gone"?[]:rows,
+      activeBatchRowResolved:r=>scenario==="canonical-reviewed"&&r.relation==="confirmed",protectedSet:new Set(scenario==="protected"?["TARGET"]:[]),pendingRequestsRaw:scenario==="pending-gone"?[]:rows,
       igcEnsurePendingOpenedBeforeTabs:()=>{trace.push("ledger");scope="owner/A/3";return true;},
+      igcEnsureRecheckCycleRows:()=>{trace.push("cycle");batch.reviewCycleEpoch=8;return true;},
       window:{IGC_INSTAGRAM_PROFILES:{owner:"owner",active:"A",generation:1,accounts:[{account_key:"A",username:"owner.profile"}]},
         open(url){trace.push("tab:"+url);if(scenario==="popup"&&url.includes("/target/"))throw Error("PopupDenied");}},
       recordRowsHistory:(r)=>trace.push("history:"+r.length),logAction:()=>trace.push("audit"),msg:()=>{}};
@@ -185,11 +189,12 @@ console.log("PASS: real Active/Safe Focus reopen, review-first, no resolved reop
     const result=bulk?ctx.window.igcFocusReopenRemaining():ctx.window.igcFocusOpenCurrent();
     return {result,trace};
   }
-  for(const scenario of ["href","stale-href","self","protected","pending-gone","resolved"]){
+  for(const scenario of ["href","stale-href","self","protected","pending-gone","resolved","canonical-reviewed","canonical-duplicate"]){
     const x=run(scenario);assert.equal(x.result,false,scenario);assert.deepEqual(x.trace,[],scenario);
   }
   const duplicate=run("duplicate",true);assert.equal(duplicate.result,false);assert.deepEqual(duplicate.trace,[]);
   const changed=run("ledger-change");assert.equal(changed.result,false);assert.deepEqual(changed.trace,["ledger"]);
+  const cycle=run("cycle-change");assert.equal(cycle.result,false);assert.deepEqual(cycle.trace,["cycle"]);
   const valid=run("valid");assert.equal(valid.result,true);assert.deepEqual(valid.trace,["tab:https://www.instagram.com/target/","history:1","audit"]);
   const popup=run("popup",true);assert.equal(popup.result,true);assert.deepEqual(popup.trace,["tab:https://www.instagram.com/target/","tab:https://www.instagram.com/second/","history:2","audit"]);
   console.log("PASS HTML session overlay uses canonical target and Pending authority");
