@@ -23,7 +23,7 @@ import http.client
 from tempfile import TemporaryDirectory, NamedTemporaryFile
 
 from profile_counts_bridge import Collector, build_server
-from windows_updater import WindowsUpdater, numeric_version
+from windows_updater import WindowsUpdater, numeric_version, _source_fingerprint
 from automation_activity_ui import AUTOMATION_ACTIVITY_PANEL
 from windows_workspace_picker import (chrome_workspace_path, instance_mutex_name,
                                       instagram_robot_session_path, ui_document_path,
@@ -865,8 +865,31 @@ def prepare_html(source: Path, destination: Path, *, automation_activity=False) 
         if position < 0 or b"igcAutomationActivityPanel" in incoming:
             raise ValueError("The Windows activity panel cannot be inserted safely.")
         incoming = incoming[:position] + (AUTOMATION_ACTIVITY_PANEL + WINDOWS_RECOVERY_PANEL).encode("utf-8") + incoming[position:]
-    if destination.is_file() and hashlib.sha256(destination.read_bytes()).digest() == hashlib.sha256(incoming).digest():
-        return destination
+    expected = hashlib.sha256(incoming).digest()
+
+    def identity(path):
+        try:
+            return _source_fingerprint(path)
+        except FileNotFoundError:
+            return None
+
+    def verify_bytes(path):
+        observed = _source_fingerprint(path)
+        if (observed[2] != len(incoming)
+                or hashlib.sha256(path.read_bytes()).digest() != expected
+                or _source_fingerprint(path) != observed):
+            raise ValueError("Windows interface changed or failed content verification.")
+        return observed
+
+    # Retain the original file:// origin. Never replace a page that changed
+    # during staging, even if the other writer produced valid HTML.
+    previous = identity(destination)
+    if previous is not None and previous[2] == len(incoming):
+        current_digest = hashlib.sha256(destination.read_bytes()).digest()
+        if identity(destination) != previous:
+            raise ValueError("Windows interface changed during startup; retry.")
+        if current_digest == expected:
+            return destination
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:
@@ -877,7 +900,12 @@ def prepare_html(source: Path, destination: Path, *, automation_activity=False) 
             f.write(incoming)
             f.flush()
             os.fsync(f.fileno())
+        # A successful flush alone does not prove the actual staged bytes.
+        staged = verify_bytes(temporary)
+        if identity(destination) != previous or identity(temporary) != staged:
+            raise ValueError("Windows interface changed before publication; retry.")
         os.replace(temporary, destination)
+        verify_bytes(destination)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
