@@ -13,6 +13,7 @@ import threading
 from pathlib import Path
 
 from dual_chrome_sessions import APP_OWNER, DualChromeSessions
+from action_chrome_profiles import canonical_private_path
 from profile_actions import ActionRobot, _atomic_json, _read_json
 from dual_action_coordinator import SharedGlobalActionCohort
 from robot_interlock import ScopedActionLease
@@ -50,7 +51,11 @@ class DualActionWorkspaces:
         credentials, approvals, target lists or background action state.
         """
         digest = hashlib.sha256(owner.encode("utf-8")).hexdigest()[:32]
-        return self.sessions.root.parent / "linked-action-workspaces-v1" / (digest + ".json")
+        return canonical_private_path(
+            self.sessions.root.parent,
+            Path("linked-action-workspaces-v1") / (digest + ".json"),
+            directory=False,
+        )
 
     def _build_lanes(self, owner, first, second, parallel):
         """Build two idle ActionRobot instances; NEVER launch Playwright."""
