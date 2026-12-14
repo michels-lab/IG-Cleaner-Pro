@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#493 private bindings and #495 HTML session merged; #496 shared initial Focus/retry and single audit authority; hosted successor CI pending after Pending ZIP fixture correction.",
-  "last_source_merge": "fad9c95d141e8d29616cfe456d20609895a895ae",
+  "phase": "#496 initial Focus merged (6/6 workflows, 9/9 jobs); #497 native backup identity and #498 individual Reviewed authority in exact CI.",
+  "last_source_merge": "d76af5536c3e1410af2e36eefd4b2f6f835ce660",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact #496 CI after fixture correction; integrate against latest main, then review individual links and #448 recovery; preserve release hold and post-release owner review.",
+  "next_step": "Complete #497/#498 exact gates, reconcile combined source on latest main and integrate; continue #448; preserve v120.84 hold and owner post-release review.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6381,5 +6381,37 @@
       "4/4 SUCCESS"
     ],
     "predecessor_windows_failed_job": 151792172708
+  },
+  "granada_20261214_reviewed_native_backup_identity": {
+    "date": "2026-12-14",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "merged_pr": 496,
+    "merged_sha": "d76af5536c3e1410af2e36eefd4b2f6f835ce660",
+    "exact_head": "4a00b0da4dcd8cb686bf6cb7b06132a5fbe50aac",
+    "exact_ci": "6/6 workflows; 9/9 jobs SUCCESS",
+    "postmerge": "4/5 SUCCESS; installed Windows pending",
+    "candidates": [
+      {
+        "pr": 497,
+        "sha": "26bcd9b96d595b22c9a3ad9a888b3c364aea8c23",
+        "ci": "2/4 SUCCESS; Windows/Android About pending",
+        "core_run": 49337082212,
+        "windows_run": 49337082379
+      },
+      {
+        "pr": 498,
+        "sha": "16cce218f07bbf3c88c0365ae62e3b268fa0f397",
+        "directed_v8_cases": 30,
+        "ci": "Desktop SUCCESS; remaining hosted gates pending",
+        "desktop_run": 49337827347,
+        "windows_run": 49337827456
+      }
+    ],
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED: canonical receipt not yet validated or merged"
   }
 }
