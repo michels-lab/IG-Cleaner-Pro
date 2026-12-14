@@ -4311,9 +4311,48 @@ function igcReopenSavedFocusBatch(batch){
   if(!unresolved.length){
     msg('La tanda ya no contiene perfiles pendientes de revisión.','i');return false;
   }
+  // A persisted cohort is historical evidence, not permission to navigate
+  // to an arbitrary URL or to a Pending profile removed by a newer import.
+  // Fail the whole reopening request, preserving the original cohort.
+  const registryScope=()=>{const p=window.IGC_INSTAGRAM_PROFILES;
+    return JSON.stringify([p?.owner??null,p?.active??'legacy',p?.generation??null]);};
+  const scope=registryScope();
+  // Freeze scalar authority before any ledger write or modal callback.
+  const kind=batch.kind,label=batch.label,reviewMode=batch.reviewMode,openedAt=batch.openedAt,epoch=batch.reviewCycleEpoch;
+  const expected=unresolved.map(row=>({username:row.username,href:row.href}));
+  const eligible=rows=>{
+    const p=window.IGC_INSTAGRAM_PROFILES;
+    const own=String((Array.isArray(p?.accounts)?p.accounts.find(a=>a?.account_key===p.active)?.username:'')||'').trim().replace(/^@/,'').toLowerCase();
+    if(!['main','followers','mutual','pending'].includes(kind))return false;
+    const protectedNames=new Set(typeof protectedSet==='undefined'||!protectedSet?[]:Array.from(protectedSet,u=>String(u).toLowerCase()));
+    const pending=kind==='pending'?(typeof pendingRequestsRaw!=='undefined'&&Array.isArray(pendingRequestsRaw)?
+      new Set(pendingRequestsRaw.map(r=>String(r?.username||'').toLowerCase())):null):null;
+    const seen=new Set();
+    return rows.every(row=>{
+      const user=typeof row?.username==='string'?row.username.toLowerCase():'';
+      if(!/^[a-z0-9._]{1,30}$/.test(user)||user===own||seen.has(user)||
+        row.href!=='https://www.instagram.com/'+user+'/'||
+        protectedNames.has(user)||(kind==='pending'&&!pending?.has(user)))return false;
+      seen.add(user);return true;
+    });
+  };
+  const authorized=()=>{
+    const current=activeFocusBatch;
+    const remaining=Array.isArray(current?.rows)?current.rows.filter(row=>row&&!activeBatchRowResolved(row,current.kind)):null;
+    return registryScope()===scope&&current?.kind===kind&&current?.label===label&&
+      current?.reviewMode===reviewMode&&current?.openedAt===openedAt&&current?.reviewCycleEpoch===epoch&&
+      !!remaining&&remaining.length===expected.length&&
+      remaining.every((row,i)=>row.username===expected[i].username&&row.href===expected[i].href)&&eligible(remaining);
+  };
+  if(!authorized()){
+    msg('La tanda contiene una identidad, enlace o solicitud Pending que ya no es admisible. No abrí perfiles; conservé la tanda.','w');return false;
+  }
   if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs({kind:batch.kind,rows:unresolved,reviewMode:batch.reviewMode}))return false;
   if(batch.kind==='main'&&['recheck','double'].includes(batch.reviewMode)&&
      !igcEnsureRecheckCycleRows({...batch,rows:unresolved}))return false;
+  if(!authorized()){
+    msg('La cuenta o la tanda cambió durante el guardado. No solicité pestañas.','w');return false;
+  }
   // Render the existing recoverable Reviewed modal, with direct per-profile
   // Open links, before asking Chrome to open any tabs. If persistence fails
   // during the modal's recovery, do not request profiles.
@@ -4327,8 +4366,16 @@ function igcReopenSavedFocusBatch(batch){
     msg('No se pudo mostrar Reviewed. Conservé la tanda guardada; recupera el panel antes de abrir perfiles.','w');
     return false;
   }
+  // The dialog can prune already-resolved rows; it must not authorize a
+  // different account, changed target list, or changed Pending membership.
+  if(!authorized()){
+    // A rejected recovery must not leave a stale clickable Reviewed view.
+    if(typeof activeExtraReviewBatch!=='undefined')activeExtraReviewBatch=null;
+    if(typeof closeSafeFocusPopup==='function')closeSafeFocusPopup();
+    msg('La cuenta o los perfiles cambiaron durante la recuperación. No solicité pestañas.','w');return false;
+  }
   let rejected=0;
-  for(const row of unresolved){
+  for(const row of expected){
     try{window.open(row.href,'_blank','noopener,noreferrer')}
     catch(error){rejected++;console.error('Focus: reopen tab request rejected',error)}
   }
