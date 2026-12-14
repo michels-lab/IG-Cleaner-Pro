@@ -829,6 +829,54 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83")
 
+    def test_update_inventory_cannot_adopt_replacement_after_semantic_verification(self):
+        # Inject a concurrent change after each canonical reader returns:
+        # its own pre/post stat checks have already completed.
+        for ledger in ("generation", "restore-intent"):
+            with self.subTest(ledger=ledger), TemporaryDirectory() as tmp:
+                home = Path(tmp) / "app"
+                store = wu.WorkspaceRecovery(home)
+                digest = store.capture(self.OWNER, self.ACCOUNT, self.values(), None)["digest"]
+                scope = wu._recovery_scope(self.OWNER, self.ACCOUNT)
+                generation = store._generations(scope)[0]
+                other = wu.WorkspaceRecovery(home, "secondary")
+                other.capture(self.OWNER, self.ACCOUNT, self.values(2), None)
+                other_file = other._generations(scope)[0]
+                other_before = other_file.read_bytes()
+                self._observed(store, "begin_restore", self.OWNER, self.ACCOUNT, digest)
+                self._observed(store, "abandon_restore", self.OWNER, self.ACCOUNT, digest,
+                               "abandon_restore_intent")
+                marker = generation.parent / "restore-intent.json"
+                target, reader = ((generation, "_read_recovery") if ledger == "generation"
+                                  else (marker, "_read_restore_state"))
+                original = getattr(wu, reader)
+                previous = target.read_bytes()
+                replacement = b'{"invalid_concurrent_replacement":true}'
+                def change_after_read(path, *args, **kwargs):
+                    verified = original(path, *args, **kwargs)
+                    if path == target:
+                        path.write_bytes(replacement)
+                    return verified
+                backup = wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83")
+                wu.verify_restore_point(backup)
+                backup_before = backup.read_bytes()
+                # The original inventory admitted the replacement fingerprint.
+                with patch.object(wu, reader, side_effect=change_after_read):
+                    with self.assertRaisesRegex(ValueError, "backup sources changed"):
+                        wu._restore_inventory(home, Path(tmp) / "robot")
+                target.write_bytes(previous)
+                with patch.object(wu, reader, side_effect=change_after_read):
+                    with self.assertRaisesRegex(ValueError, "backup sources changed"):
+                        wu.create_restore_point(home / "backups", home, Path(tmp) / "robot", "120.83")
+                self.assertEqual(target.read_bytes(), replacement)
+                self.assertEqual(other_file.read_bytes(), other_before)
+                self.assertEqual(list((home / "backups").iterdir()), [backup])
+                self.assertEqual(backup.read_bytes(), backup_before)
+                # Only the synthetic writer restores its own fixture bytes.
+                target.write_bytes(previous)
+                wu.verify_restore_point(wu.create_restore_point(
+                    home / "backups", home, Path(tmp) / "robot", "120.83"))
+
     def test_partial_nonempty_history_cannot_rotate_full_generation(self):
         with TemporaryDirectory() as tmp:
             store = wu.WorkspaceRecovery(Path(tmp))
