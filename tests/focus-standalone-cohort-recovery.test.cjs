@@ -98,6 +98,10 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     // Deliberately use a mutable DOM mock to verify the user cannot click
     // Reviewed, reopen, or snooze an unsaved/never-opened failed cohort.
     const mainSource=extract("let igcFailedFocusBatch=null;","\n</script>");
+    vm.runInContext(extract("function igcSavedFocusTargetsEligible(","function reopenActiveFocusBatch("),state);
+    vm.runInContext(extract("function igcLocalLedgerScope(){","// Stage protection"),state);
+    state.activeBatchRowResolved=()=>false;
+    state.pendingRequestsRaw=rows;
     new vm.Script(mainSource);
     const ids=[
       "safeFocusPopup","safeFocusTitle","safeFocusText","safeConfirmPreview",

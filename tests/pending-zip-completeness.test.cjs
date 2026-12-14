@@ -13,7 +13,7 @@ function element(id){if(!nodes.has(id))nodes.set(id,{innerHTML:"",textContent:""
 const ctx={console,URL,Date,Math,JSON,Map,Set,Array,Object,String,Number,
  window:null,document:{getElementById:element},
  pendingRequestsRaw:[],pendingOpenedSet:new Set(),pendingReviewedMeta:{},pendingSnoozeMap:{},
- activeFocusBatch:null,activeExtraReviewBatch:null,
+ activeFocusBatch:null,activeExtraReviewBatch:null,currentMode:'following',
  diagData:[],q:element,basename:p=>String(p).split("/").pop(),
  msg:m=>messages.push(m),logAction:()=>{},// Parser tests isolate storage admission; the real ledger is exercised separately.
  igcLocalLedgerScope:()=>JSON.stringify([ctx.IGC_INSTAGRAM_PROFILES?.owner??null,ctx.IGC_INSTAGRAM_PROFILES?.active??null,ctx.IGC_INSTAGRAM_PROFILES?.generation??null]),
@@ -49,6 +49,7 @@ vm.runInContext(
  section("let pendingTableLimit=300;","function pendingOldestFirstSort(a,b){")+
  section("async function parseZipPending(items,zipName=","async function parseZipExtras(groups){")+
  section("function igcCommitLedgerPlan(","// Stage protection and optional review history")+
+ section("function igcSavedFocusTargetsEligible(","function reopenActiveFocusBatch(")+
  section("function igcEnsurePendingOpenedBeforeTabs(","function openConfirmedFocusRows(")+
  section("function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){","</script>"),ctx,{timeout:4000});
 
@@ -205,7 +206,7 @@ ctx.pendingRequestsRaw=[{username:"old.saved",timestamp:1}];
  ctx.LS_PENDING_OPENED="pending-opened";
  ctx.localStorage={getItem:k=>ledger.get(k)??null,setItem(k,v){if(silent)return;ledger.set(k,String(v));recorded.push(JSON.parse(v))},removeItem:k=>ledger.delete(k)};
  ctx.igcConfirmBatchQuality=()=>true;
- ctx.setActiveFocusBatch=(kind,rows)=>{ctx.activeFocusBatch={kind,rows};ctx.activeExtraReviewBatch=ctx.activeFocusBatch;return true};
+ ctx.setActiveFocusBatch=(kind,rows,label)=>{ctx.activeFocusBatch={kind,rows:rows.map(r=>({...r})),label,openedAt:Date.now()};ctx.activeExtraReviewBatch=ctx.activeFocusBatch;return true};
  ctx.recordRowsHistory=()=>{};
  ctx.showSafeFocusPopup=()=>{};
  ctx.forceLiveRefresh=()=>{};

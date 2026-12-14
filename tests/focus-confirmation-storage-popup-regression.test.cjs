@@ -13,6 +13,7 @@ const src=[
   section("function setActiveFocusBatch(","function clearActiveFocusBatch()"),
   section("function showSafeFocusPopup(","function reopenSafeFocusBatch()"),
   section("function igcLocalLedgerScope(){","// Stage protection"),
+  section("function igcSavedFocusTargetsEligible(","function reopenActiveFocusBatch("),
   section("function igcEnsurePendingOpenedBeforeTabs(","\n</script>")
 ].join("\n");
 new vm.Script(src);
@@ -49,6 +50,7 @@ function scenario({quota=false,historyQuota=false,openThrows=false,pendingOpened
     igcConfirmBatchQuality(){trace.push("quality");return true},
     msg(txt){messages.push(String(txt))},
     logAction(){},forceLiveRefresh(){},
+    pendingRequestsRaw:rows,
     pendingOpenedSet:new Set(['prior.pending']),LS_PENDING_OPENED:"pending-opened",
     localStorage:{getItem:k=>k==="pending-opened"?pendingBytes:null,setItem(k,v){if(openedLedgerUnavailable)throw Error("QuotaExceededError");pendingBytes=v},removeItem(){pendingBytes=null}},
     window:{IGC_INSTAGRAM_PROFILES:{active:'first'},open(){trace.push("window.open");if(openThrows)throw Error("BrowserDenied")}},

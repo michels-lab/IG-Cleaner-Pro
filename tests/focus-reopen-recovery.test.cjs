@@ -199,3 +199,73 @@ console.log("PASS: real Active/Safe Focus reopen, review-first, no resolved reop
   const popup=run("popup",true);assert.equal(popup.result,true);assert.deepEqual(popup.trace,["tab:https://www.instagram.com/target/","tab:https://www.instagram.com/second/","history:2","audit"]);
   console.log("PASS HTML session overlay uses canonical target and Pending authority");
  }
+
+ // New Focus creation and storage retry must obey the same target authority.
+ for(const file of ["desktop/ig_cleaner_pro_v120_27_synced_companion.html","index.html"]){
+  const source=fs.readFileSync(path.join(__dirname,"..",file),"utf8");
+  const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i+a.length);assert(i>=0&&j>i);return source.slice(i,j);};
+  const runtime=part("function igcSavedFocusTargetsEligible(","function reopenActiveFocusBatch(")+part("function openConfirmedFocusRows(","\n</script>");
+  function run(scenario){
+    const row=u=>({username:u,href:"https://www.instagram.com/"+u.toLowerCase()+"/"});
+    const rows=[row(scenario==="self"?"owner.profile":"target"),row("second")], trace=[];
+    const kind=["pending-gone","ledger-scope","pending-ok"].includes(scenario)?"pending":"main";
+    const registry={owner:"fixture",active:"A",generation:1,accounts:[{account_key:"A",username:"owner.profile"}]};
+    if(scenario==="wrong-url")rows[0].href="https://www.instagram.com/wrong/";
+    if(scenario==="duplicate")rows.push(row("TARGET"));
+    const ctx={console,activeFocusBatch:null,activeExtraReviewBatch:null,igcFailedFocusBatch:null,currentMode:"following",
+      window:{IGC_INSTAGRAM_PROFILES:registry,open(url){trace.push("tab:"+url);if(scenario==="popup"&&url.includes("/target/"))throw Error("PopupDenied");}},
+      igcLocalLedgerScope:()=>JSON.stringify([registry.owner,registry.active,registry.generation]),
+      protectedSet:new Set(scenario==="protected"?["TARGET"]:[]),pendingRequestsRaw:scenario==="pending-gone"?[]:rows,
+      activeBatchRowResolved:r=>scenario==="reviewed"&&r.username==="target",
+      allMainFocusOpenableRows:()=>rows,pendingAnyFocusCandidates:()=>rows,focusBatchFill:r=>r,
+      igcConfirmBatchQuality:()=>{if(scenario==="confirm-scope")registry.generation+=2;if(scenario==="confirm-target")rows[0].href="https://www.instagram.com/wrong/";return true},
+      setActiveFocusBatch:(kind,rs,label)=>{trace.push("save");const b={kind,label,openedAt:42,rows:rs.map(r=>({...r}))};ctx.activeFocusBatch=b;ctx.activeExtraReviewBatch=b;if(scenario==="save-scope")registry.generation+=2;if(scenario==="save-target")b.rows[0].href="https://www.instagram.com/wrong/";return true;},
+      igcSetFocusRecoveryUI:()=>{},igcEnsurePendingOpenedBeforeTabs:()=>{if(kind==="pending")trace.push("ledger");if(scenario==="ledger-scope")registry.generation+=2;return true},
+      showSafeFocusPopup:()=>{trace.push("modal");if(scenario==="modal-scope")registry.generation+=2;if(scenario==="modal-target")ctx.activeFocusBatch.rows[0].href="https://www.instagram.com/wrong/";if(scenario==="modal-throw")throw Error("UI");return true},
+      closeSafeFocusPopup:()=>trace.push("closed"),recordRowsHistory:()=>trace.push("history"),logAction:()=>trace.push("audit"),forceLiveRefresh:()=>{},msg:()=>{},
+      document:{getElementById:()=>null},esc:String};
+    vm.createContext(ctx);vm.runInContext(runtime,ctx);
+    const result=ctx.openConfirmedFocusRows(rows,"fixture",kind,rows.length,{exact:true});
+    return {result,trace,saved:ctx.activeFocusBatch};
+  }
+  for(const scenario of ["self","wrong-url","duplicate","protected","reviewed","pending-gone"]){
+    const x=run(scenario);assert.equal(x.result,false,file+" "+scenario);assert.deepEqual(x.trace,[]);assert.equal(x.saved,null);
+  }
+  for(const scenario of ["save-scope","save-target","ledger-scope","modal-scope","modal-target","modal-throw",...(file.startsWith("desktop")?["confirm-scope","confirm-target"]:[])]){
+    const x=run(scenario);assert.equal(x.result,false,file+" "+scenario);assert(!x.trace.some(t=>t.startsWith("tab:")||t==="history"||t==="audit"));if(!scenario.startsWith("confirm"))assert(x.saved);
+  }
+  for(const scenario of ["valid","pending-ok","popup"]){
+    const x=run(scenario);assert.equal(x.result,true,file+" "+scenario);assert.equal(x.trace.filter(t=>t.startsWith("tab:")).length,2);assert(x.trace.indexOf("modal")<x.trace.findIndex(t=>t.startsWith("tab:")));
+  }
+  console.log("PASS "+file+": initial and retry Focus authority");
+ }
+
+// Desktop audit interception must never invent reopen events before the
+// canonical eligibility check, nor double-count a valid request.
+{
+ const source=fs.readFileSync(path.join(__dirname,"../desktop/ig_cleaner_pro_v120_27_synced_companion.html"),"utf8");
+ const a=source.indexOf("if(typeof window.openConfirmedFocusRows==='function'"),b=source.indexOf("// Review ledgers commit synchronously.",a);
+ assert(a>=0&&b>a);
+ const runtime=source.slice(a,b);
+ function run(button,allow,throws=false,initial=false){
+  const events=[],A={suppressOpen:initial},batch={kind:"main",label:"fixture",rows:[{username:"resolved"},{username:"eligible"}]};
+  const window={};
+  window.igcReopenSavedFocusBatch=()=>{
+   if(throws)throw Error("fixture");
+   if(!allow)return false;
+   if(!A.suppressOpen)events.push("generic:eligible");
+   events.push("history:eligible");return true;
+  };
+  for(const n of ["reopenSafeFocusBatch","reopenActiveFocusBatch","reopenExtraFocusBatch"])window[n]=()=>window.igcReopenSavedFocusBatch(batch);
+  const ctx={window,A,activeFocusBatch:batch,activeExtraReviewBatch:batch,device:()=>({}),add:e=>events.push("prelog:"+e.username),igcAuditReportAsync:()=>{}};
+  vm.createContext(ctx);vm.runInContext(runtime,ctx);
+  let result;try{result=window[button]()}catch(e){assert.equal(e.message,"fixture");result="threw";}
+  return {result,events,suppress:A.suppressOpen};
+ }
+ for(const button of ["reopenSafeFocusBatch","reopenActiveFocusBatch","reopenExtraFocusBatch"]){
+  assert.deepEqual(run(button,false),{result:false,events:[],suppress:false});
+  assert.deepEqual(run(button,true),{result:true,events:["history:eligible"],suppress:false});
+  assert.deepEqual(run(button,false,true,true),{result:"threw",events:[],suppress:true});
+ }
+ console.log("PASS Desktop: single canonical reopen audit authority");
+}
