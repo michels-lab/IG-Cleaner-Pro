@@ -266,19 +266,26 @@ def _restore_inventory(local_app_home: Path, robot_results: Path):
                     continue
                 for path in sorted(scope_dir.iterdir()):
                     if path.name == "restore-intent.json":
+                        fingerprint = _source_fingerprint(path)
                         state = _read_restore_state(path, slot)
                         if (not state or state["generation"] is not None
                                 or hashlib.sha256(_recovery_bytes(state["scope"])).hexdigest() != scope_dir.name):
                             raise ValueError("Finish or abandon pending Windows recovery before updating.")
-                        # Preserve the idle revision with the rest of the verified backup.
-                        inventory[(Path("app") / path.relative_to(local_app_home)).as_posix()] = (path, _source_fingerprint(path))
+                        # Bind admission to the same bytes verified by the reader.
+                        # A new stat after validation must not bless a replacement.
+                        if _source_fingerprint(path) != fingerprint:
+                            raise ValueError("Local update backup sources changed; pause active work and retry.")
+                        inventory[(Path("app") / path.relative_to(local_app_home)).as_posix()] = (path, fingerprint)
                         continue
                     if not RECOVERY_FILE.fullmatch(path.name):
                         continue
+                    fingerprint = _source_fingerprint(path)
                     doc = _read_recovery(path)
                     if hashlib.sha256(_recovery_bytes(doc["scope"])).hexdigest() != scope_dir.name:
                         raise ValueError("Recovery directory scope mismatch.")
-                    inventory[(Path("app") / path.relative_to(local_app_home)).as_posix()] = (path, _source_fingerprint(path))
+                    if _source_fingerprint(path) != fingerprint:
+                        raise ValueError("Local update backup sources changed; pause active work and retry.")
+                    inventory[(Path("app") / path.relative_to(local_app_home)).as_posix()] = (path, fingerprint)
     if _directory_available(robot_results):
         def traversal_error(error):
             raise error
