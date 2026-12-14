@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#496 initial Focus merged (6/6 workflows, 9/9 jobs); #497 native backup identity and #498 individual Reviewed authority in exact CI.",
-  "last_source_merge": "d76af5536c3e1410af2e36eefd4b2f6f835ce660",
+  "phase": "#497 native backup identity merged (4/4 workflows, 6/6 jobs); #498 reconciled Reviewed authority and #499 staged recovery verification in exact CI.",
+  "last_source_merge": "e77155a78084820d123693dfd1ff20008264bcb7",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Complete #497/#498 exact gates, reconcile combined source on latest main and integrate; continue #448; preserve v120.84 hold and owner post-release review.",
+  "next_step": "Complete exact #498/#499 hosted gates; reconcile and integrate combined source, continue #448, preserve v120.84 hold and owner post-release review.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6413,5 +6413,36 @@
     "release_hold": true,
     "owner_physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: canonical receipt not yet validated or merged"
+  },
+  "granada_20261214_staged_recovery_convergence": {
+    "date": "2026-12-14",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "merged_pr": 497,
+    "merged_sha": "e77155a78084820d123693dfd1ff20008264bcb7",
+    "exact_head": "26bcd9b96d595b22c9a3ad9a888b3c364aea8c23",
+    "exact_ci": "4/4 workflows, 6/6 jobs SUCCESS",
+    "previous_496_postmerge": "5/5 SUCCESS",
+    "candidates": [
+      {
+        "pr": 498,
+        "original_head": "16cce218f07bbf3c88c0365ae62e3b268fa0f397",
+        "original_ci": "6/6 workflows, 9/9 jobs SUCCESS",
+        "sha": "41257e38ba8eb4ec64dd1ae7c9ff99f85ca987d6",
+        "ci": "2/6 workflows SUCCESS; 4 pending"
+      },
+      {
+        "pr": 499,
+        "sha": "34a12dda3978ed37fecfa926076b916efe5c1a8e",
+        "ci": "queued at checkpoint",
+        "core_run": 49350479783,
+        "windows_run": 49350479549
+      }
+    ],
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED pending canonical #280 reconciliation and merge"
   }
 }

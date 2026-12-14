@@ -1,6 +1,6 @@
 # Estado vigente — 14-dic-2026
 
-**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #493 private bindings and #495 HTML session merged; #496 shared initial Focus/retry and single audit authority; hosted successor CI pending after Pending ZIP fixture correction. 58% (7/12 P0); v120.84 held. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.
+**Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #496 postmerge 5/5 SUCCESS; #497 backup identity merged; #498 combined Reviewed and #499 staged recovery validation in CI. 58% (7/12 P0); v120.84 held. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.
 
 ---
 

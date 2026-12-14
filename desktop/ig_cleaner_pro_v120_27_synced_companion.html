@@ -13275,7 +13275,14 @@ function showSafeFocusPopup(kind,rows,label){
   const decision=document.getElementById('safeFocusDecision');if(decision)decision.value='reviewed'; // Reset every batch, including Pending Requests. Selection still requires explicit owner confirmation.
   const confirmBtn=document.getElementById('safeFocusConfirmBtn');if(confirmBtn){confirmBtn.disabled=false;confirmBtn.title='';}
   const preview=document.getElementById('safeConfirmPreview');if(preview){const q=igcBatchQuality(rows,kind);preview.innerHTML=`<b>Batch quality:</b> ${q.confirmed}/${q.total} verifiable · ${q.changes} new changes · ${q.historical} historical · ${q.unverifiable} unverifiable · ${q.stable} stable.`;}
-  list.innerHTML=(rows||[]).map(r=>{const why=igcWhyOpened(r,kind,label),hist=igcProfileHistoryText(r,kind),rev=igcReviewChangeInfo(r,kind),stable=igcStableRelationInfo(r,kind);return `<div class="safe-focus-row"><div class="igc-focus-ident"><span class="igc-avatar">${esc((r.username||'?').slice(0,1).toUpperCase())}</span><div><b>@${esc(r.username)}</b><small class="igc-focus-context">${focusContextHtml(r,kind)}</small>${why?`<small class="igc-focus-why"><b>Why opened:</b> ${esc(why)}</small>`:''}<small class="igc-profile-history">${esc(hist)}</small>${rev.text?`<small class="igc-review-change-line ${rev.changed?'changed':stable.stable?'stable':''}">${esc(rev.text)}</small>`:''}</div></div><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></div>`}).join('');
+  list.innerHTML=(rows||[]).map((r,i)=>{const why=igcWhyOpened(r,kind,label),hist=igcProfileHistoryText(r,kind),rev=igcReviewChangeInfo(r,kind),stable=igcStableRelationInfo(r,kind);return `<div class="safe-focus-row"><div class="igc-focus-ident"><span class="igc-avatar">${esc((r.username||'?').slice(0,1).toUpperCase())}</span><div><b>@${esc(r.username)}</b><small class="igc-focus-context">${focusContextHtml(r,kind)}</small>${why?`<small class="igc-focus-why"><b>Why opened:</b> ${esc(why)}</small>`:''}<small class="igc-profile-history">${esc(hist)}</small>${rev.text?`<small class="igc-review-change-line ${rev.changed?'changed':stable.stable?'stable':''}">${esc(rev.text)}</small>`:''}</div></div><button type="button" class="link" data-igc-review-member="${i}">Abrir</button></div>`}).join('');
+  const frozen={kind:saved.kind,label:saved.label,openedAt:saved.openedAt,reviewMode:saved.reviewMode,
+    reviewCycleEpoch:saved.reviewCycleEpoch,rows:rows.map(r=>({username:r.username,href:r.href}))};
+  list.onclick=event=>{
+    const button=event.target?.closest?.('button[data-igc-review-member]');
+    if(!button||!list.contains(button)||view.style.display!=='flex')return;
+    igcOpenReviewedFocusMember(saved,scope,frozen,Number(button.dataset.igcReviewMember));
+  };
   igcSetFocusRecoveryUI(false);
   if(activeFocusBatch!==saved||(scope!==null&&igcLocalLedgerScope()!==scope)||
      ((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady()))throw Error('Review workspace changed');
@@ -13288,6 +13295,33 @@ function showSafeFocusPopup(kind,rows,label){
     try{hide('safeFocusPopup')}catch{}
     msg('No se pudo mostrar la tanda de revisión. Conservé la tanda guardada; recupérala antes de confirmar.','w');return false;
   }
+}
+function igcOpenReviewedFocusMember(batch,scope,frozen,index){
+  const reject=()=>{msg('The account, saved batch or profile changed. Recover the current batch before opening a profile.','w');return false;};
+  const same=()=>scope!==null&&igcLocalLedgerScope()===scope&&batch===activeFocusBatch&&batch===activeExtraReviewBatch&&
+    ['kind','label','openedAt','reviewMode','reviewCycleEpoch'].every(k=>batch[k]===frozen[k])&&
+    Array.isArray(batch.rows)&&batch.rows.length===frozen.rows.length&&
+    batch.rows.every((row,i)=>row?.username===frozen.rows[i].username&&row?.href===frozen.rows[i].href);
+  const authorized=()=>{
+    if(!same()||!igcFocusStorageReady()||!Number.isInteger(index)||index<0||index>=frozen.rows.length)return false;
+    const row=batch.rows[index],user=String(row.username).toLowerCase();
+    if(activeBatchRowResolved(row,batch.kind)||!igcSavedFocusTargetsEligible(batch.kind,[row])||
+       batch.rows.filter(r=>String(r.username).toLowerCase()===user).length!==1)return false;
+    try{return igcReadCohortForMutation(batch)!==null&&same()}catch{return false}
+  };
+  if(!authorized())return reject();
+  const target=frozen.rows[index],one={...batch,rows:[batch.rows[index]]};
+  if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs(one))return false;
+  if(batch.kind==='main'&&['recheck','double'].includes(batch.reviewMode)&&!igcEnsureRecheckCycleRows(one))return false;
+  if(!authorized())return reject();
+  try{window.open(target.href,'_blank','noopener,noreferrer')}
+  catch{msg('Browser rejected the individual profile request. The saved batch is unchanged.','w');return false;}
+  // A request is not proof of a visible tab or a completed review.
+  if(igcLocalLedgerScope()!==scope)return false;
+  try{recordRowsHistory([target],'reopen',{kind:frozen.kind,label:frozen.label})}
+  catch{msg('Profile opening was requested, but history could not be saved.','w')}
+  msg('Profile opening requested. Confirm a review only after checking the actual profile.','i');
+  return true;
 }
 function igcSetFocusRecoveryUI(failed){
   for(const id of ['safeFocusReopenBtn','safeFocusNotReviewedBtn','safeFocusSnooze7Btn','safeFocusSnooze30Btn','safeFocusDecision']){
@@ -16902,10 +16936,11 @@ if(typeof window.openConfirmedFocusRows==='function'&&!window.openConfirmedFocus
 // pre-log the entire cohort: rejected or resolved rows never issue a request.
 // The canonical recordRowsHistory('reopen') recorder emits the audit events
 // only after admission; suppress the generic window.open duplicate.
-if(typeof window.igcReopenSavedFocusBatch==='function'&&!window.igcReopenSavedFocusBatch.__auditWrapped){
- const orig=window.igcReopenSavedFocusBatch;
+for(const name of ['igcReopenSavedFocusBatch','igcOpenReviewedFocusMember']){
+ if(typeof window[name]!=='function'||window[name].__auditWrapped)continue;
+ const orig=window[name];
  const w=function(){const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};
- w.__auditWrapped=true;window.igcReopenSavedFocusBatch=w;
+ w.__auditWrapped=true;window[name]=w;
 }
 // Review ledgers commit synchronously. Inspect changed records before yielding
 // to the event loop: a cancelled or rejected write must not credit old reviews,
