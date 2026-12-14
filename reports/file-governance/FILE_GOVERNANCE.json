@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 6,
-  "inventory_fingerprint": "a98818ba38181e4d4d441f60e10cf0f1d8cd6b8a396501fd0a45e47bc5ad805a",
-  "evidence_fingerprint": "6b12ad9e2e9cc6b314ba8daa89577b3b12b8c9d9e575ff41d10ebce94f8be004",
+  "inventory_fingerprint": "5630698c08d5c4f752373d4b7d1b755a98293676a84d32b04e23492ca35bceca",
+  "evidence_fingerprint": "7ca744bac1e710daee096f565da90b9f6f237b69826b11306cdbd80b52ab60ce",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -2290,7 +2290,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "b22635298b8f9dd3d38e68ef11f125f3ed92f530"
+      "blob": "750433db8ba0dd34cc895f04f9734cffac41e06f"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2941,7 +2941,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "afcbf3bf84a77ef337bc6ffb18fc85ea54194275"
+      "blob": "b4e01a14b90e06d98f2031dde444612e27c5d63a"
     },
     {
       "path": "tests/focus-standalone-cohort-recovery.test.cjs",
@@ -4090,11 +4090,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "9e610f8e3194d271",
+      "id": "b4d685762386f0fa",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "2 implementation/config paths changed since this log's last commit; examples: tests/test_dual_action_workspaces.py, tools/dual_action_workspaces.py",
+      "observation": "4 implementation/config paths changed since this log's last commit; examples: index.html, tests/focus-reopen-recovery.test.cjs, tests/test_dual_action_workspaces.py, tools/dual_action_workspaces.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
