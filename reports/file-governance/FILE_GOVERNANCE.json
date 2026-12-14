@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "3cdd2239ca63742c672959755176618c8a8e0baa9cbb2781e9d28163094d8bd9",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "c0ec4f95d329eba89e53714a6c9e0d2364bc643b0d165d95dd95ddc4e2f655e5",
+  "evidence_fingerprint": "8ed795088fcadca3b312008d40331937e93de8216187487643cb493879f242b2",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "16fd89519876f0ea6d5c145be674b604ee7ed660"
+      "blob": "5375015814abbb584e4aac1f1ed21541f1c22721"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -2289,7 +2290,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "ea64beefaedf7d2565c39efad3ab4fdb4dd3ecc4"
+      "blob": "110cd00b3e7f88487c26d86e7a7abce31486bbe9"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2947,7 +2948,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c31fff0623338e0a08f6069d35db1bca10968ec7"
+      "blob": "7ef531160d74681ec032488204eaf2d08d181979"
     },
     {
       "path": "tests/focus-storage-all-modes.test.cjs",
@@ -4086,6 +4087,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "378a9c950de1b163",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "3 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/focus-standalone-cohort-recovery.test.cjs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
