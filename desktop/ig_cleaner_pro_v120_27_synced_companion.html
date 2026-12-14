@@ -16898,7 +16898,15 @@ if(typeof window.setActiveFocusBatch==='function'&&!window.setActiveFocusBatch._
  w.__auditWrapped=true;window.setActiveFocusBatch=w;
 }
 if(typeof window.openConfirmedFocusRows==='function'&&!window.openConfirmedFocusRows.__auditWrapped){const orig=window.openConfirmedFocusRows;const w=function(){const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};w.__auditWrapped=true;window.openConfirmedFocusRows=w}
-if(typeof window.reopenSafeFocusBatch==='function'&&!window.reopenSafeFocusBatch.__auditWrapped){const orig=window.reopenSafeFocusBatch;const w=function(){const b=activeExtraReviewBatch||activeFocusBatch,d=device();if(b?.rows?.length){for(const r of b.rows)igcAuditReportAsync(add({username:r.username,action:'reopened',deviceId:d.id,deviceType:d.type,deviceLabel:d.label,module:b.kind,batchId:b.auditBatchId||'',batchLabel:b.label,batchSize:b.rows.length}))}const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};w.__auditWrapped=true;window.reopenSafeFocusBatch=w}
+// All three reopen buttons enter the same saved-cohort authority. Do not
+// pre-log the entire cohort: rejected or resolved rows never issue a request.
+// The canonical recordRowsHistory('reopen') recorder emits the audit events
+// only after admission; suppress the generic window.open duplicate.
+if(typeof window.igcReopenSavedFocusBatch==='function'&&!window.igcReopenSavedFocusBatch.__auditWrapped){
+ const orig=window.igcReopenSavedFocusBatch;
+ const w=function(){const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};
+ w.__auditWrapped=true;window.igcReopenSavedFocusBatch=w;
+}
 // Review ledgers commit synchronously. Inspect changed records before yielding
 // to the event loop: a cancelled or rejected write must not credit old reviews,
 // and a timer must not read a different account's metadata after A-B-A.

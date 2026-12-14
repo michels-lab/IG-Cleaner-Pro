@@ -239,3 +239,33 @@ console.log("PASS: real Active/Safe Focus reopen, review-first, no resolved reop
   }
   console.log("PASS "+file+": initial and retry Focus authority");
  }
+
+// Desktop audit interception must never invent reopen events before the
+// canonical eligibility check, nor double-count a valid request.
+{
+ const source=fs.readFileSync(path.join(__dirname,"../desktop/ig_cleaner_pro_v120_27_synced_companion.html"),"utf8");
+ const a=source.indexOf("if(typeof window.openConfirmedFocusRows==='function'"),b=source.indexOf("// Review ledgers commit synchronously.",a);
+ assert(a>=0&&b>a);
+ const runtime=source.slice(a,b);
+ function run(button,allow,throws=false,initial=false){
+  const events=[],A={suppressOpen:initial},batch={kind:"main",label:"fixture",rows:[{username:"resolved"},{username:"eligible"}]};
+  const window={};
+  window.igcReopenSavedFocusBatch=()=>{
+   if(throws)throw Error("fixture");
+   if(!allow)return false;
+   if(!A.suppressOpen)events.push("generic:eligible");
+   events.push("history:eligible");return true;
+  };
+  for(const n of ["reopenSafeFocusBatch","reopenActiveFocusBatch","reopenExtraFocusBatch"])window[n]=()=>window.igcReopenSavedFocusBatch(batch);
+  const ctx={window,A,activeFocusBatch:batch,activeExtraReviewBatch:batch,device:()=>({}),add:e=>events.push("prelog:"+e.username),igcAuditReportAsync:()=>{}};
+  vm.createContext(ctx);vm.runInContext(runtime,ctx);
+  let result;try{result=window[button]()}catch(e){assert.equal(e.message,"fixture");result="threw";}
+  return {result,events,suppress:A.suppressOpen};
+ }
+ for(const button of ["reopenSafeFocusBatch","reopenActiveFocusBatch","reopenExtraFocusBatch"]){
+  assert.deepEqual(run(button,false),{result:false,events:[],suppress:false});
+  assert.deepEqual(run(button,true),{result:true,events:["history:eligible"],suppress:false});
+  assert.deepEqual(run(button,false,true,true),{result:"threw",events:[],suppress:true});
+ }
+ console.log("PASS Desktop: single canonical reopen audit authority");
+}
