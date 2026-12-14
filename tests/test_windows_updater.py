@@ -807,6 +807,53 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 store.capture(self.OWNER, self.ACCOUNT, self.values(3), second["digest"])
             self.assertTrue(paths[0].exists())
 
+    def test_corrupt_staged_generation_and_intent_never_replace_verified_state(self):
+        # A successful flush can still leave invalid bytes. Previously they
+        # were promoted before the first canonical readback.
+        for operation in ("capture", "begin", "abandon"):
+            with self.subTest(operation=operation), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                store = wu.WorkspaceRecovery(root)
+                other = wu.WorkspaceRecovery(root, "secondary")
+                receipt = store.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+                other.capture(self.OWNER, self.ACCOUNT, self.values(2), None)
+                digest = receipt["digest"]
+                if operation == "abandon":
+                    self._observed(store, "begin_restore", self.OWNER, self.ACCOUNT, digest)
+                scope = wu._recovery_scope(self.OWNER, self.ACCOUNT)
+                before = store.preview(self.OWNER, self.ACCOUNT)
+                def inventory():
+                    return {str(p.relative_to(root)): p.read_bytes()
+                            for p in root.rglob("*.json")}
+                original = inventory()
+                real_fsync = wu.os.fsync
+                def corrupt_stage(fd):
+                    wu.os.lseek(fd, 0, wu.os.SEEK_SET)
+                    wu.os.write(fd, b"{}")
+                    wu.os.ftruncate(fd, 2)
+                    real_fsync(fd)
+                def mutate():
+                    if operation == "capture":
+                        return store.capture(self.OWNER, self.ACCOUNT, self.values(2), digest)
+                    if operation == "begin":
+                        return self._observed(store, "begin_restore", self.OWNER, self.ACCOUNT, digest)
+                    return self._observed(store, "abandon_restore", self.OWNER, self.ACCOUNT, digest,
+                                          "abandon_restore_intent")
+                with patch.object(wu.os, "fsync", side_effect=corrupt_stage):
+                    with self.assertRaises(ValueError):
+                        mutate()
+                self.assertEqual(inventory(), original)
+                self.assertEqual(store.preview(self.OWNER, self.ACCOUNT), before)
+                self.assertEqual(list(root.rglob("*.partial")), [])
+                self.assertEqual(len(store._generations(scope)), 1)
+                result = mutate()
+                if operation == "capture":
+                    self.assertNotEqual(result["digest"], digest)
+                    self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], self.values(2))
+                else:
+                    self.assertEqual(result["pending"], operation == "begin")
+                self.assertEqual(other.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], self.values(2))
+
     def test_retention_and_updater_archive_include_only_verified_recovery(self):
         with TemporaryDirectory() as tmp:
             home = Path(tmp) / "app"
