@@ -4910,29 +4910,14 @@ function igcReopenSavedFocusBatch(batch){
   // Freeze scalar authority before any ledger write or modal callback.
   const kind=batch.kind,label=batch.label,reviewMode=batch.reviewMode,openedAt=batch.openedAt,epoch=batch.reviewCycleEpoch;
   const expected=unresolved.map(row=>({username:row.username,href:row.href}));
-  const eligible=rows=>{
-    const p=window.IGC_INSTAGRAM_PROFILES;
-    const own=String((Array.isArray(p?.accounts)?p.accounts.find(a=>a?.account_key===p.active)?.username:'')||'').trim().replace(/^@/,'').toLowerCase();
-    if(!['main','followers','mutual','pending'].includes(kind))return false;
-    const protectedNames=new Set(typeof protectedSet==='undefined'||!protectedSet?[]:Array.from(protectedSet,u=>String(u).toLowerCase()));
-    const pending=kind==='pending'?(typeof pendingRequestsRaw!=='undefined'&&Array.isArray(pendingRequestsRaw)?
-      new Set(pendingRequestsRaw.map(r=>String(r?.username||'').toLowerCase())):null):null;
-    const seen=new Set();
-    return rows.every(row=>{
-      const user=typeof row?.username==='string'?row.username.toLowerCase():'';
-      if(!/^[a-z0-9._]{1,30}$/.test(user)||user===own||seen.has(user)||
-        row.href!=='https://www.instagram.com/'+user+'/'||
-        protectedNames.has(user)||(kind==='pending'&&!pending?.has(user)))return false;
-      seen.add(user);return true;
-    });
-  };
+
   const authorized=()=>{
     const current=activeFocusBatch;
     const remaining=Array.isArray(current?.rows)?current.rows.filter(row=>row&&!activeBatchRowResolved(row,current.kind)):null;
     return registryScope()===scope&&current?.kind===kind&&current?.label===label&&
       current?.reviewMode===reviewMode&&current?.openedAt===openedAt&&current?.reviewCycleEpoch===epoch&&
       !!remaining&&remaining.length===expected.length&&
-      remaining.every((row,i)=>row.username===expected[i].username&&row.href===expected[i].href)&&eligible(remaining);
+      remaining.every((row,i)=>row.username===expected[i].username&&row.href===expected[i].href)&&igcSavedFocusTargetsEligible(kind,remaining);
   };
   if(!authorized()){
     msg('La tanda contiene una identidad, enlace o solicitud Pending que ya no es admisible. No abrí perfiles; conservé la tanda.','w');return false;
@@ -4981,6 +4966,22 @@ function igcReopenSavedFocusBatch(batch){
     msg('No pude guardar el evento de auditoría de reapertura. Conserva un respaldo.','w')}
   forceLiveRefresh('Solicité '+unresolved.length+' pestañas; revisa Chrome y los enlaces individuales de Reviewed');
   return true;
+}
+function igcSavedFocusTargetsEligible(kind,rows){
+    const p=window.IGC_INSTAGRAM_PROFILES;
+    const own=String((Array.isArray(p?.accounts)?p.accounts.find(a=>a?.account_key===p.active)?.username:'')||'').trim().replace(/^@/,'').toLowerCase();
+    if(!['main','followers','mutual','pending'].includes(kind))return false;
+    const protectedNames=new Set(typeof protectedSet==='undefined'||!protectedSet?[]:Array.from(protectedSet,u=>String(u).toLowerCase()));
+    const pending=kind==='pending'?(typeof pendingRequestsRaw!=='undefined'&&Array.isArray(pendingRequestsRaw)?
+      new Set(pendingRequestsRaw.map(r=>String(r?.username||'').toLowerCase())):null):null;
+    const seen=new Set();
+    return rows.every(row=>{
+      const user=typeof row?.username==='string'?row.username.toLowerCase():'';
+      if(!/^[a-z0-9._]{1,30}$/.test(user)||user===own||seen.has(user)||
+        row.href!=='https://www.instagram.com/'+user+'/'||
+        protectedNames.has(user)||(kind==='pending'&&!pending?.has(user)))return false;
+      seen.add(user);return true;
+    });
 }
 function reopenActiveFocusBatch(){
   return igcReopenSavedFocusBatch(activeFocusBatch);
@@ -13595,6 +13596,7 @@ function igcEnsurePendingOpenedBeforeTabs(batch){
 
 function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
   if(activeFocusBatch?.rows?.length){msg('Primero recupera o cancela la tanda activa. No reemplacé perfiles.','w');return false;}
+  const scope=igcLocalLedgerScope(),mode=currentMode;
   const target=Number(requestedCount||0)||0;
   let fallback=[];
   if(kind==='pending' && typeof pendingAnyFocusCandidates==='function')fallback=pendingAnyFocusCandidates();
@@ -13611,12 +13613,24 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     msg('No hay perfiles disponibles para este Focus. Conservé cualquier tanda activa.','w');
     return false;
   }
+  // Freeze the exact selection before confirmation or any storage/render callback.
+  const targets=rows.map(r=>({username:r?.username,href:r?.href}));
+  const sameScope=()=>scope===igcLocalLedgerScope()&&mode===currentMode;
+  const sameTargets=actual=>Array.isArray(actual)&&actual.length===targets.length&&
+    actual.every((r,j)=>r?.username===targets[j].username&&r?.href===targets[j].href);
+  const selectionValid=()=>sameScope()&&sameTargets(rows)&&igcSavedFocusTargetsEligible(kind,rows)&&
+    rows.every(r=>!activeBatchRowResolved(r,kind));
+  const denied=()=>{msg('Focus selection or account changed. No profile tabs were requested. Recover the saved batch if present.','w');return false;};
+  if(!selectionValid())return denied();
+
   if(!opts?.skipQuality && !igcConfirmBatchQuality(rows,kind,label)){msg('Tanda cancelada antes de abrir perfiles.','i');return false;}
 
   // If storage is full (common after many reviewed batches), don't silently
   // abort after the owner accepts BATCH PREVIEW. Never lose confirmed reviews
   // or silently count tabs as opened without a restorable active cohort.
+  if(!selectionValid()||activeFocusBatch?.rows?.length)return denied();
   if(setActiveFocusBatch(kind,rows,label,'',true)===false){
+    if(!sameScope()||!sameTargets(rows))return denied();
     igcFailedFocusBatch={
       kind,label,rows:rows.map(safeBatchRow),
       account:window.IGC_INSTAGRAM_PROFILES?.active||'legacy',
@@ -13640,12 +13654,18 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     msg('Focus pausado por error de almacenamiento: el navegador no permitió guardar la tanda. No abrí perfiles ni borré tus revisiones; exporta respaldo.','e');
     return false;
   }
+  const saved=activeFocusBatch,openedAt=saved?.openedAt;
+  const savedValid=()=>sameScope()&&saved===activeFocusBatch&&saved?.kind===kind&&saved?.label===label&&
+    saved?.openedAt===openedAt&&!saved?.reviewMode&&sameTargets(saved.rows)&&sameTargets(rows)&&
+    igcSavedFocusTargetsEligible(kind,saved.rows)&&saved.rows.every(r=>!activeBatchRowResolved(r,kind));
+  if(!savedValid())return denied();
   igcFailedFocusBatch=null;
   // Pending 'opened' means an owner-approved OPEN ATTEMPT, not a review or
   // confirmed cancellation. Persist before Chrome pops up any target tab so
   // an app reload cannot silently recycle the same list. The explicit
   // 'Could not review' / Reset opened controls can release these rows.
-  if(!igcEnsurePendingOpenedBeforeTabs({kind,rows})){
+  if(!igcEnsurePendingOpenedBeforeTabs({kind,rows:saved.rows})){
+    if(!savedValid())return denied();
     try{showSafeFocusPopup(kind,rows,label)}catch(uiError){console.error('Focus: Pending recovery modal failed',uiError)}
     const title=document.getElementById('safeFocusTitle');
     if(title)title.textContent='Pending Focus pausado · guardado incompleto';
@@ -13658,22 +13678,21 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
   // Owner's Reviewed/recovery panel FIRST: it must be visible even when
   // Chrome blocks a popup or throws while requesting the next profile.
   // A direct link remains available per username, with no auto-review.
-  try{if(showSafeFocusPopup(kind,rows,label)===false)return false;}catch(e){
+  if(!savedValid())return denied();
+  try{if(showSafeFocusPopup(kind,saved.rows,label)===false)return false;}catch(e){
     console.error('Focus: review dialog render failed',e);
-    const popup=document.getElementById('safeFocusPopup');
-    if(popup){popup.style.display='flex';popup.classList.add('show');}
-    const title=document.getElementById('safeFocusTitle');
-    if(title)title.textContent='Review · apertura con recuperación';
-    const details=document.getElementById('safeFocusText');
-    if(details)details.textContent='La presentación avanzada falló; usa los enlaces directos y confirma solo lo que realmente revisaste.';
-    const list=document.getElementById('safeFocusList');
-    if(list)list.innerHTML=rows.map(r=>`<div class="safe-focus-row"><b>@${esc(r.username)}</b><a class="link" target="_blank" rel="noopener" href="${esc(r.href)}">Abrir</a></div>`).join('');
+    msg('The batch is saved, but Reviewed could not be displayed. Recover it before opening profiles.','w');return false;
   }
   // A failed tab request must not interrupt subsequent profiles or hide Review.
   // window.open(...,'noopener') can return null after a SUCCESSFUL open, so
   // never infer whether any account was visited from that return value.
+  if(!savedValid()){
+    if(activeExtraReviewBatch===saved){activeExtraReviewBatch=null;if(typeof closeSafeFocusPopup==='function')closeSafeFocusPopup();}
+    return denied();
+  }
+  rows=saved.rows;
   let rejected=0;
-  rows.forEach(r=>{try{window.open(r.href,'_blank','noopener,noreferrer')}
+  targets.forEach(r=>{try{window.open(r.href,'_blank','noopener,noreferrer')}
     catch(e){rejected++;console.error('Focus: browser rejected profile tab',e)}});
   if(rejected)msg(`El navegador rechazó ${rejected} solicitud(es) de pestañas. En Reviewed usa el enlace Abrir junto a cada cuenta; no confirmes cuentas que no revisaste.`,'w');
   // Do not record an 'open' attempt before Pending's second durable ledger

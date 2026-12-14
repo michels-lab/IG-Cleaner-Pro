@@ -12616,6 +12616,7 @@ function igcRetryFailedFocus(){
 }
 function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
   if(activeFocusBatch?.rows?.length){msg('Primero recupera o cancela la tanda activa. No reemplacé perfiles.','w');return false;}
+  const scope=igcLocalLedgerScope(),mode=currentMode;
   const target=Number(requestedCount||0)||0;
   let fallback=[];
   if(kind==='pending' && typeof pendingAnyFocusCandidates==='function')fallback=pendingAnyFocusCandidates();
@@ -12630,9 +12631,21 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     return false;
   }
 
+  // Freeze the exact selection before confirmation or any storage/render callback.
+  const targets=rows.map(r=>({username:r?.username,href:r?.href}));
+  const sameScope=()=>scope===igcLocalLedgerScope()&&mode===currentMode;
+  const sameTargets=actual=>Array.isArray(actual)&&actual.length===targets.length&&
+    actual.every((r,j)=>r?.username===targets[j].username&&r?.href===targets[j].href);
+  const selectionValid=()=>sameScope()&&sameTargets(rows)&&igcSavedFocusTargetsEligible(kind,rows)&&
+    rows.every(r=>!activeBatchRowResolved(r,kind));
+  const denied=()=>{msg('Focus selection or account changed. No profile tabs were requested. Recover the saved batch if present.','w');return false;};
+  if(!selectionValid())return denied();
+
   // Persist the exact active cohort before requesting any Chrome tabs.
   // The owner must be able to recover Review even if a popup was blocked.
+  if(!selectionValid()||activeFocusBatch?.rows?.length)return denied();
   if(setActiveFocusBatch(kind,rows,label,'',true)===false){
+    if(!sameScope()||!sameTargets(rows))return denied();
     igcFailedFocusBatch={
       kind,label,rows:rows.map(safeBatchRow),
       account:window.IGC_INSTAGRAM_PROFILES?.active||'legacy',
@@ -12655,11 +12668,17 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     msg('Focus pausado por almacenamiento; ninguna pestaña solicitada ni revisión alterada. Usa Retry save and open.','e');
     return false;
   }
+  const saved=activeFocusBatch,openedAt=saved?.openedAt;
+  const savedValid=()=>sameScope()&&saved===activeFocusBatch&&saved?.kind===kind&&saved?.label===label&&
+    saved?.openedAt===openedAt&&!saved?.reviewMode&&sameTargets(saved.rows)&&sameTargets(rows)&&
+    igcSavedFocusTargetsEligible(kind,saved.rows)&&saved.rows.every(r=>!activeBatchRowResolved(r,kind));
+  if(!savedValid())return denied();
   igcFailedFocusBatch=null;
   igcSetFocusRecoveryUI(false);
   // Pending additionally tracks profiles selected for opening. Commit that
   // second ledger BEFORE requesting tabs. Restore RAM if quota refuses it.
-  if(!igcEnsurePendingOpenedBeforeTabs({kind,rows})){
+  if(!igcEnsurePendingOpenedBeforeTabs({kind,rows:saved.rows})){
+    if(!savedValid())return denied();
     try{showSafeFocusPopup(kind,rows,label)}catch{}
     const title=document.getElementById('safeFocusTitle');
     if(title)title.textContent='Pending Focus pausado · guardado incompleto';
@@ -12667,13 +12686,19 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     if(details)details.textContent='La tanda activa está guardada, pero el registro Pending no. No se solicitaron pestañas ni se marcaron revisiones. Recupérala desde Reviewed o cancélala antes de otra tanda.';
     return false;
   }
-  try{if(showSafeFocusPopup(kind,rows,label)===false)return false;}
+  if(!savedValid())return denied();
+  try{if(showSafeFocusPopup(kind,saved.rows,label)===false)return false;}
   catch(error){
     msg('La tanda está guardada, pero no pude mostrar Reviewed. Recupérala antes de abrir perfiles.','w');
     return false;
   }
+  if(!savedValid()){
+    if(activeExtraReviewBatch===saved){activeExtraReviewBatch=null;if(typeof closeSafeFocusPopup==='function')closeSafeFocusPopup();}
+    return denied();
+  }
+  rows=saved.rows;
   let rejected=0;
-  rows.forEach(r=>{try{window.open(r.href,'_blank','noopener,noreferrer')}
+  targets.forEach(r=>{try{window.open(r.href,'_blank','noopener,noreferrer')}
     catch(error){rejected++;console.error('Focus popup denied',error)}});
   if(rejected)msg('Chrome rechazó '+rejected+' solicitudes de perfiles. Usa Reviewed para abrirlas manualmente; no confirmes perfiles que no revisaste.','w');
   // This is requested/opened-attempt history, NEVER a review confirmation.
