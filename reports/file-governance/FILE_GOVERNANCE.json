@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "6d10bc4a6a533c6015381d97427ba8999e341facaee691852b45ddc41c4d284e",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "6bfc370371e3c1fb2aeedd4b64af5fd3fa25f201aa3b09afffa9711bcba1d1aa",
+  "evidence_fingerprint": "1dd5bc5768dba3665b5fd36a00fb8dce1cde4a29b26ea1e9a45944d8b8b64c92",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -280,7 +281,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "ac655fc25f1a30a06beaf76f1ccffe4cbd17fd60"
+      "blob": "4636e1c685ea613dfe3d8e4de8a3b2ab77d99bf7"
     },
     {
       "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/DeveloperEditionTest.java",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "23c948088bb5fae545c1c0ed7eb34b3e01082f30"
+      "blob": "373cf4cadabf64a9d92281ddcf3fb8479e6a2de6"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -2289,7 +2290,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "19861d05ff26fb01ad9853a386aea02622215752"
+      "blob": "b22635298b8f9dd3d38e68ef11f125f3ed92f530"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2940,7 +2941,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e495078b8eb5ae4bb2aab3af462181c0bc4445c7"
+      "blob": "afcbf3bf84a77ef337bc6ffb18fc85ea54194275"
     },
     {
       "path": "tests/focus-standalone-cohort-recovery.test.cjs",
@@ -3290,7 +3291,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "56b70605a32e14c7133a25f6e9bd1a3a548cd15d"
+      "blob": "0a11b14fc5d5f1f6740679c2e05a6c6781d2948c"
     },
     {
       "path": "tests/test_android_workspace_sync_races.py",
@@ -3955,7 +3956,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "8ed3e71b71fe49df9e99fec6df21c3579da6151d"
+      "blob": "445934f0badb3a0a1ee96fab9b84a0c6274fe4c5"
     },
     {
       "path": "tools/run_android_developer_ui.sh",
@@ -4086,6 +4087,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "b7786aebced9e358",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "6 implementation/config paths changed since this log's last commit; examples: android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java, desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/focus-reopen-recovery.test.cjs, tests/test_android_visual_transfer.py, tools/run_android_about_ui.sh",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
