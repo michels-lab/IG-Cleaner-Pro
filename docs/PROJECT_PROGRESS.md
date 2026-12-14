@@ -1,3 +1,5 @@
+**Sync/QA follow-up (2026-12-14):** #493 postmerge 5/5 SUCCESS; #495 postmerge 4/4 SUCCESS. Master receipt [#272](https://github.com/michels-lab/Michel-Software-Standards/pull/272) reconciled both campaigns, canonical [validator](https://github.com/michels-lab/Michel-Software-Standards/actions/runs/49330253223) passed both required jobs, merged and verified on master main at `f8bda1f8a5b4abe1a18d5b17e0d44f2762a175f2`. MASTER_SYNC_BLOCKED resolved for this checkpoint. #496 exact successor `4a00b0da4dcd8cb686bf6cb7b06132a5fbe50aac`: Desktop rendered UI and Profile Counts SUCCESS, four remaining workflows in progress. Predecessor installed Windows also failed the same incomplete Pending ZIP fixture (`currentMode` missing); no release or owner acceptance.
+
 ## 2026-12-14 — Granada II: private bindings, HTML convergence, initial Focus and audit authority
 
 **58% → 58% (7/12 P0).** Windows first. v120.83 stable (9 assets); v120.84 explicit hold; owner review POST-RELEASE. No Instagram relationship actions, data resets, Android feature expansion or release.

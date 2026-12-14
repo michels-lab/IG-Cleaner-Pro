@@ -6370,8 +6370,16 @@
     "directed_audit_cases": 9,
     "predecessor_failed_run": 49328865446,
     "predecessor_failed_job": 151792174679,
-    "successor_ci": "pending",
+    "successor_ci": "2/6 SUCCESS; remaining pending",
     "release": "v120.83",
-    "master_sync": "MASTER_SYNC_BLOCKED until #272 canonical receipt validated/merged"
+    "master_sync": "verified",
+    "master_pr": 272,
+    "master_merge_sha": "f8bda1f8a5b4abe1a18d5b17e0d44f2762a175f2",
+    "master_validator_run": 49330253223,
+    "postmerge_ci": [
+      "5/5 SUCCESS",
+      "4/4 SUCCESS"
+    ],
+    "predecessor_windows_failed_job": 151792172708
   }
 }
