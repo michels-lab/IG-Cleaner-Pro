@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "4420fd1421b8d141c578796d1072ff520409fbb2465db64975aa1bd78a9f5680",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "d41ffbad244aac83ed4b70d47cc0822cea9b06a82c24e66f7353230aeb2c9ca0",
+  "evidence_fingerprint": "112ea1fb24f7185a8e4d83a5e22c74a459685e80ddc777147b36a1df123e9c4c",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "373cf4cadabf64a9d92281ddcf3fb8479e6a2de6"
+      "blob": "16fd89519876f0ea6d5c145be674b604ee7ed660"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -2289,7 +2290,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "750433db8ba0dd34cc895f04f9734cffac41e06f"
+      "blob": "ea64beefaedf7d2565c39efad3ab4fdb4dd3ecc4"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2870,7 +2871,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "300b74b75e9b4ff5d654833d997d647b5d3c425b"
+      "blob": "3166e135758d10bf0289f65f317c875d63737c1d"
     },
     {
       "path": "tests/focus-corrupt-cohort-guard.test.cjs",
@@ -2940,14 +2941,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "b4e01a14b90e06d98f2031dde444612e27c5d63a"
+      "blob": "3edf22198cab9f8e2407768ec903641f3c60f5e1"
     },
     {
       "path": "tests/focus-standalone-cohort-recovery.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "8ef7b83f61d07e9657555b39f892988c445a4407"
+      "blob": "c31fff0623338e0a08f6069d35db1bca10968ec7"
     },
     {
       "path": "tests/focus-storage-all-modes.test.cjs",
@@ -3080,7 +3081,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "02fd9617ae62c98d8a71251668011a5ca4c3b8f0"
+      "blob": "a3f37c2e4e60c26d9311a64c570a1d956ccd485a"
     },
     {
       "path": "tests/pending-zip-shards-runtime.test.cjs",
@@ -4086,6 +4087,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "9e7459ba8e9b5f8c",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "6 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/focus-confirmation-storage-popup-regression.test.cjs, tests/focus-reopen-recovery.test.cjs, tests/focus-standalone-cohort-recovery.test.cjs, tests/pending-zip-completeness.test.cjs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
