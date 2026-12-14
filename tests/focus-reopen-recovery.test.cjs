@@ -155,3 +155,42 @@ console.log("PASS: real Active/Safe Focus reopen, review-first, no resolved reop
   const valid=run("pending",[row("ok")]);assert.equal(valid.result,true);assert.deepEqual(valid.trace,["ledger","modal","tab:https://www.instagram.com/ok/","history","audit"]);
   console.log("PASS "+file+": saved Focus target authority, stale Pending and ABA");
  }
+
+ // The HTML session overlay previously matched only username, trusting its
+ // detached href and ignoring changed Pending/protected/self authority.
+ {
+  const source=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
+  assert(!source.includes("function openFocusRows("),"Remove the unused unscoped timer opener");
+  const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i+a.length);assert(i>=0&&j>i);return source.slice(i,j);};
+  const runtime=part("function igcSavedFocusTargetsEligible(","function reopenActiveFocusBatch(")
+    +part("function fsReopenTargets(","window.igcFocusPrev=")
+    +part("function fsCurrentCohort(","function saveSingleReview(");
+  function run(scenario,bulk=false){
+    const row=u=>({username:u,href:"https://www.instagram.com/"+u.toLowerCase()+"/"});
+    const user=scenario==="self"?"owner.profile":"target";
+    const rows=[row(user),row("second")],batch={kind:scenario==="pending-gone"||scenario==="ledger-change"?"pending":"main",label:"fixture",openedAt:42,rows:rows.map(r=>({...r}))};
+    const FS={active:true,scope:"owner/A/1",kind:batch.kind,label:batch.label,cohort:batch,cohortOpenedAt:42,rows:rows.map(r=>({...r})),results:{}};
+    const trace=[];let scope=FS.scope;
+    if(scenario==="href")FS.rows[0].href="https://www.instagram.com/wrong/";
+    if(scenario==="stale-href")batch.rows[0].href="https://www.instagram.com/wrong/";
+    if(scenario==="duplicate"){FS.rows.push({...FS.rows[0]});}
+    if(scenario==="resolved")FS.results[user]={action:"reviewed"};
+    const ctx={FS,activeFocusBatch:batch,fsCurrent:()=>FS.rows[0],igcLocalLedgerScope:()=>scope,igcFocusStorageReady:()=>true,
+      activeBatchRowResolved:()=>false,protectedSet:new Set(scenario==="protected"?["TARGET"]:[]),pendingRequestsRaw:scenario==="pending-gone"?[]:rows,
+      igcEnsurePendingOpenedBeforeTabs:()=>{trace.push("ledger");scope="owner/A/3";return true;},
+      window:{IGC_INSTAGRAM_PROFILES:{owner:"owner",active:"A",generation:1,accounts:[{account_key:"A",username:"owner.profile"}]},
+        open(url){trace.push("tab:"+url);if(scenario==="popup"&&url.includes("/target/"))throw Error("PopupDenied");}},
+      recordRowsHistory:(r)=>trace.push("history:"+r.length),logAction:()=>trace.push("audit"),msg:()=>{}};
+    vm.createContext(ctx);vm.runInContext(runtime,ctx);
+    const result=bulk?ctx.window.igcFocusReopenRemaining():ctx.window.igcFocusOpenCurrent();
+    return {result,trace};
+  }
+  for(const scenario of ["href","stale-href","self","protected","pending-gone","resolved"]){
+    const x=run(scenario);assert.equal(x.result,false,scenario);assert.deepEqual(x.trace,[],scenario);
+  }
+  const duplicate=run("duplicate",true);assert.equal(duplicate.result,false);assert.deepEqual(duplicate.trace,[]);
+  const changed=run("ledger-change");assert.equal(changed.result,false);assert.deepEqual(changed.trace,["ledger"]);
+  const valid=run("valid");assert.equal(valid.result,true);assert.deepEqual(valid.trace,["tab:https://www.instagram.com/target/","history:1","audit"]);
+  const popup=run("popup",true);assert.equal(popup.result,true);assert.deepEqual(popup.trace,["tab:https://www.instagram.com/target/","tab:https://www.instagram.com/second/","history:2","audit"]);
+  console.log("PASS HTML session overlay uses canonical target and Pending authority");
+ }

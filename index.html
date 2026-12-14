@@ -4320,29 +4320,14 @@ function igcReopenSavedFocusBatch(batch){
   // Freeze scalar authority before any ledger write or modal callback.
   const kind=batch.kind,label=batch.label,reviewMode=batch.reviewMode,openedAt=batch.openedAt,epoch=batch.reviewCycleEpoch;
   const expected=unresolved.map(row=>({username:row.username,href:row.href}));
-  const eligible=rows=>{
-    const p=window.IGC_INSTAGRAM_PROFILES;
-    const own=String((Array.isArray(p?.accounts)?p.accounts.find(a=>a?.account_key===p.active)?.username:'')||'').trim().replace(/^@/,'').toLowerCase();
-    if(!['main','followers','mutual','pending'].includes(kind))return false;
-    const protectedNames=new Set(typeof protectedSet==='undefined'||!protectedSet?[]:Array.from(protectedSet,u=>String(u).toLowerCase()));
-    const pending=kind==='pending'?(typeof pendingRequestsRaw!=='undefined'&&Array.isArray(pendingRequestsRaw)?
-      new Set(pendingRequestsRaw.map(r=>String(r?.username||'').toLowerCase())):null):null;
-    const seen=new Set();
-    return rows.every(row=>{
-      const user=typeof row?.username==='string'?row.username.toLowerCase():'';
-      if(!/^[a-z0-9._]{1,30}$/.test(user)||user===own||seen.has(user)||
-        row.href!=='https://www.instagram.com/'+user+'/'||
-        protectedNames.has(user)||(kind==='pending'&&!pending?.has(user)))return false;
-      seen.add(user);return true;
-    });
-  };
+
   const authorized=()=>{
     const current=activeFocusBatch;
     const remaining=Array.isArray(current?.rows)?current.rows.filter(row=>row&&!activeBatchRowResolved(row,current.kind)):null;
     return registryScope()===scope&&current?.kind===kind&&current?.label===label&&
       current?.reviewMode===reviewMode&&current?.openedAt===openedAt&&current?.reviewCycleEpoch===epoch&&
       !!remaining&&remaining.length===expected.length&&
-      remaining.every((row,i)=>row.username===expected[i].username&&row.href===expected[i].href)&&eligible(remaining);
+      remaining.every((row,i)=>row.username===expected[i].username&&row.href===expected[i].href)&&igcSavedFocusTargetsEligible(kind,remaining);
   };
   if(!authorized()){
     msg('La tanda contiene una identidad, enlace o solicitud Pending que ya no es admisible. No abrí perfiles; conservé la tanda.','w');return false;
@@ -4391,6 +4376,22 @@ function igcReopenSavedFocusBatch(batch){
     msg('No pude guardar el evento de auditoría de reapertura. Conserva un respaldo.','w')}
   forceLiveRefresh('Solicité '+unresolved.length+' pestañas; revisa Chrome y los enlaces individuales de Reviewed');
   return true;
+}
+function igcSavedFocusTargetsEligible(kind,rows){
+    const p=window.IGC_INSTAGRAM_PROFILES;
+    const own=String((Array.isArray(p?.accounts)?p.accounts.find(a=>a?.account_key===p.active)?.username:'')||'').trim().replace(/^@/,'').toLowerCase();
+    if(!['main','followers','mutual','pending'].includes(kind))return false;
+    const protectedNames=new Set(typeof protectedSet==='undefined'||!protectedSet?[]:Array.from(protectedSet,u=>String(u).toLowerCase()));
+    const pending=kind==='pending'?(typeof pendingRequestsRaw!=='undefined'&&Array.isArray(pendingRequestsRaw)?
+      new Set(pendingRequestsRaw.map(r=>String(r?.username||'').toLowerCase())):null):null;
+    const seen=new Set();
+    return rows.every(row=>{
+      const user=typeof row?.username==='string'?row.username.toLowerCase():'';
+      if(!/^[a-z0-9._]{1,30}$/.test(user)||user===own||seen.has(user)||
+        row.href!=='https://www.instagram.com/'+user+'/'||
+        protectedNames.has(user)||(kind==='pending'&&!pending?.has(user)))return false;
+      seen.add(user);return true;
+    });
 }
 function reopenActiveFocusBatch(){
   return igcReopenSavedFocusBatch(activeFocusBatch);
@@ -11076,16 +11077,6 @@ function followerOldestFirstSort(a,b){
   return b.riskScore-a.riskScore || a.username.localeCompare(b.username);
 }
 function pendingCandidateRows(){return pendingRows().filter(isPendingOpenableForFocus).sort(pendingOldestFirstSort)}
-function openFocusRows(rows,label,type='focus',popupKind=''){
-  if(!rows.length){msg('No hay perfiles para abrir en este foco.','w');return false}
-  if(popupKind)showExtraFocusModal(popupKind,rows,label);
-  setTimeout(()=>{rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'))},80);
-  logAction(type,`${label}: ${rows.length} perfiles abiertos`,{count:rows.length,source:label});
-  forceLiveRefresh(`${label}: ${rows.length} perfiles abiertos`);
-  return true
-}
-
-
 function focusBatchFill(primaryRows, fallbackRows, n, kind){
   const target=Number(n||0)||0;
   const seen=new Set();
@@ -14576,8 +14567,39 @@ window.igcStartFocusSession=function(kind,rows,label,scope=igcLocalLedgerScope()
 };
 window.igcFocusSessionClose=function(force=false){const ov=document.getElementById('igcFocusSessionOverlay');if(ov){ov.classList.remove('show');ov.setAttribute('aria-hidden','true')}if(force)FS.active=false;igcRenderCommandCenter?.()};
 window.igcFocusSessionClassic=function(){const b=activeFocusBatch;if(FS.scope!==igcLocalLedgerScope()||!b?.rows?.length||b!==FS.cohort||b.kind!==FS.kind||b.openedAt!==FS.cohortOpenedAt){igcFocusSessionClose(true);return}igcFocusSessionClose(true);classicShowSafeFocus?.(b.kind,b.rows,b.label)};
-window.igcFocusOpenCurrent=function(){const r=fsCurrent();if(!fsCurrentCohort(r)||!igcFocusStorageReady())return;window.open(r.href,'_blank','noopener,noreferrer');recordProfileHistory?.(r.username,'reopen',{kind:FS.kind,label:FS.label});saveProfileHistory?.();logAction?.('reopen',`Focus Session · @${r.username}`,{count:1,source:FS.kind})};
-window.igcFocusReopenRemaining=function(){if(FS.scope!==igcLocalLedgerScope()||!igcFocusStorageReady())return;const rows=FS.rows.filter(r=>!FS.results[r.username]&&fsCurrentCohort(r));if(!rows.length)return;rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));recordRowsHistory?.(rows,'reopen',{kind:FS.kind,label:FS.label});logAction?.('reopen',`Focus Session · reabrir pendientes: ${rows.length}`,{count:rows.length,source:FS.kind});msg?.(`Reabrí ${rows.length} perfiles pendientes de la sesión.`,'s')};
+// Reuse the persisted-cohort target authority for the session overlay.
+function fsReopenTargets(rows){
+  if(!rows.length||!igcFocusStorageReady())return false;
+  const scope=FS.scope,batch=FS.cohort,kind=FS.kind,label=FS.label,openedAt=FS.cohortOpenedAt,
+    mode=batch?.reviewMode,epoch=batch?.reviewCycleEpoch;
+  const expected=rows.map(r=>({username:r.username,href:r.href}));
+  const authorized=()=>FS.scope===scope&&scope===igcLocalLedgerScope()&&FS.cohort===batch&&
+    FS.kind===kind&&FS.label===label&&FS.cohortOpenedAt===openedAt&&
+    batch===activeFocusBatch&&batch?.reviewMode===mode&&batch?.reviewCycleEpoch===epoch&&
+    expected.every((r,i)=>rows[i]?.username===r.username&&rows[i]?.href===r.href&&
+      !FS.results[r.username]&&fsCurrentCohort(r)&&
+      FS.rows.some(s=>s.username===r.username&&s.href===r.href)&&
+      batch.rows.filter(s=>s.username===r.username&&s.href===r.href).length===1)&&
+    igcSavedFocusTargetsEligible(kind,expected);
+  if(!authorized()){
+    msg('La sesión contiene perfiles o enlaces que ya no son admisibles. Conservé la tanda sin solicitar pestañas.','w');return false;
+  }
+  if(kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs({kind,rows:expected,reviewMode:mode}))return false;
+  if(!authorized()){
+    msg('La cuenta o la tanda cambió durante el guardado. No solicité pestañas.','w');return false;
+  }
+  let rejected=0;
+  for(const row of expected){try{window.open(row.href,'_blank','noopener,noreferrer')}catch(error){rejected++;}}
+  try{recordRowsHistory?.(expected,'reopen',{kind,label});}catch(error){msg('La tanda sigue guardada, pero el historial de reapertura no está disponible.','w');}
+  try{logAction?.('reopen','Focus Session · '+expected.length+' profile tabs requested',{count:expected.length,source:kind});}catch(error){msg('No pude guardar la auditoría de reapertura.','w');}
+  msg('Solicité '+expected.length+' pestañas; '+rejected+' solicitudes rechazadas. Comprueba Chrome antes de confirmar revisiones.',rejected?'w':'i');
+  return true;
+}
+window.igcFocusOpenCurrent=function(){const row=fsCurrent();return row?fsReopenTargets([row]):false;};
+window.igcFocusReopenRemaining=function(){
+  if(FS.scope!==igcLocalLedgerScope())return false;
+  return fsReopenTargets(FS.rows.filter(r=>!FS.results[r.username]&&fsCurrentCohort(r)));
+};
 window.igcFocusPrev=function(){if(FS.scope!==igcLocalLedgerScope())return;const i=fsNextUnresolved(FS.index,-1);if(i>=0){FS.index=i;renderFs()}};
 window.igcFocusNext=function(){if(FS.scope!==igcLocalLedgerScope())return;const i=fsNextUnresolved(FS.index,1);if(i>=0){FS.index=i;renderFs()}else renderFs()};
 function fsCurrentCohort(row){
