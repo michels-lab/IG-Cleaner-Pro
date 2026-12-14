@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#492 and #494 integrated (6/6 workflows, 9/9 jobs exact); #493 combined 3/4 SUCCESS, Windows pending; #495 HTML session target authority corrected, 13 directed V8 cases, hosted CI pending.",
-  "last_source_merge": "899daf871a862185ed31d7da66e39c2ce2483e59",
+  "phase": "#493 private bindings and #495 HTML session merged; #496 shared initial Focus/retry and single audit authority; hosted successor CI pending after Pending ZIP fixture correction.",
+  "last_source_merge": "fad9c95d141e8d29616cfe456d20609895a895ae",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact #493 installed Windows and #495 hosted CI, reconcile latest main before merge; preserve release hold and post-release owner review.",
+  "next_step": "Verify exact #496 CI after fixture correction; integrate against latest main, then review individual links and #448 recovery; preserve release hold and post-release owner review.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6345,5 +6345,33 @@
     "candidate_495_ci": "pending",
     "latest_public_release": "v120.83",
     "master_sync": "MASTER_SYNC_BLOCKED; existing #272 receipt needs reconciliation and exact validation"
+  },
+  "granada_20261214_initial_focus_audit": {
+    "date": "2026-12-14",
+    "before": 58,
+    "after": 58,
+    "verified": 7,
+    "total": 12,
+    "merged_prs": [
+      493,
+      495
+    ],
+    "merge_shas": [
+      "b0d5f8f070e4a735be39538e8fd182ec0687594f",
+      "fad9c95d141e8d29616cfe456d20609895a895ae"
+    ],
+    "exact_ci": [
+      "4/4 SUCCESS",
+      "3/3 SUCCESS"
+    ],
+    "candidate_pr": 496,
+    "candidate_sha": "4a00b0da4dcd8cb686bf6cb7b06132a5fbe50aac",
+    "directed_initial_cases": 32,
+    "directed_audit_cases": 9,
+    "predecessor_failed_run": 49328865446,
+    "predecessor_failed_job": 151792174679,
+    "successor_ci": "pending",
+    "release": "v120.83",
+    "master_sync": "MASTER_SYNC_BLOCKED until #272 canonical receipt validated/merged"
   }
 }
