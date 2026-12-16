@@ -331,3 +331,55 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     assert.equal(c.doneSet.size,2);assert.equal(c.activeFocusBatch,null);assert.equal(memory.has("cohort"),false);
   }
 }
+
+
+/* Individual Reviewed Open uses the saved cohort at the moment of the click.
+ * No raw target href remains in the actual rendered control. */
+{
+ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companion.html"]){
+  const source=fs.readFileSync(path.join(__dirname,"..",entry),"utf8");
+  const cut=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i+a.length);assert(i>=0&&j>i);return source.slice(i,j)};
+  const code=cut("function showSafeFocusPopup(","\nfunction ")+
+    cut("function igcOpenReviewedFocusMember(","\nfunction ")+
+    cut("function igcSavedFocusTargetsEligible(","function reopenActiveFocusBatch(");
+  const run=scenario=>{
+   let scope="A",trace=[],ready=true,readable=true,resolved=false;
+   const row={username:"fixture.one",href:"https://www.instagram.com/fixture.one/"};
+   const batch={kind:scenario==="cycle"?"main":"pending",label:"fixture",openedAt:10,reviewMode:scenario==="cycle"?"double":"primary",rows:[row]};
+   const button={dataset:{igcReviewMember:"0"}},nodes=new Map();
+   const node=id=>{if(!nodes.has(id))nodes.set(id,{style:{},classList:{add(){},remove(){}},contains:x=>x===button});return nodes.get(id)};
+   const registry={active:"A",owner:"fixture",generation:1,accounts:[{account_key:"A",username:"owner"}]};
+   const c={activeFocusBatch:batch,activeExtraReviewBatch:null,activeBatchRowResolved:()=>resolved,
+     igcLocalLedgerScope:()=>scope,igcFocusStorageReady:()=>ready,igcReadCohortForMutation:()=>readable?"saved":null,
+     document:{getElementById:node},lastPendingBatch:[],lastMutualBatch:[],esc:String,focusContextHtml:()=>'',focusContextText:()=>'',
+     igcSetFocusRecoveryUI:()=>{},igcWhyOpened:()=>'',igcProfileHistoryText:()=>'',igcReviewChangeInfo:()=>({text:''}),
+     igcStableRelationInfo:()=>({stable:false}),igcBatchQuality:()=>({}),msg:()=>{},protectedSet:new Set(),pendingRequestsRaw:[row],
+     window:{IGC_INSTAGRAM_PROFILES:registry,open:url=>{trace.push("tab:"+url);if(scenario==="popup")throw Error("rejected");}},
+     igcEnsurePendingOpenedBeforeTabs:()=>{trace.push("ledger");if(scenario==="ledger-aba")scope="A/3";return scenario!=="quota"},
+     igcEnsureRecheckCycleRows:()=>{trace.push("cycle");batch.reviewCycleEpoch=99;return true},
+     recordRowsHistory:()=>trace.push("history")};
+   vm.createContext(c);vm.runInContext(code,c);
+   assert.equal(c.showSafeFocusPopup(batch.kind,batch.rows,batch.label),true);
+   assert.match(node("safeFocusList").innerHTML,/button[^>]+data-igc-review-member="0"/);
+   assert(!node("safeFocusList").innerHTML.includes('href="https://'));
+   if(scenario==="aba")scope="A/3";
+   if(scenario==="resolved")resolved=true;
+   if(scenario==="protected")c.protectedSet.add("FIXTURE.ONE");
+   if(scenario==="gone")c.pendingRequestsRaw=[];
+   if(scenario==="self")registry.accounts[0].username="fixture.one";
+   if(scenario==="changed")row.href="https://www.instagram.com/different/";
+   if(scenario==="stale")c.activeFocusBatch={...batch};
+   if(scenario==="storage")ready=false;
+   if(scenario==="missing")readable=false;
+   if(scenario==="hidden")node("safeFocusPopup").style.display="none";
+   node("safeFocusList").onclick({target:{closest:()=>button}});
+   return trace;
+  };
+  for(const scenario of ["aba","resolved","protected","gone","self","changed","stale","storage","missing","hidden"])
+    assert.deepEqual(run(scenario),[],entry+" "+scenario);
+  for(const scenario of ["ledger-aba","quota"])assert.deepEqual(run(scenario),["ledger"]);
+  assert.deepEqual(run("cycle"),["cycle"]);
+  assert.deepEqual(run("popup"),["ledger","tab:https://www.instagram.com/fixture.one/"]);
+  assert.deepEqual(run("valid"),["ledger","tab:https://www.instagram.com/fixture.one/","history"]);
+ }
+}
