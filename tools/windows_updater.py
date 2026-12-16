@@ -1325,7 +1325,7 @@ class WorkspaceRecovery:
         # are not permitted. A fresh observation is required before migration.
         return hashlib.sha256(_recovery_bytes({"scope":scope, "workspace":self.workspace, "legacy":state})).hexdigest()
 
-    def _write_state(self, scope, generation, mode, expected):
+    def _write_state(self, scope, generation, mode, expected, *, expected_generation=None):
         directory = self._directory(scope, create=True)
         target = directory / "restore-intent.json"
         doc = {"schema":3, "scope":scope, "workspace":self.workspace,
@@ -1341,6 +1341,13 @@ class WorkspaceRecovery:
             fingerprint = _source_fingerprint(temp)
             if _read_restore_state(temp, self.workspace, scope) != doc:
                 raise ValueError("Staged restore state readback failed.")
+            # The observed intent and selected generation must still belong
+            # to the same restore transaction after staging. Abandon remains
+            # possible even when the pending generation is missing.
+            if expected_generation is not None:
+                current = self.preview(scope["owner"], scope["account"])
+                if current["generation"] != expected_generation:
+                    raise ValueError("Recovery generation changed; preview again.")
             if self._state(scope) != expected:
                 raise ValueError("Restore state changed; preview again.")
             if _source_fingerprint(temp) != fingerprint:
@@ -1369,7 +1376,8 @@ class WorkspaceRecovery:
             # Two renderers observing the same active intent cannot share
             # ownership of the next write/rollback/terminal receipt. This
             # does not cancel an IndexedDB transaction already in flight.
-            active = self._write_state(scope, generation, mode, state)
+            active = self._write_state(scope, generation, mode, state,
+                                       expected_generation=current)
             return {"generation":generation, "pending":True, "mode":mode, "revision":active["revision"]}
 
     def finish_restore(self, owner, account, generation, values, audit_ids, snapshot_ids=None, counts_receipt=None, durable_readback=None, mode="full", *, revision=None):
@@ -1410,7 +1418,7 @@ class WorkspaceRecovery:
             _verify_durable_readback(target, durable_readback)
             # This is the UI's verified readback, not independent access to
             # Chrome storage. Keep every recovery generation unchanged.
-            self._write_state(scope, None, None, intent)
+            self._write_state(scope, None, None, intent, expected_generation=current)
             return {"generation": generation, "pending": False, "mode":mode, "revision":revision}
 
     def abandon_restore(self, owner, account, generation, confirmation, mode="full", *, revision=None):
@@ -1623,8 +1631,27 @@ class WorkspaceRecovery:
                 if previous["values"] == values:
                     return {"digest": previous["digest"], "created": previous["created"], "unchanged": True}
             directory = self._directory(scope, create=True)
-            for path in self._generations(scope):
+            # Bind the verified inventory to the same observation used for
+            # ingress and retention. A second writer or external disk change
+            # during staging must not publish a stale generation or prune
+            # evidence that was never part of the admitted inventory.
+            paths = self._generations(scope)
+            inventory = {}
+            for path in paths:
+                fingerprint = _source_fingerprint(path)
                 _read_recovery(path, scope)
+                if _source_fingerprint(path) != fingerprint:
+                    raise ValueError("Recovery inventory changed; refresh before saving.")
+                inventory[path] = fingerprint
+
+            def assert_inventory():
+                if (self._generations(scope) != paths
+                        or any(_source_fingerprint(path) != mark for path, mark in inventory.items())):
+                    raise ValueError("Recovery inventory changed; refresh before saving.")
+
+            if self.preview(owner, account) != current:
+                raise ValueError("Recovery observation changed; refresh before saving.")
+            assert_inventory()
             created = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M%S%f")
             if previous and created <= previous["created"]:
                 raise ValueError("System clock moved backwards; recovery preserved.")
@@ -1644,6 +1671,9 @@ class WorkspaceRecovery:
                 fingerprint = _source_fingerprint(temp)
                 if _read_recovery(temp, scope, expected_name=target.name) != doc:
                     raise ValueError("Staged recovery readback failed.")
+                if self.preview(owner, account) != current:
+                    raise ValueError("Recovery observation changed; refresh before saving.")
+                assert_inventory()
                 if target.exists():
                     raise ValueError("Recovery generation already exists.")
                 if _source_fingerprint(temp) != fingerprint:
@@ -1652,9 +1682,19 @@ class WorkspaceRecovery:
                 _read_recovery(target, scope)
             finally:
                 temp.unlink(missing_ok=True)
-            for obsolete in self._generations(scope)[RECOVERY_RETAIN:]:
+            # Only rotate previously admitted files; never choose a new
+            # retention victim from a concurrently changed directory.
+            expected_paths = [target, *paths]
+            for obsolete in paths[RECOVERY_RETAIN - 1:]:
+                if self._generations(scope) != expected_paths:
+                    raise ValueError("Recovery inventory changed after publication; originals retained.")
+                if _source_fingerprint(obsolete) != inventory[obsolete]:
+                    raise ValueError("Recovery retention candidate changed; original retained.")
                 _read_recovery(obsolete, scope)
+                if _source_fingerprint(obsolete) != inventory[obsolete]:
+                    raise ValueError("Recovery retention candidate changed; original retained.")
                 obsolete.unlink()
+                expected_paths.remove(obsolete)
             return {"digest": digest, "created": created, "unchanged": False}
 
 
