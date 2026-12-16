@@ -11706,6 +11706,7 @@ function igcPendingDoubleRows(includeSeen=false){
   let seen;
   try{seen=igcPendingDoubleSnapshot().seen}catch{return [];}
   return pendingRows().filter(r=>r&&r.username&&r.reviewed&&!r.snoozed&&
+    igcSavedFocusTargetsEligible('pending',[r])&&
     (includeSeen||!seen.has(r.username))).sort(pendingOldestFirstSort);
 }
 function igcPendingDoubleRenderStatus(){
@@ -11748,13 +11749,37 @@ function igcPendingDoubleStart(rows,label){
     msg('No quedan solicitudes revisadas para este ciclo. Puedes reiniciarlo sin borrar decisiones.','i');
     igcPendingDoubleRenderStatus();return false;
   }
+  // Freeze the same identity and navigation evidence as normal Focus.
+  const targets=chosen.map(row=>({username:row.username,href:row.href}));
+  const sameTargets=rows=>Array.isArray(rows)&&rows.length===targets.length&&
+    rows.every((row,i)=>row?.username===targets[i].username&&row?.href===targets[i].href);
+  const denied=()=>{msg('Pending Double Check: account, eligible profiles or saved batch changed. No further tabs requested. Recover the saved batch if present.','w');return false;};
+  const selectionValid=()=>{
+    try{
+      if(activeFocusBatch?.rows?.length||observed.scope!==igcLocalLedgerScope()||
+         localStorage.getItem(observed.key)!==observed.raw||!sameTargets(chosen)||
+         !igcSavedFocusTargetsEligible('pending',chosen))return false;
+      const current=new Map(igcPendingDoubleRows(false).map(row=>[row.username,row.href]));
+      return targets.every(row=>current.get(row.username)===row.href);
+    }catch{return false;}
+  };
+  if(!selectionValid())return denied();
   if(!igcConfirmBatchQuality(chosen,'pending',label)){
     msg('Segunda revisión cancelada sin cambios de estado.','i');return false;
   }
-  try{
-    if(activeFocusBatch?.rows?.length||observed.scope!==igcLocalLedgerScope()||localStorage.getItem(observed.key)!==observed.raw)throw Error('Stale cycle');
-  }catch{msg('La cuenta, la tanda o el ciclo cambió durante la confirmación.','w');return false;}
+  if(!selectionValid())return denied();
   if(setActiveFocusBatch('pending',chosen,label,'double',true)===false)return false;
+  const saved=activeFocusBatch,openedAt=saved?.openedAt;
+  const savedValid=()=>{
+    if(observed.scope!==igcLocalLedgerScope()||saved!==activeFocusBatch||
+       saved?.kind!=='pending'||saved?.label!==label||saved?.reviewMode!=='double'||
+       saved?.openedAt!==openedAt||!sameTargets(saved.rows)||
+       !igcSavedFocusTargetsEligible('pending',saved.rows)||
+       saved.rows.some(row=>activeBatchRowResolved(row,'pending')))return false;
+    try{return igcReadCohortForMutation(saved)!==null&&observed.scope===igcLocalLedgerScope();}
+    catch{return false;}
+  };
+  if(!savedValid())return denied();
   // Persist the attempt set BEFORE altering selection or asking Chrome for
   // tabs. A quota denial leaves the already durable double-mode cohort for
   // explicit recovery, and no hidden accepted or reviewed state.
@@ -11768,28 +11793,42 @@ function igcPendingDoubleStart(rows,label){
     msg('Pending Double Check pausado: el ciclo no se guardó; no abrí perfiles ni alteré revisiones. Recupera o cancela la tanda guardada.','w');
     return false;
   }
+  const authorized=()=>{
+    try{return savedValid()&&localStorage.getItem(observed.key)===JSON.stringify([...nextSeen]);}
+    catch{return false;}
+  };
+  if(!authorized())return denied();
   chosen.forEach(r=>igcPendingDoubleSelected.delete(r.username));
   // Review must be reachable BEFORE any tab request. One popup exception
   // cannot abandon the remaining profiles or hide the recovery links.
-  try{if(showSafeFocusPopup('pending',chosen,label)===false)return false;}catch(error){
+  try{if(showSafeFocusPopup('pending',saved.rows,label)===false)return false;}catch(error){
     console.error('Pending Double Check: cannot render review modal',error);
     msg('La tanda está guardada, pero no pude mostrar Reviewed. Recupera la tanda antes de abrir perfiles.','w');
     return false;
   }
-  if(observed.scope!==igcLocalLedgerScope())return false;
-  let rejected=0;
-  chosen.forEach(r=>{try{window.open(r.href,'_blank','noopener,noreferrer')}
-    catch(error){rejected++;console.error('Pending Double Check: tab request rejected',error)}});
+  if(!authorized()||activeExtraReviewBatch!==saved)return denied();
+  let rejected=0,interrupted=false;
+  const requested=[];
+  for(const row of targets){
+    if(!authorized()||activeExtraReviewBatch!==saved){interrupted=true;break;}
+    try{window.open(row.href,'_blank','noopener,noreferrer');requested.push(row);}
+    catch(error){rejected++;console.error('Pending Double Check: tab request rejected',error)}
+  }
+  // No stale account callback may write history or update the other window.
+  if(observed.scope!==igcLocalLedgerScope())return denied();
   if(rejected)msg('Chrome rechazó '+rejected+' solicitudes de pestañas de Double Check; usa los enlaces de la ventana Reviewed. No marques perfiles sin revisar.','w');
-  // Opening history is secondary evidence: only append AFTER both the double
-  // cohort and its per-cycle visit ledger are durable, not before.
-  try{recordRowsHistory(chosen,'open',{kind:'pending',label})}
-  catch(error){console.error('Pending Double Check: open history not persisted',error);
-    msg('La tanda Double Check sigue recuperable, pero no se guardó su historial de aperturas. Exporta respaldo.','w')}
-  logAction('focus','Pending Double Check: '+chosen.length+' pestañas solicitadas',
-    {count:chosen.length,source:'pending_double_check'});
+  // Cycle entries represent admitted attempts; history records only actual
+  // browser requests, never a thrown or unrequested tab as an opening.
+  if(requested.length){
+    try{recordRowsHistory(requested,'open',{kind:'pending',label})}
+    catch(error){console.error('Pending Double Check: open history not persisted',error);
+      msg('La tanda Double Check sigue recuperable, pero no se guardó su historial de aperturas. Exporta respaldo.','w')}
+    logAction('focus','Pending Double Check: '+requested.length+' pestañas solicitadas',
+      {count:requested.length,source:'pending_double_check'});
+  }
+  if(interrupted||!requested.length)return denied();
   renderPendingRequests();renderModuleDashboard?.();
-  msg('Pending Double Check: '+chosen.length+' perfiles solicitados. Confirma la decisión tras revisarlos, o usa el enlace directo si Chrome bloqueó pestañas.','i');
+  msg('Pending Double Check: '+requested.length+' perfiles solicitados. Confirma la decisión tras revisarlos, o usa el enlace directo si Chrome bloqueó pestañas.','i');
   return true;
 }
 function igcPendingDoubleCheckOne(username){

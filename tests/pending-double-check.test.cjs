@@ -32,7 +32,8 @@ const ctx={
   setItem:(key,value)=>{if(failSeenWrite&&key==="igc_pending_double_check_seen_v1")throw Error("QuotaExceededError");if(silentSeenWrite&&key==="igc_pending_double_check_seen_v1")return;store.set(account+"::"+key,String(value))},
   removeItem:key=>store.delete(account+"::"+key)
  },
- IGC_INSTAGRAM_PROFILES:{active:"A"},
+ IGC_INSTAGRAM_PROFILES:{active:"A",accounts:[{account_key:"A",username:"owner_a"},{account_key:"B",username:"owner_b"}]},
+ protectedSet:new Set(),
  pendingRows:()=>data[account].map(u=>({
   username:u,href:"https://www.instagram.com/"+u+"/",
   reviewed:!!metadata[account][u]?.reviewedAt,snoozed:false,riskScore:0,riskLevel:"bajo"
@@ -69,10 +70,13 @@ const ctx={
  cleanupResolvedActiveBatch:()=>{},renderActiveBatchDock:()=>{},
  forceLiveRefresh:()=>{},maybeContinueGuidedSession:()=>{},
 };
+let excludedPending=new Set();
+Object.defineProperty(ctx,"pendingRequestsRaw",{get:()=>data[account].filter(u=>!excludedPending.has(u)).map(username=>({username}))});
 ctx.window=ctx;ctx.window.open=url=>{opened.push({account,url});return null};
 vm.createContext(ctx);
 vm.runInContext(extract("function safeBatchRow(","// The saved raw cohort is the last version"),ctx);
 vm.runInContext(extract("function activeBatchRowResolved(row,kind){","function pruneResolvedActiveFocusBatch(){"),ctx);
+vm.runInContext(extract("function igcSavedFocusTargetsEligible(","function reopenActiveFocusBatch(){"),ctx);
 vm.runInContext(extract("function igcLocalLedgerScope(){","// Stage protection and optional review history"),ctx);
 vm.runInContext(extract("function igcStageHistoryEvents(","function igcCommitSnoozeRows("),ctx);
 vm.runInContext(extract("const IGC_PENDING_DOUBLE_SEEN=","function pendingCandidateRows(){"),ctx);
@@ -208,4 +212,31 @@ const priorQuality=ctx.igcConfirmBatchQuality;
 ctx.igcConfirmBatchQuality=()=>{ctx.IGC_INSTAGRAM_PROFILES.generation=2;return true};
 assert.equal(ctx.igcPendingDoubleCheckAll(),false);assert.equal(opened.length,openBefore);assert.equal(ctx.activeFocusBatch,null);
 ctx.igcConfirmBatchQuality=priorQuality;
-console.log("PASS: Pending Double Check 45=30+15, one/selected, no-auto-resolve, crash persistence, non-destructive cancel/confirm, scoped A-B-A and explicit cycle reset");
+// Double Check uses the same canonical target authority as ordinary Focus.
+ctx.igcPendingDoubleSaveSeen(new Set());
+const baseline=opened.length;
+ctx.protectedSet.add("request01");
+ctx.IGC_INSTAGRAM_PROFILES.accounts[0].username="request02";
+excludedPending.add("request03");
+assert.deepEqual(Array.from(ctx.igcPendingDoubleRows(false).slice(0,2),r=>r.username),["request04","request05"]);
+ctx.protectedSet.clear();ctx.IGC_INSTAGRAM_PROFILES.accounts[0].username="owner_a";excludedPending.clear();
+const clean=()=>{ctx.activeFocusBatch=null;ctx.activeExtraReviewBatch=null;ctx.localStorage.removeItem("active");ctx.igcPendingDoubleSaveSeen(new Set());ctx.protectedSet.clear();excludedPending.clear();ctx.igcConfirmBatchQuality=priorQuality;ctx.showSafeFocusPopup=()=>true};
+for(const scenario of ["protect_at_confirm","remove_at_modal","corrupt_cohort","rewind_cycle"]){
+  clean();
+  if(scenario==="protect_at_confirm")ctx.igcConfirmBatchQuality=()=>{ctx.protectedSet.add("request01");return true};
+  else ctx.showSafeFocusPopup=()=>{
+    if(scenario==="remove_at_modal")excludedPending.add("request01");
+    if(scenario==="corrupt_cohort")ctx.localStorage.setItem("active","{}");
+    if(scenario==="rewind_cycle")ctx.localStorage.setItem("igc_pending_double_check_seen_v1","[]");
+    return true;
+  };
+  const before=historyWrites;
+  assert.equal(ctx.igcPendingDoubleCheckOne("request01"),false,scenario);
+  assert.equal(opened.length,baseline,scenario);
+  assert.equal(historyWrites,before,scenario);
+  assert.equal(JSON.stringify(metadata.A),originalReviewed,scenario);
+}
+clean();
+assert.equal(ctx.igcPendingDoubleCheckOne("request01"),true);
+assert.equal(opened.length,baseline+1);
+console.log("PASS: Pending Double Check 45=30+15, one/selected, no-auto-resolve, crash persistence, non-destructive cancel/confirm, scoped A-B-A, explicit cycle reset and exact navigation admission");
