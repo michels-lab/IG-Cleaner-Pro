@@ -11755,9 +11755,19 @@ function igcPendingDoubleStart(rows,label){
   // A second pass is authorized by an existing, unchanged first review.
   // A concurrent sync/reset can remove or replace it without removing the
   // Pending relationship itself. Never treat that as a valid second pass.
-  const reviewAuthorityCurrent=()=>targets.every(row=>
-    Number.isFinite(Number(row.reviewedAt))&&Number(row.reviewedAt)>0&&
-    pendingReviewedMeta?.[row.username]?.reviewedAt===row.reviewedAt);
+  let reviewRaw,reviewRecords;
+  try{
+    reviewRaw=localStorage.getItem(LS_PENDING_REVIEW_META);
+    reviewRecords=JSON.parse(reviewRaw);
+    if(!reviewRecords||typeof reviewRecords!=='object'||Array.isArray(reviewRecords))throw Error('Invalid review ledger');
+  }catch{msg('Pending Double Check: saved first reviews are unavailable. Reload the current workspace before retrying.','w');return false;}
+  const reviewAuthorityCurrent=()=>{
+    try{return observed.scope===igcLocalLedgerScope()&&localStorage.getItem(LS_PENDING_REVIEW_META)===reviewRaw&&
+      targets.every(row=>Number.isFinite(Number(row.reviewedAt))&&Number(row.reviewedAt)>0&&
+        pendingReviewedMeta?.[row.username]?.reviewedAt===row.reviewedAt&&
+        reviewRecords[row.username]?.reviewedAt===row.reviewedAt);}
+    catch{return false;}
+  };
   const sameTargets=rows=>Array.isArray(rows)&&rows.length===targets.length&&
     rows.every((row,i)=>row?.username===targets[i].username&&row?.href===targets[i].href);
   const denied=()=>{msg('Pending Double Check: account, eligible profiles or saved batch changed. No further tabs requested. Recover the saved batch if present.','w');return false;};

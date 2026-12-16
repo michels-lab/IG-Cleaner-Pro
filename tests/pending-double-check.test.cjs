@@ -23,6 +23,7 @@ const store=new Map(),messages=[],opened=[],events=[],openHistory=[],trace=[],da
  B:Object.fromEntries(data.B.map(u=>[u,{reviewedAt:100,decision:"reviewed",label:"other"}]))
 };
 const oldA=JSON.stringify(metadata.A),oldB=JSON.stringify(metadata.B);
+store.set("A::pending-reviewed",oldA);store.set("B::pending-reviewed",oldB);
 let account="A", allow=true,qualityChecks=0,saves=0,failSeenWrite=false,silentSeenWrite=false,historyWrites=0;
 const ctx={
  console,Map,Set,Array,Object,Date,Number,String,Math,JSON,encodeURIComponent,
@@ -226,7 +227,7 @@ excludedPending.add("request03");
 assert.deepEqual(Array.from(ctx.igcPendingDoubleRows(false).slice(0,2),r=>r.username),["request04","request05"]);
 ctx.protectedSet.clear();ctx.IGC_INSTAGRAM_PROFILES.accounts[0].username="owner_a";excludedPending.clear();
 const clean=()=>{ctx.activeFocusBatch=null;ctx.activeExtraReviewBatch=null;ctx.localStorage.removeItem("active");ctx.igcPendingDoubleSaveSeen(new Set());ctx.protectedSet.clear();excludedPending.clear();ctx.igcConfirmBatchQuality=priorQuality;ctx.showSafeFocusPopup=()=>true};
-for(const scenario of ["protect_at_confirm","remove_at_modal","corrupt_cohort","rewind_cycle","erase_review_at_modal","replace_review_at_confirm"]){
+for(const scenario of ["protect_at_confirm","remove_at_modal","corrupt_cohort","rewind_cycle","erase_review_at_modal","replace_review_at_confirm","erase_durable_review_at_modal","corrupt_durable_review_at_modal"]){
   clean();
   if(scenario==="protect_at_confirm")ctx.igcConfirmBatchQuality=()=>{ctx.protectedSet.add("request01");return true};
   else if(scenario==="replace_review_at_confirm")ctx.igcConfirmBatchQuality=()=>{ctx.pendingReviewedMeta={...metadata.A,request01:{...metadata.A.request01,reviewedAt:101}};return true};
@@ -235,6 +236,8 @@ for(const scenario of ["protect_at_confirm","remove_at_modal","corrupt_cohort","
     if(scenario==="corrupt_cohort")ctx.localStorage.setItem("active","{}");
     if(scenario==="rewind_cycle")ctx.localStorage.setItem("igc_pending_double_check_seen_v1","[]");
     if(scenario==="erase_review_at_modal"){ctx.pendingReviewedMeta={...metadata.A};delete ctx.pendingReviewedMeta.request01;}
+    if(scenario==="erase_durable_review_at_modal"){const durable={...metadata.A};delete durable.request01;ctx.localStorage.setItem("pending-reviewed",JSON.stringify(durable));}
+    if(scenario==="corrupt_durable_review_at_modal")ctx.localStorage.setItem("pending-reviewed","{broken");
     return true;
   };
   const before=historyWrites;
@@ -243,8 +246,13 @@ for(const scenario of ["protect_at_confirm","remove_at_modal","corrupt_cohort","
   assert.equal(historyWrites,before,scenario);
   assert.equal(JSON.stringify(metadata.A),originalReviewed,scenario);
   ctx.pendingReviewedMeta=metadata.A;
+  ctx.localStorage.setItem("pending-reviewed",JSON.stringify(metadata.A));
 }
 clean();
+ctx.localStorage.setItem("pending-reviewed","{}");
+assert.equal(ctx.igcPendingDoubleCheckOne("request01"),false,"In-memory review alone must not admit a profile");
+assert.equal(ctx.activeFocusBatch,null);
+ctx.localStorage.setItem("pending-reviewed",JSON.stringify(metadata.A));
 assert.equal(ctx.igcPendingDoubleCheckOne("request01"),true);
 assert.equal(opened.length,baseline+1);
 console.log("PASS: Pending Double Check 45=30+15, one/selected, no-auto-resolve, crash persistence, non-destructive cancel/confirm, scoped A-B-A, explicit cycle reset and exact navigation admission");
