@@ -11750,7 +11750,14 @@ function igcPendingDoubleStart(rows,label){
     igcPendingDoubleRenderStatus();return false;
   }
   // Freeze the same identity and navigation evidence as normal Focus.
-  const targets=chosen.map(row=>({username:row.username,href:row.href}));
+  const targets=chosen.map(row=>({username:row.username,href:row.href,
+    reviewedAt:pendingReviewedMeta?.[row.username]?.reviewedAt}));
+  // A second pass is authorized by an existing, unchanged first review.
+  // A concurrent sync/reset can remove or replace it without removing the
+  // Pending relationship itself. Never treat that as a valid second pass.
+  const reviewAuthorityCurrent=()=>targets.every(row=>
+    Number.isFinite(Number(row.reviewedAt))&&Number(row.reviewedAt)>0&&
+    pendingReviewedMeta?.[row.username]?.reviewedAt===row.reviewedAt);
   const sameTargets=rows=>Array.isArray(rows)&&rows.length===targets.length&&
     rows.every((row,i)=>row?.username===targets[i].username&&row?.href===targets[i].href);
   const denied=()=>{msg('Pending Double Check: account, eligible profiles or saved batch changed. No further tabs requested. Recover the saved batch if present.','w');return false;};
@@ -11758,7 +11765,7 @@ function igcPendingDoubleStart(rows,label){
     try{
       if(activeFocusBatch?.rows?.length||observed.scope!==igcLocalLedgerScope()||
          localStorage.getItem(observed.key)!==observed.raw||!sameTargets(chosen)||
-         !igcSavedFocusTargetsEligible('pending',chosen))return false;
+         !reviewAuthorityCurrent()||!igcSavedFocusTargetsEligible('pending',chosen))return false;
       const current=new Map(igcPendingDoubleRows(false).map(row=>[row.username,row.href]));
       return targets.every(row=>current.get(row.username)===row.href);
     }catch{return false;}
@@ -11773,7 +11780,7 @@ function igcPendingDoubleStart(rows,label){
   const savedValid=()=>{
     if(observed.scope!==igcLocalLedgerScope()||saved!==activeFocusBatch||
        saved?.kind!=='pending'||saved?.label!==label||saved?.reviewMode!=='double'||
-       saved?.openedAt!==openedAt||!sameTargets(saved.rows)||
+       saved?.openedAt!==openedAt||!sameTargets(saved.rows)||!reviewAuthorityCurrent()||
        !igcSavedFocusTargetsEligible('pending',saved.rows)||
        saved.rows.some(row=>activeBatchRowResolved(row,'pending')))return false;
     try{return igcReadCohortForMutation(saved)!==null&&observed.scope===igcLocalLedgerScope();}

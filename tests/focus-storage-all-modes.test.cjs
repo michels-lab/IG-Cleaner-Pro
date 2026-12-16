@@ -13,9 +13,9 @@ for(const [line,text] of spots){
 const pend=src.slice(src.indexOf("function igcPendingDoubleStart("),src.indexOf("function igcPendingDoubleCheckOne("));
 const doubleCohort=pend.indexOf("if(setActiveFocusBatch(");
 const cycleCommit=pend.indexOf("try{igcPendingDoubleSaveSeen(nextSeen,observed)}");
-const modalReady=pend.lastIndexOf("try{if(showSafeFocusPopup('pending',chosen,label)===false)return false;}");
-const tabRequest=pend.indexOf("chosen.forEach(r=>{try{window.open(");
-const openHistory=pend.indexOf("recordRowsHistory(chosen,'open'");
+const modalReady=pend.lastIndexOf("try{if(showSafeFocusPopup('pending',saved.rows,label)===false)return false;}");
+const tabRequest=pend.indexOf("try{window.open(row.href,");
+const openHistory=pend.indexOf("recordRowsHistory(requested,'open'");
 assert(doubleCohort>0,"Pending double-check requires durable active batch");
 assert(cycleCommit>doubleCohort&&modalReady>cycleCommit&&tabRequest>modalReady&&openHistory>tabRequest,
  "Double Check must persist the cohort, then its cycle, show Reviewed, request tabs and ONLY THEN journal history");

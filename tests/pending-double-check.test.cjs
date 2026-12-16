@@ -15,7 +15,7 @@ for(const token of [
  "activeFocusBatch.reviewMode='double'","pendingReviewedMeta[r.username]",
  "batch.reviewMode==='double'&&previous.reviewedAt"
 ]) assert(html.includes(token),"Missing real UI/state contract: "+token);
-const store=new Map(),messages=[],opened=[],events=[],data={
+const store=new Map(),messages=[],opened=[],events=[],openHistory=[],trace=[],data={
  A:Array.from({length:45},(_,i)=>"request"+String(i+1).padStart(2,"0")),
  B:["separate01","separate02"]
 },metadata={
@@ -29,7 +29,7 @@ const ctx={
  cleanUsername:u=>String(u||"").toLowerCase().trim(),
  localStorage:{
   getItem:key=>store.get(account+"::"+key)||null,
-  setItem:(key,value)=>{if(failSeenWrite&&key==="igc_pending_double_check_seen_v1")throw Error("QuotaExceededError");if(silentSeenWrite&&key==="igc_pending_double_check_seen_v1")return;store.set(account+"::"+key,String(value))},
+  setItem:(key,value)=>{if(failSeenWrite&&key==="igc_pending_double_check_seen_v1")throw Error("QuotaExceededError");if(silentSeenWrite&&key==="igc_pending_double_check_seen_v1")return;store.set(account+"::"+key,String(value));if(key==="igc_pending_double_check_seen_v1")trace.push("cycle")},
   removeItem:key=>store.delete(account+"::"+key)
  },
  IGC_INSTAGRAM_PROFILES:{active:"A",accounts:[{account_key:"A",username:"owner_a"},{account_key:"B",username:"owner_b"}]},
@@ -57,8 +57,8 @@ const ctx={
   if(!deferHistory)ctx.recordRowsHistory(rows,'open',{kind,label});
   return true;
  },
- recordRowsHistory(rows,event,details){historyWrites++;if(event==="review")rows.forEach(r=>events.push({u:r.username,event,details}));},
- saveActiveFocusBatch:()=>{store.set(account+"::active",JSON.stringify(ctx.activeFocusBatch));saves++},
+ recordRowsHistory(rows,event,details){historyWrites++;if(event==="open"){openHistory.push(Array.from(rows,r=>r.username));trace.push("history")}if(event==="review")rows.forEach(r=>events.push({u:r.username,event,details}));},
+ saveActiveFocusBatch:()=>{store.set(account+"::active",JSON.stringify(ctx.activeFocusBatch));saves++;trace.push("cohort")},
  showSafeFocusPopup:()=>assert.equal(ctx.activeBatchRowResolved(ctx.activeFocusBatch.rows[0],"pending"),false,
   "Original review cannot auto-close a second review"),
  logAction:(type,message,details)=>events.push({type,message,details}),
@@ -72,7 +72,7 @@ const ctx={
 };
 let excludedPending=new Set();
 Object.defineProperty(ctx,"pendingRequestsRaw",{get:()=>data[account].filter(u=>!excludedPending.has(u)).map(username=>({username}))});
-ctx.window=ctx;ctx.window.open=url=>{opened.push({account,url});return null};
+ctx.window=ctx;ctx.window.open=url=>{opened.push({account,url});trace.push("tab");return null};
 vm.createContext(ctx);
 vm.runInContext(extract("function safeBatchRow(","// The saved raw cohort is the last version"),ctx);
 vm.runInContext(extract("function activeBatchRowResolved(row,kind){","function pruneResolvedActiveFocusBatch(){"),ctx);
@@ -184,13 +184,18 @@ assert.equal(opened.length,openedBefore);
 assert.equal(ctx.activeFocusBatch.reviewMode,"double");
 ctx.activeFocusBatch=null;ctx.activeExtraReviewBatch=null;
 ctx.igcPendingDoubleSaveSeen(new Set());
-ctx.showSafeFocusPopup=()=>true;
+ctx.showSafeFocusPopup=()=>{trace.push("modal");return true};
+trace.length=0;
 // A thrown first popup must not prevent the remaining real tab requests.
 const oldOpen=ctx.window.open;
 let attemptCount=0;
-ctx.window.open=url=>{attemptCount++;if(attemptCount===1)throw Error("PopupDenied");opened.push({account,url});return null};
+ctx.window.open=url=>{attemptCount++;if(attemptCount===1)throw Error("PopupDenied");opened.push({account,url});trace.push("tab");return null};
 assert.equal(ctx.igcPendingDoubleStart(ctx.igcPendingDoubleRows(false).slice(0,3),"pending double retry"),true);
 assert.equal(attemptCount,3);
+assert.deepEqual(trace,["cohort","cycle","modal","tab","tab","history"],
+ "Runtime order is cohort -> cycle -> visible review -> successful requests -> history");
+assert.deepEqual(openHistory.at(-1),["request02","request03"],
+ "Rejected first popup must not be journaled as a requested opening");
 assert.equal(opened.length,openedBefore+2);
 assert.equal(ctx.activeFocusBatch.reviewMode,"double");
 assert.equal(historyWrites,historyBefore+1,
@@ -221,13 +226,15 @@ excludedPending.add("request03");
 assert.deepEqual(Array.from(ctx.igcPendingDoubleRows(false).slice(0,2),r=>r.username),["request04","request05"]);
 ctx.protectedSet.clear();ctx.IGC_INSTAGRAM_PROFILES.accounts[0].username="owner_a";excludedPending.clear();
 const clean=()=>{ctx.activeFocusBatch=null;ctx.activeExtraReviewBatch=null;ctx.localStorage.removeItem("active");ctx.igcPendingDoubleSaveSeen(new Set());ctx.protectedSet.clear();excludedPending.clear();ctx.igcConfirmBatchQuality=priorQuality;ctx.showSafeFocusPopup=()=>true};
-for(const scenario of ["protect_at_confirm","remove_at_modal","corrupt_cohort","rewind_cycle"]){
+for(const scenario of ["protect_at_confirm","remove_at_modal","corrupt_cohort","rewind_cycle","erase_review_at_modal","replace_review_at_confirm"]){
   clean();
   if(scenario==="protect_at_confirm")ctx.igcConfirmBatchQuality=()=>{ctx.protectedSet.add("request01");return true};
+  else if(scenario==="replace_review_at_confirm")ctx.igcConfirmBatchQuality=()=>{ctx.pendingReviewedMeta={...metadata.A,request01:{...metadata.A.request01,reviewedAt:101}};return true};
   else ctx.showSafeFocusPopup=()=>{
     if(scenario==="remove_at_modal")excludedPending.add("request01");
     if(scenario==="corrupt_cohort")ctx.localStorage.setItem("active","{}");
     if(scenario==="rewind_cycle")ctx.localStorage.setItem("igc_pending_double_check_seen_v1","[]");
+    if(scenario==="erase_review_at_modal"){ctx.pendingReviewedMeta={...metadata.A};delete ctx.pendingReviewedMeta.request01;}
     return true;
   };
   const before=historyWrites;
@@ -235,6 +242,7 @@ for(const scenario of ["protect_at_confirm","remove_at_modal","corrupt_cohort","
   assert.equal(opened.length,baseline,scenario);
   assert.equal(historyWrites,before,scenario);
   assert.equal(JSON.stringify(metadata.A),originalReviewed,scenario);
+  ctx.pendingReviewedMeta=metadata.A;
 }
 clean();
 assert.equal(ctx.igcPendingDoubleCheckOne("request01"),true);

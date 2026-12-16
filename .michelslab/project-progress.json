@@ -3,14 +3,14 @@
   "project": "IG Cleaner Pro",
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
-  "as_of": "2026-12-14",
+  "as_of": "2026-12-16",
   "scope": "P0 12 milestones; v120.83 published; five physical acceptance gates pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#498 Reviewed authority merged (6/6 workflows, 9/9 jobs); #499 staged recovery combined CI and #500 native startup publication in exact CI.",
-  "last_source_merge": "e1bd65a94469986c945752882f7d2368a88802f7",
+  "phase": "#499 staged recovery merged (4/4 workflows, 6/6 jobs); #500 combined startup, #501 recovery transaction and #502 Pending Double Check exact CI.",
+  "last_source_merge": "1fdde58b464453dfdd60050172301b800e230ccf",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Complete #499 combined CI, reconcile and validate #500 against integrated source; continue #448 and preserve v120.84 hold.",
+  "next_step": "Finish combined #500, #501 and #502 exact checks, converge in sequence, preserve explicit v120.84 hold.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6473,5 +6473,39 @@
     "release_hold": true,
     "owner_physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED pending canonical #280 successor validation and merge"
+  },
+  "granada_20261216_recovery_transaction_pending_double": {
+    "date": "2026-12-16",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "merged_pr": 499,
+    "merged_sha": "1fdde58b464453dfdd60050172301b800e230ccf",
+    "exact_head": "6a7d125749bd5059a8de14df8117abfa43b7c42b",
+    "exact_ci": "4/4 workflows, 6/6 jobs SUCCESS",
+    "prior_498_postmerge": "5/5 SUCCESS",
+    "candidates": [
+      {
+        "pr": 500,
+        "original_head": "67e414e8b9c0d7c09a693d57770cf85fbef5b677",
+        "original_ci": "4/4 SUCCESS; native staging regressions PASS",
+        "combined_sha": "830904ba3c932ab9980fe7129e0ccc18800c4240",
+        "ci": "core/Desktop SUCCESS; Windows/About pending"
+      },
+      {
+        "pr": 501,
+        "sha": "72a7303db3ea724fad9c0b745c7f1533ca5da6ab",
+        "ci": "89/89 native updater tests PASS; Windows/About pending"
+      },
+      {
+        "pr": 502,
+        "sha": "538a707ec60d462df63de8a71ecdfec69d8900d5",
+        "ci": "pending"
+      }
+    ],
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED pending #280 successor validation and merge"
   }
 }
