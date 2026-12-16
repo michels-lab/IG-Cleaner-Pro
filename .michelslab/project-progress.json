@@ -6518,24 +6518,24 @@
     "merged_sha": "48e9fe080016adf29e9f90d621f1b3e6cd099542",
     "exact_head": "830904ba3c932ab9980fe7129e0ccc18800c4240",
     "exact_ci": "4/4 workflows SUCCESS",
-    "postmerge": "4/5 workflows SUCCESS; 1 pending",
+    "postmerge": "4/5 SUCCESS; 1 pending",
     "prior_499_postmerge": "5/5 SUCCESS",
     "candidates": [
       {
         "pr": 501,
         "sha": "71b53def88ad7c7d19628018541fd0b03a826ab6",
-        "ci": "2/4 workflows SUCCESS; 2 pending",
+        "ci": "3/4 SUCCESS; 1 pending; 89/89 exact combined native updater tests PASS",
         "original_ci": "4/4 SUCCESS; 89/89 updater tests PASS"
       },
       {
         "pr": 502,
         "sha": "383bedc9066f6b36a76744572df4c4fbe2c84009",
-        "ci": "0/6 workflows SUCCESS; 6 pending",
-        "local": "Both Node suites passed; erase_review_at_modal and erase_durable_review_at_modal fail prior source; requested-only history sequence checked"
+        "ci": "3/6 SUCCESS; 3 pending; hosted general CI SUCCESS",
+        "local": "18/18 Focus/Pending Node suites PASS, both negative regressions fail on respective earlier code. Local Chromium executable unavailable."
       }
     ],
     "release_hold": true,
     "owner_physical_acceptance": false,
-    "master_sync": "MASTER_SYNC_BLOCKED pending canonical #280 receipt verification and merge"
+    "master_sync": "Verified on master main e24f975ef0080a1ce44a69a55a0548303c99f052; #280 exact validator and progress checks SUCCESS"
   }
 }
