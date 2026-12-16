@@ -1168,7 +1168,7 @@ def _compare_recovery_ledgers(current, saved):
     return rows
 
 
-def _read_recovery(path, scope=None):
+def _read_recovery(path, scope=None, *, expected_name=None):
     fingerprint = _source_fingerprint(path)
     if fingerprint[2] > RECOVERY_DOCUMENT_LIMIT:
         raise ValueError("Invalid recovery file.")
@@ -1182,7 +1182,8 @@ def _read_recovery(path, scope=None):
         doc = json.loads(raw, object_pairs_hook=_unique_json)
         identity = _recovery_scope(**doc["scope"])
         _validate_recovery_doc(doc, scope if scope is not None else identity)
-        if path.name != f"generation-{doc['created']}-{doc['digest']}.json":
+        # Staged bytes must satisfy the eventual generation identity too.
+        if (path.name if expected_name is None else expected_name) != f"generation-{doc['created']}-{doc['digest']}.json":
             raise ValueError("Recovery checksum mismatch.")
         if _source_fingerprint(path) != fingerprint:
             raise ValueError("Recovery changed during verification.")
@@ -1336,8 +1337,14 @@ class WorkspaceRecovery:
                 stream.write(_recovery_bytes(doc))
                 stream.flush()
                 os.fsync(stream.fileno())
+            # Validate actual staged bytes before replacing the previous intent.
+            fingerprint = _source_fingerprint(temp)
+            if _read_restore_state(temp, self.workspace, scope) != doc:
+                raise ValueError("Staged restore state readback failed.")
             if self._state(scope) != expected:
                 raise ValueError("Restore state changed; preview again.")
+            if _source_fingerprint(temp) != fingerprint:
+                raise ValueError("Staged restore state changed before publication.")
             os.replace(temp, target)
             if self._state(scope) != doc:
                 raise ValueError("Restore state readback failed.")
@@ -1632,8 +1639,15 @@ class WorkspaceRecovery:
                     stream.write(_recovery_bytes(doc))
                     stream.flush()
                     os.fsync(stream.fileno())
+                # A corrupt newest file would fence future capture. Verify
+                # the staged file using the canonical reader before promotion.
+                fingerprint = _source_fingerprint(temp)
+                if _read_recovery(temp, scope, expected_name=target.name) != doc:
+                    raise ValueError("Staged recovery readback failed.")
                 if target.exists():
                     raise ValueError("Recovery generation already exists.")
+                if _source_fingerprint(temp) != fingerprint:
+                    raise ValueError("Staged recovery changed before publication.")
                 os.replace(temp, target)
                 _read_recovery(target, scope)
             finally:
