@@ -50,6 +50,53 @@ class DesktopAppTests(unittest.TestCase):
             self.assertEqual(dst.read_bytes(), src.read_bytes())
             self.assertEqual(other.read_bytes(), b"foreign staging")
 
+    def test_ui_staging_rejects_corrupt_bytes_without_replacing_either_window(self):
+        for present in (False, True):
+            with self.subTest(present=present), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                src = root / "bundle.html"
+                dst = root / "primary" / "IG-Cleaner-Pro.html"
+                other = root / "secondary" / "IG-Cleaner-Pro.html"
+                src.write_bytes(b"A" * 100001)
+                dst.parent.mkdir()
+                other.parent.mkdir()
+                other.write_bytes(b"independent window")
+                if present:
+                    dst.write_bytes(b"previous interface")
+                fsync = native.os.fsync
+                def corrupt(fd):
+                    native.os.lseek(fd, 0, native.os.SEEK_SET)
+                    native.os.write(fd, b"bad")
+                    native.os.ftruncate(fd, 3)
+                    fsync(fd)
+                with patch.object(native.os, "fsync", side_effect=corrupt):
+                    with self.assertRaisesRegex(ValueError, "content verification"):
+                        native.prepare_html(src, dst)
+                if present:
+                    self.assertEqual(dst.read_bytes(), b"previous interface")
+                else:
+                    self.assertFalse(dst.exists())
+                self.assertEqual(other.read_bytes(), b"independent window")
+                self.assertEqual(list(dst.parent.glob("*.new")), [])
+                self.assertEqual(native.prepare_html(src, dst).read_bytes(), src.read_bytes())
+
+    def test_ui_staging_does_not_overwrite_concurrent_destination(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src, dst = root / "bundle.html", root / "workspace.html"
+            src.write_bytes(b"A" * 100001)
+            dst.write_bytes(b"previous")
+            fsync = native.os.fsync
+            def competing_writer(fd):
+                fsync(fd)
+                dst.write_bytes(b"concurrent interface")
+            with patch.object(native.os, "fsync", side_effect=competing_writer):
+                with self.assertRaisesRegex(ValueError, "changed before publication"):
+                    native.prepare_html(src, dst)
+            self.assertEqual(dst.read_bytes(), b"concurrent interface")
+            self.assertEqual(list(root.glob("*.new")), [])
+            self.assertEqual(native.prepare_html(src, dst).read_bytes(), src.read_bytes())
+
     def test_normal_startup_rejects_aliased_ui_before_any_copy_or_browser(self):
         import os
         with TemporaryDirectory() as tmp:
