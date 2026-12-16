@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#499 staged recovery merged (4/4 workflows, 6/6 jobs); #500 combined startup, #501 recovery transaction and #502 Pending Double Check exact CI.",
-  "last_source_merge": "1fdde58b464453dfdd60050172301b800e230ccf",
+  "phase": "#500 Windows UI staging merged; #501 combined recovery and #502 durable Pending first-review authority in exact CI.",
+  "last_source_merge": "48e9fe080016adf29e9f90d621f1b3e6cd099542",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -6507,5 +6507,35 @@
     "release_hold": true,
     "owner_physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED pending #280 successor validation and merge"
+  },
+  "granada_20261216_durable_pending_first_review": {
+    "date": "2026-12-16",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "merged_pr": 500,
+    "merged_sha": "48e9fe080016adf29e9f90d621f1b3e6cd099542",
+    "exact_head": "830904ba3c932ab9980fe7129e0ccc18800c4240",
+    "exact_ci": "4/4 workflows SUCCESS",
+    "postmerge": "4/5 workflows SUCCESS; 1 pending",
+    "prior_499_postmerge": "5/5 SUCCESS",
+    "candidates": [
+      {
+        "pr": 501,
+        "sha": "71b53def88ad7c7d19628018541fd0b03a826ab6",
+        "ci": "2/4 workflows SUCCESS; 2 pending",
+        "original_ci": "4/4 SUCCESS; 89/89 updater tests PASS"
+      },
+      {
+        "pr": 502,
+        "sha": "383bedc9066f6b36a76744572df4c4fbe2c84009",
+        "ci": "0/6 workflows SUCCESS; 6 pending",
+        "local": "Both Node suites passed; erase_review_at_modal and erase_durable_review_at_modal fail prior source; requested-only history sequence checked"
+      }
+    ],
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED pending canonical #280 receipt verification and merge"
   }
 }
