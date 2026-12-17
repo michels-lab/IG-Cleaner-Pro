@@ -15,7 +15,7 @@ for(const token of [
  "activeFocusBatch.reviewMode='double'","pendingReviewedMeta[r.username]",
  "batch.reviewMode==='double'&&previous.reviewedAt"
 ]) assert(html.includes(token),"Missing real UI/state contract: "+token);
-const store=new Map(),messages=[],opened=[],events=[],data={
+const store=new Map(),messages=[],opened=[],events=[],openHistory=[],trace=[],data={
  A:Array.from({length:45},(_,i)=>"request"+String(i+1).padStart(2,"0")),
  B:["separate01","separate02"]
 },metadata={
@@ -23,16 +23,18 @@ const store=new Map(),messages=[],opened=[],events=[],data={
  B:Object.fromEntries(data.B.map(u=>[u,{reviewedAt:100,decision:"reviewed",label:"other"}]))
 };
 const oldA=JSON.stringify(metadata.A),oldB=JSON.stringify(metadata.B);
+store.set("A::pending-reviewed",oldA);store.set("B::pending-reviewed",oldB);
 let account="A", allow=true,qualityChecks=0,saves=0,failSeenWrite=false,silentSeenWrite=false,historyWrites=0;
 const ctx={
  console,Map,Set,Array,Object,Date,Number,String,Math,JSON,encodeURIComponent,
  cleanUsername:u=>String(u||"").toLowerCase().trim(),
  localStorage:{
   getItem:key=>store.get(account+"::"+key)||null,
-  setItem:(key,value)=>{if(failSeenWrite&&key==="igc_pending_double_check_seen_v1")throw Error("QuotaExceededError");if(silentSeenWrite&&key==="igc_pending_double_check_seen_v1")return;store.set(account+"::"+key,String(value))},
+  setItem:(key,value)=>{if(failSeenWrite&&key==="igc_pending_double_check_seen_v1")throw Error("QuotaExceededError");if(silentSeenWrite&&key==="igc_pending_double_check_seen_v1")return;store.set(account+"::"+key,String(value));if(key==="igc_pending_double_check_seen_v1")trace.push("cycle")},
   removeItem:key=>store.delete(account+"::"+key)
  },
- IGC_INSTAGRAM_PROFILES:{active:"A"},
+ IGC_INSTAGRAM_PROFILES:{active:"A",accounts:[{account_key:"A",username:"owner_a"},{account_key:"B",username:"owner_b"}]},
+ protectedSet:new Set(),
  pendingRows:()=>data[account].map(u=>({
   username:u,href:"https://www.instagram.com/"+u+"/",
   reviewed:!!metadata[account][u]?.reviewedAt,snoozed:false,riskScore:0,riskLevel:"bajo"
@@ -56,8 +58,8 @@ const ctx={
   if(!deferHistory)ctx.recordRowsHistory(rows,'open',{kind,label});
   return true;
  },
- recordRowsHistory(rows,event,details){historyWrites++;if(event==="review")rows.forEach(r=>events.push({u:r.username,event,details}));},
- saveActiveFocusBatch:()=>{store.set(account+"::active",JSON.stringify(ctx.activeFocusBatch));saves++},
+ recordRowsHistory(rows,event,details){historyWrites++;if(event==="open"){openHistory.push(Array.from(rows,r=>r.username));trace.push("history")}if(event==="review")rows.forEach(r=>events.push({u:r.username,event,details}));},
+ saveActiveFocusBatch:()=>{store.set(account+"::active",JSON.stringify(ctx.activeFocusBatch));saves++;trace.push("cohort")},
  showSafeFocusPopup:()=>assert.equal(ctx.activeBatchRowResolved(ctx.activeFocusBatch.rows[0],"pending"),false,
   "Original review cannot auto-close a second review"),
  logAction:(type,message,details)=>events.push({type,message,details}),
@@ -69,14 +71,18 @@ const ctx={
  cleanupResolvedActiveBatch:()=>{},renderActiveBatchDock:()=>{},
  forceLiveRefresh:()=>{},maybeContinueGuidedSession:()=>{},
 };
-ctx.window=ctx;ctx.window.open=url=>{opened.push({account,url});return null};
+let excludedPending=new Set(),membershipReads=0;
+Object.defineProperty(ctx,"pendingRequestsRaw",{get:()=>{membershipReads++;return data[account].filter(u=>!excludedPending.has(u)).map(username=>({username}))}});
+ctx.window=ctx;ctx.window.open=url=>{opened.push({account,url});trace.push("tab");return null};
 vm.createContext(ctx);
 vm.runInContext(extract("function safeBatchRow(","// The saved raw cohort is the last version"),ctx);
 vm.runInContext(extract("function activeBatchRowResolved(row,kind){","function pruneResolvedActiveFocusBatch(){"),ctx);
+vm.runInContext(extract("function igcSavedFocusTargetsEligible(","function reopenActiveFocusBatch(){"),ctx);
 vm.runInContext(extract("function igcLocalLedgerScope(){","// Stage protection and optional review history"),ctx);
 vm.runInContext(extract("function igcStageHistoryEvents(","function igcCommitSnoozeRows("),ctx);
 vm.runInContext(extract("const IGC_PENDING_DOUBLE_SEEN=","function pendingCandidateRows(){"),ctx);
 assert.equal(ctx.igcPendingDoubleRows().length,45);
+assert(membershipReads<=3,"One Pending inventory per selection, not per candidate");
 assert.equal(ctx.igcPendingDoubleCheckAll(),true);
 assert.equal(ctx.activeFocusBatch.kind,"pending");
 assert.equal(ctx.activeFocusBatch.reviewMode,"double");
@@ -180,13 +186,18 @@ assert.equal(opened.length,openedBefore);
 assert.equal(ctx.activeFocusBatch.reviewMode,"double");
 ctx.activeFocusBatch=null;ctx.activeExtraReviewBatch=null;
 ctx.igcPendingDoubleSaveSeen(new Set());
-ctx.showSafeFocusPopup=()=>true;
+ctx.showSafeFocusPopup=()=>{trace.push("modal");return true};
+trace.length=0;
 // A thrown first popup must not prevent the remaining real tab requests.
 const oldOpen=ctx.window.open;
 let attemptCount=0;
-ctx.window.open=url=>{attemptCount++;if(attemptCount===1)throw Error("PopupDenied");opened.push({account,url});return null};
+ctx.window.open=url=>{attemptCount++;if(attemptCount===1)throw Error("PopupDenied");opened.push({account,url});trace.push("tab");return null};
 assert.equal(ctx.igcPendingDoubleStart(ctx.igcPendingDoubleRows(false).slice(0,3),"pending double retry"),true);
 assert.equal(attemptCount,3);
+assert.deepEqual(trace,["cohort","cycle","modal","tab","tab","history"],
+ "Runtime order is cohort -> cycle -> visible review -> successful requests -> history");
+assert.deepEqual(openHistory.at(-1),["request02","request03"],
+ "Rejected first popup must not be journaled as a requested opening");
 assert.equal(opened.length,openedBefore+2);
 assert.equal(ctx.activeFocusBatch.reviewMode,"double");
 assert.equal(historyWrites,historyBefore+1,
@@ -208,4 +219,80 @@ const priorQuality=ctx.igcConfirmBatchQuality;
 ctx.igcConfirmBatchQuality=()=>{ctx.IGC_INSTAGRAM_PROFILES.generation=2;return true};
 assert.equal(ctx.igcPendingDoubleCheckAll(),false);assert.equal(opened.length,openBefore);assert.equal(ctx.activeFocusBatch,null);
 ctx.igcConfirmBatchQuality=priorQuality;
-console.log("PASS: Pending Double Check 45=30+15, one/selected, no-auto-resolve, crash persistence, non-destructive cancel/confirm, scoped A-B-A and explicit cycle reset");
+// Double Check uses the same canonical target authority as ordinary Focus.
+ctx.igcPendingDoubleSaveSeen(new Set());
+const baseline=opened.length;
+ctx.protectedSet.add("request01");
+ctx.IGC_INSTAGRAM_PROFILES.accounts[0].username="request02";
+excludedPending.add("request03");
+assert.deepEqual(Array.from(ctx.igcPendingDoubleRows(false).slice(0,2),r=>r.username),["request04","request05"]);
+ctx.protectedSet.clear();ctx.IGC_INSTAGRAM_PROFILES.accounts[0].username="owner_a";excludedPending.clear();
+const clean=()=>{ctx.activeFocusBatch=null;ctx.activeExtraReviewBatch=null;ctx.localStorage.removeItem("active");ctx.igcPendingDoubleSaveSeen(new Set());ctx.protectedSet.clear();excludedPending.clear();ctx.igcConfirmBatchQuality=priorQuality;ctx.showSafeFocusPopup=()=>true};
+for(const scenario of ["protect_at_confirm","remove_at_modal","corrupt_cohort","rewind_cycle","erase_review_at_modal","replace_review_at_confirm","erase_durable_review_at_modal","corrupt_durable_review_at_modal"]){
+  clean();
+  if(scenario==="protect_at_confirm")ctx.igcConfirmBatchQuality=()=>{ctx.protectedSet.add("request01");return true};
+  else if(scenario==="replace_review_at_confirm")ctx.igcConfirmBatchQuality=()=>{ctx.pendingReviewedMeta={...metadata.A,request01:{...metadata.A.request01,reviewedAt:101}};return true};
+  else ctx.showSafeFocusPopup=()=>{
+    if(scenario==="remove_at_modal")excludedPending.add("request01");
+    if(scenario==="corrupt_cohort")ctx.localStorage.setItem("active","{}");
+    if(scenario==="rewind_cycle")ctx.localStorage.setItem("igc_pending_double_check_seen_v1","[]");
+    if(scenario==="erase_review_at_modal"){ctx.pendingReviewedMeta={...metadata.A};delete ctx.pendingReviewedMeta.request01;}
+    if(scenario==="erase_durable_review_at_modal"){const durable={...metadata.A};delete durable.request01;ctx.localStorage.setItem("pending-reviewed",JSON.stringify(durable));}
+    if(scenario==="corrupt_durable_review_at_modal")ctx.localStorage.setItem("pending-reviewed","{broken");
+    return true;
+  };
+  const before=historyWrites;
+  assert.equal(ctx.igcPendingDoubleCheckOne("request01"),false,scenario);
+  assert.equal(opened.length,baseline,scenario);
+  assert.equal(historyWrites,before,scenario);
+  assert.equal(JSON.stringify(metadata.A),originalReviewed,scenario);
+  ctx.pendingReviewedMeta=metadata.A;
+  ctx.localStorage.setItem("pending-reviewed",JSON.stringify(metadata.A));
+}
+clean();
+ctx.localStorage.setItem("pending-reviewed","{}");
+assert.equal(ctx.igcPendingDoubleCheckOne("request01"),false,"In-memory review alone must not admit a profile");
+assert.equal(ctx.activeFocusBatch,null);
+ctx.localStorage.setItem("pending-reviewed",JSON.stringify(metadata.A));
+assert.equal(ctx.igcPendingDoubleCheckOne("request01"),true);
+assert.equal(opened.length,baseline+1);
+console.log("PASS: Pending Double Check 45=30+15, one/selected, no-auto-resolve, crash persistence, non-destructive cancel/confirm, scoped A-B-A, explicit cycle reset and exact navigation admission");
+
+// Run the production cohort writer, codecs, reopen, individual Open and
+// confirmation together. Simulate a fresh object graph after a page reload.
+vm.runInContext(extract("function setActiveFocusBatch(","function clearActiveFocusBatch(")+
+ extract("function igcReopenSavedFocusBatch(","function igcSavedFocusTargetsEligible(")+
+ extract("function igcOpenReviewedFocusMember(","function igcSetFocusRecoveryUI(")+
+ extract("function igcEnsurePendingOpenedBeforeTabs(","function openConfirmedFocusRows("),ctx);
+ctx.igcFocusStorageReady=()=>true;
+ctx.saveActiveFocusBatch=()=>ctx.localStorage.setItem("active",JSON.stringify(ctx.igcEncodeActiveFocusBatch(ctx.activeFocusBatch)));
+ctx.showSafeFocusPopup=()=>true;
+const originalMeta=structuredClone(metadata.A);
+ctx.igcObserveProfileHistory(ctx.localStorage.getItem("history"),ctx.igcLocalLedgerScope());
+for(const route of ["reopen","individual","confirm"]){
+ for(const change of ["deleted","superseded","cycle-at-modal","valid"]){
+  if(change==="cycle-at-modal"&&route!=="reopen")continue;
+  clean();ctx.pendingReviewedMeta=metadata.A=structuredClone(originalMeta);
+  ctx.localStorage.setItem("pending-reviewed",JSON.stringify(metadata.A));
+  ctx.localStorage.setItem("pending-opened",JSON.stringify([...ctx.pendingOpenedSet]));
+  assert.equal(ctx.igcPendingDoubleCheckOne("request01"),true);
+  const raw=ctx.localStorage.getItem("active");
+  const batch=ctx.igcDecodeActiveFocusBatch(JSON.parse(raw));
+  ctx.activeExtraReviewBatch=ctx.activeFocusBatch=batch;
+  if(change==="deleted")delete metadata.A.request01;
+  if(change==="superseded")metadata.A.request01.reviewedAt-=1;
+  if(change==="cycle-at-modal")ctx.showSafeFocusPopup=()=>{ctx.localStorage.setItem("igc_pending_double_check_seen_v1","[]");return true};
+  const before=JSON.stringify(metadata.A),count=opened.length;
+  ctx.localStorage.setItem("pending-reviewed",before);
+  const result=route==="reopen"?ctx.igcReopenSavedFocusBatch(batch):
+   route==="individual"?ctx.igcOpenReviewedFocusMember(batch,ctx.igcLocalLedgerScope(),structuredClone(batch),0):
+   ctx.igcCommitFocusDecision(batch,"reviewed",true);
+  assert.equal(result,change==="valid",route+" "+change);
+  assert.equal(opened.length,count+Number(change==="valid"&&route!=="confirm"));
+  if(change!=="valid"){
+   assert.equal(ctx.localStorage.getItem("active"),raw);
+   assert.equal(ctx.localStorage.getItem("pending-reviewed"),before);
+  }
+ }
+}
+console.log("PASS: Pending reload, first-review replacement, deleted review, cycle rewind, individual/bulk admission and confirmation");
