@@ -1,3 +1,9 @@
+## v120.84 — candidate FINAL (not yet published)
+
+- Pending Double Check, Focus and reopen use persisted cohort and first-review authority; prevent stale, blocked, own or protected profiles from being opened; record only admitted requests.
+- Windows local recovery hardening since v120.83: scoped generations and durable restore receipts, isolated account data, inventory and staged-content validation, source-bound backup checksums before Setup.
+- Explicit one-time release authorization on 17-Dec; all official automated source, installed Windows, rendered UI, signature and checksum gates remain mandatory. Physical Instagram/device acceptance is separate and pending. No Developer Edition.
+
 ## Unreleased integration — December 8, 2026 (#424 merged; v120.84 reserved, NOT published)
 
 [#424](https://github.com/michels-lab/IG-Cleaner-Pro/pull/424) integrated `8c2fe4e3ead6a5ad7e90b036bf003690f9325c72` after 9/9 jobs, trustworthy manual profile-open request counters across three platforms. #423 History and #425 Windows Startup diagnostics are unmerged candidates. No release request, version bump or physical acceptance claim.

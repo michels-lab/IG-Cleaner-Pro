@@ -45,6 +45,12 @@ for forbidden in ("gh release edit","gh release upload","--clobber"):
 # production-signed stable Android must all pass before publishing.
 for token in (
     'rendered-ui-qa:', 'windows-robot:',
+    'Require successful exact-source core and release documentation CI',
+    'for workflow in ci.yml release-docs-contract.yml',
+    '--commit "$GITHUB_SHA" --event push',
+    '.headSha == $sha and .status == "completed" and .conclusion == "success"',
+    'Missing successful exact-source push run',
+
     'needs: [release-request-gate, rendered-ui-qa, windows-robot]',
     "needs.rendered-ui-qa.result == 'success'",
     "needs.windows-robot.result == 'success'",

@@ -26,7 +26,6 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
         self.closed={n:"closed" for n in self.valid["required_closed_issues"]}
 
     def test_consumed_publication_history_and_explicit_next_release_override(self):
-        self.assertTrue(self.current['release_hold'])
         self.assertFalse(self.current['owner_final_acceptance']['approved'])
         next_tag = self.current['next_version']
         override = self.current['owner_device_review_release_override']
@@ -49,22 +48,38 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
         self.assertIs(previous[0]['authorized'], False)
         self.assertEqual(previous[0]['consumed_by_release'], 'v120.82')
         self.assertEqual(previous[0]['consumed_run'], 45358286199)
-        self.assertIs(override['authorized'], False)
-        self.assertEqual(override['consumed_by_release'], 'v120.83')
-        self.assertEqual(override['consumed_run'], 45568444602)
+        prior83 = [item for item in history if item.get('release_tag') == 'v120.83']
+        self.assertEqual(len(prior83), 1)
+        self.assertIs(prior83[0]['authorized'], False)
+        self.assertEqual(prior83[0]['consumed_by_release'], 'v120.83')
+        self.assertEqual(prior83[0]['consumed_run'], 45568444602)
         self.assertTrue(override['automated_publisher_gates_required'])
-        self.assertEqual(override['source'], 'explicit-owner-chat-instruction-2026-11-25')
         request = json.loads((ROOT/'.michelslab/release-request.json').read_text(encoding='utf-8'))
         active = request.get('authorized') is True and request.get('status') in ('requested', 'authorized')
         if active:
+            self.assertIs(self.current['release_hold'], False)
             self.assertEqual(request['tag'], next_tag)
             self.assertTrue(override['authorized'])
             self.assertEqual(override['release_tag'], next_tag)
-            self.assertEqual(override['owner_direct_quote'], 'op granada')
+            self.assertEqual(next_tag, 'v120.84')
+            self.assertEqual(override['source'], 'explicit-owner-chat-instruction-2026-12-17')
             check_readiness(self.current, next_tag, {})
-            self.assertEqual(override['release_tag'], 'v120.83')
+            for key, wrong in (
+                ('release_tag', 'v120.77'), ('source', 'old authorization'),
+                ('owner_direct_quote', 'publish anything'), ('consumed_run', 45568444602),
+                ('automated_publisher_gates_required', False), ('physical_tests_deferred', False)
+            ):
+                with self.subTest(key=key):
+                    forged = deepcopy(self.current)
+                    forged['owner_device_review_release_override'][key] = wrong
+                    with self.assertRaises(ReleaseBlocked):
+                        check_readiness(forged, next_tag, {})
             forged = deepcopy(self.current)
-            forged['owner_device_review_release_override']['release_tag'] = 'v120.77'
+            forged['release_hold'] = True
+            with self.assertRaises(ReleaseBlocked):
+                check_readiness(forged, next_tag, {})
+            forged = deepcopy(self.current)
+            forged['owner_device_review_release_override_history'].append({'consumed_by_release': next_tag})
             with self.assertRaises(ReleaseBlocked):
                 check_readiness(forged, next_tag, {})
         else:
@@ -78,10 +93,9 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
                 check_readiness(self.current, old, {})
         self.assertTrue(any(not value for value in self.current['critical_acceptance'].values()))
         if request.get('status') == 'published':
-            self.assertEqual(request.get('tag'), 'v120.83')
-            self.assertEqual(self.current['next_version'], 'v120.84')
-            self.assertEqual(request.get('published_commit'), '23a4759b0aae444e876f54017050f59a252720e3')
-            self.assertEqual(request.get('published_run'), 45568444602)
+            self.assertEqual(request.get('tag'), 'v120.84')
+            self.assertEqual(self.current['next_version'], 'v120.85')
+            self.assertFalse(request.get('authorized'))
             self.assertEqual(override.get('consumed_by_release'), request['tag'])
             self.assertEqual(override.get('consumed_run'), request['published_run'])
 
