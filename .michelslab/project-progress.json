@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "#499 staged recovery merged (4/4 workflows, 6/6 jobs); #500 combined startup, #501 recovery transaction and #502 Pending Double Check exact CI.",
-  "last_source_merge": "1fdde58b464453dfdd60050172301b800e230ccf",
+  "phase": "#500 Windows UI staging merged; #501 combined recovery and #502 durable Pending first-review authority in exact CI.",
+  "last_source_merge": "48e9fe080016adf29e9f90d621f1b3e6cd099542",
   "latest_verified_stable": "v120.83",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -6507,5 +6507,35 @@
     "release_hold": true,
     "owner_physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED pending #280 successor validation and merge"
+  },
+  "granada_20261216_durable_pending_first_review": {
+    "date": "2026-12-16",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "merged_pr": 500,
+    "merged_sha": "48e9fe080016adf29e9f90d621f1b3e6cd099542",
+    "exact_head": "830904ba3c932ab9980fe7129e0ccc18800c4240",
+    "exact_ci": "4/4 workflows SUCCESS",
+    "postmerge": "4/5 SUCCESS; 1 pending",
+    "prior_499_postmerge": "5/5 SUCCESS",
+    "candidates": [
+      {
+        "pr": 501,
+        "sha": "71b53def88ad7c7d19628018541fd0b03a826ab6",
+        "ci": "3/4 SUCCESS; 1 pending; 89/89 exact combined native updater tests PASS",
+        "original_ci": "4/4 SUCCESS; 89/89 updater tests PASS"
+      },
+      {
+        "pr": 502,
+        "sha": "383bedc9066f6b36a76744572df4c4fbe2c84009",
+        "ci": "3/6 SUCCESS; 3 pending; hosted general CI SUCCESS",
+        "local": "18/18 Focus/Pending Node suites PASS, both negative regressions fail on respective earlier code. Local Chromium executable unavailable."
+      }
+    ],
+    "release_hold": true,
+    "owner_physical_acceptance": false,
+    "master_sync": "Verified on master main e24f975ef0080a1ce44a69a55a0548303c99f052; #280 exact validator and progress checks SUCCESS"
   }
 }

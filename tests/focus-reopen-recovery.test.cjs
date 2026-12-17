@@ -21,7 +21,7 @@ const rows=[
 ];
 const batch={kind:"main",label:"Focus recovery",rows,openedAt:100,status:"opened_unconfirmed"};
 let failedModal=false,falseModal=false,failedHistory=false,failedLog=false,allResolved=false,denyTab=false;
-const trace=[],messages=[];
+const trace=[],messages=[],receipts=[];
 const ctx={
  console:{error:(...x)=>trace.push("error")},
  Date,Array,Set,String,Number,
@@ -43,16 +43,16 @@ const ctx={
   return null; // Chrome noopener may return null after SUCCESS.
  }},
  recordRowsHistory(target,event,details){
-  trace.push("history");
+  trace.push("history");receipts.push(Array.from(target,r=>r.username));
   assert.equal(event,"reopen");
   assert.equal(details.kind,"main");
-  assert.deepEqual(Array.from(target,r=>r.username),["first","second","third"]);
+  assert.deepEqual(Array.from(target,r=>r.username),denyTab?["second","third"]:["first","second","third"]);
   if(failedHistory)throw Error("QuotaExceededError");
  },
  logAction(type,message,details){
   trace.push("audit");
   assert.equal(type,"reopen");
-  assert.equal(details.count,3);
+  receipts.push(details.count);assert.equal(details.count,denyTab?2:3);
   if(failedLog)throw Error("QuotaExceededError");
  },
  forceLiveRefresh:()=>trace.push("refresh"),
@@ -87,6 +87,7 @@ assert.deepEqual(trace.filter(x=>x.startsWith("tab:")),
 assert.equal(trace[0],"modal","Reviewed dialog must be shown BEFORE all Chrome tab requests");
 assert(trace.indexOf("history")>trace.indexOf("tab:third"),
  "Reopen history is recorded only AFTER all attempts, not before");
+assert.deepEqual(receipts,[["second","third"],2],"Only non-throwing requests belong in history and audit");
 assert(!trace.includes("tab:confirmed"),"Never re-open an already resolved profile");
 assert(messages.some(x=>/rechazó 1/i.test(x.value)),
  "One failed popup must be reported with manual direct-link guidance");
@@ -127,7 +128,7 @@ console.log("PASS: real Active/Safe Focus reopen, review-first, no resolved reop
    const ctx={console,activeFocusBatch:cohort,activeExtraReviewBatch:cohort,activeBatchRowResolved:()=>false,
     closeSafeFocusPopup:()=>trace.push('closed'),
     pendingRequestsRaw:pending,protectedSet:new Set(protectedNames),
-    window:{IGC_INSTAGRAM_PROFILES:registry,open:u=>trace.push("tab:"+u)},
+    window:{IGC_INSTAGRAM_PROFILES:registry,open:u=>{trace.push("tab:"+u);if(mutation==="during-open")registry.generation+=2}},
     igcEnsurePendingOpenedBeforeTabs:()=>{trace.push("ledger");if(duringLedger)mutate();return true},
     showSafeFocusPopup:()=>{trace.push("modal");if(aba)registry.generation+=2;if(!duringLedger)mutate();return true},
     recordRowsHistory:()=>trace.push("history"),logAction:()=>trace.push("audit"),forceLiveRefresh:()=>{},msg:()=>{}};
@@ -152,6 +153,7 @@ console.log("PASS: real Active/Safe Focus reopen, review-first, no resolved reop
    const x=run("main",[row("ok")],{mutation});assert.equal(x.result,false);assert.deepEqual(x.trace,["modal","closed"]);
   }
   const ledgerChanged=run("pending",[row("ok")],{mutation:"target",duringLedger:true});assert.equal(ledgerChanged.result,false);assert.deepEqual(ledgerChanged.trace,["ledger"]);
+  const switched=run("main",[row("ok"),row("other")],{mutation:"during-open"});assert.equal(switched.result,false);assert.deepEqual(switched.trace,["modal","tab:https://www.instagram.com/ok/"]);
   const valid=run("pending",[row("ok")]);assert.equal(valid.result,true);assert.deepEqual(valid.trace,["ledger","modal","tab:https://www.instagram.com/ok/","history","audit"]);
   console.log("PASS "+file+": saved Focus target authority, stale Pending and ABA");
  }
@@ -183,7 +185,7 @@ console.log("PASS: real Active/Safe Focus reopen, review-first, no resolved reop
       igcEnsurePendingOpenedBeforeTabs:()=>{trace.push("ledger");scope="owner/A/3";return true;},
       igcEnsureRecheckCycleRows:()=>{trace.push("cycle");batch.reviewCycleEpoch=8;return true;},
       window:{IGC_INSTAGRAM_PROFILES:{owner:"owner",active:"A",generation:1,accounts:[{account_key:"A",username:"owner.profile"}]},
-        open(url){trace.push("tab:"+url);if(scenario==="popup"&&url.includes("/target/"))throw Error("PopupDenied");}},
+        open(url){trace.push("tab:"+url);if(scenario==="during-open")scope="owner/B/2";if(scenario==="popup"&&url.includes("/target/"))throw Error("PopupDenied");}},
       recordRowsHistory:(r)=>trace.push("history:"+r.length),logAction:()=>trace.push("audit"),msg:()=>{}};
     vm.createContext(ctx);vm.runInContext(runtime,ctx);
     const result=bulk?ctx.window.igcFocusReopenRemaining():ctx.window.igcFocusOpenCurrent();
@@ -192,11 +194,12 @@ console.log("PASS: real Active/Safe Focus reopen, review-first, no resolved reop
   for(const scenario of ["href","stale-href","self","protected","pending-gone","resolved","canonical-reviewed","canonical-duplicate"]){
     const x=run(scenario);assert.equal(x.result,false,scenario);assert.deepEqual(x.trace,[],scenario);
   }
+  const interrupted=run("during-open",true);assert.equal(interrupted.result,false);assert.deepEqual(interrupted.trace,["tab:https://www.instagram.com/target/"]);
   const duplicate=run("duplicate",true);assert.equal(duplicate.result,false);assert.deepEqual(duplicate.trace,[]);
   const changed=run("ledger-change");assert.equal(changed.result,false);assert.deepEqual(changed.trace,["ledger"]);
   const cycle=run("cycle-change");assert.equal(cycle.result,false);assert.deepEqual(cycle.trace,["cycle"]);
   const valid=run("valid");assert.equal(valid.result,true);assert.deepEqual(valid.trace,["tab:https://www.instagram.com/target/","history:1","audit"]);
-  const popup=run("popup",true);assert.equal(popup.result,true);assert.deepEqual(popup.trace,["tab:https://www.instagram.com/target/","tab:https://www.instagram.com/second/","history:2","audit"]);
+  const popup=run("popup",true);assert.equal(popup.result,true);assert.deepEqual(popup.trace,["tab:https://www.instagram.com/target/","tab:https://www.instagram.com/second/","history:1","audit"]);
   console.log("PASS HTML session overlay uses canonical target and Pending authority");
  }
 
@@ -213,7 +216,7 @@ console.log("PASS: real Active/Safe Focus reopen, review-first, no resolved reop
     if(scenario==="wrong-url")rows[0].href="https://www.instagram.com/wrong/";
     if(scenario==="duplicate")rows.push(row("TARGET"));
     const ctx={console,activeFocusBatch:null,activeExtraReviewBatch:null,igcFailedFocusBatch:null,currentMode:"following",
-      window:{IGC_INSTAGRAM_PROFILES:registry,open(url){trace.push("tab:"+url);if(scenario==="popup"&&url.includes("/target/"))throw Error("PopupDenied");}},
+      window:{IGC_INSTAGRAM_PROFILES:registry,open(url){trace.push("tab:"+url);if(scenario==="during-open")registry.generation+=2;if(scenario==="popup"&&url.includes("/target/"))throw Error("PopupDenied");}},
       igcLocalLedgerScope:()=>JSON.stringify([registry.owner,registry.active,registry.generation]),
       protectedSet:new Set(scenario==="protected"?["TARGET"]:[]),pendingRequestsRaw:scenario==="pending-gone"?[]:rows,
       activeBatchRowResolved:r=>scenario==="reviewed"&&r.username==="target",
@@ -234,6 +237,7 @@ console.log("PASS: real Active/Safe Focus reopen, review-first, no resolved reop
   for(const scenario of ["save-scope","save-target","ledger-scope","modal-scope","modal-target","modal-throw",...(file.startsWith("desktop")?["confirm-scope","confirm-target"]:[])]){
     const x=run(scenario);assert.equal(x.result,false,file+" "+scenario);assert(!x.trace.some(t=>t.startsWith("tab:")||t==="history"||t==="audit"));if(!scenario.startsWith("confirm"))assert(x.saved);
   }
+  const interrupted=run("during-open");assert.equal(interrupted.result,false);assert.equal(interrupted.trace.filter(t=>t.startsWith("tab:")).length,1);assert(!interrupted.trace.includes("history")&&!interrupted.trace.includes("audit"));
   for(const scenario of ["valid","pending-ok","popup"]){
     const x=run(scenario);assert.equal(x.result,true,file+" "+scenario);assert.equal(x.trace.filter(t=>t.startsWith("tab:")).length,2);assert(x.trace.indexOf("modal")<x.trace.findIndex(t=>t.startsWith("tab:")));
   }

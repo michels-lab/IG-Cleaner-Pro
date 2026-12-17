@@ -854,6 +854,54 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                     self.assertEqual(result["pending"], operation == "begin")
                 self.assertEqual(other.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], self.values(2))
 
+    def test_staged_capture_and_restore_reject_concurrent_scope_changes(self):
+        for operation, competing_operation in (("capture", "capture"),
+                                               ("capture", "begin_restore"),
+                                               ("begin_restore", "capture")):
+            with self.subTest(operation=operation, competing=competing_operation), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                store = wu.WorkspaceRecovery(root)
+                competing = wu.WorkspaceRecovery(root)
+                other = wu.WorkspaceRecovery(root, "secondary")
+                first = store.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+                other.capture(self.OWNER, self.ACCOUNT, self.values(2), None)
+                digest = first["digest"]
+                observed = store.preview(self.OWNER, self.ACCOUNT)
+                fsync = wu.os.fsync
+                competitor = []
+                def change_scope(fd):
+                    fsync(fd)
+                    with patch.object(wu.os, "fsync", side_effect=fsync):
+                        if competing_operation == "capture":
+                            competing.capture(self.OWNER, self.ACCOUNT, self.values(3), digest)
+                        else:
+                            self._observed(competing, "begin_restore", self.OWNER, self.ACCOUNT, digest)
+                    competitor.append({str(p.relative_to(root)):p.read_bytes()
+                                       for p in root.rglob("*.json")})
+                with patch.object(wu.os, "fsync", side_effect=change_scope):
+                    with self.assertRaisesRegex(ValueError, "changed"):
+                        if operation == "capture":
+                            store.capture_observed(self.OWNER, self.ACCOUNT, self.values(2), digest,
+                                                   revision=observed["restore_revision"])
+                        else:
+                            store.begin_restore(self.OWNER, self.ACCOUNT, digest,
+                                                revision=observed["restore_revision"])
+                self.assertEqual(len(competitor), 1)
+                self.assertEqual({str(p.relative_to(root)):p.read_bytes()
+                                  for p in root.rglob("*.json")}, competitor[0])
+                self.assertEqual(list(root.rglob("*.partial")), [])
+                current = store.preview(self.OWNER, self.ACCOUNT)
+                if competing_operation == "capture":
+                    self.assertEqual(current["generation"]["values"], self.values(3))
+                    self.assertIsNone(current["restore_pending"])
+                    store.capture(self.OWNER, self.ACCOUNT, self.values(4), current["generation"]["digest"])
+                else:
+                    self.assertEqual(current["restore_pending"], digest)
+                    self._observed(store, "abandon_restore", self.OWNER, self.ACCOUNT, digest,
+                                   "abandon_restore_intent")
+                    store.capture(self.OWNER, self.ACCOUNT, self.values(2), digest)
+                self.assertEqual(other.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], self.values(2))
+
     def test_retention_and_updater_archive_include_only_verified_recovery(self):
         with TemporaryDirectory() as tmp:
             home = Path(tmp) / "app"

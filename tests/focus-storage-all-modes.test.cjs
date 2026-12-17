@@ -14,7 +14,7 @@ const pend=src.slice(src.indexOf("function igcPendingDoubleStart("),src.indexOf(
 const doubleCohort=pend.indexOf("if(setActiveFocusBatch(");
 const cycleCommit=pend.indexOf("try{igcPendingDoubleSaveSeen(nextSeen,observed)}");
 const modalReady=pend.lastIndexOf("try{if(showSafeFocusPopup('pending',saved.rows,label)===false)return false;}");
-const tabRequest=pend.indexOf("try{window.open(row.href,");
+const tabRequest=pend.indexOf("igcRequestFocusTabs(targets,");
 const openHistory=pend.indexOf("recordRowsHistory(requested,'open'");
 assert(doubleCohort>0,"Pending double-check requires durable active batch");
 assert(cycleCommit>doubleCohort&&modalReady>cycleCommit&&tabRequest>modalReady&&openHistory>tabRequest,

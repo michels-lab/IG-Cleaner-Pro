@@ -71,8 +71,8 @@ const ctx={
  cleanupResolvedActiveBatch:()=>{},renderActiveBatchDock:()=>{},
  forceLiveRefresh:()=>{},maybeContinueGuidedSession:()=>{},
 };
-let excludedPending=new Set();
-Object.defineProperty(ctx,"pendingRequestsRaw",{get:()=>data[account].filter(u=>!excludedPending.has(u)).map(username=>({username}))});
+let excludedPending=new Set(),membershipReads=0;
+Object.defineProperty(ctx,"pendingRequestsRaw",{get:()=>{membershipReads++;return data[account].filter(u=>!excludedPending.has(u)).map(username=>({username}))}});
 ctx.window=ctx;ctx.window.open=url=>{opened.push({account,url});trace.push("tab");return null};
 vm.createContext(ctx);
 vm.runInContext(extract("function safeBatchRow(","// The saved raw cohort is the last version"),ctx);
@@ -82,6 +82,7 @@ vm.runInContext(extract("function igcLocalLedgerScope(){","// Stage protection a
 vm.runInContext(extract("function igcStageHistoryEvents(","function igcCommitSnoozeRows("),ctx);
 vm.runInContext(extract("const IGC_PENDING_DOUBLE_SEEN=","function pendingCandidateRows(){"),ctx);
 assert.equal(ctx.igcPendingDoubleRows().length,45);
+assert(membershipReads<=3,"One Pending inventory per selection, not per candidate");
 assert.equal(ctx.igcPendingDoubleCheckAll(),true);
 assert.equal(ctx.activeFocusBatch.kind,"pending");
 assert.equal(ctx.activeFocusBatch.reviewMode,"double");
@@ -256,3 +257,42 @@ ctx.localStorage.setItem("pending-reviewed",JSON.stringify(metadata.A));
 assert.equal(ctx.igcPendingDoubleCheckOne("request01"),true);
 assert.equal(opened.length,baseline+1);
 console.log("PASS: Pending Double Check 45=30+15, one/selected, no-auto-resolve, crash persistence, non-destructive cancel/confirm, scoped A-B-A, explicit cycle reset and exact navigation admission");
+
+// Run the production cohort writer, codecs, reopen, individual Open and
+// confirmation together. Simulate a fresh object graph after a page reload.
+vm.runInContext(extract("function setActiveFocusBatch(","function clearActiveFocusBatch(")+
+ extract("function igcReopenSavedFocusBatch(","function igcSavedFocusTargetsEligible(")+
+ extract("function igcOpenReviewedFocusMember(","function igcSetFocusRecoveryUI(")+
+ extract("function igcEnsurePendingOpenedBeforeTabs(","function openConfirmedFocusRows("),ctx);
+ctx.igcFocusStorageReady=()=>true;
+ctx.saveActiveFocusBatch=()=>ctx.localStorage.setItem("active",JSON.stringify(ctx.igcEncodeActiveFocusBatch(ctx.activeFocusBatch)));
+ctx.showSafeFocusPopup=()=>true;
+const originalMeta=structuredClone(metadata.A);
+ctx.igcObserveProfileHistory(ctx.localStorage.getItem("history"),ctx.igcLocalLedgerScope());
+for(const route of ["reopen","individual","confirm"]){
+ for(const change of ["deleted","superseded","cycle-at-modal","valid"]){
+  if(change==="cycle-at-modal"&&route!=="reopen")continue;
+  clean();ctx.pendingReviewedMeta=metadata.A=structuredClone(originalMeta);
+  ctx.localStorage.setItem("pending-reviewed",JSON.stringify(metadata.A));
+  ctx.localStorage.setItem("pending-opened",JSON.stringify([...ctx.pendingOpenedSet]));
+  assert.equal(ctx.igcPendingDoubleCheckOne("request01"),true);
+  const raw=ctx.localStorage.getItem("active");
+  const batch=ctx.igcDecodeActiveFocusBatch(JSON.parse(raw));
+  ctx.activeExtraReviewBatch=ctx.activeFocusBatch=batch;
+  if(change==="deleted")delete metadata.A.request01;
+  if(change==="superseded")metadata.A.request01.reviewedAt-=1;
+  if(change==="cycle-at-modal")ctx.showSafeFocusPopup=()=>{ctx.localStorage.setItem("igc_pending_double_check_seen_v1","[]");return true};
+  const before=JSON.stringify(metadata.A),count=opened.length;
+  ctx.localStorage.setItem("pending-reviewed",before);
+  const result=route==="reopen"?ctx.igcReopenSavedFocusBatch(batch):
+   route==="individual"?ctx.igcOpenReviewedFocusMember(batch,ctx.igcLocalLedgerScope(),structuredClone(batch),0):
+   ctx.igcCommitFocusDecision(batch,"reviewed",true);
+  assert.equal(result,change==="valid",route+" "+change);
+  assert.equal(opened.length,count+Number(change==="valid"&&route!=="confirm"));
+  if(change!=="valid"){
+   assert.equal(ctx.localStorage.getItem("active"),raw);
+   assert.equal(ctx.localStorage.getItem("pending-reviewed"),before);
+  }
+ }
+}
+console.log("PASS: Pending reload, first-review replacement, deleted review, cycle rewind, individual/bulk admission and confirmation");

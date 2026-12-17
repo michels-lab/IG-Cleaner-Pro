@@ -4732,7 +4732,10 @@ function setActiveFocusBatch(kind,rows,label){
   // Pending Double Check must be on disk from the FIRST cohort write. A
   // separate second write could fail, leaving a normal Pending cohort which
   // misinterprets the owner's already-reviewed second-pass decisions.
-  if(reviewMode==='double'&&kind==='pending')activeFocusBatch.reviewMode='double';
+  if(reviewMode==='double'&&kind==='pending'){
+    activeFocusBatch.reviewMode='double';
+    activeFocusBatch.firstReviewAt=Object.fromEntries(activeFocusBatch.rows.map(({username:u})=>[u,pendingReviewedMeta?.[u]?.reviewedAt]));
+  }
   if(kind==='main'&&['recheck','double'].includes(reviewMode)){
     activeFocusBatch.reviewMode=reviewMode;
     if(reviewMode==='double'&&(arguments[6]===null||typeof arguments[6]==='string'))activeFocusBatch.reviewCycleEpoch=arguments[6];
@@ -4910,19 +4913,22 @@ function igcReopenSavedFocusBatch(batch){
   // Freeze scalar authority before any ledger write or modal callback.
   const kind=batch.kind,label=batch.label,reviewMode=batch.reviewMode,openedAt=batch.openedAt,epoch=batch.reviewCycleEpoch;
   const expected=unresolved.map(row=>({username:row.username,href:row.href}));
+  let cycleRequired=false;
 
   const authorized=()=>{
     const current=activeFocusBatch;
     const remaining=Array.isArray(current?.rows)?current.rows.filter(row=>row&&!activeBatchRowResolved(row,current.kind)):null;
     return registryScope()===scope&&current?.kind===kind&&current?.label===label&&
       current?.reviewMode===reviewMode&&current?.openedAt===openedAt&&current?.reviewCycleEpoch===epoch&&
-      !!remaining&&remaining.length===expected.length&&
+      !!remaining&&remaining.length===expected.length&&igcPendingReviewMatches(current,remaining,cycleRequired)&&
+      (!(globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)||igcFocusStorageReady())&&
       remaining.every((row,i)=>row.username===expected[i].username&&row.href===expected[i].href)&&igcSavedFocusTargetsEligible(kind,remaining);
   };
   if(!authorized()){
     msg('La tanda contiene una identidad, enlace o solicitud Pending que ya no es admisible. No abrí perfiles; conservé la tanda.','w');return false;
   }
   if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs({kind:batch.kind,rows:unresolved,reviewMode:batch.reviewMode}))return false;
+  cycleRequired=true;
   if(batch.kind==='main'&&['recheck','double'].includes(batch.reviewMode)&&
      !igcEnsureRecheckCycleRows({...batch,rows:unresolved}))return false;
   if(!authorized()){
@@ -4949,39 +4955,75 @@ function igcReopenSavedFocusBatch(batch){
     if(typeof closeSafeFocusPopup==='function')closeSafeFocusPopup();
     msg('La cuenta o los perfiles cambiaron durante la recuperación. No solicité pestañas.','w');return false;
   }
-  let rejected=0;
-  for(const row of expected){
-    try{window.open(row.href,'_blank','noopener,noreferrer')}
-    catch(error){rejected++;console.error('Focus: reopen tab request rejected',error)}
-  }
+  const result=igcRequestFocusTabs(expected,authorized);
+  if(!result){msg('Focus changed. Further requests stopped. Recover the current batch.','w');return false;}
+  const {requested,rejected}=result;
   if(rejected)msg('Chrome rechazó '+rejected+' solicitudes. Usa los enlaces Abrir de Reviewed; no marques perfiles sin revisar.','w');
-  // Reopen is an explicit *request*, not proof that a browser tab was shown.
-  // The history writer itself rolls back RAM on quota failures.
-  try{recordRowsHistory(unresolved,'reopen',{kind:batch.kind,label:batch.label})}
+  if(!requested.length)return false;
+  try{recordRowsHistory(requested,'reopen',{kind,label})}
   catch(error){console.error('Focus: reopen history not saved',error);
     msg('La tanda sigue recuperable, pero falló el historial de reapertura. Conserva un respaldo.','w')}
-  try{logAction('reopen','Solicité reabrir '+unresolved.length+' perfiles · '+batch.label,
-    {count:unresolved.length,source:batch.kind,rejected})}
+  if(registryScope()!==scope)return false;
+  try{logAction('reopen','Solicité reabrir '+requested.length+' perfiles · '+label,
+    {count:requested.length,source:kind,rejected})}
   catch(error){console.error('Focus: reopen action audit not saved',error);
     msg('No pude guardar el evento de auditoría de reapertura. Conserva un respaldo.','w')}
-  forceLiveRefresh('Solicité '+unresolved.length+' pestañas; revisa Chrome y los enlaces individuales de Reviewed');
+  if(registryScope()!==scope)return false;
+  forceLiveRefresh('Solicité '+requested.length+' pestañas; revisa Chrome y los enlaces individuales de Reviewed');
   return true;
 }
 function igcSavedFocusTargetsEligible(kind,rows){
+    return ['main','followers','mutual','pending'].includes(kind)&&rows.every(igcFocusTargetFilter(kind));
+}
+function igcFocusTargetFilter(kind){
     const p=window.IGC_INSTAGRAM_PROFILES;
     const own=String((Array.isArray(p?.accounts)?p.accounts.find(a=>a?.account_key===p.active)?.username:'')||'').trim().replace(/^@/,'').toLowerCase();
-    if(!['main','followers','mutual','pending'].includes(kind))return false;
     const protectedNames=new Set(typeof protectedSet==='undefined'||!protectedSet?[]:Array.from(protectedSet,u=>String(u).toLowerCase()));
     const pending=kind==='pending'?(typeof pendingRequestsRaw!=='undefined'&&Array.isArray(pendingRequestsRaw)?
       new Set(pendingRequestsRaw.map(r=>String(r?.username||'').toLowerCase())):null):null;
     const seen=new Set();
-    return rows.every(row=>{
+    return row=>{
       const user=typeof row?.username==='string'?row.username.toLowerCase():'';
       if(!/^[a-z0-9._]{1,30}$/.test(user)||user===own||seen.has(user)||
         row.href!=='https://www.instagram.com/'+user+'/'||
         protectedNames.has(user)||(kind==='pending'&&!pending?.has(user)))return false;
       seen.add(user);return true;
+    };
+}
+// Count a request only after window.open returns. noopener can return null
+// on success. Do not infer a visible tab or a reviewed profile from this.
+function igcRequestFocusTabs(targets,authorized){
+  const requested=[];
+  let rejected=0;
+  const valid=()=>{
+    try{return authorized()&&(!(globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)||igcFocusStorageReady())}
+    catch{return false}
+  };
+  for(const row of targets){
+    if(!valid())return null;
+    try{window.open(row.href,'_blank','noopener,noreferrer');requested.push(row)}
+    catch{rejected++}
+  }
+  if(!valid())return null;
+  return {requested,rejected};
+}
+function igcPendingReviewMatches(batch,rows,requireCycle=false){
+  if(batch?.kind!=='pending'||batch.reviewMode!=='double')return true;
+  try{
+    const scope=igcLocalLedgerScope();
+    const durable=JSON.parse(localStorage.getItem(LS_PENDING_REVIEW_META));
+    const cycle=requireCycle?igcPendingDoubleSnapshot().seen:null;
+    // Old cohorts lack the timestamp map. Retain them and require a real
+    // prior decision that predates the saved batch on both storage surfaces.
+    const matches=rows.every(({username:u})=>{
+      const t=pendingReviewedMeta?.[u]?.reviewedAt;
+      return Number.isFinite(Number(t))&&Number(t)>0&&Number(t)<=Number(batch.openedAt)&&
+        durable?.[u]?.reviewedAt===t&&(!Object.hasOwn(batch,'firstReviewAt')||
+         (Object.hasOwn(batch.firstReviewAt,u)&&batch.firstReviewAt[u]===t))&&
+        (!cycle||cycle.has(u.toLowerCase()));
     });
+    return matches&&scope===igcLocalLedgerScope();
+  }catch{return false}
 }
 function reopenActiveFocusBatch(){
   return igcReopenSavedFocusBatch(activeFocusBatch);
@@ -7728,7 +7770,8 @@ function igcReadCohortForMutation(expectedBatch){
     if((raw===null)!==(expectedBatch===null))throw Error('Saved Focus cohort not loaded');
     if(expectedBatch!==null){
       const saved=igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(raw)));
-      if(['kind','label','openedAt','reviewMode','reviewCycleEpoch','auditBatchId'].some(key=>saved[key]!==expectedBatch[key])||
+      if(JSON.stringify(saved.firstReviewAt)!==JSON.stringify(expectedBatch.firstReviewAt)||
+         ['kind','label','openedAt','reviewMode','reviewCycleEpoch','auditBatchId'].some(key=>saved[key]!==expectedBatch[key])||
          saved.rows.length!==expectedBatch.rows?.length||
          saved.rows.some((row,i)=>row.username!==expectedBatch.rows[i]?.username||
            JSON.stringify(safeBatchRow(row))!==JSON.stringify(safeBatchRow(expectedBatch.rows[i]))))
@@ -11705,8 +11748,10 @@ function igcPendingDoubleRows(includeSeen=false){
   igcPendingDoubleEnsureAccount();
   let seen;
   try{seen=igcPendingDoubleSnapshot().seen}catch{return [];}
+  // Build membership and protection sets once per selection, never across renders.
+  const eligible=igcFocusTargetFilter('pending');
   return pendingRows().filter(r=>r&&r.username&&r.reviewed&&!r.snoozed&&
-    igcSavedFocusTargetsEligible('pending',[r])&&
+    eligible(r)&&
     (includeSeen||!seen.has(r.username))).sort(pendingOldestFirstSort);
 }
 function igcPendingDoubleRenderStatus(){
@@ -11824,15 +11869,9 @@ function igcPendingDoubleStart(rows,label){
     return false;
   }
   if(!authorized()||activeExtraReviewBatch!==saved)return denied();
-  let rejected=0,interrupted=false;
-  const requested=[];
-  for(const row of targets){
-    if(!authorized()||activeExtraReviewBatch!==saved){interrupted=true;break;}
-    try{window.open(row.href,'_blank','noopener,noreferrer');requested.push(row);}
-    catch(error){rejected++;console.error('Pending Double Check: tab request rejected',error)}
-  }
-  // No stale account callback may write history or update the other window.
-  if(observed.scope!==igcLocalLedgerScope())return denied();
+  const result=igcRequestFocusTabs(targets,()=>authorized()&&activeExtraReviewBatch===saved);
+  if(!result)return denied();
+  const {requested,rejected}=result;
   if(rejected)msg('Chrome rechazó '+rejected+' solicitudes de pestañas de Double Check; usa los enlaces de la ventana Reviewed. No marques perfiles sin revisar.','w');
   // Cycle entries represent admitted attempts; history records only actual
   // browser requests, never a thrown or unrequested tab as an opening.
@@ -11840,10 +11879,11 @@ function igcPendingDoubleStart(rows,label){
     try{recordRowsHistory(requested,'open',{kind:'pending',label})}
     catch(error){console.error('Pending Double Check: open history not persisted',error);
       msg('La tanda Double Check sigue recuperable, pero no se guardó su historial de aperturas. Exporta respaldo.','w')}
+    if(observed.scope!==igcLocalLedgerScope())return false;
     logAction('focus','Pending Double Check: '+requested.length+' pestañas solicitadas',
       {count:requested.length,source:'pending_double_check'});
   }
-  if(interrupted||!requested.length)return denied();
+  if(!requested.length||observed.scope!==igcLocalLedgerScope())return false;
   renderPendingRequests();renderModuleDashboard?.();
   msg('Pending Double Check: '+requested.length+' perfiles solicitados. Confirma la decisión tras revisarlos, o usa el enlace directo si Chrome bloqueó pestañas.','i');
   return true;
@@ -13365,11 +13405,11 @@ function igcOpenReviewedFocusMember(batch,scope,frozen,index){
        batch.rows.filter(r=>String(r.username).toLowerCase()===user).length!==1)return false;
     try{return igcReadCohortForMutation(batch)!==null&&same()}catch{return false}
   };
-  if(!authorized())return reject();
+  if(!authorized()||!igcPendingReviewMatches(batch,[batch.rows[index]]))return reject();
   const target=frozen.rows[index],one={...batch,rows:[batch.rows[index]]};
   if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs(one))return false;
   if(batch.kind==='main'&&['recheck','double'].includes(batch.reviewMode)&&!igcEnsureRecheckCycleRows(one))return false;
-  if(!authorized())return reject();
+  if(!authorized()||!igcPendingReviewMatches(batch,one.rows,true))return reject();
   try{window.open(target.href,'_blank','noopener,noreferrer')}
   catch{msg('Browser rejected the individual profile request. The saved batch is unchanged.','w');return false;}
   // A request is not proof of a visible tab or a completed review.
@@ -13461,6 +13501,10 @@ function igcCommitFocusDecision(batch,decision,finish=false,singleUser=null){
   if(single&&(!finish||typeof singleUser!=='string'||batch!==activeFocusBatch||batch!==activeExtraReviewBatch))return false;
   const rows=single?allRows.filter(row=>row?.username===singleUser):allRows;
   if(single&&rows.length!==1)return false;
+  if(finish&&kind==='pending'&&batch.reviewMode==='double'&&
+     (!igcPendingReviewMatches(batch,rows,true)||!igcSavedFocusTargetsEligible(kind,rows))){
+    msg('Pending has changed. Recover the current batch before confirming a second review.','w');return false;
+  }
   const protectOnKeep=(single||kind!=='main')&&['keep','suspicious_keep'].includes(decision);
   if(!['main','followers','mutual','pending'].includes(kind)||!rows.length){
     msg('Tanda de Focus inválida; no se modificaron revisiones.','w');return false;
@@ -13780,26 +13824,21 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     if(activeExtraReviewBatch===saved){activeExtraReviewBatch=null;if(typeof closeSafeFocusPopup==='function')closeSafeFocusPopup();}
     return denied();
   }
-  rows=saved.rows;
-  let rejected=0;
-  targets.forEach(r=>{try{window.open(r.href,'_blank','noopener,noreferrer')}
-    catch(e){rejected++;console.error('Focus: browser rejected profile tab',e)}});
-  if(rejected)msg(`El navegador rechazó ${rejected} solicitud(es) de pestañas. En Reviewed usa el enlace Abrir junto a cada cuenta; no confirmes cuentas que no revisaste.`,'w');
-  // Do not record an 'open' attempt before Pending's second durable ledger
-  // commits. Under quota the function returned above with NO tabs requested.
-  try{recordRowsHistory(rows,'open',{kind,label})}
-  catch(error){console.error('Focus: open history not persisted',error);
-    msg('La tanda sigue recuperable, pero no se guardó su historial de aperturas. Exporta respaldo.','w')}
-
-  const expected=target||rows.length;
-  logAction('focus',`${label}: ${rows.length} tabs requested; browser may block popups`,
-            {count:rows.length,source:label,requested:expected});
-  forceLiveRefresh(`${label}: ${rows.length}/${expected} profile tabs requested · verify browser and use direct links if blocked`);
-  if(rows.length<expected){
-    msg(`${label}: ${rows.length}/${expected} available. Open blocked tabs using the links in the review dialog.`,'w');
-  }else{
-    msg(`${label}: requested ${rows.length} tabs. If Chrome blocked them, use the per-profile Open links in the review dialog.`,'i');
-  }
+  const result=igcRequestFocusTabs(targets,savedValid);
+  if(!result){msg('Focus changed. Further requests stopped. Recover the current batch.','w');return false;}
+  const {requested,rejected}=result;
+  if(rejected)msg('Browser rejected '+rejected+' profile requests. Use the individual Open links in Reviewed.','w');
+  // A saved batch is still recoverable even if every request threw.
+  if(!requested.length)return true;
+  try{recordRowsHistory(requested,'open',{kind,label})}
+  catch(error){msg('La tanda sigue recuperable, pero no se guardó su historial de aperturas. Exporta respaldo.','w')}
+  if(!sameScope())return false;
+  const expected=target||targets.length;
+  logAction('focus',label+': '+requested.length+' tabs requested; browser may block popups',
+            {count:requested.length,source:label,requested:expected,rejected});
+  if(!sameScope())return false;
+  forceLiveRefresh(label+': '+requested.length+'/'+expected+' profile tabs requested · verify browser and use direct links if blocked');
+  msg(label+': '+requested.length+'/'+expected+' requested. Check each profile before confirming Reviewed.',requested.length<expected?'w':'i');
   return true;
 }
 </script>
@@ -16992,7 +17031,7 @@ if(typeof window.openConfirmedFocusRows==='function'&&!window.openConfirmedFocus
 // pre-log the entire cohort: rejected or resolved rows never issue a request.
 // The canonical recordRowsHistory('reopen') recorder emits the audit events
 // only after admission; suppress the generic window.open duplicate.
-for(const name of ['igcReopenSavedFocusBatch','igcOpenReviewedFocusMember']){
+for(const name of ['igcReopenSavedFocusBatch','igcOpenReviewedFocusMember','igcPendingDoubleStart']){
  if(typeof window[name]!=='function'||window[name].__auditWrapped)continue;
  const orig=window[name];
  const w=function(){const old=A.suppressOpen;A.suppressOpen=true;try{return orig.apply(this,arguments)}finally{A.suppressOpen=old}};
