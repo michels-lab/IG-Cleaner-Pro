@@ -1,7 +1,7 @@
 {
   "schema": "ig-cleaner-release-readiness-v1",
   "release_hold": false,
-  "reason": "Explicit owner OP GRANADA and da release instruction on 2026-12-18 for next FINAL v120.85; every automated gate remains mandatory.",
+  "reason": "Explicit owner instruction on 2026-12-18: \"puedes correr op granada y dar releasE?\" for next FINAL v120.86; every automated gate remains mandatory.",
   "owner_final_acceptance": {
     "approved": false,
     "release_tag": null,
@@ -31,16 +31,16 @@
     173,
     176
   ],
-  "next_version": "v120.85",
-  "notes": "v120.84 remains official until successful governed publication. Exact v120.85-only authorization; no physical acceptance or future release approval.",
+  "next_version": "v120.86",
+  "notes": "v120.85 remains official until successful governed publication. Exact v120.86-only authorization; no physical acceptance or future release approval.",
   "owner_device_review_release_override": {
     "authorized": true,
-    "release_tag": "v120.85",
+    "release_tag": "v120.86",
     "source": "explicit-owner-chat-instruction-2026-12-18",
-    "owner_direct_quote": "da release",
+    "owner_direct_quote": "puedes correr op granada y dar releasE?",
     "physical_tests_deferred": true,
     "automated_publisher_gates_required": true,
-    "previous_published_release": "v120.84",
+    "previous_published_release": "v120.85",
     "disclosure": "PENDING POST-RELEASE OWNER REVIEW; exact tag only; all automated gates mandatory."
   },
   "owner_device_review_release_override_history": [
@@ -153,6 +153,19 @@
       "consumed_by_release": "v120.84",
       "consumed_run": 50212948526,
       "consumed_at": "2026-12-18T03:05:00Z"
+    },
+    {
+      "authorized": false,
+      "release_tag": "v120.85",
+      "source": "explicit-owner-chat-instruction-2026-12-18",
+      "owner_direct_quote": "da release",
+      "physical_tests_deferred": true,
+      "automated_publisher_gates_required": true,
+      "previous_published_release": "v120.84",
+      "disclosure": "Consumed by official FINAL v120.85, governed publisher 4/4 success; no owner physical acceptance or future release authorization.",
+      "consumed_by_release": "v120.85",
+      "consumed_run": 50259665938,
+      "consumed_at": "2026-12-18T08:56:31Z"
     }
   ]
 }
