@@ -44,7 +44,9 @@ try {
     $policy = (Get-Content (Join-Path $PSScriptRoot '..\release\distribution-manifest.json') -Raw | ConvertFrom-Json).releasePolicy
     $previousTag = $policy.currentStableRelease
     $previousHash = $policy.lastPublishedSetupSha256
-    if ($previousTag -notmatch '^v[0-9]+\.[0-9]+$' -or $previousHash -notmatch '^[a-f0-9]{64}$' -or $previousTag -eq "v$Version") {
+    # Same-version source previews after publication still need the real
+    # official-artifact migration. The publisher separately enforces a new tag.
+    if ($previousTag -notmatch '^v[0-9]+\.[0-9]+$' -or $previousHash -notmatch '^[a-f0-9]{64}$') {
       throw "Invalid published Setup migration baseline."
     }
     if (!$PreviousInstaller) {
