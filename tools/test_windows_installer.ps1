@@ -78,7 +78,7 @@ try {
   }
   foreach ($file in @($exe,$uninstaller,(Join-Path $prefix "README.txt"),
     (Join-Path $prefix "BUILD-INFO.txt"),(Join-Path $prefix "chrome-extension\manifest.json"),
-    (Join-Path $prefix "chrome-extension\popup.js"),(Join-Path $prefix "TaskbarPinning.txt"))) {
+    (Join-Path $prefix "chrome-extension\popup.js"))) {
     if (!(Test-Path $file)) { throw "Installed payload is missing: $file" }
   }
   $startMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Insta Cleaner Pro.lnk"

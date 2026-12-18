@@ -9,7 +9,6 @@ ROOT = Path(__file__).resolve().parents[1]
 script = ROOT / "packaging/windows-installer/InstaCleanerPro.iss"
 installer = script.read_text(encoding="utf-8")
 license_text = (ROOT / "LICENSE.txt").read_text(encoding="utf-8")
-guide = (ROOT / "packaging/windows-installer/TaskbarPinning.txt").read_text(encoding="utf-8")
 manifest = json.loads((ROOT / "release/distribution-manifest.json").read_text(encoding="utf-8"))
 request = json.loads((ROOT / ".michelslab/release-request.json").read_text(encoding="utf-8"))
 artifact_tag = artifact_release_tag(manifest, request)
@@ -26,15 +25,17 @@ for value in (
     "WizardStyle=modern", "PrivilegesRequired=lowest",
     "UsePreviousAppDir=yes", "Uninstallable=yes",
     "Flags: unchecked", 'Tasks: desktopicon',
-    'skipifsilent unchecked', "TaskbarPinning.txt", '{autodesktop}',
+    '{autodesktop}',
     'chrome-extension\\*', "InstaCleanerPro.exe",
     "VersionInfoCompany=Michel's Lab",
 ):
     assert value in installer, f"Installer required contract missing: {value}"
 assert "UninstallDelete" not in installer
 assert re.search(r"^Source:\s+\"{#PayloadDir}\\InstaCleanerPro.exe\"", installer, re.M)
-assert 'anclar' in guide.lower() and 'pin' in guide.lower()
-assert 'taskbar' in guide.lower()
+# Regression: no misleading instruction action or unsupported pin API in any Setup.
+for setup in script.parent.glob("*.iss"):
+    assert not re.search(r"TaskbarPinning[.]txt|(?:Pin)?TaskbarHelp|notepad[.]exe|Show how to pin|Ver cómo anclar|RequestPinCurrentAppAsync|taskbarpin|User Pinned", setup.read_text(encoding="utf-8"), re.I), setup
+assert not (script.parent / "TaskbarPinning.txt").exists()
 assert win["artifactTemplate"] == "IG-Cleaner-Pro-Windows-Setup-v{version}.exe"
 assert win["artifact"] == f"IG-Cleaner-Pro-Windows-Setup-{artifact_tag}.exe"
 assert win["portableLegacyZipTemplate"] == "IG-Cleaner-Pro-Automatic-Robot-Windows-v{version}.zip"
