@@ -621,23 +621,29 @@ public final class MainActivity extends AppCompatActivity {
             String followers = cache.getString("followers_" + suffix, "");
             String pending = cache.getString("pending_" + suffix, "");
             String state = cache.getString("state_" + suffix, "");
+
+            // Review/protection evidence is independent from list-cache completeness.
+            // A partial cache-cleanup may remove only Following/Followers while leaving
+            // a valid workspace_state ledger. Restore that ledger before deciding whether
+            // the relationship lists are complete enough to render a full cache hit.
+            JSONObject restoredState = state.isBlank() ? new JSONObject() : new JSONObject(state);
+            boolean restoredReviews = cache.getBoolean("review_state_available_" + suffix, false);
+            syncedWorkspaceState = restoredState;
+            syncedReviewStateAvailable = restoredReviews;
+
             if (following.isBlank() || followers.isBlank()) return false;
             JSONArray restoredFollowing = new JSONArray(following);
             JSONArray restoredFollowers = new JSONArray(followers);
             JSONArray restoredPending = pending.isBlank() ? new JSONArray() : new JSONArray(pending);
-            JSONObject restoredState = state.isBlank() ? new JSONObject() : new JSONObject(state);
             boolean restoredPresent = cache.getBoolean("pending_present_" + suffix, !pending.isBlank());
             long restoredCapturedAt = cache.getLong("pending_captured_at_" + suffix, 0L);
-            boolean restoredReviews = cache.getBoolean("review_state_available_" + suffix, false);
-            // Commit all parsed fields together, never a partial cache on exception.
+            // Commit list fields together only after both lists and Pending are parsed.
             syncedFollowing = restoredFollowing;
             syncedFollowers = restoredFollowers;
             syncedPending = restoredPending;
-            syncedWorkspaceState = restoredState;
             pendingSnapshotPresent = restoredPresent;
             pendingSnapshotCapturedAt = restoredCapturedAt;
             pendingSnapshotCached = true;
-            syncedReviewStateAvailable = restoredReviews;
             return true;
         } catch (Exception ignored) {
             return false;

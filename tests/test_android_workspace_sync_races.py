@@ -95,6 +95,19 @@ class NativeWorkspaceRaceRegression(unittest.TestCase):
         self.assertIn('pendingSnapshotCached = false;', reset)
         self.assertIn('pendingSnapshotCapturedAt = 0L;', reset)
 
+    def test_review_state_survives_partial_list_cache_loss(self):
+        load = SOURCE[SOURCE.index('private boolean loadWorkspaceCache()'):
+                      SOURCE.index('private void saveWorkspaceCache()')]
+        state_parse = load.index('JSONObject restoredState')
+        list_gate = load.index('if (following.isBlank() || followers.isBlank())')
+        state_commit = load.index('syncedWorkspaceState = restoredState')
+        self.assertLess(state_parse, list_gate,
+                        'Review state must be parsed before list-cache completeness is decided')
+        self.assertLess(state_commit, list_gate,
+                        'Valid review state must restore independently of missing lists')
+        self.assertIn('following.isBlank() || followers.isBlank()', load)
+        self.assertIn('syncedReviewStateAvailable = restoredReviews', load)
+
     def test_focus_refresh_carries_same_pending_source_truth(self):
         body = SOURCE[SOURCE.index('private void refreshFocusSourceData()'):
                       SOURCE.index('private Set<String> activeFocusUsernames()', SOURCE.index('private void refreshFocusSourceData()'))]
