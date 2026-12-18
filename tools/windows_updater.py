@@ -326,6 +326,7 @@ def create_restore_point(destination: Path, local_app_home: Path, robot_results:
     os.close(fd)
     temp = Path(temp_name)
     try:
+        source_digests = {}
         with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as zipf:
             meta = {"schema": 2, "app_version": version, "utc_created": timestamp,
                     "contents": "local UI file, robot result CSV/JSON journals and verified normalized recovery generations",
@@ -334,12 +335,16 @@ def create_restore_point(destination: Path, local_app_home: Path, robot_results:
             for name, (path, fingerprint) in inventory.items():
                 if _source_fingerprint(path) != fingerprint:
                     raise ValueError("Local update backup sources changed; pause active work and retry.")
+                # The checksum must identify the original admitted source,
+                # not whatever bytes the ZIP writer happened to emit.
+                source_digests[name] = _sha256(path)
+                if _source_fingerprint(path) != fingerprint:
+                    raise ValueError("Local update backup sources changed; pause active work and retry.")
                 zipf.write(path, arcname=name)
                 if _source_fingerprint(path) != fingerprint:
                     raise ValueError("Local update backup sources changed; pause active work and retry.")
         with zipfile.ZipFile(temp, "a") as zipf:
-            entries = {name: _zip_member_sha256(zipf, name) for name in inventory}
-            zipf.writestr("BACKUP-CHECKSUMS.json", json.dumps({"schema": 1, "files": entries}, sort_keys=True))
+            zipf.writestr("BACKUP-CHECKSUMS.json", json.dumps({"schema": 1, "files": source_digests}, sort_keys=True))
         verify_restore_point(temp)
         # Closing ZipFile flushes Python buffers, not the OS write cache.
         # Do not advertise a restore point or launch Setup if its verified

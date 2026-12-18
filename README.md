@@ -1,3 +1,12 @@
+## 2026-12-17 — Granada de convergencia y candidato FINAL v120.84
+
+**58% → 58% (7/12 P0).** v120.83 continúa publicada con nueve activos; v120.84 solicitada explícitamente por Michel ("Sí, levanta el hold de v120.84 y publica solo si pasan todos los gates automatizados"). No aceptación física inferida; PENDING POST-RELEASE OWNER REVIEW.
+
+- [#502](https://github.com/michels-lab/IG-Cleaner-Pro/pull/502), exact head `d708b3e19060fe798a311f4c10ba20e61dcc51dd` 6/6 workflows SUCCESS ([core](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50164103332), [Windows instalado](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50164103472)); merged `8751e7aee58bd084275719dbb701206839834ceb`. #501 integrado previamente. Tres suites Node Focus/Pending y 89 pruebas Windows locales PASS en el head previo.
+- Reproducción negativa: un escritor ZIP que emite bytes truncados para UI o historial podía producir CRC + checksum internos válidos y anunciar un respaldo incorrecto. La creación ahora calcula SHA-256 del origen admitido, verifica su identidad antes y después de la copia y valida contra los bytes archivados. Ambas variantes fallaron antes y pasaron después; 90/90 tests nativos locales PASS. No borra almacenamiento.
+- Release gate: autorización exacta y de un solo uso v120.84, conserva recibo consumido v120.83 e historial precedente; no certifica flags físicos. Rechaza autorización vieja/consumida, hold reactivado, gates deshabilitados y tag distinto. El publicador exige runs push exitosos de CI y contrato documental del SHA exacto además de sus pruebas instaladas, render, APK firmado y checksums existentes. 9/9 tests de readiness, 10/10 docs y contrato publisher PASS local.
+- Versionado candidato Windows/HTML/Android 120.84, sin nueva Developer Edition ni cambios de firma. Todavía no publicado; merge, CI exacta, publisher y assets deben verificarse antes de anunciarlo. #448, #416 y las cinco comprobaciones físicas siguen abiertas; no se ejecutaron acciones reales de Instagram ni Supabase.
+
 # Estado vigente — 16-dic-2026
 
 **Estable publicada: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83).** #499 postmerge 5/5; #500 Windows UI staging merged 4/4. #501 combined recovery and #502 durable first-review authority in exact CI; local Pending regression passes. 58% (7/12 P0); v120.84 held. [Progreso](docs/PROJECT_PROGRESS.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md). Revisión del propietario post-release.

@@ -48,6 +48,27 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Require successful exact-source core and release documentation CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for workflow in ci.yml release-docs-contract.yml; do
+            passed=0
+            for attempt in $(seq 1 60); do
+              # PR CI is useful but cannot certify the actual merged release SHA.
+              result="$(gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --event push --limit 20 --json databaseId,headSha,status,conclusion)"
+              run="$(jq -r --arg sha "$GITHUB_SHA" '[.[] | select(.headSha == $sha and .status == "completed" and .conclusion == "success")] | first | .databaseId // empty' <<< "$result")"
+              if [ -n "$run" ]; then
+                echo "Exact-source $workflow SUCCESS: $run"
+                passed=1
+                break
+              fi
+              # A failing or cancelled run never satisfies the gate.
+              sleep 15
+            done
+            test "$passed" -eq 1 || { echo "::error::Missing successful exact-source push run for $workflow"; exit 1; }
+          done
       - name: Download exact-commit installed Android About screenshot proof
         env:
           GH_TOKEN: ${{ github.token }}

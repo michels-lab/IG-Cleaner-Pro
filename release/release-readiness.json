@@ -1,12 +1,12 @@
 {
   "schema": "ig-cleaner-release-readiness-v1",
-  "release_hold": true,
-  "reason": "v120.83 official startup hotfix published, single-use permission consumed. v120.84 unauthorized; physical startup and owner acceptance incomplete.",
+  "release_hold": false,
+  "reason": "Owner explicitly lifted the v120.84 publication hold on 2026-12-17, conditional on all automated gates. Physical acceptance remains unverified.",
   "owner_final_acceptance": {
     "approved": false,
     "release_tag": null,
     "evidence": "",
-    "source": "requires explicit owner approval AFTER physical installed Windows and actual two-Instagram-account validation"
+    "source": "PENDING POST-RELEASE OWNER REVIEW; no physical acceptance asserted"
   },
   "critical_acceptance": {
     "two_actual_chrome_sessions_identified_by_instagram_handle": false,
@@ -32,19 +32,16 @@
     176
   ],
   "next_version": "v120.84",
-  "notes": "v120.83 published 2026-11-25T07:38:40Z, 23a4759b0aae444e876f54017050f59a252720e3, publisher 45568444602 4/4 SUCCESS; next v120.84 unauthorized.",
+  "notes": "v120.83 remains official until successful governed publication. Exact v120.84-only authorization; not an approval of critical acceptance or future releases.",
   "owner_device_review_release_override": {
-    "authorized": false,
-    "release_tag": "v120.83",
-    "source": "explicit-owner-chat-instruction-2026-11-25",
-    "owner_direct_quote": "op granada",
+    "authorized": true,
+    "release_tag": "v120.84",
+    "source": "explicit-owner-chat-instruction-2026-12-17",
+    "owner_direct_quote": "Sí, levanta el hold de v120.84 y publica solo si pasan todos los gates automatizados",
     "physical_tests_deferred": true,
     "automated_publisher_gates_required": true,
-    "previous_published_release": "v120.82",
-    "disclosure": "Consumed by v120.83 FINAL; no future release authorization or physical acceptance.",
-    "consumed_by_release": "v120.83",
-    "consumed_run": 45568444602,
-    "consumed_at": "2026-11-25T07:38:40Z"
+    "previous_published_release": "v120.83",
+    "disclosure": "PENDING POST-RELEASE OWNER REVIEW; exact tag only; all automated gates mandatory."
   },
   "owner_device_review_release_override_history": [
     {
@@ -130,6 +127,19 @@
       "consumed_by_release": "v120.82",
       "consumed_run": 45358286199,
       "consumed_at": "2026-11-24T08:51:20Z"
+    },
+    {
+      "authorized": false,
+      "release_tag": "v120.83",
+      "source": "explicit-owner-chat-instruction-2026-11-25",
+      "owner_direct_quote": "op granada",
+      "physical_tests_deferred": true,
+      "automated_publisher_gates_required": true,
+      "previous_published_release": "v120.82",
+      "disclosure": "Consumed by v120.83 FINAL; no future release authorization or physical acceptance.",
+      "consumed_by_release": "v120.83",
+      "consumed_run": 45568444602,
+      "consumed_at": "2026-11-25T07:38:40Z"
     }
   ]
 }

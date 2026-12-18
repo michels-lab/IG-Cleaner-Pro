@@ -302,6 +302,34 @@ class WindowsUpdaterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"integrity"):
                 wu.verify_restore_point(backup)
 
+    def test_restore_point_rejects_self_consistent_but_incomplete_archive(self):
+        # ZIP CRC and a manifest derived from the ZIP itself both accept an
+        # incomplete copy. Compare against the admitted source bytes instead.
+        for altered in ("app/IG-Cleaner-Pro.html", "robot/history.json"):
+            with self.subTest(altered=altered), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                home, robots, dest = root / "app", root / "robot", root / "backups"
+                home.mkdir()
+                robots.mkdir()
+                (home / "IG-Cleaner-Pro.html").write_bytes(b"installed UI")
+                (robots / "history.json").write_bytes(b'{"decision":"preserved"}')
+                prior = wu.create_restore_point(dest, home, robots, "120.83")
+                before = prior.read_bytes()
+                original_write = zipfile.ZipFile.write
+                def incomplete(archive, filename, arcname=None, *args, **kwargs):
+                    if arcname == altered:
+                        archive.writestr(arcname, b"truncated")
+                    else:
+                        original_write(archive, filename, arcname, *args, **kwargs)
+                with patch.object(zipfile.ZipFile, "write", incomplete):
+                    with self.assertRaisesRegex(ValueError, "integrity"):
+                        wu.create_restore_point(dest, home, robots, "120.83")
+                self.assertEqual(list(dest.iterdir()), [prior])
+                self.assertEqual(prior.read_bytes(), before)
+                self.assertEqual((home / "IG-Cleaner-Pro.html").read_bytes(), b"installed UI")
+                self.assertEqual((robots / "history.json").read_bytes(), b'{"decision":"preserved"}')
+                wu.verify_restore_point(wu.create_restore_point(dest, home, robots, "120.83"))
+
     def test_restore_point_missing_manifest_duplicate_and_unsafe_name_fail_closed(self):
         with TemporaryDirectory() as tmp:
             root=Path(tmp)
