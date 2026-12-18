@@ -3,7 +3,7 @@
 **58% → 58% (7/12 P0; sin nuevo hito contado todavía).** La estable sigue siendo [v120.85](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.85), publicada desde `d266673d740349a74fb26b518a77699ba9722090`. Se verificó una regresión frente a v120.77: texto descriptivo en `value` impedía aprovechar un `href` de perfil válido. El cambio local restaura ese fallback verificado, conserva rechazo de identidades inválidas/conflictivas y agrega diagnósticos por fila. El HTML autónomo pasó smoke local en Chrome instalado, compacto y ancho; no se cuenta como exact-source CI/render de release.
 
 - Fuente y pruebas locales: PASS (ZIP Pending completeness/shards, preservación de importación parcial, fixtures y readiness/publisher contracts).
-- Exact-source CI, PR/merge, render de Desktop, Windows Setup instalado/lanzado, APK firmado instalado y publicación: pendientes.
+- PR abierto; exact-source CI, render de Desktop, Windows Setup instalado/lanzado, APK firmado instalado, merge y publicación: pendientes.
 - El propietario pidió Operación Granada y release; v120.86 queda autorizado solo para gates automatizados completos. No se marca aceptación física: las cinco comprobaciones reales siguen pendientes.
 
 ## 2026-12-18 — v120.85 publicada y corrección Android integrada

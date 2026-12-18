@@ -1,10 +1,10 @@
 ## 2026-12-18 — Handoff Granada: candidato v120.86, Pending ZIP
 
-- Repo `michels-lab/IG-Cleaner-Pro`; owner: app maintainer/release manager; branch `realmichelduarte-analyze-repository`; rebased onto current `main` HEAD `4bf06d5426258d93a11eb72665aaf77024748ba1`. Sin PR propio todavía; no hay claim activo de IG Cleaner Pro en el registro maestro consultado.
+- Repo `michels-lab/IG-Cleaner-Pro`; owner: app maintainer/release manager; branch `realmichelduarte-analyze-repository`; rebased onto current `main` HEAD `4bf06d5426258d93a11eb72665aaf77024748ba1`. PR #508 abierto; no hay claim activo de IG Cleaner Pro en el registro maestro consultado.
 - v120.85 está publicada (source `d266673d740349a74fb26b518a77699ba9722090`; publisher `50259665938`). El manifiesto de main indicaba v120.84/v120.85 por un desfase; candidato v120.86 y su autorización exacta se prepararon sin reutilizar v120.85.
 - Hallazgo corregido en fuente local: texto descriptivo en `value` no debe impedir el uso de un `href` de Instagram válido. Se añadió fixture negativa y diagnóstico de filas; identidades no verificables/conflictivas y preservación de Pending anterior siguen protegidos.
 - Validaciones locales ya ejecutadas: tests Pending ZIP y estado parcial, fixture contract, 9 tests de readiness, publisher contract, standalone HTML, signing contract, contrato documental (10/10), readiness CLI y `git diff --check`; todas PASS. El HTML autónomo generado también pasó smoke en Chrome instalado a 390×844 y 1360×900, con About e imágenes visibles y apertura/cierre.
-- Pendiente: llevar el cambio a `main`, confirmar CI del SHA exacto, Desktop visual render, Setup instalado/lanzado, APK firmado instalado, checksums y publisher estable v120.86. No inspeccionado el ZIP real; no cuenta/dispositivo/Instagram físico; aceptación del propietario post-release. Progreso global 58% (7/12), cinco hitos físicos pendientes.
+- Pendiente: confirmar CI del SHA actual, Desktop visual render, Setup instalado/lanzado, APK firmado instalado, checksums y publisher estable v120.86; después verificar merge/publicación y actualizar la fila maestra. No inspeccionado el ZIP real; no cuenta/dispositivo/Instagram físico; aceptación del propietario post-release. Progreso global 58% (7/12), cinco hitos físicos pendientes.
 
 ## 2026-12-18 — Granada de integridad transaccional y candidato v120.85
 
