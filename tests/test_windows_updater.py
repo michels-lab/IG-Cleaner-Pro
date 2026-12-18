@@ -330,6 +330,103 @@ class WindowsUpdaterTests(unittest.TestCase):
                 self.assertEqual((robots / "history.json").read_bytes(), b'{"decision":"preserved"}')
                 wu.verify_restore_point(wu.create_restore_point(dest, home, robots, "120.83"))
 
+    def test_setup_refuses_archive_substituted_during_flush(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            robots = root / "robot"
+            robots.mkdir()
+            evidence = robots / "history.json"
+            evidence.write_bytes(b'{"reviewed":"preserved"}')
+            installer = root / "Setup.exe"
+            installer.write_bytes(b"verified setup")
+            prior = wu.create_restore_point(root / "backups", root, robots, "120.84")
+            prior_bytes = prior.read_bytes()
+            manager = wu.WindowsUpdater("120.84", root, robots)
+            manager.downloaded = installer
+            manager.expected_sha = hashlib.sha256(installer.read_bytes()).hexdigest()
+            manager.state["status"] = "ready_to_install"
+            real_fsync = wu.os.fsync
+            def substitute(fd):
+                real_fsync(fd)
+                stage = next((root / "backups").glob("*.partial"))
+                with zipfile.ZipFile(stage) as z:
+                    info = z.read("BACKUP-INFO.json")
+                replacement = b'{"reviewed":"different"}'
+                with zipfile.ZipFile(stage, "w") as z:
+                    z.writestr("BACKUP-INFO.json", info)
+                    z.writestr("robot/history.json", replacement)
+                    z.writestr("BACKUP-CHECKSUMS.json", json.dumps({
+                        "schema": 1, "files": {"robot/history.json": hashlib.sha256(replacement).hexdigest()}}))
+            with (patch.object(wu, "running_on_windows", return_value=True),
+                  patch.object(wu.os, "fsync", side_effect=substitute),
+                  patch.object(wu.subprocess, "Popen") as launch):
+                with self.assertRaisesRegex(ValueError, "integrity|source"):
+                    manager.install()
+                launch.assert_not_called()
+            self.assertEqual(manager.snapshot()["status"], "ready_to_install")
+            self.assertEqual(list((root / "backups").iterdir()), [prior])
+            self.assertEqual(prior.read_bytes(), prior_bytes)
+            self.assertEqual(evidence.read_bytes(), b'{"reviewed":"preserved"}')
+            wu.verify_restore_point(wu.create_restore_point(root / "backups", root, robots, "120.84"))
+
+    def test_setup_preserves_originals_on_late_archive_substitution_or_name_collision(self):
+        for change in ("replacement", "collision"):
+            with self.subTest(change=change), TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                robots = root / "robot"
+                robots.mkdir()
+                source = robots / "history.json"
+                source.write_bytes(b"original decisions")
+                installer = root / "Setup.exe"
+                installer.write_bytes(b"verified setup")
+                prior = wu.create_restore_point(root / "backups", root, robots, "120.84")
+                prior_bytes = prior.read_bytes()
+                manager = wu.WindowsUpdater("120.84", root, robots)
+                manager.downloaded = installer
+                manager.expected_sha = hashlib.sha256(installer.read_bytes()).hexdigest()
+                manager.state["status"] = "ready_to_install"
+                original_create = wu._create_restore_point
+                real_publish = wu._publish_new_file
+                def replace_after_creation(*args):
+                    receipt = original_create(*args)
+                    with zipfile.ZipFile(receipt.path, "w") as z:
+                        z.writestr("BACKUP-INFO.json", '{"schema":2}')
+                        z.writestr("BACKUP-CHECKSUMS.json", '{"schema":1,"files":{}}')
+                    return receipt
+                def collide(staged, target):
+                    target.write_bytes(b"preexisting backup evidence")
+                    return real_publish(staged, target)
+                with (patch.object(wu, "running_on_windows", return_value=True),
+                      patch.object(wu, "_create_restore_point", side_effect=replace_after_creation if change=="replacement" else original_create),
+                      patch.object(wu, "_publish_new_file", side_effect=collide if change=="collision" else real_publish),
+                      patch.object(wu.subprocess, "Popen") as launch):
+                    with self.assertRaises((ValueError, FileExistsError)):
+                        manager.install()
+                    launch.assert_not_called()
+                self.assertEqual(manager.snapshot()["status"], "ready_to_install")
+                self.assertEqual(prior.read_bytes(), prior_bytes)
+                self.assertEqual(source.read_bytes(), b"original decisions")
+                self.assertFalse(list((root / "backups").glob("*.partial")))
+                if change == "collision":
+                    self.assertIn(b"preexisting backup evidence", [p.read_bytes() for p in (root / "backups").glob("*.zip")])
+
+    def test_restore_point_manifest_cannot_authorize_private_or_unrecognized_paths(self):
+        with TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "private.zip"
+            for name in ("app/workspace-browser/Cookies", "app/raw-export.json",
+                         "app/recovery/primary/" + "a"*64 + "/cookies.json",
+                         "app/recovery/third/" + "a"*64 + "/restore-intent.json",
+                         "robot/export.zip"):
+                with self.subTest(name=name):
+                    data = b"synthetic private evidence"
+                    with zipfile.ZipFile(archive, "w") as z:
+                        z.writestr("BACKUP-INFO.json", '{"schema":2}')
+                        z.writestr(name, data)
+                        z.writestr("BACKUP-CHECKSUMS.json", json.dumps({
+                            "schema": 1, "files": {name: hashlib.sha256(data).hexdigest()}}))
+                    with self.assertRaisesRegex(ValueError, "outside|unsafe"):
+                        wu.verify_restore_point(archive)
+
     def test_restore_point_missing_manifest_duplicate_and_unsafe_name_fail_closed(self):
         with TemporaryDirectory() as tmp:
             root=Path(tmp)
@@ -516,7 +613,7 @@ class WindowsUpdaterTests(unittest.TestCase):
             m.state["status"]="ready_to_install"
             with patch.object(wu,"running_on_windows",return_value=True):
                 with patch.object(wu,"verify_restore_point",
-                                  side_effect=[None,ValueError("backup integrity failure")]):
+                                  side_effect=[None,None,ValueError("backup integrity failure")]):
                     with patch.object(wu.subprocess,"Popen") as launch:
                         with self.assertRaisesRegex(ValueError,"integrity"):
                             m.install()
@@ -534,7 +631,7 @@ class WindowsUpdaterTests(unittest.TestCase):
             m.downloaded=installer
             m.expected_sha=hashlib.sha256(b"verified").hexdigest()
             m.state["status"]="ready_to_install"
-            original_backup=wu.create_restore_point
+            original_backup=wu._create_restore_point
             def backup(*args):
                 self.assertEqual(m.snapshot()["status"],"preparing_install")
                 with self.assertRaises(ValueError):
@@ -544,7 +641,7 @@ class WindowsUpdaterTests(unittest.TestCase):
                 installer.write_bytes(b"changed during backup")
                 return original_backup(*args)
             with (patch.object(wu,"running_on_windows",return_value=True),
-                  patch.object(wu,"create_restore_point",side_effect=backup),
+                  patch.object(wu,"_create_restore_point",side_effect=backup),
                   patch.object(wu.subprocess,"Popen") as launch):
                 with self.assertRaisesRegex(ValueError,"changed"):
                     m.install()
@@ -607,7 +704,7 @@ class WindowsUpdaterTests(unittest.TestCase):
                             raise OSError("fixture process still running")
                         return 0
                 process=Process()
-                original=wu.create_restore_point
+                original=wu._create_restore_point
                 def backup(*args):
                     self.assertEqual(held,["slots"])
                     if failure=="backup":
@@ -619,7 +716,7 @@ class WindowsUpdaterTests(unittest.TestCase):
                         raise OSError("fixture spawn failed")
                     return process
                 with (patch.object(wu,"running_on_windows",return_value=True),
-                      patch.object(wu,"create_restore_point",side_effect=backup) as backed,
+                      patch.object(wu,"_create_restore_point",side_effect=backup) as backed,
                       patch.object(wu.subprocess,"Popen",side_effect=spawn) as launched):
                     if failure:
                         with self.assertRaises((OSError,ValueError)):
@@ -821,7 +918,7 @@ class WorkspaceRecoveryTests(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             store = wu.WorkspaceRecovery(Path(tmp))
             first = store.capture(self.OWNER, self.ACCOUNT, self.values(), None)
-            with patch.object(wu.os, "replace", side_effect=OSError("fixture disk failure")):
+            with patch.object(wu, "_publish_new_file", side_effect=OSError("fixture disk failure")):
                 with self.assertRaises(OSError):
                     store.capture(self.OWNER, self.ACCOUNT, self.values(2), first["digest"])
             self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["digest"], first["digest"])
@@ -929,6 +1026,63 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                                    "abandon_restore_intent")
                     store.capture(self.OWNER, self.ACCOUNT, self.values(2), digest)
                 self.assertEqual(other.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], self.values(2))
+
+    def test_retention_does_not_prune_after_new_restore_revision(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = wu.WorkspaceRecovery(root)
+            other = wu.WorkspaceRecovery(root, "secondary")
+            expected = None
+            for n in range(1, wu.RECOVERY_RETAIN + 1):
+                expected = store.capture(self.OWNER, self.ACCOUNT, self.values(n), expected)["digest"]
+            other.capture(self.OWNER, self.ACCOUNT, self.values(2), None)
+            originals = {p:p.read_bytes() for p in root.rglob("*.json")}
+            original_read = wu._read_recovery
+            started = []
+            # An independently observed restore begins just after publication,
+            # before the stale capture starts pruning its prior inventory.
+            def concurrent(path, *args, **kwargs):
+                doc = original_read(path, *args, **kwargs)
+                if (not started and not path.name.startswith(".")
+                        and doc["values"] == self.values(wu.RECOVERY_RETAIN + 1)):
+                    started.append(True)
+                    competitor = wu.WorkspaceRecovery(root)
+                    self._observed(competitor, "begin_restore", self.OWNER, self.ACCOUNT, doc["digest"])
+                return doc
+            with patch.object(wu, "_read_recovery", side_effect=concurrent):
+                with self.assertRaisesRegex(ValueError, "changed"):
+                    store.capture(self.OWNER, self.ACCOUNT, self.values(wu.RECOVERY_RETAIN + 1), expected)
+            self.assertTrue(started)
+            self.assertTrue(all(p.read_bytes() == data for p, data in originals.items()))
+            view = store.preview(self.OWNER, self.ACCOUNT)
+            self.assertEqual(view["restore_pending"], view["generation"]["digest"])
+            self._observed(store, "abandon_restore", self.OWNER, self.ACCOUNT,
+                           view["restore_pending"], "abandon_restore_intent")
+            receipt = store.capture(self.OWNER, self.ACCOUNT,
+                                    self.values(wu.RECOVERY_RETAIN + 2), view["generation"]["digest"])
+            self.assertEqual(store.preview(self.OWNER, self.ACCOUNT)["generation"]["digest"], receipt["digest"])
+            self.assertEqual(other.preview(self.OWNER, self.ACCOUNT)["generation"]["values"], self.values(2))
+
+    def test_update_uses_same_bounded_generation_inventory_as_recovery(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = wu.WorkspaceRecovery(root)
+            scope = wu._recovery_scope(self.OWNER, self.ACCOUNT)
+            store.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+            directory = store._directory(scope)
+            # All documents are independently valid. A corrupt fixture would
+            # fail the old updater for the wrong reason.
+            for n in range(wu.RECOVERY_SCAN_LIMIT):
+                doc = {"schema": 1, "scope": scope, "created": f"{n:020d}", "values": self.values()}
+                doc["digest"] = hashlib.sha256(wu._recovery_bytes(doc)).hexdigest()
+                (directory / f"generation-{doc['created']}-{doc['digest']}.json").write_bytes(wu._recovery_bytes(doc))
+            before = {p:p.read_bytes() for p in directory.iterdir()}
+            with self.assertRaisesRegex(ValueError, "inventory size"):
+                store.preview(self.OWNER, self.ACCOUNT)
+            with self.assertRaisesRegex(ValueError, "inventory size"):
+                wu.create_restore_point(root / "backups", root, root / "robot", "120.84")
+            self.assertEqual({p:p.read_bytes() for p in directory.iterdir()}, before)
+            self.assertFalse(list((root / "backups").glob("*.zip")))
 
     def test_retention_and_updater_archive_include_only_verified_recovery(self):
         with TemporaryDirectory() as tmp:
@@ -1137,7 +1291,7 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             scope={"owner":self.OWNER,"account":self.ACCOUNT}
             entered=threading.Event(); release=threading.Event()
             process=Mock(); process.poll.return_value=None
-            original=wu.create_restore_point
+            original=wu._create_restore_point
             def hold_backup(*args):
                 backup=original(*args)
                 entered.set()
@@ -1182,7 +1336,7 @@ class WorkspaceRecoveryTests(unittest.TestCase):
                 self.assertEqual(updater.snapshot()["status"],"ready_to_install")
                 entered.clear(); release.clear(); results.clear()
                 # Hold after a real verified backup, before launching Setup.
-                with (patch.object(wu,"create_restore_point",side_effect=hold_backup),
+                with (patch.object(wu,"_create_restore_point",side_effect=hold_backup),
                       patch.object(wu,"running_on_windows",return_value=True),
                       patch.object(wu.subprocess,"Popen",return_value=process) as launch):
                     pending=threading.Thread(target=lambda:results.append(post("/api/update/install",install)),daemon=True); pending.start()

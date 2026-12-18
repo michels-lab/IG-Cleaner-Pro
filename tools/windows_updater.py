@@ -6,6 +6,7 @@ cookies or relationship state is accessed. Untrusted downloads fail closed.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import datetime as dt
 import hashlib
 import json
@@ -155,10 +156,25 @@ def _archive_name_key(name: str) -> str:
     return "/".join(part.casefold() for part in parts)
 
 
+def _allowed_backup_entry(name):
+    """The writer and reader share exactly the same local evidence policy."""
+    parts = name.split("/")
+    if name in ("app/IG-Cleaner-Pro.html", "app/second-window/IG-Cleaner-Pro.html"):
+        return True
+    if parts[0] == "robot":
+        return Path(parts[-1]).suffix.lower() in (".csv", ".json", ".done")
+    return (len(parts) == 5 and parts[:2] == ["app", "recovery"]
+            and parts[2] in ("primary", "secondary")
+            and RECOVERY_SCOPE.fullmatch(parts[3])
+            and (parts[4] == "restore-intent.json" or RECOVERY_FILE.fullmatch(parts[4])))
+
+
 def _validate_archive_names(names):
     keys = set()
     for name in names:
         key = _archive_name_key(name)
+        if not _allowed_backup_entry(name):
+            raise ValueError("Update backup entry is outside the allowed local evidence policy.")
         if key in keys:
             raise ValueError("Update backup contains ambiguous Windows entry names.")
         keys.add(key)
@@ -168,13 +184,14 @@ def _validate_archive_names(names):
             raise ValueError("Update backup has conflicting file and directory names.")
 
 
-def verify_restore_point(backup: Path) -> None:
+def verify_restore_point(backup: Path, *, expected_files=None, expected_info=None) -> None:
     """Fail closed if an update backup is missing, truncated or internally inconsistent.
 
-    This checks accidental corruption; the manifest is inside the local archive,
-    so it is not a digital signature against deliberate replacement.
+    When creating a backup, independently observed source digests and metadata
+    must match as well. A standalone archive check is not a digital signature.
     """
     try:
+        fingerprint = _source_fingerprint(backup)
         with zipfile.ZipFile(backup, "r") as archive:
             names = archive.namelist()
             if len(names) != len(set(names)):
@@ -188,6 +205,9 @@ def verify_restore_point(backup: Path) -> None:
             files = manifest.get("files")
             if not isinstance(files, dict):
                 raise ValueError("Update backup has an invalid file manifest.")
+            if ((expected_files is not None and files != expected_files)
+                    or (expected_info is not None and info != expected_info)):
+                raise ValueError("Update backup integrity manifest differs from admitted source evidence.")
             expected = {"BACKUP-INFO.json", "BACKUP-CHECKSUMS.json"} | set(files)
             if set(names) != expected:
                 raise ValueError("Update backup entry list differs from its manifest.")
@@ -200,6 +220,8 @@ def verify_restore_point(backup: Path) -> None:
                     raise ValueError("Update backup contains an unsafe archive entry.")
                 if _zip_member_sha256(archive, name) != digest.lower():
                     raise ValueError("Update backup failed file integrity verification.")
+        if _source_fingerprint(backup) != fingerprint:
+            raise ValueError("Update backup changed during integrity verification.")
     except (OSError, zipfile.BadZipFile, KeyError, TypeError, json.JSONDecodeError) as exc:
         raise ValueError("Update backup could not be verified.") from exc
 
@@ -264,9 +286,14 @@ def _restore_inventory(local_app_home: Path, robot_results: Path):
                     continue
                 if not _directory_available(scope_dir):
                     continue
-                for path in sorted(scope_dir.iterdir()):
+                # Enforce the same admission limit as preview/capture/export.
+                # A backup must not certify a scope that recovery cannot read.
+                for path in _scoped_generation_paths(scope_dir) + [scope_dir / "restore-intent.json"]:
                     if path.name == "restore-intent.json":
-                        fingerprint = _source_fingerprint(path)
+                        try:
+                            fingerprint = _source_fingerprint(path)
+                        except FileNotFoundError:
+                            continue
                         state = _read_restore_state(path, slot)
                         if (not state or state["generation"] is not None
                                 or hashlib.sha256(_recovery_bytes(state["scope"])).hexdigest() != scope_dir.name):
@@ -308,7 +335,39 @@ def _restore_inventory(local_app_home: Path, robot_results: Path):
     return inventory
 
 
+def _publish_new_file(staged: Path, target: Path):
+    """Atomically publish a new file, never replace an existing generation."""
+    if os.name == "nt":
+        # Windows rename refuses to overwrite, even if target appeared late.
+        os.rename(staged, target)
+    else:
+        # POSIX rename overwrites. Exclusive link + unlink is same-volume.
+        os.link(staged, target)
+        staged.unlink()
+
+
+@dataclass(frozen=True)
+class _RestorePointReceipt:
+    path: Path
+    files: dict
+    info: dict
+    inventory: dict
+    fingerprint: tuple
+
+    def verify(self, local_app_home, robot_results):
+        if _source_fingerprint(self.path) != self.fingerprint:
+            raise ValueError("Published update backup changed; integrity verification failed.")
+        verify_restore_point(self.path, expected_files=self.files, expected_info=self.info)
+        if (_restore_inventory(local_app_home, robot_results) != self.inventory
+                or _source_fingerprint(self.path) != self.fingerprint):
+            raise ValueError("Local update backup sources or archive changed; pause active work and retry.")
+
+
 def create_restore_point(destination: Path, local_app_home: Path, robot_results: Path, version: str) -> Path:
+    return _create_restore_point(destination, local_app_home, robot_results, version).path
+
+
+def _create_restore_point(destination: Path, local_app_home: Path, robot_results: Path, version: str) -> _RestorePointReceipt:
     """Verify a stable inventory of local UI/robot files before publishing backup.
 
     Detect ordinary concurrent writes, replacements and new/removed evidence.
@@ -345,18 +404,24 @@ def create_restore_point(destination: Path, local_app_home: Path, robot_results:
                     raise ValueError("Local update backup sources changed; pause active work and retry.")
         with zipfile.ZipFile(temp, "a") as zipf:
             zipf.writestr("BACKUP-CHECKSUMS.json", json.dumps({"schema": 1, "files": source_digests}, sort_keys=True))
-        verify_restore_point(temp)
-        # Closing ZipFile flushes Python buffers, not the OS write cache.
-        # Do not advertise a restore point or launch Setup if its verified
-        # bytes cannot be flushed to the local filesystem.
+        # Close and flush before checking the actual staged bytes. The
+        # embedded manifest is not authoritative for this transaction.
         with temp.open("r+b") as stream:
             os.fsync(stream.fileno())
+        fingerprint = _source_fingerprint(temp)
+        verify_restore_point(temp, expected_files=source_digests, expected_info=meta)
         if _restore_inventory(local_app_home, robot_results) != inventory:
             raise ValueError("Local update backup sources changed; pause active work and retry.")
-        os.replace(temp, backup)
+        if _source_fingerprint(temp) != fingerprint:
+            raise ValueError("Staged update backup changed before integrity publication.")
+        _publish_new_file(temp, backup)
+        # Read the final published pathname, not just the temporary file.
+        # If disk or another writer changed it, retain evidence but block Setup.
+        receipt = _RestorePointReceipt(backup, source_digests, meta, inventory, _source_fingerprint(backup))
+        receipt.verify(local_app_home, robot_results)
     finally:
         temp.unlink(missing_ok=True)
-    return backup
+    return receipt
 
 
 
@@ -375,6 +440,16 @@ RECOVERY_RETAIN = 3
 RECOVERY_SCAN_LIMIT = 32
 RECOVERY_FILE = re.compile(r"^generation-[0-9]{20}-[0-9a-f]{64}\.json$")
 RECOVERY_SCOPE = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _scoped_generation_paths(directory):
+    paths = []
+    for path in directory.iterdir():
+        if RECOVERY_FILE.fullmatch(path.name):
+            paths.append(path)
+            if len(paths) > RECOVERY_SCAN_LIMIT:
+                raise ValueError("Unexpected recovery inventory size; originals preserved.")
+    return sorted(paths, reverse=True)
 
 
 def _recovery_bytes(value):
@@ -1306,13 +1381,7 @@ class WorkspaceRecovery:
         directory = self._directory(scope)
         if directory is None:
             return []
-        paths = []
-        for path in directory.iterdir():
-            if RECOVERY_FILE.fullmatch(path.name):
-                paths.append(path)
-                if len(paths) > RECOVERY_SCAN_LIMIT:
-                    raise ValueError("Unexpected recovery inventory size; originals preserved.")
-        return sorted(paths, reverse=True)
+        return _scoped_generation_paths(directory)
 
 
     def _state(self, scope):
@@ -1683,21 +1752,26 @@ class WorkspaceRecovery:
                     raise ValueError("Recovery generation already exists.")
                 if _source_fingerprint(temp) != fingerprint:
                     raise ValueError("Staged recovery changed before publication.")
-                os.replace(temp, target)
-                _read_recovery(target, scope)
+                _publish_new_file(temp, target)
+                published = _source_fingerprint(target)
+                if _read_recovery(target, scope) != doc:
+                    raise ValueError("Published recovery readback failed; originals retained.")
             finally:
                 temp.unlink(missing_ok=True)
-            # Only rotate previously admitted files; never choose a new
-            # retention victim from a concurrently changed directory.
+            # A competing restore may have observed the new generation.
+            # Do not prune any prior evidence under its newer revision.
             expected_paths = [target, *paths]
+            def assert_retention_authority():
+                if (self._generations(scope) != expected_paths
+                        or self._revision(scope, self._state(scope)) != current["restore_revision"]
+                        or _source_fingerprint(target) != published
+                        or any(_source_fingerprint(path) != inventory[path]
+                               for path in expected_paths if path != target)):
+                    raise ValueError("Recovery observation changed after publication; originals retained.")
+            assert_retention_authority()
             for obsolete in paths[RECOVERY_RETAIN - 1:]:
-                if self._generations(scope) != expected_paths:
-                    raise ValueError("Recovery inventory changed after publication; originals retained.")
-                if _source_fingerprint(obsolete) != inventory[obsolete]:
-                    raise ValueError("Recovery retention candidate changed; original retained.")
                 _read_recovery(obsolete, scope)
-                if _source_fingerprint(obsolete) != inventory[obsolete]:
-                    raise ValueError("Recovery retention candidate changed; original retained.")
+                assert_retention_authority()
                 obsolete.unlink()
                 expected_paths.remove(obsolete)
             return {"digest": digest, "created": created, "unchanged": False}
@@ -1890,12 +1964,17 @@ class WindowsUpdater:
                 release_windows = self.reserve_install_windows()
                 if not callable(release_windows):
                     raise ValueError("Windows update admission unavailable.")
-            backup = create_restore_point(self.app_home/"backups",self.app_home,self.robot_results,self.current)
-            verify_restore_point(backup)
+            receipt = _create_restore_point(self.app_home/"backups", self.app_home, self.robot_results, self.current)
+            backup = receipt.path
+            # The final admission still uses the independent source receipt,
+            # not a manifest that could have been replaced with the archive.
+            receipt.verify(self.app_home, self.robot_results)
             # A slow backup must not turn an earlier hash into permission to
             # launch a modified executable. Revalidate immediately before spawn.
             if _sha256(installer) != expected:
                 raise ValueError("The downloaded Setup changed after verification; installation was blocked.")
+            if _source_fingerprint(backup) != receipt.fingerprint:
+                raise ValueError("Published update backup changed; integrity verification failed.")
         except Exception:
             if callable(release_windows):
                 release_windows()

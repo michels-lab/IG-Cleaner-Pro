@@ -1,7 +1,8 @@
 param(
   [Parameter(Mandatory=$true)][string]$Installer,
   [Parameter(Mandatory=$true)][string]$Version,
-  [string]$PreviousInstaller = ''
+  [string]$PreviousInstaller = '',
+  [switch]$VerifyPublishedUpgrade
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -38,13 +39,28 @@ function CheckBrowserFixture($mode) {
 $browserManifest = Join-Path $env:RUNNER_TEMP ("igc-browser-migration-fixture-" + [guid]::NewGuid().ToString('N') + ".json")
 $previousDigest = $null
 try {
+  if ($VerifyPublishedUpgrade -or $PreviousInstaller) {
+    if (!$recoveryFixture) { throw "Published-artifact migration fixture is GitHub Actions only." }
+    $policy = (Get-Content (Join-Path $PSScriptRoot '..\release\distribution-manifest.json') -Raw | ConvertFrom-Json).releasePolicy
+    $previousTag = $policy.currentStableRelease
+    $previousHash = $policy.lastPublishedSetupSha256
+    # Same-version source previews after publication still need the real
+    # official-artifact migration. The publisher separately enforces a new tag.
+    if ($previousTag -notmatch '^v[0-9]+\.[0-9]+$' -or $previousHash -notmatch '^[a-f0-9]{64}$') {
+      throw "Invalid published Setup migration baseline."
+    }
+    if (!$PreviousInstaller) {
+      $PreviousInstaller = Join-Path $env:RUNNER_TEMP ("IG-Cleaner-Pro-Windows-Setup-$previousTag-published.exe")
+      Invoke-WebRequest -Uri "https://github.com/michels-lab/IG-Cleaner-Pro/releases/download/$previousTag/IG-Cleaner-Pro-Windows-Setup-$previousTag.exe" -OutFile $PreviousInstaller -TimeoutSec 120
+    }
+  }
   if ($PreviousInstaller) {
     if (!$recoveryFixture) { throw "Published-artifact migration fixture is GitHub Actions only." }
     $previousSetup = (Resolve-Path -LiteralPath $PreviousInstaller).Path
-    if ((Get-FileHash -LiteralPath $previousSetup -Algorithm SHA256).Hash.ToLowerInvariant() -ne '12647b29a8d9f44e6233e661d919916f04df57b5016e15704f463b132353f5a2') {
-      throw "Published v120.83 Setup checksum mismatch."
+    if ((Get-FileHash -LiteralPath $previousSetup -Algorithm SHA256).Hash.ToLowerInvariant() -ne $previousHash) {
+      throw "Published $previousTag Setup checksum mismatch."
     }
-    RunBounded $previousSetup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('/DIR="'+$prefix+'"')) 'Published v120.83 Setup'
+    RunBounded $previousSetup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('/DIR="'+$prefix+'"')) 'Published $previousTag Setup'
     $previousExe = Join-Path $prefix "InstaCleanerPro.exe"
     $previousDigest = (Get-FileHash -LiteralPath $previousExe -Algorithm SHA256).Hash
     RunBounded $previousExe @('--healthcheck') 'Published installed binary' 75

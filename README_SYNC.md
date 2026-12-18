@@ -1,3 +1,11 @@
+## 2026-12-18 — Granada de integridad transaccional y candidato v120.85
+
+**58% → 58% (7/12 P0).** **v120.84 — official stable GitHub release, published December 18, 2026 (UTC).** [Download](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84) · [Publisher 4/4 SUCCESS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50212948526) · exact source `1953b4084d5cc123eb5cd9815f743fbef2875416`, nine published assets with GitHub SHA-256 digests. Physical acceptance remains pending.
+Candidato FINAL v120.85 autorizado por "da release", no publicado. [Auditoría](docs/INFRASTRUCTURE_AUDIT.md) · [Progreso](docs/PROJECT_PROGRESS.md).
+- Reproducidos cuatro fallos en el código base: ZIP sustituido durante flush, manifiesto que admite rutas privadas, inventario de recuperación sin límite común y poda obsoleta al iniciar restore. Verificación tras flush y tras publicación con recibo independiente ligado a fuentes, política de entradas compartida, publicación exclusiva sin sobreescritura, chequeo de revisión de restore antes de cada poda y comprobación final antes de Setup. Cinco pruebas añadidas (incluye sustitución posterior y colisión); 95/95 updater PASS local.
+- Migración Windows de binario oficial v120.84 a candidato a partir de SHA-256 fijado en manifiesto; mismo test ejecutado por preview y publicador final. No se concluye PASS antes de CI exacta. #448 y #416 abiertos, sin acciones Instagram/Supabase ni borrado de almacenes, sin nueva edición. Límites: no snapshot de filesystem ni atomicidad multiproceso contra escritor hostil; se preservan originales y se exige reentrada verificable.
+- Candidato Windows/HTML/Android v120.85, misma firma, todos los gates automatizados obligatorios. Aceptación física POST-RELEASE PENDING.
+
 ## Granada 25-nov-2026 — v120.83 FINAL publicada: reparación de arranque
 
 [Release oficial](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83), exact tagged source `23a4759b0aae444e876f54017050f59a252720e3`, [publicador #45568444602](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602) **4/4 SUCCESS**, nueve activos SHA-256. Instalador Windows y selector nativo instalado (dos botones y Cancel), actualización y conservación de datos, render visual y Android firmado en emulador aprobados. [Recibo](docs/GRANADA_V12083_FINAL_RECEIPT_2026-11-25.md). #416 aceptación física pendiente; #413 desarrollo independiente excluido. Ruta P0 **58% (7/12)**; v120.84 reservada sin autorización. No RC/beta.
@@ -24,7 +32,7 @@ Owner explicitly authorized official stable distribution for subsequent physical
 
 > **Auth email issue (2026-10-11):** Hosted Supabase Auth/Brevo email templates remain a separate unresolved infrastructure check; successful GitHub release does not certify OTP deliverability.
 
-Current published stable: **v120.83**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83), [publisher 4/4 SUCCESS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45568444602), 9 SHA-256 assets. The next reserved development version **v120.84 is authorized for governed FINAL publication** only after exact-source gates pass. Physical startup acceptance remains open; this is not a published release.
+Current published stable: **v120.84**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84), [publisher 4/4 SUCCESS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50212948526), 9 SHA-256 assets. The next reserved development version **v120.85 is authorized for governed FINAL publication** only after exact-source gates pass. Physical startup acceptance remains open; the candidate is not published.
 
 ## v120.41 — Safe app-user switch and Desktop Instagram registry refresh
 
@@ -121,7 +129,7 @@ Manual/device validation is still required before calling the Android stable art
 
 ## Release rule
 
-The next reserved release target is **v120.84**, authorized only after exact-source automated gates pass. v120.83 published from 23a4759b0aae444e876f54017050f59a252720e3; one-use authorization consumed. Mandatory exact-source and device acceptance gates remain.
+The next reserved release target is **v120.85**, authorized only after exact-source automated gates pass. v120.84 published from 1953b4084d5cc123eb5cd9815f743fbef2875416; one-use authorization consumed. Physical acceptance remains pending.
 
 Authority: `release/distribution-manifest.json`.
 

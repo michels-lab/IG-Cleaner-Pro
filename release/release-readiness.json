@@ -1,7 +1,7 @@
 {
   "schema": "ig-cleaner-release-readiness-v1",
   "release_hold": false,
-  "reason": "Owner explicitly lifted the v120.84 publication hold on 2026-12-17, conditional on all automated gates. Physical acceptance remains unverified.",
+  "reason": "Explicit owner OP GRANADA and da release instruction on 2026-12-18 for next FINAL v120.85; every automated gate remains mandatory.",
   "owner_final_acceptance": {
     "approved": false,
     "release_tag": null,
@@ -31,16 +31,16 @@
     173,
     176
   ],
-  "next_version": "v120.84",
-  "notes": "v120.83 remains official until successful governed publication. Exact v120.84-only authorization; not an approval of critical acceptance or future releases.",
+  "next_version": "v120.85",
+  "notes": "v120.84 remains official until successful governed publication. Exact v120.85-only authorization; no physical acceptance or future release approval.",
   "owner_device_review_release_override": {
     "authorized": true,
-    "release_tag": "v120.84",
-    "source": "explicit-owner-chat-instruction-2026-12-17",
-    "owner_direct_quote": "Sí, levanta el hold de v120.84 y publica solo si pasan todos los gates automatizados",
+    "release_tag": "v120.85",
+    "source": "explicit-owner-chat-instruction-2026-12-18",
+    "owner_direct_quote": "da release",
     "physical_tests_deferred": true,
     "automated_publisher_gates_required": true,
-    "previous_published_release": "v120.83",
+    "previous_published_release": "v120.84",
     "disclosure": "PENDING POST-RELEASE OWNER REVIEW; exact tag only; all automated gates mandatory."
   },
   "owner_device_review_release_override_history": [
@@ -140,6 +140,19 @@
       "consumed_by_release": "v120.83",
       "consumed_run": 45568444602,
       "consumed_at": "2026-11-25T07:38:40Z"
+    },
+    {
+      "authorized": false,
+      "release_tag": "v120.84",
+      "source": "explicit-owner-chat-instruction-2026-12-17",
+      "owner_direct_quote": "Sí, levanta el hold de v120.84 y publica solo si pasan todos los gates automatizados",
+      "physical_tests_deferred": true,
+      "automated_publisher_gates_required": true,
+      "previous_published_release": "v120.83",
+      "disclosure": "Consumed by official FINAL v120.84, governed publisher 4/4 success; no owner physical acceptance or future release authorization.",
+      "consumed_by_release": "v120.84",
+      "consumed_run": 50212948526,
+      "consumed_at": "2026-12-18T03:05:00Z"
     }
   ]
 }

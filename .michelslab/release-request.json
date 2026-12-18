@@ -1,22 +1,22 @@
 {
-  "version": "120.84",
-  "tag": "v120.84",
+  "version": "120.85",
+  "tag": "v120.85",
   "authorized": true,
-  "authorization_source": "Explicit owner response 2026-12-17 lifting v120.84 hold; exact tag and automated gates only.",
+  "authorization_source": "Explicit owner instruction 2026-12-18: OP GRANADA and \"da release\"; limited to v120.85 after all automated publisher gates.",
   "requested_channel": "stable",
   "github_prerelease": false,
   "android_stable_artifact": "signed-production-keystore",
   "status": "requested",
-  "previous_stable_release": "v120.83",
-  "requested_at": "2026-12-17",
+  "previous_stable_release": "v120.84",
+  "requested_at": "2026-12-18",
   "owner_acceptance_note": "PENDING POST-RELEASE OWNER REVIEW; no physical acceptance or live Instagram operations asserted.",
-  "release_note": "Integrated Windows recovery/Focus authority, independent backup source integrity and exact publisher CI prerequisite.",
+  "release_note": "Transactional Windows recovery and source-bound update ZIP admission through Setup; previous published artifact migration in PR and publisher.",
   "previous_publication": {
-    "tag": "v120.83",
-    "run": 45568444602,
-    "commit": "23a4759b0aae444e876f54017050f59a252720e3",
-    "published_at": "2026-11-25T07:38:40Z",
-    "release_url": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83",
+    "tag": "v120.84",
+    "run": 50212948526,
+    "commit": "1953b4084d5cc123eb5cd9815f743fbef2875416",
+    "published_at": "2026-12-18T03:05:00Z",
+    "release_url": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84",
     "asset_count": 9
   }
 }

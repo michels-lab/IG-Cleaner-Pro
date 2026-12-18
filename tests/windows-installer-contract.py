@@ -132,3 +132,9 @@ for workflow in (".github/workflows/release.yml", ".github/workflows/profile-cou
     assert '-TimeoutSeconds 100 }' not in body, "Stray PowerShell brace in frozen EXE step"
 
 print("Windows installer source, branding, license, persistence and release routing: PASS")
+
+# One verified migration baseline, including the exact final publisher.
+assert re.fullmatch(r"[a-f0-9]{64}", manifest["releasePolicy"]["lastPublishedSetupSha256"])
+assert "lastPublishedSetupSha256" in smoke and "currentStableRelease" in smoke
+for workflow_path in (".github/workflows/release.yml", ".github/workflows/profile-counts-windows-preview.yml"):
+    assert "-VerifyPublishedUpgrade" in (ROOT / workflow_path).read_text(encoding="utf-8")

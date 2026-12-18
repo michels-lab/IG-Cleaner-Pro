@@ -1,3 +1,11 @@
+## v120.85 — candidate FINAL (not published)
+
+- Windows: verified backup durability before Setup, shared privacy and recovery inventory admission, no overwrite of old backup/generation, retention stops if restore authority changes.
+- Real upgrade test from published v120.84 in both preview and governed publisher.
+- Windows, standalone HTML and signed Android version alignment; Android feature scope unchanged; owner physical acceptance pending.
+
+**v120.84 — official stable GitHub release, published December 18, 2026 (UTC).** [Download](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84) · [Publisher 4/4 SUCCESS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50212948526) · exact source `1953b4084d5cc123eb5cd9815f743fbef2875416`, nine published assets with GitHub SHA-256 digests. Physical acceptance remains pending.
+
 ## v120.84 — candidate FINAL (not yet published)
 
 - Pending Double Check, Focus and reopen use persisted cohort and first-review authority; prevent stale, blocked, own or protected profiles from being opened; record only admitted requests.
