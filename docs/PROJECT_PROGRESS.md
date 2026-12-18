@@ -1,3 +1,11 @@
+## 2026-12-18 — Granada de integridad transaccional y candidato v120.85
+
+**58% → 58% (7/12 P0).** **v120.84 — official stable GitHub release, published December 18, 2026 (UTC).** [Download](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84) · [Publisher 4/4 SUCCESS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50212948526) · exact source `1953b4084d5cc123eb5cd9815f743fbef2875416`, nine published assets with GitHub SHA-256 digests. Physical acceptance remains pending.
+Candidato FINAL v120.85 autorizado por "da release", no publicado. [Auditoría](docs/INFRASTRUCTURE_AUDIT.md) · [Progreso](docs/PROJECT_PROGRESS.md).
+- Reproducidos cuatro fallos en el código base: ZIP sustituido durante flush, manifiesto que admite rutas privadas, inventario de recuperación sin límite común y poda obsoleta al iniciar restore. Verificación tras flush y tras publicación con recibo independiente ligado a fuentes, política de entradas compartida, publicación exclusiva sin sobreescritura, chequeo de revisión de restore antes de cada poda y comprobación final antes de Setup. Cinco pruebas añadidas (incluye sustitución posterior y colisión); 95/95 updater PASS local.
+- Migración Windows de binario oficial v120.84 a candidato a partir de SHA-256 fijado en manifiesto; mismo test ejecutado por preview y publicador final. No se concluye PASS antes de CI exacta. #448 y #416 abiertos, sin acciones Instagram/Supabase ni borrado de almacenes, sin nueva edición. Límites: no snapshot de filesystem ni atomicidad multiproceso contra escritor hostil; se preservan originales y se exige reentrada verificable.
+- Candidato Windows/HTML/Android v120.85, misma firma, todos los gates automatizados obligatorios. Aceptación física POST-RELEASE PENDING.
+
 ## 2026-12-17 — Granada de convergencia y candidato FINAL v120.84
 
 **58% → 58% (7/12 P0).** v120.83 continúa publicada con nueve activos; v120.84 solicitada explícitamente por Michel ("Sí, levanta el hold de v120.84 y publica solo si pasan todos los gates automatizados"). No aceptación física inferida; PENDING POST-RELEASE OWNER REVIEW.

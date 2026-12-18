@@ -44,12 +44,12 @@ def owner_device_review_override_active(readiness: dict, tag: str) -> bool:
         return False
     if (override.get("release_tag") != tag
             or readiness.get("next_version") != tag
-            # The owner explicitly lifted the v120.84 hold on 17-Dec.
+            # The owner explicitly requested the next FINAL release on 18-Dec.
             # Previous consumed approvals and future versions are ineligible.
-            or tag != "v120.84"
+            or tag != "v120.85"
             or readiness.get("release_hold") is not False
-            or override.get("source") != "explicit-owner-chat-instruction-2026-12-17"
-            or override.get("owner_direct_quote") != "Sí, levanta el hold de v120.84 y publica solo si pasan todos los gates automatizados"
+            or override.get("source") != "explicit-owner-chat-instruction-2026-12-18"
+            or override.get("owner_direct_quote") != "da release"
             or override.get("consumed_by_release") is not None
             or override.get("consumed_run") is not None
             or any(isinstance(item, dict) and item.get("consumed_by_release") == tag

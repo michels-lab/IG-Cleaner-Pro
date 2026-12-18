@@ -22,19 +22,19 @@ Owner explicitly authorized official stable distribution for subsequent physical
 
 # IG Cleaner Pro — Update, Distribution & State Migration Contract
 
-**Published stable: [v120.83](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.83). Next reserved version: v120.84 (not published).** The built-in Windows updater checks the published GitHub stable channel without installing anything automatically; downloading and launching the verified Setup both require explicit owner action. This document reports the published channel, not the candidate asset names in the distribution manifest.
+**Published stable: [v120.84](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84). Next reserved version: v120.85 (not published).** The built-in Windows updater checks the published GitHub stable channel without installing anything automatically; downloading and launching the verified Setup both require explicit owner action. This document reports the published channel, not the candidate asset names in the distribution manifest.
 
 This document defines the safe update path for Desktop/local-Web and Android. It is an engineering contract, not a claim that every delivery channel is already production-ready.
 
 ## Distribution
 
 ### Desktop / local-Web
-The **primary Desktop release artifact is the standalone HTML** declared in `release/distribution-manifest.json`: `IG-Cleaner-Pro-Desktop-v{version}.html` (currently v120.83 in official published releases; next v120.84 reserved but NOT authorized). Download and open it directly: the original application icon, author portrait and Michel's Lab logo are embedded as data URIs, so no extraction or additional assets folder is needed. The ZIP (`IG-Cleaner-Pro-Desktop-v{version}.zip`) remains an **optional full package** containing the HTML entrypoint and original independent assets. Both belong on the same GitHub release beside the signed Android APK and must be listed in `SHA256SUMS.txt`. A Desktop update must never require uploading the user's Instagram export or browser state.
+The **primary Desktop release artifact is the standalone HTML** declared in `release/distribution-manifest.json`: `IG-Cleaner-Pro-Desktop-v{version}.html` (currently v120.84 in official published releases; next v120.85 authorized but NOT published). Download and open it directly: the original application icon, author portrait and Michel's Lab logo are embedded as data URIs, so no extraction or additional assets folder is needed. The ZIP (`IG-Cleaner-Pro-Desktop-v{version}.zip`) remains an **optional full package** containing the HTML entrypoint and original independent assets. Both belong on the same GitHub release beside the signed Android APK and must be listed in `SHA256SUMS.txt`. A Desktop update must never require uploading the user's Instagram export or browser state.
 
 Before any update that changes persistent state, the user must be able to export a full backup from Vault. Replacing the HTML file must preserve the browser origin when state continuity is expected; opening the app from a different origin, path, or browser profile can create a separate local-storage context.
 
 ### Android
-GitHub Releases distribute the signed stable Android APK directly; read the current stable version from `release/distribution-manifest.json` (currently v120.83 in official published releases; next v120.84 reserved but NOT authorized). Google Play distribution is separate and requires target-device/update-path validation; publication on GitHub is not Google Play publication.
+GitHub Releases distribute the signed stable Android APK directly; read the current stable version from `release/distribution-manifest.json` (currently v120.84 in official published releases; next v120.85 authorized but NOT published). Google Play distribution is separate and requires target-device/update-path validation; publication on GitHub is not Google Play publication.
 
 Publishing is explicit. CI/build success by itself does not authorize a release. Michel validates the official installed published release rather than branch or Actions preview artifacts. A branch merge alone is not a publication.
 
@@ -153,3 +153,7 @@ Four fixed projections reuse existing verified generations and schema-3 revision
 Full mode now uses the same type-aware empty-ledger preflight as selective modes, including valid empty compact profile history. The existing exact-scope guard also compares ordinary serialized values and active Focus across every awaited durable store in full mode. Concurrent drift stops subsequent writes and retains the native intent; no automatic rollback over a competing writer. This is not a cross-store transaction; already committed data may remain. Negative fixture covers wrong-type empty values and full-mode drift during audit restore. Exact CI required.
 
 An explicit resume of an already active schema-3 intent now rotates the revision as well. A renderer that observed the preceding revision cannot subsequently begin, finish, abandon, or roll back that attempt. Both a new begin and an explicit resume require a changed revision receipt; a lost response requires fresh preview. Previously an active same-mode begin could grant the same revision to two renderers. Tests cover all eight restore modes plus Chromium stale client and full-mode real audit commit/drift. This is still not cancellation of an already in-flight IndexedDB transaction.
+
+## December 18 — verified pre-update backup admission
+
+The shared Windows installer test now downloads the pinned v120.84 artifact from the distribution manifest, checks its SHA-256, and runs the real installed migration in both preview CI and the final publisher. The native update receipt binds source inventory, independent digests, metadata and final archive identity; invalid or changed evidence blocks Setup without deleting originals. This is not physical owner acceptance.
