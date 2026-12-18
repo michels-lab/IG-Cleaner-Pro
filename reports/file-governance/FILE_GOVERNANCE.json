@@ -28,8 +28,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 6,
-  "inventory_fingerprint": "8f43b5308474b239b42d064d234905319c128611006825b9c62f39165caf958a",
-  "evidence_fingerprint": "0f89675d1668c99278606a34498e59cbdd2f814a25e091fd9b241763dec69228",
+  "inventory_fingerprint": "f7474f5a7cc15a4c0da6723dd826daeebc6278ba7c463985c2760dc6d04583f4",
+  "evidence_fingerprint": "d21e1eda6e344e517bbf647c89f04c66147e96867798117bf5641eb8c4abbdd8",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -365,7 +365,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4d267eb9b5269179abb57f7cf37cd61e16c10bd8"
+      "blob": "63d35d7da62d9e3679441e9e3de65e21ac0ce7e9"
     },
     {
       "path": "android/app/src/main/java/com/michelslab/igcleaner/NativeAccountScope.java",
@@ -3298,7 +3298,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "1cfb146cca4b04f4a0ee1e6319f9c79370aa316e"
+      "blob": "0501acc1788c7c51b4d37a89276eb7e18a6874a0"
     },
     {
       "path": "tests/test_automation_warning_events.py",
@@ -4090,11 +4090,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "2ab874705ee09665",
+      "id": "28ece04e7347300d",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "1 implementation/config paths changed since this log's last commit; examples: tools/test_windows_installer.ps1",
+      "observation": "3 implementation/config paths changed since this log's last commit; examples: android/app/src/main/java/com/michelslab/igcleaner/MainActivity.java, tests/test_android_workspace_sync_races.py, tools/test_windows_installer.ps1",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
