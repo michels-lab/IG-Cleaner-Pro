@@ -1,3 +1,11 @@
+## 2026-12-18 — Handoff Granada: candidato v120.86, Pending ZIP
+
+- Repo `michels-lab/IG-Cleaner-Pro`; owner: app maintainer/release manager; branch `realmichelduarte-analyze-repository`; base HEAD `7648b8a898b3a4423e4f0c0e74cd8af0b8105420`. Sin task ID/PR propio todavía; no hay claim activo de IG Cleaner Pro en el registro maestro consultado.
+- v120.85 está publicada (source `d266673d740349a74fb26b518a77699ba9722090`; publisher `50259665938`). El manifiesto de main indicaba v120.84/v120.85 por un desfase; candidato v120.86 y su autorización exacta se prepararon sin reutilizar v120.85.
+- Hallazgo corregido en fuente local: texto descriptivo en `value` no debe impedir el uso de un `href` de Instagram válido. Se añadió fixture negativa y diagnóstico de filas; identidades no verificables/conflictivas y preservación de Pending anterior siguen protegidos.
+- Validaciones locales ya ejecutadas: tests Pending ZIP y estado parcial, fixture contract, 9 tests de readiness, publisher contract, standalone HTML, signing contract, contrato documental (10/10), readiness CLI y `git diff --check`; todas PASS. El HTML autónomo generado también pasó smoke en Chrome instalado a 390×844 y 1360×900, con About e imágenes visibles y apertura/cierre.
+- Pendiente: llevar el cambio a `main`, confirmar CI del SHA exacto, Desktop visual render, Setup instalado/lanzado, APK firmado instalado, checksums y publisher estable v120.86. No inspeccionado el ZIP real; no cuenta/dispositivo/Instagram físico; aceptación del propietario post-release. Progreso global 58% (7/12), cinco hitos físicos pendientes.
+
 ## 2026-12-18 — Granada de integridad transaccional y candidato v120.85
 
 **58% → 58% (7/12 P0).** **v120.84 — official stable GitHub release, published December 18, 2026 (UTC).** [Download](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84) · [Publisher 4/4 SUCCESS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50212948526) · exact source `1953b4084d5cc123eb5cd9815f743fbef2875416`, nine published assets with GitHub SHA-256 digests. Physical acceptance remains pending.

@@ -9874,8 +9874,11 @@ function igcPendingIdentity(values,urls){
       const value=raw.trim();
       if(!value)continue;
       let user='';
-      if(!urlOnly&&/^@?[A-Za-z0-9._]{1,30}$/.test(value))user=cleanUsername(value);
-      else{
+      if(!urlOnly&&!/^https?:\/\//i.test(value)){
+        // A display label may live in value; identity still needs verified evidence.
+        if(!/^@?[A-Za-z0-9._]{1,30}$/.test(value))continue;
+        user=cleanUsername(value);
+      }else{
         const match=value.match(/^https?:\/\/(?:www\.)?instagram\.com\/(?:_u\/)?([A-Za-z0-9._]{1,30})\/?(?:[?#][^\s]*)?$/i);
         if(!match)return '';
         user=cleanUsername(match[1]);
@@ -9973,10 +9976,15 @@ function dedupePending(list){const map=new Map();(list||[]).forEach(x=>{if(!x||!
 // unique parsed handles ALONE is not enough: a partly unreadable shard would
 // silently omit real Pending requests while still overwriting saved history.
 // Duplicated usernames remain legitimate source rows (dedupe happens later).
-function pendingUnreadableEntries(data,source){
+function pendingUnreadableRowNumbers(data,source){
  const rows=igcPendingNativeRows(data);
- if(!rows)return 1;
- return rows.reduce((n,row)=>n+(igcParsePendingRecord(row,source).invalid?1:0),0);
+ if(!rows)return [1];
+ const unreadable=[];
+ rows.forEach((row,index)=>{if(igcParsePendingRecord(row,source).invalid)unreadable.push(index+1)});
+ return unreadable;
+}
+function pendingUnreadableEntries(data,source){
+ return pendingUnreadableRowNumbers(data,source).length;
 }
 async function processPendingFiles(){
  const files=document.getElementById('pendingInput')?.files;
@@ -14297,11 +14305,13 @@ async function parseZipPending(items,zipName='',observed=undefined,diagnostics=d
     const declaredSent=item.payload?.data?.relationships_follow_requests_sent;
     const verifiedEmptyShard=item.payload?.format==='json'&&
       Array.isArray(declaredSent)&&declaredSent.length===0;
-    const missing=item.payload?.format==='json'?
-      pendingUnreadableEntries(item.payload.data,item.entry?.name||''):0;
-    if(missing>0)throw new Error(
+    const missingRows=item.payload?.format==='json'?
+      pendingUnreadableRowNumbers(item.payload.data,item.entry?.name||''):[];
+    if(missingRows.length>0)throw new Error(
       'El archivo Pending '+basename(item.entry?.name||item.file?.name||'')+
-      ' tiene '+missing+' solicitud(es) sin @usuario verificable. No se importó ninguna parte del ZIP. Se conservaron los Pending anteriores.');
+      ' tiene '+missingRows.length+' solicitud(es) sin @usuario verificable; filas con problema (desde 1): '+
+      missingRows.slice(0,10).join(', ')+(missingRows.length>10?'…':'')+
+      '. No se importó ninguna parte del ZIP. Se conservaron los Pending anteriores.');
     if(!rows.length&&!verifiedEmptyShard)
       throw new Error('El archivo Pending '+basename(item.entry?.name||item.file?.name||'')+
         ' no pudo aportar solicitudes verificables. No se importó ninguna parte del ZIP. Se conservaron los Pending anteriores.');

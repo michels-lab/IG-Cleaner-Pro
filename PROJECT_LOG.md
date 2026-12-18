@@ -1,3 +1,20 @@
+## 2026-12-18 — Granada: candidato v120.86 para la regresión ZIP Pending
+
+- GitHub confirma v120.85 como última estable (`d266673d740349a74fb26b518a77699ba9722090`, publisher run `50259665938`, nueve activos). Se reconcilió el manifiesto que aún presentaba v120.84 como estable/v120.85 como próximo; el nuevo objetivo autorizado queda limitado a v120.86. La autorización previa de v120.85 se conserva como consumida, no reutilizable.
+- La instrucción actual del propietario es “puedes correr op granada y dar releasE?”. Se actualizó el release gate para aceptar únicamente la etiqueta exacta v120.86, conservar `owner_final_acceptance=false` y dejar la aceptación física pendiente; todos los gates automatizados continúan obligatorios.
+- Se alinearon manifiesto, solicitud, build/versionCode Android, Desktop, notas y pruebas. El arreglo restaura el fallback a un `href` de perfil verificado cuando `value` contiene texto descriptivo; identidades conflictivas/no verificables siguen rechazadas y los errores indican filas.
+- Validación local ejecutada: `node --check` de ambos tests Pending ZIP; `pending-zip-completeness`, `pending-zip-shards-runtime`, `zip-partial-relationships-preserve`, `fixture-contract`, `test_release_readiness_gate` (9/9), `release-publisher-contract`, `standalone-desktop-contract`, `android-signing-contract`, `test_update_docs_contract` (10/10), readiness CLI y `git diff --check` — PASS. HTML autónomo v120.86 generado y abierto en Chrome instalado a 390×844 y 1360×900; About, imágenes y apertura/cierre visibles — PASS local, aún no exact-source CI.
+- Estado: candidato aún no integrado/publicado en esta anotación; quedan CI exacta, render Chromium de Home/About, Windows Setup instalado/lanzado, APK firmado instalado, checksums y publicación gobernada. No se inspeccionó el ZIP real ni se realizaron acciones de Instagram o pruebas físicas. Las cinco aceptaciones físicas siguen pendientes; avance global conservado en 58% (7/12).
+
+## 2026-12-18 — ZIP Pending rejects a verified profile link
+
+- Latest published stable remains [v120.85](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.85), source `d266673d740349a74fb26b518a77699ba9722090`. No release was started for this fix.
+- The owner reports the same ZIP imports in Desktop HTML v120.77 and fails in v120.85. Compared published artifacts directly: v120.77 asset SHA-256 `04c652b426c93937712f340e3c9e2981526ba398f7d788eece2435bd406349ef`; v120.85 asset SHA-256 `3046bf63071583d22d0d5c7a57890854715452c0128fc48005b8c04973b4d9d1`.
+- Regression introduced in `b41adedd` (Dec 12): v120.77 resolved identity with `cleanUsername(value)||cleanUsername(href)`. The v120.85 strict resolver instead treated a non-handle `value` as a URL and returned invalid before checking a valid sibling `href`. Existing tests covered handle-valued records and invalid/conflicting identities, but not descriptive `value` plus valid profile URL.
+- Reproduced the exact v120.85 error using a synthetic, structurally valid Pending row with display text in `value` and a verified Instagram profile in `href`. The new regression failed before the source fix with the same “1 solicitud(es) sin @usuario verificable” message.
+- The resolver now ignores non-handle, non-URL display text while continuing to require a verified identity. Invalid/foreign profile URLs and conflicting usernames remain rejected; failed imports still preserve saved Pending data. ZIP errors now include the 1-based invalid row number(s). Desktop companion and local-Web sources are updated.
+- `tests/pending-zip-completeness.test.cjs` and `tests/pending-zip-shards-runtime.test.cjs` now cover the fix and row diagnostics. Pending ZIP completeness/shards and partial-import preservation tests pass locally. Actual owner ZIP/account data was not read; CI and installed-runtime acceptance remain pending.
+
 ## 2026-12-18 — PR #505 integrado y v120.85 estabilizada
 
 - PR [#505](https://github.com/michels-lab/IG-Cleaner-Pro/pull/505) reconciliado sobre `main`, merge `8cbd2ad26835a8b161d0a80e5b41e68e50f9041f`.
@@ -6,13 +23,12 @@
 - Latest stable actual: [v120.85](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.85).
 - No se afirmó una ronda autenticada real, acción Instagram real, emulador/dispositivo físico ni aceptación owner.
 
-## 2026-12-18 — Granada de integridad transaccional y candidato v120.85
+## 2026-12-18 — Granada transaccional y publicación v120.85
 
-**58% → 58% (7/12 P0).** **v120.84 — official stable GitHub release, published December 18, 2026 (UTC).** [Download](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84) · [Publisher 4/4 SUCCESS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50212948526) · exact source `1953b4084d5cc123eb5cd9815f743fbef2875416`, nine published assets with GitHub SHA-256 digests. Physical acceptance remains pending.
-Candidato FINAL v120.85 autorizado por "da release", no publicado. [Auditoría](docs/INFRASTRUCTURE_AUDIT.md) · [Progreso](docs/PROJECT_PROGRESS.md).
-- Reproducidos cuatro fallos en el código base: ZIP sustituido durante flush, manifiesto que admite rutas privadas, inventario de recuperación sin límite común y poda obsoleta al iniciar restore. Verificación tras flush y tras publicación con recibo independiente ligado a fuentes, política de entradas compartida, publicación exclusiva sin sobreescritura, chequeo de revisión de restore antes de cada poda y comprobación final antes de Setup. Cinco pruebas añadidas (incluye sustitución posterior y colisión); 95/95 updater PASS local.
-- Migración Windows de binario oficial v120.84 a candidato a partir de SHA-256 fijado en manifiesto; mismo test ejecutado por preview y publicador final. No se concluye PASS antes de CI exacta. #448 y #416 abiertos, sin acciones Instagram/Supabase ni borrado de almacenes, sin nueva edición. Límites: no snapshot de filesystem ni atomicidad multiproceso contra escritor hostil; se preservan originales y se exige reentrada verificable.
-- Candidato Windows/HTML/Android v120.85, misma firma, todos los gates automatizados obligatorios. Aceptación física POST-RELEASE PENDING.
+**58% → 58% (7/12 P0).** **v120.85 — stable GitHub release**, publicada desde `d266673d740349a74fb26b518a77699ba9722090`, publisher run `50259665938`, nueve activos con SHA-256. Aceptación física sigue pendiente.
+- Se reprodujeron y corrigieron cuatro fallos de integridad en recuperación/update: sustitución ZIP tras flush, rutas privadas en manifiesto, inventario sin límite común y poda con autoridad obsoleta. El trabajo añadió comprobaciones de identidad del origen/archivo, prevención de sobreescritura y fences antes de Setup.
+- Evidencia local registrada: 95/95 pruebas del updater; el publisher oficial v120.85 terminó SUCCESS. No se afirmó aceptación física, acciones reales de Instagram ni Supabase autenticado.
+- v120.85 ya está publicada; la autorización quedó consumida. El arreglo de Pending ZIP y v120.86 son un bloque posterior, documentado arriba. [Auditoría](docs/INFRASTRUCTURE_AUDIT.md) · [Progreso](docs/PROJECT_PROGRESS.md).
 
 ## 2026-12-17 — Granada de convergencia y candidato FINAL v120.84
 

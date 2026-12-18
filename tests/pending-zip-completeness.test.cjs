@@ -160,6 +160,28 @@ assert.equal(ctx.parseHTMLUsers(
 ctx.igcParseDetected=(detected,text,source)=>ctx.extractPendingRequestsFromJSON(detected.data,source);
 ctx.pendingRequestsRaw=[{username:"old.saved",timestamp:1}];
 (async()=>{
+ const validProfileHref={relationships_follow_requests_sent:[{
+  string_list_data:[{
+   value:"Cuenta de prueba",
+   href:"https://www.instagram.com/verified.handle/",
+   timestamp:1700000999
+  }]
+ }]};
+ const validProfileItem={
+  entry:{name:"connections/followers_and_following/pending_follow_requests.json"},
+  file:{name:"pending_follow_requests.json",size:140},
+  payload:{format:"json",category:"pending_follow_requests",data:validProfileHref},
+  text:JSON.stringify(validProfileHref)
+ };
+ assert.equal(await ctx.parseZipPending([validProfileItem],"valid-profile-href.zip"),1,
+  "A verified Instagram profile URL must remain usable when the export value is display text");
+ assert.deepEqual(Array.from(ctx.pendingRequestsRaw,x=>x.username),["verified.handle"]);
+ const displayNameOnly={relationships_follow_requests_sent:[{
+  string_list_data:[{value:"Cuenta de prueba"}]
+ }]};
+ assert.equal(ctx.pendingUnreadableEntries(displayNameOnly,"pending_follow_requests.json"),1,
+  "Display text without independently verifiable profile identity remains invalid");
+
  const spanishItem={
   entry:{name:"connections/followers_and_following/pending_follow_requests.json"},
   file:{name:"pending_follow_requests.json",size:56000},

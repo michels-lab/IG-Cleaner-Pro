@@ -1,15 +1,22 @@
+## 2026-12-18 — Candidato v120.86: corrección de importación Pending ZIP
+
+**58% → 58% (7/12 P0; sin nuevo hito contado todavía).** La estable sigue siendo [v120.85](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.85), publicada desde `d266673d740349a74fb26b518a77699ba9722090`. Se verificó una regresión frente a v120.77: texto descriptivo en `value` impedía aprovechar un `href` de perfil válido. El cambio local restaura ese fallback verificado, conserva rechazo de identidades inválidas/conflictivas y agrega diagnósticos por fila. El HTML autónomo pasó smoke local en Chrome instalado, compacto y ancho; no se cuenta como exact-source CI/render de release.
+
+- Fuente y pruebas locales: PASS (ZIP Pending completeness/shards, preservación de importación parcial, fixtures y readiness/publisher contracts).
+- Exact-source CI, PR/merge, render de Desktop, Windows Setup instalado/lanzado, APK firmado instalado y publicación: pendientes.
+- El propietario pidió Operación Granada y release; v120.86 queda autorizado solo para gates automatizados completos. No se marca aceptación física: las cinco comprobaciones reales siguen pendientes.
+
 ## 2026-12-18 — v120.85 publicada y corrección Android integrada
 
 **58% → 58% (7/12 P0).** La estable publicada es [v120.85](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.85), con source `d266673d740349a74fb26b518a77699ba9722090` y nueve activos verificados. PR [#505](https://github.com/michels-lab/IG-Cleaner-Pro/pull/505) se reconcilió sobre `main`, pasó Android build, APK instalado, Desktop, About y Supabase RLS, y se fusionó en `8cbd2ad26835a8b161d0a80e5b41e68e50f9041f`. El CI postmerge exacto pasó Desktop, Android build/RLS y validación de estado.
 
 La corrección conserva `workspace_state` de reseñas/protecciones cuando Follower/Following están ausentes parcialmente en caché, sin borrar decisiones. Evidencia: 10+6+1 suites locales PASS y Supabase Auth público HTTP 200; RLS local PASS. La operación autenticada real con un usuario, emulador/instalado y cuenta Instagram sigue pendiente.
 
-## 2026-12-18 — Granada de integridad transaccional y candidato v120.85
+## 2026-12-18 — Granada transaccional y publicación v120.85
 
-**58% → 58% (7/12 P0).** **v120.85 — official stable GitHub release, published December 18, 2026 (UTC).** [Download](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.85) · [Publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50259665938) · exact source `d266673d740349a74fb26b518a77699ba9722090`, nine published assets with GitHub SHA-256 digests. Physical acceptance remains pending.
-- Reproducidos cuatro fallos en el código base: ZIP sustituido durante flush, manifiesto que admite rutas privadas, inventario de recuperación sin límite común y poda obsoleta al iniciar restore. Verificación tras flush y tras publicación con recibo independiente ligado a fuentes, política de entradas compartida, publicación exclusiva sin sobreescritura, chequeo de revisión de restore antes de cada poda y comprobación final antes de Setup. Cinco pruebas añadidas (incluye sustitución posterior y colisión); 95/95 updater PASS local.
-- Migración Windows de binario oficial v120.84 a candidato a partir de SHA-256 fijado en manifiesto; mismo test ejecutado por preview y publicador final. No se concluye PASS antes de CI exacta. #448 y #416 abiertos, sin acciones Instagram/Supabase ni borrado de almacenes, sin nueva edición. Límites: no snapshot de filesystem ni atomicidad multiproceso contra escritor hostil; se preservan originales y se exige reentrada verificable.
-- Candidato Windows/HTML/Android v120.85, misma firma, todos los gates automatizados obligatorios. Aceptación física POST-RELEASE PENDING.
+**58% → 58% (7/12 P0).** **v120.85 — estable publicada** desde `d266673d740349a74fb26b518a77699ba9722090`, [publisher run `50259665938`](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50259665938), nueve activos con SHA-256. Aceptación física pendiente.
+- Se reprodujeron/corrigieron fallos en verificación del ZIP tras flush, admisión de rutas privadas, límites de inventario y vigencia de autoridad durante poda. Se añadieron tests de regresión; la bitácora registra 95/95 pruebas del updater PASS.
+- v120.85 ya fue publicada; su autorización se consumió. Aceptación física/Instagram real continúa pendiente y no se cuenta como hito verificado.
 
 ## 2026-12-17 — Granada de convergencia y candidato FINAL v120.84
 

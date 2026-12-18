@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.85 official stable published; Android partial-cache review-state fix integrated and exact main CI green.",
+  "phase": "v120.85 official stable published; v120.86 ZIP Pending regression candidate has local tests passing; exact-source CI, merge, publisher and physical owner acceptance remain pending.",
   "last_source_merge": "8cbd2ad26835a8b161d0a80e5b41e68e50f9041f",
   "latest_verified_stable": "v120.85",
   "release_hold": false,
