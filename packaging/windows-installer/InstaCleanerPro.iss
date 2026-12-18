@@ -59,8 +59,6 @@ english.OptionalShortcuts=Optional shortcuts:
 spanish.OptionalShortcuts=Accesos directos opcionales:
 english.LaunchApp=Launch Insta Cleaner Pro
 spanish.LaunchApp=Abrir Insta Cleaner Pro
-english.PinTaskbarHelp=Show how to pin Insta Cleaner Pro to the taskbar
-spanish.PinTaskbarHelp=Ver cómo anclar Insta Cleaner Pro a la barra de tareas
 english.DeveloperEdition=Create Developer Edition desktop shortcut (Start menu always available)
 spanish.DeveloperEdition=Crear acceso a Developer Edition en escritorio (disponible en Inicio)
 
@@ -70,7 +68,6 @@ Source: "{#PayloadDir}\README.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\BUILD-INFO.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\EXECUTABLE-SHA256.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\chrome-extension\*"; DestDir: "{app}\chrome-extension"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "TaskbarPinning.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\Insta Cleaner Pro"; Filename: "{app}\InstaCleanerPro.exe"; IconFilename: "{app}\InstaCleanerPro.exe"
@@ -85,5 +82,3 @@ Name: "developeredition"; Description: "{cm:DeveloperEdition}"; GroupDescription
 
 [Run]
 Filename: "{app}\InstaCleanerPro.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
-; Windows taskbar pinning is always a human choice, not a shell hack.
-Filename: "{sys}\notepad.exe"; Parameters: """{app}\TaskbarPinning.txt"""; Description: "{cm:PinTaskbarHelp}"; Flags: nowait postinstall skipifsilent unchecked
