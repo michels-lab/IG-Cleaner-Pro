@@ -24,12 +24,11 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 5
   },
-  "finding_total": 6,
-  "inventory_fingerprint": "f7474f5a7cc15a4c0da6723dd826daeebc6278ba7c463985c2760dc6d04583f4",
-  "evidence_fingerprint": "d21e1eda6e344e517bbf647c89f04c66147e96867798117bf5641eb8c4abbdd8",
+  "finding_total": 5,
+  "inventory_fingerprint": "c33b5895b8b5fc78d54bd7a57e6f0ab013db22b09c7ccb6385bfefdfe76a5c93",
+  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "254a6f1675ff088f10672121b057a84bea572b8f"
+      "blob": "f4bf90ff7101b0d091abc125f572e7b242911c72"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,7 +252,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "c0e2f29b57efeecd886b2ee59ad3e690f11d7717"
+      "blob": "9a1a0ba176319474fece927f5faa2ca81f88407e"
     },
     {
       "path": "README.md",
@@ -1639,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "c787a7ac292ca9bf1dd11d9392f7dde6a3741b5a"
+      "blob": "35c7684fe22402fb273d48922a2e8b07a2a6121b"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -4087,15 +4086,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "28ece04e7347300d",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "3 implementation/config paths changed since this log's last commit; examples: android/app/src/main/java/com/michelslab/igcleaner/MainActivity.java, tests/test_android_workspace_sync_races.py, tools/test_windows_installer.ps1",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
