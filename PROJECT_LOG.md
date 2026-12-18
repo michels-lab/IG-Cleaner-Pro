@@ -1,3 +1,11 @@
+## 2026-12-18 — PR #505 integrado y v120.85 estabilizada
+
+- PR [#505](https://github.com/michels-lab/IG-Cleaner-Pro/pull/505) reconciliado sobre `main`, merge `8cbd2ad26835a8b161d0a80e5b41e68e50f9041f`.
+- Android preserva el ledger account-scoped de reseñas/protecciones cuando falta parte de la caché Following/Followers.
+- Supabase: endpoint público Auth `/auth/v1/settings` respondió HTTP 200; el acceso anónimo a `devices` quedó denegado por privilegios/RLS; RLS local, build Android y CI postmerge exacto pasaron.
+- Latest stable actual: [v120.85](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.85).
+- No se afirmó una ronda autenticada real, acción Instagram real, emulador/dispositivo físico ni aceptación owner.
+
 ## 2026-12-18 — Granada de integridad transaccional y candidato v120.85
 
 **58% → 58% (7/12 P0).** **v120.84 — official stable GitHub release, published December 18, 2026 (UTC).** [Download](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84) · [Publisher 4/4 SUCCESS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50212948526) · exact source `1953b4084d5cc123eb5cd9815f743fbef2875416`, nine published assets with GitHub SHA-256 digests. Physical acceptance remains pending.
