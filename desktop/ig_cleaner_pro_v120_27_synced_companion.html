@@ -2991,11 +2991,11 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 </button>
 <button class="workflow-card warning" data-focus-card="recheck" onclick="openRecheckNotFollowingN(30)">
 <b>🔁 Recheck 30</b>
-<span>Open 30 non-followback accounts, even if already reviewed, and always ask for confirmation afterward.</span>
+<span>Prioritize previously reviewed non-followbacks; up to 30 per independent cycle. Confirm the batch afterward.</span>
 </button>
 <button class="workflow-card focus" data-focus-card="double" onclick="openDoubleCheckNoMeSigueN(30)">
 <b>🧿 Double Check 30</b>
-<span>Open 30 distinct non-followback profiles per cycle and always show a confirmation dialog.</span>
+<span>Prioritize unverified non-followbacks; up to 30 per independent cycle. Confirm the batch afterward.</span>
 </button>
 <button class="workflow-card info" data-focus-card="reviewedNotFollowingView" onclick="showReviewedNotFollowingForRecheck()">
 <b>👁 View reviewed non-followback accounts</b>
@@ -8007,13 +8007,30 @@ function renderAdvancedDashboard(){
 }
 
 function reviewedTodayStillPending(row){return reviewedToday(row)&&!isResolved(row);}
-function reviewedBadNotClosed(row){return currentMode==='following'&&isDoneValid(row)&&!row.followsBack&&!row.relationGood&&!isProbablyClosed(row);}
+function reviewedBadNotClosed(row){
+  return !!row && !row.followsBack && !row.relationGood && !row.htmlUnknown &&
+    !protectedSet.has(row.username) && !isSnoozed(row) &&
+    isDoneValidForMode(row,'following') &&
+    !withTempMode('following',()=>isProbablyClosed(row));
+}
 
 function showReviewedBadNotClosed(){
+  const closedSetting=document.getElementById('markOldReviewedClosed')?.checked;
   setMode('following');
-  const hd=document.getElementById('hideDone'); if(hd)hd.checked=false;
-  const hp=document.getElementById('hideProtected'); if(hp)hp.checked=false;
-  const hl=document.getElementById('hideLatestDay'); if(hl)hl.checked=false;
+  // Direct cards are complete views, not intersections with stale search/date/Excel filters.
+  for(const id of ['searchInput','excelReasonText','dateFrom','dateTo','reviewedFrom','reviewedTo']){
+    const el=document.getElementById(id); if(el)el.value='';
+  }
+  dateFrom=null; dateTo=null;
+  for(const id of ['reasonFilter','excelProtected','excelReviewed','excelRelation','excelPriority','excelRisk','reviewReasonFilter']){
+    const el=document.getElementById(id); if(el)el.value='all';
+  }
+  for(const id of ['hideDone','hideProtected','hideLatestDay']){
+    const el=document.getElementById(id); if(el)el.checked=false;
+  }
+  const closed=document.getElementById('markOldReviewedClosed');
+  if(closed && closedSetting!==undefined)closed.checked=closedSetting;
+  updateDateHint();
   const f=document.getElementById('filterSelect'); if(f)f.value='reviewed_bad_not_closed';
   applyFilters();showPage('list');
   msg(`Mostrando ${filteredRows.length} revisadas que no te siguen y no parecen cerradas.`, 'i');
@@ -14026,7 +14043,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
   function rowsFor(kind){
     const c=cache(false);
     if(kind==='main')return c.mainEligible;
-    if(kind==='recheck'||kind==='double')return c.noMeSigue;
+    if(kind==='recheck'||kind==='double')return safe(()=>v96NoMeSigueRowsForRecheck(kind,false),[]);
     if(kind==='pendingRecommended')return safe(()=>pendingSmartCandidates(),c.pending.filter(r=>!r.reviewed&&!r.snoozed));
     if(kind==='pendingFocus30')return safe(()=>pendingCandidateRows(),c.pending.filter(r=>!r.reviewed&&!r.snoozed));
     if(kind==='pendingDouble')return safe(()=>igcPendingDoubleRows(false),[]);
@@ -14085,7 +14102,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     }
     if(kind==='mutualAll')return viewState('usuarios',c.mutual.length,tag('acción','vista')+tag('modo','general'));
     if(kind==='reviewedNotFollowingView')return viewState('en vista',c.noMeSigue.filter(r=>isDoneValidForMode(r,'following')).length,tag('acción','filtro')+tag('tipo','revisados'));
-    if(kind==='reviewedBadNotClosed')return viewState('en vista',c.noMeSigue.filter(r=>isDoneValidForMode(r,'following')&&!(r.probablyClosed||r.closedLikely||r.likelyClosed)).length,tag('acción','filtro')+tag('tipo','no cerradas'));
+    if(kind==='reviewedBadNotClosed')return viewState('en vista',c.following.filter(reviewedBadNotClosed).length,tag('acción','filtro')+tag('tipo','no cerradas'));
     if(kind==='pendingBadFilter')return viewState('pendientes malos',c.pending.filter(r=>!r.reviewed&&!r.snoozed&&['alto','medio'].includes(r.riskLevel)).length,tag('acción','filtro')+tag('riesgo','medio/alto','warn'));
     if(kind==='allUsersView')return viewState('usuarios',c.following.length,tag('acción','vista')+tag('modo','general'));
     if(kind==='finishSession')return viewState('sesión','lista',tag('acción','exportar')+tag('tipo','cierre'));

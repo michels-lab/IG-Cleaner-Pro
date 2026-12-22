@@ -238,3 +238,31 @@ for(const rel of ['../desktop/ig_cleaner_pro_v120_27_synced_companion.html','../
  const reset=source.indexOf('onclick="resetRecheckCycle()"');
  assert(reset>=0&&source.slice(reset,reset+500).includes('onclick="igcCancelCurrentFocusBatch()"'));
 }
+
+ // Review shortcut must reset stale filters and use the same predicate as its count.
+ for(const rel of ['../desktop/ig_cleaner_pro_v120_27_synced_companion.html','../index.html']){
+  const source=fs.readFileSync(path.join(__dirname,rel),'utf8');
+  const start=source.indexOf('function reviewedBadNotClosed(row){');
+  const end=source.indexOf('function exportTomorrowPendingCSV(){',start);
+  assert(start>=0&&end>start);
+  const nodes=new Map();
+  const el=id=>{if(!nodes.has(id))nodes.set(id,{value:'stale',checked:true});return nodes.get(id)};
+  const rows=[{username:'eligible',reviewed:true},{username:'closed',reviewed:true,closed:true},{username:'not-reviewed'},{username:'protected',reviewed:true},{username:'snoozed',reviewed:true,snoozed:true},{username:'mutual',reviewed:true,followsBack:true}];
+  const ctx={document:{getElementById:el},protectedSet:new Set(['protected']),isSnoozed:r=>!!r.snoozed,
+   isDoneValidForMode:(r,m)=>m==='following'&&r.reviewed,withTempMode:(m,fn)=>fn(),
+   isProbablyClosed:r=>!!r.closed&&el('markOldReviewedClosed').checked,
+   setMode:()=>{el('markOldReviewedClosed').checked=true},dateFrom:'stale',dateTo:'stale',
+   updateDateHint:()=>{},showPage:()=>{},msg:()=>{},filteredRows:[]};
+  ctx.applyFilters=()=>{ctx.filteredRows=rows.filter(ctx.reviewedBadNotClosed)};
+  vm.createContext(ctx); vm.runInContext(source.slice(start,end),ctx);
+  ctx.showReviewedBadNotClosed();
+  assert.deepEqual(ctx.filteredRows.map(r=>r.username),['eligible']);
+  for(const id of ['searchInput','excelReasonText','dateFrom','dateTo','reviewedFrom','reviewedTo'])assert.equal(el(id).value,'');
+  for(const id of ['reasonFilter','excelProtected','excelReviewed','excelRelation','excelPriority','excelRisk','reviewReasonFilter'])assert.equal(el(id).value,'all');
+  assert.equal(ctx.dateFrom,null);assert.equal(ctx.dateTo,null);
+  assert(source.includes('c.following.filter(reviewedBadNotClosed).length'));
+  assert(source.includes("return safe(()=>v96NoMeSigueRowsForRecheck(kind,false),[])"));
+  el('markOldReviewedClosed').checked=false;
+  ctx.showReviewedBadNotClosed();
+  assert.deepEqual(ctx.filteredRows.map(r=>r.username),['eligible','closed']);
+ }
