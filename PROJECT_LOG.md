@@ -1,3 +1,7 @@
+## 2026-12-22 — QA checkpoint on #509
+
+Initial exact head `b42d3313528a554299f0c8c3208984ef6ab8bcce`: receipts CI failed because the manifest/release request still advertised v120.85 and stale v120.86 authorization; reconciled with live tag and 9 assets, reserved v120.87 (not authorized). Core Desktop CI failed on simulated history unavailable because the new network diagnostic replaced all errors; narrowed handling to fetch TypeError and retained specific journal errors. Cold-start regression including transport loss PASS in local extracted production module; no start POST after history/transport failure. Master receipt [#293](https://github.com/michels-lab/Michel-Software-Standards/pull/293), two governance jobs SUCCESS and merged `dfd9fd64d1b6beae39dc970142498a10b19e46a5`; records first source checkpoint, not final QA. Revalidate exact successor; no release.
+
 ## 2026-12-22 — Granada de regresiones reportadas por Michel (v120.86)
 
 **58% (7/12 P0), sin hito nuevo validado.** [v120.86 estable](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.86) source `c01dbaf543aab26c2e7fb3f83f9761de8c2e0bc4`, publisher [50384333158](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50384333158), 4/4 jobs, nueve activos. La evidencia física del propietario del 22-dic contradice la cobertura de QA previa; no implica que el publicador mintió, implica que faltaron escenarios reales.

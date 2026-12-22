@@ -19166,7 +19166,7 @@ window.igcCountsRender=function(){if(robot)try{robotScopeVisible(captureCountsSc
 const bridgeHash=String(window.location.hash||'').replace(/^#/,'');
 const bridgeMatch=/(?:^|&)igc-robot=(\d{2,5})\.([A-Za-z0-9_-]{20,})(?:&|$)/.exec(bridgeHash);
 const robot=bridgeMatch?{port:Number(bridgeMatch[1]),token:bridgeMatch[2]}:null;
-if(robot){const download=document.getElementById('igcCountsGetWindowsApp');if(download)download.hidden=true;}
+if(robot){const download=document.getElementById('igcCountsGetWindowsApp');if(download){download.hidden=true;download.style.display='none';}}
 let robotBusy=false,robotVisibleIdentity=null,robotControlObservation=null;
 function clearRobotMetrics(){
  robotControlObservation=null;
@@ -19186,7 +19186,7 @@ async function bridgeRequest(endpoint,body){
   method:body?'POST':'GET',mode:'cors',cache:'no-store',
   headers:{'Content-Type':'application/json','X-IGC-Bridge-Token':robot.token},
   ...(body?{body:JSON.stringify(body)}:{})
- }).catch(()=>{throw Error('Local Windows controller unreachable. No operation confirmed. Close the affected app window and reopen Insta Cleaner Pro; if it persists, use the startup diagnostic. Do not retry an uncertain action.');});
+ }).catch(error=>{if(error?.name!=='TypeError')throw error;throw Error('Local Windows controller unreachable. No operation confirmed. Close the affected app window and reopen Insta Cleaner Pro; if it persists, use the startup diagnostic. Do not retry an uncertain action.');});
  const result=await response.json();
  if(!response.ok)throw Error(result.error||'The local robot reported an error.');
  return result;
@@ -19904,7 +19904,7 @@ async function requestAction(endpoint,body){
   method:body?"POST":"GET",mode:"cors",cache:"no-store",
   headers:{"Content-Type":"application/json","X-IGC-Bridge-Token":actionBridge.token},
   ...(body?{body:JSON.stringify(body)}:{})
- }).catch(()=>{throw Error("Local Windows controller unreachable. No operation confirmed. Close the affected app window and reopen Insta Cleaner Pro; if it persists, use the startup diagnostic. Do not retry an uncertain action.");});
+ }).catch(error=>{if(error?.name!=="TypeError")throw error;throw Error("Local Windows controller unreachable. No operation confirmed. Close the affected app window and reopen Insta Cleaner Pro; if it persists, use the startup diagnostic. Do not retry an uncertain action.");});
  const value=await response.json();
  if(!response.ok){
   const err=new Error(value.error||"The local connection did not complete the request.");
