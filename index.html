@@ -2720,46 +2720,46 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <div class="v113-critical-plan" id="v113CriticalPlan"></div>
 </div><div class="panel pro-quick-panel">
 <div class="title">⚡ Foco y segunda revisión</div>
-<div class="focuslab-note igc-second-review-note"><b>Sistema conservado:</b> Foco trabaja pendientes; <b>Revisar de nuevo</b> y <b>Double Check</b> permiten volver a validar cuentas que ya pasaron por revisión, manteniendo sus ciclos separados y el popup de confirmación.</div>
+<div class="focuslab-note igc-second-review-note"><b>Review cycles:</b> Focus selects pending reviews; <b>Recheck</b> prioritizes reviewed profiles and <b>Double Check</b> prioritizes unverified profiles. Both use separate cycles and confirmation dialogs.</div>
 <div class="workflow-grid">
 <button class="workflow-card focus" data-focus-card="main" onclick="focusMode30()">
-<b>💡 Foco 30</b>
-<span>Selecciona y abre SOLO cuentas que no te siguen. No rellena con perfiles que sí te siguen.</span>
+<b>💡 Focus 30</b>
+<span>Select and open ONLY accounts that do not follow you back. Never pad the batch with mutuals.</span>
 </button>
 <button class="workflow-card warning" data-focus-card="recheck" onclick="openRecheckNotFollowingN(30)">
-<b>🔁 Revisar de nuevo 30</b>
-<span>Prioriza cuentas que no te siguen y ya revisaste; hasta 30 por ciclo independiente. Confirma al terminar.</span>
+<b>🔁 Recheck 30</b>
+<span>Prioritize previously reviewed non-followbacks; up to 30 per independent cycle. Confirm the batch afterward.</span>
 </button>
 <button class="workflow-card focus" data-focus-card="double" onclick="openDoubleCheckNoMeSigueN(30)">
-<b>🧿 Doble revisión 30</b>
-<span>Prioriza cuentas que no te siguen aún sin verificar; hasta 30 por ciclo independiente. Confirma al terminar.</span>
+<b>🧿 Double Check 30</b>
+<span>Prioritize unverified non-followbacks; up to 30 per independent cycle. Confirm the batch afterward.</span>
 </button>
 <button class="workflow-card info" data-focus-card="reviewedNotFollowingView" onclick="showReviewedNotFollowingForRecheck()">
-<b>👁 Ver NO ME SIGUE revisados</b>
-<span>Muestra la lista completa de no me siguen, incluyendo revisados vigentes.</span>
+<b>👁 View reviewed non-followback accounts</b>
+<span>Show all accounts that do not follow back, including previously reviewed profiles.</span>
 </button>
 <button class="workflow-card" data-focus-card="pendingBadFilter" onclick="showPendingBadDirect()">
-<b>🔥 Pendientes malos</b>
-<span>Ve directo a lo que todavía falta resolver.</span>
+<b>🔥 High-risk pending</b>
+<span>Jump straight to unresolved accounts.</span>
 </button>
 <button class="workflow-card" data-focus-card="allUsersView" onclick="showAllUsersDirect()">
-<b>👥 Ver todos</b>
-<span>Limpia todos los filtros y vuelve a la vista completa.</span>
+<b>👥 View all</b>
+<span>Clear every filter and return to the full list.</span>
 </button>
 <button class="workflow-card" data-focus-card="finishSession" onclick="finishSession()">
-<b>🏁 Cerrar sesión</b>
-<span>Exporta resumen de avance cuando termines.</span>
+<b>🏁 Sign out</b>
+<span>Export a progress summary when you finish.</span>
 </button>
 <button class="workflow-card focus" data-focus-card="reviewedBadNotClosed" onclick="showReviewedBadNotClosed()">
-<b>✅ Rev. + no me siguen + no cerradas</b>
-<span>Filtro directo para cuentas ya revisadas que no te siguen y que no parecen cerradas.</span>
+<b>✅ Reviewed non-followbacks · active</b>
+<span>Direct filter for reviewed non-followback accounts that do not appear inactive.</span>
 </button>
 </div>
 <div class="focuslab-kpi-row" id="doubleCheckStats" style="margin-top:12px"></div>
 <div class="btnrow" style="margin-top:10px">
-<button class="btn" onclick="resetDoubleCheckCycle()">Reiniciar ciclo de doble revisión</button>
+<button class="btn" onclick="resetDoubleCheckCycle()">Reset Double Check cycle</button>
 <button class="btn" onclick="resetRecheckCycle()">Reiniciar ciclo Revisar de nuevo</button>
-<button class="btn red" onclick="igcCancelCurrentFocusBatch()">Cancelar tanda activa</button>
+<button class="btn red" onclick="igcCancelCurrentFocusBatch()">Cancel active batch</button>
 </div>
 </div><div class="panel">
 <div class="title">🧾 Sesión actual, selección y verificación en vivo</div>
@@ -6624,29 +6624,29 @@ function renderAlwaysAccountSummary(){
 function relationLabels(){
   if(currentMode==='following'){
     return {
-      good:'sí me siguen',
-      bad:'no me siguen',
-      goodShort:'sí me siguen',
-      badShort:'no me siguen',
-      selectedGood:'seleccionados que sí me siguen',
-      selectedBad:'seleccionados que no me siguen',
-      verifiedGood:'verificados que sí me siguen',
-      verifiedBad:'verificados que no me siguen',
-      pendingGood:'pendientes que sí me siguen',
-      pendingBad:'pendientes que no me siguen'
+      good:'follow me',
+      bad:'do not follow me',
+      goodShort:'follow me',
+      badShort:'do not follow me',
+      selectedGood:'selected followers',
+      selectedBad:'selected non-followbacks',
+      verifiedGood:'verified followers',
+      verifiedBad:'verified non-followbacks',
+      pendingGood:'pending followers',
+      pendingBad:'pending non-followbacks'
     };
   }
   return {
-    good:'yo los sigo',
-    bad:'yo no los sigo',
-    goodShort:'yo los sigo',
-    badShort:'yo no los sigo',
-    selectedGood:'seleccionados que yo sigo',
-    selectedBad:'seleccionados que no sigo',
-    verifiedGood:'verificados que yo sigo',
-    verifiedBad:'verificados que no sigo',
-    pendingGood:'pendientes que yo sigo',
-    pendingBad:'pendientes que no sigo'
+    good:'I follow',
+    bad:'I do not follow',
+    goodShort:'I follow',
+    badShort:'I do not follow',
+    selectedGood:'selected accounts I follow',
+    selectedBad:'selected accounts I do not follow',
+    verifiedGood:'verified accounts I follow',
+    verifiedBad:'verified accounts I do not follow',
+    pendingGood:'pending accounts I follow',
+    pendingBad:'pending accounts I do not follow'
   };
 }
 
@@ -6710,46 +6710,46 @@ function updateSessionPanel(){
   const refollowTotal=allRows.filter(r=>isPossibleRefollow(r)).length;
 
   if(el)el.innerHTML=`
-    <div class="session-card"><b>${p.selectedTotal}</b><span>seleccionados visibles</span></div>
-    <div class="session-card"><b style="color:var(--green)">${p.selectedReviewed}</b><span>visibles verificados</span></div>
-    <div class="session-card"><b style="color:var(--orange)">${p.selectedPending}</b><span>visibles pendientes</span></div>
+    <div class="session-card"><b>${p.selectedTotal}</b><span>visible selected</span></div>
+    <div class="session-card"><b style="color:var(--green)">${p.selectedReviewed}</b><span>visible verified</span></div>
+    <div class="session-card"><b style="color:var(--orange)">${p.selectedPending}</b><span>Visible pending</span></div>
     <div class="session-card"><b style="color:var(--red)">${p.selectedReviewedBad}</b><span>${labels.verifiedBad}</span></div>
     <div class="session-card"><b style="color:var(--green)">${p.selectedReviewedGood}</b><span>${labels.verifiedGood}</span></div>
-    <div class="session-card"><b style="color:var(--blue)">${sessionStats.opened}</b><span>abiertos sesión</span></div>
+    <div class="session-card"><b style="color:var(--blue)">${sessionStats.opened}</b><span>opened this session</span></div>
     <div class="session-card"><b style="color:var(--red)">${p.selectedPendingBad}</b><span>${labels.pendingBad}</span></div>
     <div class="session-card"><b style="color:var(--green)">${p.selectedPendingGood}</b><span>${labels.pendingGood}</span></div>
-    <div class="session-card"><b style="color:var(--green)">${sessionStats.reviewed}</b><span>revisados en esta sesión</span></div>
-    <div class="session-card"><b style="color:var(--red)">${sessionStats.reviewedBad||0}</b><span>sin resolver en esta sesión</span></div>
-    <div class="session-card"><b style="color:var(--green)">${sessionStats.reviewedGood||0}</b><span>resueltos en esta sesión</span></div>
-    <div class="session-card"><b style="color:var(--purple)">${sessionStats.protected}</b><span>protegidos en esta sesión</span></div>
-    <div class="session-card"><b>${sessionStats.openBatches}</b><span>tandas abiertas</span></div>
-    <div class="session-card"><b style="color:var(--orange)">${sessionStats.reopened||0}</b><span>perfiles reabiertos</span></div>
-    <div class="session-card"><b>${p.totalReviewed}</b><span>verificados vigentes total</span></div>
+    <div class="session-card"><b style="color:var(--green)">${sessionStats.reviewed}</b><span>reviewed this session</span></div>
+    <div class="session-card"><b style="color:var(--red)">${sessionStats.reviewedBad||0}</b><span>unresolved this session</span></div>
+    <div class="session-card"><b style="color:var(--green)">${sessionStats.reviewedGood||0}</b><span>resolved this session</span></div>
+    <div class="session-card"><b style="color:var(--purple)">${sessionStats.protected}</b><span>protected this session</span></div>
+    <div class="session-card"><b>${sessionStats.openBatches}</b><span>open batches</span></div>
+    <div class="session-card"><b style="color:var(--orange)">${sessionStats.reopened||0}</b><span>reopened profiles</span></div>
+    <div class="session-card"><b>${p.totalReviewed}</b><span>total currently verified</span></div>
     <div class="session-card"><b style="color:var(--red)">${p.totalReviewedBad}</b><span>total ${labels.badShort}</span></div>
     <div class="session-card"><b style="color:var(--green)">${p.totalReviewedGood}</b><span>total ${labels.goodShort}</span></div>
-    <div class="session-card"><b>${p.visibleReviewed}</b><span>visibles verificados</span></div>
-    <div class="session-card"><b style="color:var(--orange)">${p.visiblePending}</b><span>visibles pendientes</span></div>
-    <div class="session-card"><b style="color:var(--orange)">${p.changed}</b><span>relación modificada</span></div>
-    <div class="session-card"><b style="color:#cbd5e1">${probClosedTotal}</b><span>probablemente cerradas</span></div>
-    <div class="session-card"><b style="color:var(--orange)">${refollowTotal}</b><span>posible seguimiento repetido</span></div>
-    <div class="session-card"><b style="color:var(--yellow)">${p.hiddenSelected}</b><span>seleccionados fuera de vista</span></div>
+    <div class="session-card"><b>${p.visibleReviewed}</b><span>visible verified</span></div>
+    <div class="session-card"><b style="color:var(--orange)">${p.visiblePending}</b><span>Visible pending</span></div>
+    <div class="session-card"><b style="color:var(--orange)">${p.changed}</b><span>relationship changed</span></div>
+    <div class="session-card"><b style="color:#cbd5e1">${probClosedTotal}</b><span>likely inactive</span></div>
+    <div class="session-card"><b style="color:var(--orange)">${refollowTotal}</b><span>possible re-follow</span></div>
+    <div class="session-card"><b style="color:var(--yellow)">${p.hiddenSelected}</b><span>selected outside view</span></div>
   `;
 
   const hiddenMsg=p.hiddenSelected>0
-    ? `<br><span style="color:var(--yellow)">Ojo:</span> hay ${p.hiddenSelected} seleccionados fuera del filtro actual. Los botones principales NO los abren ni los marcan.`
+    ? `<br><span style="color:var(--yellow)">Note:</span> ${p.hiddenSelected} selected profiles are outside the current filter. Main actions do not open or mark them.`
     : '';
 
   if(insight){
     const reviewedPct=p.selectedTotal?Math.round((p.selectedReviewed/p.selectedTotal)*100):0;
     const pendingPct=p.selectedTotal?Math.round((p.selectedPending/p.selectedTotal)*100):0;
     insight.innerHTML=`
-      <b>En vivo:</b> sesión con ${sessionStats.opened} abiertos, ${sessionStats.reviewed} verificados/resueltos, ${sessionStats.openBatches} tandas abiertas y ${sessionStats.reopened||0} reabiertos.
+      <b>Live:</b> ${sessionStats.opened} opened, ${sessionStats.reviewed} verified/resolved, ${sessionStats.openBatches} open batches and ${sessionStats.reopened||0} reopened.
       <br>
-      Revisiones de la sesión: <span style="color:var(--green)">${sessionStats.reviewedGood||0}</span> resueltas y <span style="color:var(--red)">${sessionStats.reviewedBad||0}</span> sin resolver.
+      Session reviews: <span style="color:var(--green)">${sessionStats.reviewedGood||0}</span> resolved and <span style="color:var(--red)">${sessionStats.reviewedBad||0}</span> unresolved.
       <br>
-      Selección visible actual: ${p.selectedTotal} seleccionados; ${p.selectedReviewed} verificados (${reviewedPct}%) y ${p.selectedPending} pendientes (${pendingPct}%).
+      Visible selection: ${p.selectedTotal} selected; ${p.selectedReviewed} verified (${reviewedPct}%) and ${p.selectedPending} pending (${pendingPct}%).
       ${hiddenMsg}
-      <div class="live-last-action"><b>Última acción:</b> ${esc(lastLiveAction)}</div>
+      <div class="live-last-action"><b>Last action:</b> ${esc(lastLiveAction)}</div>
     `;
   }
 
@@ -6757,17 +6757,17 @@ function updateSessionPanel(){
   const floatInsight=document.getElementById('floatingSessionInsight');
   if(floatStats){
     floatStats.innerHTML=`
-      <div class="live-mini"><b style="color:var(--blue)">${sessionStats.opened}</b><span>abiertos sesión</span></div>
-      <div class="live-mini"><b style="color:var(--green)">${sessionStats.reviewed}</b><span>revisados en esta sesión</span></div>
-      <div class="live-mini"><b style="color:var(--red)">${sessionStats.reviewedBad||0}</b><span>malos pendientes</span></div>
-      <div class="live-mini"><b style="color:var(--green)">${sessionStats.reviewedGood||0}</b><span>resueltos en esta sesión</span></div>
-      <div class="live-mini"><b>${sessionStats.openBatches}</b><span>tandas abiertas</span></div>
-      <div class="live-mini"><b style="color:var(--orange)">${sessionStats.reopened||0}</b><span>reabiertos</span></div>
-      <div class="live-mini"><b style="color:var(--purple)">${sessionStats.protected}</b><span>protegidos en esta sesión</span></div>
-      <div class="live-mini"><b>${p.selectedTotal}</b><span>seleccionados visibles</span></div>
-      <div class="live-mini"><b style="color:var(--orange)">${p.selectedPending}</b><span>pendientes visibles</span></div>
-      <div class="live-mini"><b style="color:#cbd5e1">${probClosedTotal}</b><span>prob. cerradas</span></div>
-      <div class="live-mini"><b style="color:var(--orange)">${refollowTotal}</b><span>seguimiento repetido</span></div>
+      <div class="live-mini"><b style="color:var(--blue)">${sessionStats.opened}</b><span>opened this session</span></div>
+      <div class="live-mini"><b style="color:var(--green)">${sessionStats.reviewed}</b><span>reviewed this session</span></div>
+      <div class="live-mini"><b style="color:var(--red)">${sessionStats.reviewedBad||0}</b><span>Pending non-followbacks</span></div>
+      <div class="live-mini"><b style="color:var(--green)">${sessionStats.reviewedGood||0}</b><span>resolved this session</span></div>
+      <div class="live-mini"><b>${sessionStats.openBatches}</b><span>open batches</span></div>
+      <div class="live-mini"><b style="color:var(--orange)">${sessionStats.reopened||0}</b><span>reopened</span></div>
+      <div class="live-mini"><b style="color:var(--purple)">${sessionStats.protected}</b><span>protected this session</span></div>
+      <div class="live-mini"><b>${p.selectedTotal}</b><span>visible selected</span></div>
+      <div class="live-mini"><b style="color:var(--orange)">${p.selectedPending}</b><span>Visible pending</span></div>
+      <div class="live-mini"><b style="color:#cbd5e1">${probClosedTotal}</b><span>likely inactive</span></div>
+      <div class="live-mini"><b style="color:var(--orange)">${refollowTotal}</b><span>re-follow</span></div>
     `;
   }
   renderAlwaysAccountSummary();
@@ -6775,11 +6775,11 @@ function updateSessionPanel(){
 
   if(floatInsight){
     floatInsight.innerHTML=`
-      <b>Sesión actual:</b> ${sessionStats.opened} abiertos · ${sessionStats.reviewed} verificados/resueltos · ${sessionStats.openBatches} tandas · ${sessionStats.reopened||0} reabiertos.
-      <br><span style="color:var(--green)">${sessionStats.reviewedGood||0}</span> revisiones resueltas; <span style="color:var(--red)">${sessionStats.reviewedBad||0}</span> sin resolver.
-      <br><b>Selección visible:</b> ${p.selectedTotal} seleccionados · ${p.selectedPending} pendientes. Si acabas de verificar una tanda, es normal que esto baje a 0 porque se quita de la selección.
+      <b>Current session:</b> ${sessionStats.opened} opened · ${sessionStats.reviewed} verified/resolved · ${sessionStats.openBatches} batches · ${sessionStats.reopened||0} reopened.
+      <br><span style="color:var(--green)">${sessionStats.reviewedGood||0}</span> resolved reviews; <span style="color:var(--red)">${sessionStats.reviewedBad||0}</span> unresolved.
+      <br><b>Visible selection:</b> ${p.selectedTotal} selected · ${p.selectedPending} pending. After confirming a batch, these may drop to zero because confirmed profiles leave the selection.
       ${hiddenMsg}
-      <div class="live-last-action"><b>Última acción:</b> ${esc(lastLiveAction)}</div>
+      <div class="live-last-action"><b>Last action:</b> ${esc(lastLiveAction)}</div>
     `;
   }
 }
@@ -7429,7 +7429,7 @@ function showReviewedBadNotClosed(){
   updateDateHint();
   const f=document.getElementById('filterSelect'); if(f)f.value='reviewed_bad_not_closed';
   applyFilters();showPage('list');
-  msg(`Mostrando ${filteredRows.length} revisadas que no te siguen y no parecen cerradas.`, 'i');
+  msg(`Showing ${filteredRows.length} reviewed non-followbacks that do not appear inactive.`, 'i');
 }
 
 function exportTomorrowPendingCSV(){
@@ -10825,7 +10825,7 @@ function igcSidebarActiveBatch(kind){
   const active=activeFocusBatch?.kind===kind && activeFocusBatch?.rows?.length;
   if(!active)return '';
   const left=typeof activeBatchPendingRows==='function'?activeBatchPendingRows(activeFocusBatch):activeFocusBatch.rows;
-  return `<div class="session-insight igc-active-side-note"><b>Tanda activa:</b> ${esc(activeFocusBatch.label||kind)} · ${left.length} pendientes de confirmar.<div class="side-action-grid two"><button class="btn primary" onclick="recoverActiveFocusBatch()">Recuperar</button><button class="btn" onclick="reopenActiveFocusBatch()">Reabrir</button><button class="btn red" onclick="cancelSectionActiveBatch('${kind}')">Cancelar tanda activa</button></div></div>`;
+  return `<div class="session-insight igc-active-side-note"><b>Tanda activa:</b> ${esc(activeFocusBatch.label||kind)} · ${left.length} pendientes de confirmar.<div class="side-action-grid two"><button class="btn primary" onclick="recoverActiveFocusBatch()">Recuperar</button><button class="btn" onclick="reopenActiveFocusBatch()">Reabrir</button><button class="btn red" onclick="cancelSectionActiveBatch('${kind}')">Cancel active batch</button></div></div>`;
 }
 function igcManualEventTime(item,now){
   const raw=item?.ts??item?.at??item?.timeMs??item?.createdAt;
@@ -12987,10 +12987,10 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
   }
   function tag(label,value,tone='soft'){return `<span class="v113-tag ${tone}">${label} <strong>${value}</strong></span>`}
   function state(label,available,now,tone,tags){
-    return `<div class="v113-focus-state"><div class="v113-focus-row"><div class="v113-focus-num"><b>${available}</b><span>${label}</span></div><span class="v113-pill ${tone||(+now>0?'ok':'bad')}">${now} ahora</span></div><div class="v113-tags">${tags}</div></div>`;
+    return `<div class="v113-focus-state"><div class="v113-focus-row"><div class="v113-focus-num"><b>${available}</b><span>${label}</span></div><span class="v113-pill ${tone||(+now>0?'ok':'bad')}">${now} now</span></div><div class="v113-tags">${tags}</div></div>`;
   }
   function viewState(label,value,tags){
-    return `<div class="v113-focus-state"><div class="v113-focus-row"><div class="v113-focus-num"><b>${value}</b><span>${label}</span></div><span class="v113-pill soft">sin apertura</span></div><div class="v113-tags">${tags}</div></div>`;
+    return `<div class="v113-focus-state"><div class="v113-focus-row"><div class="v113-focus-num"><b>${value}</b><span>${label}</span></div><span class="v113-pill soft">no tabs</span></div><div class="v113-tags">${tags}</div></div>`;
   }
   function rowsFor(kind){
     const c=cache(false);
@@ -12998,6 +12998,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     if(kind==='recheck'||kind==='double')return safe(()=>v96NoMeSigueRowsForRecheck(kind,false),[]);
     if(kind==='pendingRecommended')return safe(()=>pendingSmartCandidates(),c.pending.filter(r=>!r.reviewed&&!r.snoozed));
     if(kind==='pendingFocus30')return safe(()=>pendingCandidateRows(),c.pending.filter(r=>!r.reviewed&&!r.snoozed));
+    if(kind==='pendingDouble')return safe(()=>igcPendingDoubleRows(false),[]);
     if(kind==='pendingRisk30')return safe(()=>pendingCandidateRows().filter(r=>['alto','medio'].includes(r.riskLevel)),c.pending.filter(r=>!r.reviewed&&!r.snoozed&&['alto','medio'].includes(r.riskLevel)));
     if(kind==='mutualRecommended')return safe(()=>followersMutualSmartCandidates(),c.mutual.filter(r=>!r.done&&!r.protected&&!isSnoozed(r)));
     if(kind==='mutualFocus30')return safe(()=>followersMutualCandidates(),c.mutual.filter(r=>!r.done&&!r.protected&&!isSnoozed(r)));
@@ -13008,46 +13009,55 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     const c=cache(false), popupOk=!!q('safeFocusPopup');
     if(['main','recheck','double'].includes(kind)){
       const rows=rowsFor(kind);
-      return state('disponibles',rows.length,Math.min(30,rows.length),kind==='recheck'?'warn':(rows.length?'ok':'bad'),[
-        tag('revisados',c.noMeSigue.filter(r=>isDoneValidForMode(r,'following')).length),
-        tag('tabla',c.noMeSigue.length),
-        tag('popup',popupOk?'OK':'falta',popupOk?'ok':'bad')
+      return state('available',rows.length,Math.min(30,rows.length),kind==='recheck'?'warn':(rows.length?'ok':'bad'),[
+        tag('reviewed',c.noMeSigue.filter(r=>isDoneValidForMode(r,'following')).length),
+        tag('total',c.noMeSigue.length),
+        tag('popup',popupOk?'OK':'missing',popupOk?'ok':'bad')
       ].join(' '));
+    }
+    if(kind==='pendingDouble'){
+      const rows=rowsFor(kind),reviewed=c.pending.filter(r=>r.reviewed&&!r.snoozed).length;
+      return state('second review',rows.length,Math.min(30,rows.length),
+        rows.length?'ok':'bad',[
+          tag('reviewed',reviewed),
+          tag('in cycle',Math.max(0,reviewed-rows.length)),
+          tag('total',c.pending.length)
+        ].join(' '));
     }
     if(['pendingRecommended','pendingFocus30','pendingRisk30'].includes(kind)){
       const rows=rowsFor(kind);
-      return state('disponibles',rows.length,Math.min(30,rows.length),kind==='pendingRisk30'?'warn':(rows.length?'ok':'bad'),[
-        tag('revisados',c.pending.filter(r=>r.reviewed).length),
-        tag('pausados',c.pending.filter(r=>r.snoozed).length),
-        tag('tabla',c.pending.length)
+      return state('available',rows.length,Math.min(30,rows.length),kind==='pendingRisk30'?'warn':(rows.length?'ok':'bad'),[
+        tag('reviewed',c.pending.filter(r=>r.reviewed).length),
+        tag('paused',c.pending.filter(r=>r.snoozed).length),
+        tag('total',c.pending.length)
       ].join(' '));
     }
     if(['mutualRecommended','mutualFocus30','mutualRisk30'].includes(kind)){
       const rows=rowsFor(kind);
-      return state('disponibles',rows.length,Math.min(30,rows.length),kind==='mutualRisk30'?'warn':(rows.length?'ok':'bad'),[
-        tag('revisados',c.mutual.filter(r=>r.done).length),
-        tag('pausados',c.mutual.filter(r=>isSnoozed(r)).length),
-        tag('tabla',c.mutual.length)
+      return state('available',rows.length,Math.min(30,rows.length),kind==='mutualRisk30'?'warn':(rows.length?'ok':'bad'),[
+        tag('reviewed',c.mutual.filter(r=>r.done).length),
+        tag('paused',c.mutual.filter(r=>isSnoozed(r)).length),
+        tag('total',c.mutual.length)
       ].join(' '));
     }
     if(kind==='pendingBlocked'){
       const rows=c.pending.filter(r=>safe(()=>!isPendingOpenableForFocus(r),false));
-      return viewState('no abribles',rows.length,tag('acción','vista')+tag('tipo','bloqueadas'));
+      return viewState('not openable',rows.length,tag('action','view')+tag('type','blocked'));
     }
     if(kind==='pendingAccepted'){
       const rows=c.pending.filter(r=>safe(()=>pendingCrossStatus(r).inFollowing,false));
-      return viewState('detectados',rows.length,tag('acción','diagnóstico')+tag('aceptados',rows.length,'ok'));
+      return viewState('detected',rows.length,tag('action','diagnostics')+tag('accepted',rows.length,'ok'));
     }
     if(kind==='mutualBlocked'){
       const rows=c.mutual.filter(r=>safe(()=>!isMutualOpenableForFocus(r),false));
-      return viewState('no abribles',rows.length,tag('acción','vista')+tag('tipo','bloqueadas'));
+      return viewState('not openable',rows.length,tag('action','view')+tag('type','blocked'));
     }
-    if(kind==='mutualAll')return viewState('usuarios',c.mutual.length,tag('acción','vista')+tag('modo','general'));
-    if(kind==='reviewedNotFollowingView')return viewState('en vista',c.noMeSigue.filter(r=>isDoneValidForMode(r,'following')).length,tag('acción','filtro')+tag('tipo','revisados'));
-    if(kind==='reviewedBadNotClosed')return viewState('en vista',c.following.filter(reviewedBadNotClosed).length,tag('acción','filtro')+tag('tipo','no cerradas'));
-    if(kind==='pendingBadFilter')return viewState('pendientes malos',c.pending.filter(r=>!r.reviewed&&!r.snoozed&&['alto','medio'].includes(r.riskLevel)).length,tag('acción','filtro')+tag('riesgo','medio/alto','warn'));
-    if(kind==='allUsersView')return viewState('usuarios',c.following.length,tag('acción','vista')+tag('modo','general'));
-    if(kind==='finishSession')return viewState('sesión','lista',tag('acción','exportar')+tag('tipo','cierre'));
+    if(kind==='mutualAll')return viewState('profiles',c.mutual.length,tag('action','view')+tag('mode','all'));
+    if(kind==='reviewedNotFollowingView')return viewState('in view',c.noMeSigue.filter(r=>isDoneValidForMode(r,'following')).length,tag('action','filter')+tag('type','reviewed'));
+    if(kind==='reviewedBadNotClosed')return viewState('in view',c.following.filter(reviewedBadNotClosed).length,tag('action','filter')+tag('type','not inactive'));
+    if(kind==='pendingBadFilter')return viewState('unresolved',c.pending.filter(r=>!r.reviewed&&!r.snoozed&&['alto','medio'].includes(r.riskLevel)).length,tag('action','filter')+tag('risk','medium/high','warn'));
+    if(kind==='allUsersView')return viewState('profiles',c.following.length,tag('action','view')+tag('mode','all'));
+    if(kind==='finishSession')return viewState('session','list',tag('action','export')+tag('type','finish'));
     return '';
   }
   function renderFocusCounts(force=false){

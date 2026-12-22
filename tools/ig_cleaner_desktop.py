@@ -944,6 +944,10 @@ def chrome_path() -> Path:
     raise FileNotFoundError("Install Google Chrome to open Insta Cleaner and use its Instagram robot.")
 
 
+class ChromeForwardedRendererUnavailable(RuntimeError):
+    """Chrome accepted launch but did not connect the renderer."""
+
+
 class DesktopWindowLease:
     """Keep a forwarded Chrome app window's own token-protected controller alive.
 
@@ -976,7 +980,7 @@ def wait_for_chrome_session(process, lease, *, clock=time.monotonic, sleep=time.
     while lease.remaining() is None and clock() < deadline:
         sleep(min(1, max(0, deadline - clock())))
     if lease.remaining() is None:
-        raise RuntimeError("Chrome handed off the window but the renderer did not reach its local controller.")
+        raise ChromeForwardedRendererUnavailable("Chrome handed off the window but the renderer did not reach its local controller.")
     while (remaining := lease.remaining()) > 0:
         sleep(min(1, remaining))
     return result
@@ -1108,7 +1112,7 @@ def startup_error_message(phase: str, error: Exception) -> str:
         "smoke": "Check the installed application.",
     }
     phase = phase if phase in hints else "package"
-    allowed = (ChromeProcessExit, FileNotFoundError, PermissionError, OSError,
+    allowed = (ChromeProcessExit, ChromeForwardedRendererUnavailable, FileNotFoundError, PermissionError, OSError,
                RuntimeError, ValueError, ImportError)
     kind = next((cls.__name__ for cls in allowed if type(error) is cls), "UnexpectedError")
     details = []
@@ -1117,6 +1121,8 @@ def startup_error_message(phase: str, error: Exception) -> str:
         details.append(f"Windows code: 0x{winerror & 0xffffffff:08X}")
     if isinstance(error, ChromeProcessExit):
         details.append(f"Chrome exit code: {error.exit_code}")
+    if isinstance(error, ChromeForwardedRendererUnavailable):
+        hints[phase] = "Chrome delegated the window but it did not reach the local controller. Close this account window and relaunch from Start; check Chrome local network access if prompted."
     try:
         version = app_version()
         if not isinstance(version, str) or not 0 < len(version) <= 32 or any(

@@ -107,6 +107,6 @@ for(const old of ["seleccionados visibles","visibles verificados","tandas abiert
 }
 const web=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
 const ws=web.slice(web.indexOf("function updateSessionPanel(){"),web.indexOf("\nfunction ",web.indexOf("function updateSessionPanel(){")+10));
-for(const label of ["revisados en esta sesión","sin resolver en esta sesión","relación modificada"]){
-  assert(ws.includes("<span>"+label+"</span>"),"Missing Spanish session label: "+label);
+for(const label of ["reviewed this session","unresolved this session","relationship changed"]){
+  assert(ws.includes("<span>"+label+"</span>"),"Missing English standalone session label: "+label);
 }

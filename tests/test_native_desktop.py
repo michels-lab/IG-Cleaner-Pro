@@ -506,6 +506,10 @@ class DesktopAppTests(unittest.TestCase):
             native.wait_for_chrome_session(Process(), other, clock=clock,
                 sleep=lambda duration: now.__setitem__(0, now[0]+duration))
         self.assertEqual(now[0], 30)
+        self.assertIn("did not reach the local controller",
+            native.startup_error_message("chrome_session",native.ChromeForwardedRendererUnavailable("private token")))
+        self.assertNotIn("private token",
+            native.startup_error_message("chrome_session",native.ChromeForwardedRendererUnavailable("private token")))
         class Normal:
             def wait(self):
                 now[0]+=120

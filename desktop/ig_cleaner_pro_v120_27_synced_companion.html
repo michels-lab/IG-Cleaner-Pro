@@ -8033,7 +8033,7 @@ function showReviewedBadNotClosed(){
   updateDateHint();
   const f=document.getElementById('filterSelect'); if(f)f.value='reviewed_bad_not_closed';
   applyFilters();showPage('list');
-  msg(`Mostrando ${filteredRows.length} revisadas que no te siguen y no parecen cerradas.`, 'i');
+  msg(`Showing ${filteredRows.length} reviewed non-followbacks that do not appear inactive.`, 'i');
 }
 
 function exportTomorrowPendingCSV(){
