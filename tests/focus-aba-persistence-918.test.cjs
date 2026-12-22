@@ -37,11 +37,17 @@ ctx.profileHistoryOf=()=>null;ctx.pendingRows=()=>[];
 ctx.followersMutualRows=()=>[];ctx.protectedSet=new Set();
 ctx.pendingRequestsRaw=[];ctx.pendingReviewedMeta={};ctx.pendingOpenedSet=new Set();
 ctx.safe=(fn,fallback)=>{try{return fn()}catch{return fallback}};
+ctx.calcPriority=()=>({score:0});
 vm.runInContext(part("function isDoneValidForMode(row,mode){","function reviewedAtTsForMode("),ctx);
 vm.runInContext(part("function isPreviouslyHandledForNormalFocus(","function mainFocusNoOpenReason("),ctx);
 vm.runInContext(part("function buildRowsForMode(mode){","function pctDecimal(part,total){"),ctx);
 vm.runInContext(part("function uniq(rows){","function tag(label,value"),ctx);
 vm.runInContext(part("function rowsFor(kind){","function stateFor(kind){"),ctx);
+vm.runInContext("const LS_DOUBLE_CHECK_SEEN='ig_cleaner_v96_double_check_seen';const LS_RECHECK_SEEN='ig_cleaner_v96_recheck_seen';",ctx);
+vm.runInContext(part("function igcLocalLedgerScope(){","function igcNotifyLedgerCommit("),ctx);
+vm.runInContext(part("function igcReadReviewCycle(","function igcCommitReviewCycle("),ctx);
+vm.runInContext(part("function igcReadRecheckCycle(","function v96SeenSet("),ctx);
+vm.runInContext(part("function v96NoMeSigueRowsForRecheck(","function v96OpenNoMeSigueRecheck("),ctx);
 function profiles(n){return Array.from({length:n},(_,i)=>{
  const username="profile_"+String(i).padStart(4,"0");
  return {username,href:"https://www.instagram.com/"+username+"/",timestamp:1700000000};
@@ -87,7 +93,11 @@ assert.deepEqual(totals(),{main:60,recheck:120,doubleCheck:120,reviewed:60},
 identity.switch(A);load(A,aRows);
 assert.deepEqual(totals(),{main:404,recheck:918,doubleCheck:918,reviewed:514});
 assert.equal(reloads,4);
-assert.equal(identity.generation,4,
+vm.runInContext("localStorage.setItem('ig_cleaner_v96_recheck_seen',JSON.stringify(['profile_0000']));localStorage.setItem('ig_cleaner_v96_double_check_seen',JSON.stringify(['profile_0001','profile_0002']))",ctx);
+assert.deepEqual(totals(),{main:404,recheck:917,doubleCheck:916,reviewed:514});
+identity.switch(B);load(B,bRows);assert.deepEqual(totals(),{main:60,recheck:120,doubleCheck:120,reviewed:60});
+identity.switch(A);load(A,aRows);assert.deepEqual(totals(),{main:404,recheck:917,doubleCheck:916,reviewed:514});
+assert.equal(identity.generation,6,
  "Each real A-B-A switch must increment the in-flight request invalidation generation");
 const aKey="igc_profile__"+ctx.IGC_INSTAGRAM_OWNER+"__"+A+"__ig_v13_done";
 const bKey="igc_profile__"+ctx.IGC_INSTAGRAM_OWNER+"__"+B+"__ig_v13_done";

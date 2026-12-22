@@ -95,3 +95,18 @@ assert.equal(counts().recheck,beforeBatch.recheck-1);
 assert.equal(counts().double,beforeBatch.double-2);
 active="second";assert.equal(counts().recheck,1);assert.equal(counts().double,1);
 console.log("PASS: Focus counter is live, consistent with actual openable rows and isolated between accounts");
+
+// Visible review and session labels match the entrypoint language without
+// changing persisted relation codes, historical journals or Instagram DOM terms.
+const desktopSession=extract("function updateSessionPanel(){","\nfunction ");
+for(const label of ["visible selected","visible verified","open batches","total currently verified"]){
+  assert(desktopSession.includes("<span>"+label+"</span>"),"Missing English session label: "+label);
+}
+for(const old of ["seleccionados visibles","visibles verificados","tandas abiertas"]){
+  assert(!desktopSession.includes("<span>"+old+"</span>"),"Mixed desktop session label: "+old);
+}
+const web=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
+const ws=web.slice(web.indexOf("function updateSessionPanel(){"),web.indexOf("\nfunction ",web.indexOf("function updateSessionPanel(){")+10));
+for(const label of ["revisados en esta sesión","sin resolver en esta sesión","relación modificada"]){
+  assert(ws.includes("<span>"+label+"</span>"),"Missing Spanish session label: "+label);
+}

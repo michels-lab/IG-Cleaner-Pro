@@ -276,7 +276,8 @@ class DesktopAppTests(unittest.TestCase):
                   patch.object(native, "WindowsUpdater"),
                   patch.object(native, "alert") as warning,
                   patch.object(native, "stop_safely", wraps=native.stop_safely) as stop,
-                  patch.object(native.subprocess, "Popen", return_value=FakeProcess()) as launch):
+                  patch.object(native.subprocess, "Popen", return_value=FakeProcess()) as launch,
+                  patch.object(native, "wait_for_chrome_session", side_effect=lambda p, l:p.wait())):
                 result = native.main(['--workspace', 'primary'])
             self.assertEqual(result, 0, warning.call_args)
             warning.assert_not_called()
@@ -383,6 +384,7 @@ class DesktopAppTests(unittest.TestCase):
                 release = stack.enter_context(patch.object(native, "release_single_instance"))
                 stack.enter_context(patch.object(native.threading, "Thread", return_value=thread))
                 spawned = stack.enter_context(patch.object(native.subprocess, "Popen", return_value=process))
+                stack.enter_context(patch.object(native, "wait_for_chrome_session", side_effect=lambda p,l:p.wait()))
                 warning = stack.enter_context(patch.object(native, "alert"))
                 if chrome_error:
                     spawned.side_effect = OSError("Chrome launch refused")
@@ -485,6 +487,62 @@ class DesktopAppTests(unittest.TestCase):
         server.server_close.assert_called_once()
         server.shutdown.assert_not_called()
 
+    def test_forwarded_chrome_window_keeps_its_controller_until_lease_expires(self):
+        now = [0.]
+        clock = lambda: now[0]
+        first = native.DesktopWindowLease(clock)
+        other = native.DesktopWindowLease(clock)
+        class Process:
+            def wait(self): return 0
+        def sleep(seconds):
+            now[0] += seconds
+            if now[0] in (3, 90):
+                first.heartbeat()
+        self.assertEqual(native.wait_for_chrome_session(Process(), first, clock=clock, sleep=sleep), 0)
+        self.assertEqual(now[0], 240)
+        self.assertIsNone(other.remaining())
+        now[0] = 0
+        with self.assertRaisesRegex(RuntimeError,"did not reach"):
+            native.wait_for_chrome_session(Process(), other, clock=clock,
+                sleep=lambda duration: now.__setitem__(0, now[0]+duration))
+        self.assertEqual(now[0], 30)
+        class Normal:
+            def wait(self):
+                now[0]+=120
+                return 0
+        self.assertEqual(native.wait_for_chrome_session(Normal(), other, clock=clock,
+            sleep=lambda _: self.fail("Normal browser should not wait for a lease")),0)
+
+    def test_desktop_heartbeat_enforces_token_and_origin_and_never_mutates_queue(self):
+        from http.client import HTTPConnection
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            lease=native.DesktopWindowLease()
+            token=native.secrets.token_urlsafe(32)
+            server=build_server(Collector(root/"data",root/"session"),token,0,
+                desktop_heartbeat=lease.heartbeat)
+            native.start_controller(server)
+            def read(capability,origin):
+                connection=HTTPConnection("127.0.0.1",server.server_port,timeout=3)
+                try:
+                    connection.request("GET","/api/desktop/heartbeat",headers={
+                        "Origin":origin,"X-IGC-Bridge-Token":capability})
+                    response=connection.getresponse()
+                    response.read()
+                    return response.status
+                finally: connection.close()
+            try:
+                self.assertEqual(read("wrong","null"),403)
+                self.assertEqual(read(token,"https://invalid.example"),403)
+                self.assertIsNone(lease.remaining())
+                self.assertEqual(read(token,"null"),200)
+                self.assertIsNotNone(lease.remaining())
+                self.assertFalse(server.collector.snapshot()["running"])
+                self.assertFalse(server.actions.snapshot()["running"])
+            finally:
+                server.shutdown()
+                server.server_close()
+
     @unittest.skipUnless(sys.platform == "win32", "Windows Chrome file-origin integration")
     def test_real_chrome_renderer_reaches_both_scoped_controllers(self):
         # This is the actual file:// UI and installed Chrome channel, not
@@ -497,10 +555,10 @@ class DesktopAppTests(unittest.TestCase):
                 for slot in ("primary", "secondary"):
                     home = root / slot
                     content = native.prepare_html(DESKTOP_SOURCE,
-                        home / "IG-Cleaner-Pro.html", automation_activity=True)
+                        home / "IG-Cleaner-Pro.html", automation_activity=True, window_lease=True)
                     token = native.secrets.token_urlsafe(32)
                     server = build_server(native.window_collector(home,
-                        home / "legacy", slot), token, 0)
+                        home / "legacy", slot), token, 0, desktop_heartbeat=lambda: None)
                     native.start_controller(server)
                     sessions.append((content, server, token))
                 self.assertNotEqual(sessions[0][1].server_port, sessions[1][1].server_port)
@@ -525,14 +583,15 @@ class DesktopAppTests(unittest.TestCase):
                                         'X-IGC-Bridge-Token':capability},cache:'no-store'});
                                       return {status:r.status, body:await r.json()};
                                     }
+                                    const pulse=await read('/api/desktop/heartbeat',token);
                                     const counts=await read('/api/status',token);
                                     const actions=await read('/api/actions/status',token);
                                     const rejected=await read('/api/status',wrong);
-                                    return [counts.status,counts.body.running,
+                                    return [pulse.status,pulse.body.connected,counts.status,counts.body.running,
                                       actions.status,actions.body.running,rejected.status];
                                 }""", {"port":server.server_port,"token":token,
                                         "wrong":sessions[1-idx][2]})
-                                self.assertEqual(result, [200, False, 200, False, 403])
+                                self.assertEqual(result, [200, True, 200, False, 200, False, 403])
                             finally:
                                 context.close()
                     finally:

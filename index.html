@@ -2731,7 +2731,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <span>Prioriza cuentas que no te siguen y ya revisaste; hasta 30 por ciclo independiente. Confirma al terminar.</span>
 </button>
 <button class="workflow-card focus" data-focus-card="double" onclick="openDoubleCheckNoMeSigueN(30)">
-<b>🧿 Double Check 30</b>
+<b>🧿 Doble revisión 30</b>
 <span>Prioriza cuentas que no te siguen aún sin verificar; hasta 30 por ciclo independiente. Confirma al terminar.</span>
 </button>
 <button class="workflow-card info" data-focus-card="reviewedNotFollowingView" onclick="showReviewedNotFollowingForRecheck()">
@@ -2757,9 +2757,9 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 </div>
 <div class="focuslab-kpi-row" id="doubleCheckStats" style="margin-top:12px"></div>
 <div class="btnrow" style="margin-top:10px">
-<button class="btn" onclick="resetDoubleCheckCycle()">Reiniciar ciclo Double Check</button>
+<button class="btn" onclick="resetDoubleCheckCycle()">Reiniciar ciclo de doble revisión</button>
 <button class="btn" onclick="resetRecheckCycle()">Reiniciar ciclo Revisar de nuevo</button>
-<button class="btn red" onclick="igcCancelCurrentFocusBatch()">Cancel active batch</button>
+<button class="btn red" onclick="igcCancelCurrentFocusBatch()">Cancelar tanda activa</button>
 </div>
 </div><div class="panel">
 <div class="title">🧾 Sesión actual, selección y verificación en vivo</div>
@@ -6718,10 +6718,10 @@ function updateSessionPanel(){
     <div class="session-card"><b style="color:var(--blue)">${sessionStats.opened}</b><span>abiertos sesión</span></div>
     <div class="session-card"><b style="color:var(--red)">${p.selectedPendingBad}</b><span>${labels.pendingBad}</span></div>
     <div class="session-card"><b style="color:var(--green)">${p.selectedPendingGood}</b><span>${labels.pendingGood}</span></div>
-    <div class="session-card"><b style="color:var(--green)">${sessionStats.reviewed}</b><span>reviewed this session</span></div>
-    <div class="session-card"><b style="color:var(--red)">${sessionStats.reviewedBad||0}</b><span>unresolved this session</span></div>
-    <div class="session-card"><b style="color:var(--green)">${sessionStats.reviewedGood||0}</b><span>resolved this session</span></div>
-    <div class="session-card"><b style="color:var(--purple)">${sessionStats.protected}</b><span>protected this session</span></div>
+    <div class="session-card"><b style="color:var(--green)">${sessionStats.reviewed}</b><span>revisados en esta sesión</span></div>
+    <div class="session-card"><b style="color:var(--red)">${sessionStats.reviewedBad||0}</b><span>sin resolver en esta sesión</span></div>
+    <div class="session-card"><b style="color:var(--green)">${sessionStats.reviewedGood||0}</b><span>resueltos en esta sesión</span></div>
+    <div class="session-card"><b style="color:var(--purple)">${sessionStats.protected}</b><span>protegidos en esta sesión</span></div>
     <div class="session-card"><b>${sessionStats.openBatches}</b><span>tandas abiertas</span></div>
     <div class="session-card"><b style="color:var(--orange)">${sessionStats.reopened||0}</b><span>perfiles reabiertos</span></div>
     <div class="session-card"><b>${p.totalReviewed}</b><span>verificados vigentes total</span></div>
@@ -6729,9 +6729,9 @@ function updateSessionPanel(){
     <div class="session-card"><b style="color:var(--green)">${p.totalReviewedGood}</b><span>total ${labels.goodShort}</span></div>
     <div class="session-card"><b>${p.visibleReviewed}</b><span>visibles verificados</span></div>
     <div class="session-card"><b style="color:var(--orange)">${p.visiblePending}</b><span>visibles pendientes</span></div>
-    <div class="session-card"><b style="color:var(--orange)">${p.changed}</b><span>relationship changed</span></div>
+    <div class="session-card"><b style="color:var(--orange)">${p.changed}</b><span>relación modificada</span></div>
     <div class="session-card"><b style="color:#cbd5e1">${probClosedTotal}</b><span>probablemente cerradas</span></div>
-    <div class="session-card"><b style="color:var(--orange)">${refollowTotal}</b><span>posible re-follow</span></div>
+    <div class="session-card"><b style="color:var(--orange)">${refollowTotal}</b><span>posible seguimiento repetido</span></div>
     <div class="session-card"><b style="color:var(--yellow)">${p.hiddenSelected}</b><span>seleccionados fuera de vista</span></div>
   `;
 
@@ -6745,7 +6745,7 @@ function updateSessionPanel(){
     insight.innerHTML=`
       <b>En vivo:</b> sesión con ${sessionStats.opened} abiertos, ${sessionStats.reviewed} verificados/resueltos, ${sessionStats.openBatches} tandas abiertas y ${sessionStats.reopened||0} reabiertos.
       <br>
-      Session reviews: <span style="color:var(--green)">${sessionStats.reviewedGood||0}</span> resolved and <span style="color:var(--red)">${sessionStats.reviewedBad||0}</span> unresolved.
+      Revisiones de la sesión: <span style="color:var(--green)">${sessionStats.reviewedGood||0}</span> resueltas y <span style="color:var(--red)">${sessionStats.reviewedBad||0}</span> sin resolver.
       <br>
       Selección visible actual: ${p.selectedTotal} seleccionados; ${p.selectedReviewed} verificados (${reviewedPct}%) y ${p.selectedPending} pendientes (${pendingPct}%).
       ${hiddenMsg}
@@ -6758,16 +6758,16 @@ function updateSessionPanel(){
   if(floatStats){
     floatStats.innerHTML=`
       <div class="live-mini"><b style="color:var(--blue)">${sessionStats.opened}</b><span>abiertos sesión</span></div>
-      <div class="live-mini"><b style="color:var(--green)">${sessionStats.reviewed}</b><span>reviewed this session</span></div>
+      <div class="live-mini"><b style="color:var(--green)">${sessionStats.reviewed}</b><span>revisados en esta sesión</span></div>
       <div class="live-mini"><b style="color:var(--red)">${sessionStats.reviewedBad||0}</b><span>malos pendientes</span></div>
-      <div class="live-mini"><b style="color:var(--green)">${sessionStats.reviewedGood||0}</b><span>resolved this session</span></div>
+      <div class="live-mini"><b style="color:var(--green)">${sessionStats.reviewedGood||0}</b><span>resueltos en esta sesión</span></div>
       <div class="live-mini"><b>${sessionStats.openBatches}</b><span>tandas abiertas</span></div>
       <div class="live-mini"><b style="color:var(--orange)">${sessionStats.reopened||0}</b><span>reabiertos</span></div>
-      <div class="live-mini"><b style="color:var(--purple)">${sessionStats.protected}</b><span>protected this session</span></div>
+      <div class="live-mini"><b style="color:var(--purple)">${sessionStats.protected}</b><span>protegidos en esta sesión</span></div>
       <div class="live-mini"><b>${p.selectedTotal}</b><span>seleccionados visibles</span></div>
       <div class="live-mini"><b style="color:var(--orange)">${p.selectedPending}</b><span>pendientes visibles</span></div>
       <div class="live-mini"><b style="color:#cbd5e1">${probClosedTotal}</b><span>prob. cerradas</span></div>
-      <div class="live-mini"><b style="color:var(--orange)">${refollowTotal}</b><span>re-follow</span></div>
+      <div class="live-mini"><b style="color:var(--orange)">${refollowTotal}</b><span>seguimiento repetido</span></div>
     `;
   }
   renderAlwaysAccountSummary();
@@ -6776,7 +6776,7 @@ function updateSessionPanel(){
   if(floatInsight){
     floatInsight.innerHTML=`
       <b>Sesión actual:</b> ${sessionStats.opened} abiertos · ${sessionStats.reviewed} verificados/resueltos · ${sessionStats.openBatches} tandas · ${sessionStats.reopened||0} reabiertos.
-      <br><span style="color:var(--green)">${sessionStats.reviewedGood||0}</span> resolved reviews; <span style="color:var(--red)">${sessionStats.reviewedBad||0}</span> unresolved.
+      <br><span style="color:var(--green)">${sessionStats.reviewedGood||0}</span> revisiones resueltas; <span style="color:var(--red)">${sessionStats.reviewedBad||0}</span> sin resolver.
       <br><b>Selección visible:</b> ${p.selectedTotal} seleccionados · ${p.selectedPending} pendientes. Si acabas de verificar una tanda, es normal que esto baje a 0 porque se quita de la selección.
       ${hiddenMsg}
       <div class="live-last-action"><b>Última acción:</b> ${esc(lastLiveAction)}</div>
@@ -10825,7 +10825,7 @@ function igcSidebarActiveBatch(kind){
   const active=activeFocusBatch?.kind===kind && activeFocusBatch?.rows?.length;
   if(!active)return '';
   const left=typeof activeBatchPendingRows==='function'?activeBatchPendingRows(activeFocusBatch):activeFocusBatch.rows;
-  return `<div class="session-insight igc-active-side-note"><b>Tanda activa:</b> ${esc(activeFocusBatch.label||kind)} · ${left.length} pendientes de confirmar.<div class="side-action-grid two"><button class="btn primary" onclick="recoverActiveFocusBatch()">Recuperar</button><button class="btn" onclick="reopenActiveFocusBatch()">Reabrir</button><button class="btn red" onclick="cancelSectionActiveBatch('${kind}')">Cancel active batch</button></div></div>`;
+  return `<div class="session-insight igc-active-side-note"><b>Tanda activa:</b> ${esc(activeFocusBatch.label||kind)} · ${left.length} pendientes de confirmar.<div class="side-action-grid two"><button class="btn primary" onclick="recoverActiveFocusBatch()">Recuperar</button><button class="btn" onclick="reopenActiveFocusBatch()">Reabrir</button><button class="btn red" onclick="cancelSectionActiveBatch('${kind}')">Cancelar tanda activa</button></div></div>`;
 }
 function igcManualEventTime(item,now){
   const raw=item?.ts??item?.at??item?.timeMs??item?.createdAt;

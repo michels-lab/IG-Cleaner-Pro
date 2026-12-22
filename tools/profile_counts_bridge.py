@@ -832,7 +832,7 @@ class Collector:
 
 
 def build_server(collector: Collector, token: str, port: int = 0, updater=None,
-                 *, developer_mode=False, audit_root=None):
+                 *, developer_mode=False, audit_root=None, desktop_heartbeat=None):
     # Developer remains read-only by default. The ONLY relationship-changing
     # path is exact-target owner-confirmed Developer action testing. This path
     # writes canonical shared journals under a cross-process admission lease.
@@ -962,7 +962,10 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
         def do_GET(self):
             if not self._authorized():
                 return
-            if self.path == "/api/status":
+            if self.path == "/api/desktop/heartbeat" and desktop_heartbeat is not None:
+                desktop_heartbeat()
+                self._send(200, {"connected": True})
+            elif self.path == "/api/status":
                 self._send(200, collector.snapshot())
             elif self.path == "/api/results":
                 self._send(200, collector.scoped_evidence(collector.results))
