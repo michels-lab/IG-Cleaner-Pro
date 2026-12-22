@@ -3020,8 +3020,9 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 </div>
 <div class="focuslab-kpi-row" id="doubleCheckStats" style="margin-top:12px"></div>
 <div class="btnrow" style="margin-top:10px">
-<button class="btn" onclick="resetDoubleCheckCycle()">Reiniciar ciclo Double Check</button>
+<button class="btn" onclick="resetDoubleCheckCycle()">Reset Double Check cycle</button>
 <button class="btn" onclick="resetRecheckCycle()">Reset Recheck cycle</button>
+<button class="btn red" onclick="igcCancelCurrentFocusBatch()">Cancel active batch</button>
 </div>
 </div><div class="panel">
 <div class="title">🧾 Current session, selection and live verification</div>
@@ -3967,7 +3968,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <div class="btnrow" id="igcCountsRobotConnect" style="margin:8px 0">
 <button class="btn primary" type="button" onclick="igcCountsRobotConnect()">▶ Start Profile Counts in separate Chrome</button>
 <button class="btn" type="button" onclick="igcCountsRobotDiscover()" title="Optional: refresh the Following list from visible Instagram, not required for imported profiles">Refresh Following from Instagram (optional)</button>
-<a class="btn" href="https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.46" target="_blank" rel="noopener">Get Windows app</a>
+<a class="btn" id="igcCountsGetWindowsApp" href="https://github.com/michels-lab/IG-Cleaner-Pro/releases/latest" target="_blank" rel="noopener">Get Windows app</a>
 </div>
 <div id="igcCountsRobotMetrics" class="igc-counts-stats" aria-live="polite">
 <span id="igcCountsMetricAnalyzed">Analyzed: 0</span><span id="igcCountsMetricSuccess">Verified: 0</span><span id="igcCountsMetricPending">Pending: —</span><span id="igcCountsMetricErrors">Errors: 0</span><span id="igcCountsMetricUnavailable">Unavailable: 0</span><span id="igcCountsMetricRemaining">Remaining: —</span>
@@ -10509,7 +10510,21 @@ function igcParsePendingRecord(node,source){
   if(Object.hasOwn(node,'label_values')&&!Array.isArray(node.label_values))return {rows:[],invalid:true};
   const labels=pendingLabelMap(node),rows=[];
   const parentValues=[...(labels.usernames||[]),node.username,node.user,node.value];
-  const parentUrls=[...(labels.urls||[]),node.url,node.href];
+  // Native label_values URL is optional profile metadata, not necessarily Instagram.
+  // A verified Username label admits auxiliary external HTTP(S) URLs without
+  // treating them as identity evidence or navigating to them. Explicit hrefs
+  // and Instagram URL/username conflicts retain the strict identity gate.
+  const explicitLabelUser=igcPendingIdentity(labels.usernames||[],[]);
+  const labelUrls=(labels.urls||[]).filter(value=>{
+    if(!explicitLabelUser)return true;
+    try{
+      const url=new URL(value);
+      const host=url.hostname.toLowerCase();
+      return !(['http:','https:'].includes(url.protocol)&&
+        host!=='instagram.com'&&!host.endsWith('.instagram.com'));
+    }catch{return true}
+  });
+  const parentUrls=[...labelUrls,node.url,node.href];
   const add=(values,urls,ts)=>{
     const username=igcPendingIdentity(values,urls);
     if(!username)return false;
@@ -11148,6 +11163,12 @@ function recoverSectionActiveBatch(kind){
   recoverActiveFocusBatch();
 }
 
+function igcCancelCurrentFocusBatch(){
+  if(!activeFocusBatch?.rows?.length){
+    msg('No active batch to cancel.','i');return false;
+  }
+  return cancelActiveFocusBatch();
+}
 function cancelSectionActiveBatch(kind){
   if(!activeFocusBatch || activeFocusBatch.kind!==kind || !activeFocusBatch.rows?.length){
     msg('No hay tanda activa de esta sección para cancelar.','i');
@@ -11395,7 +11416,7 @@ function igcSidebarActiveBatch(kind){
   const active=activeFocusBatch?.kind===kind && activeFocusBatch?.rows?.length;
   if(!active)return '';
   const left=typeof activeBatchPendingRows==='function'?activeBatchPendingRows(activeFocusBatch):activeFocusBatch.rows;
-  return `<div class="session-insight igc-active-side-note"><b>Active batch:</b> ${esc(activeFocusBatch.label||kind)} · ${left.length} awaiting confirmation.<div class="side-action-grid two"><button class="btn primary" onclick="recoverActiveFocusBatch()">Recover</button><button class="btn" onclick="reopenActiveFocusBatch()">Reopen</button></div></div>`;
+  return `<div class="session-insight igc-active-side-note"><b>Active batch:</b> ${esc(activeFocusBatch.label||kind)} · ${left.length} awaiting confirmation.<div class="side-action-grid two"><button class="btn primary" onclick="recoverActiveFocusBatch()">Recover</button><button class="btn" onclick="reopenActiveFocusBatch()">Reopen</button><button class="btn red" onclick="cancelSectionActiveBatch('${kind}')">Cancel active batch</button></div></div>`;
 }
 function igcManualEventTime(item,now){
   const raw=item?.ts??item?.at??item?.timeMs??item?.createdAt;
@@ -19145,6 +19166,7 @@ window.igcCountsRender=function(){if(robot)try{robotScopeVisible(captureCountsSc
 const bridgeHash=String(window.location.hash||'').replace(/^#/,'');
 const bridgeMatch=/(?:^|&)igc-robot=(\d{2,5})\.([A-Za-z0-9_-]{20,})(?:&|$)/.exec(bridgeHash);
 const robot=bridgeMatch?{port:Number(bridgeMatch[1]),token:bridgeMatch[2]}:null;
+if(robot){const download=document.getElementById('igcCountsGetWindowsApp');if(download)download.hidden=true;}
 let robotBusy=false,robotVisibleIdentity=null,robotControlObservation=null;
 function clearRobotMetrics(){
  robotControlObservation=null;
@@ -19164,7 +19186,7 @@ async function bridgeRequest(endpoint,body){
   method:body?'POST':'GET',mode:'cors',cache:'no-store',
   headers:{'Content-Type':'application/json','X-IGC-Bridge-Token':robot.token},
   ...(body?{body:JSON.stringify(body)}:{})
- });
+ }).catch(()=>{throw Error('Local Windows controller unreachable. No operation confirmed. Close the affected app window and reopen Insta Cleaner Pro; if it persists, use the startup diagnostic. Do not retry an uncertain action.');});
  const result=await response.json();
  if(!response.ok)throw Error(result.error||'The local robot reported an error.');
  return result;
@@ -19882,7 +19904,7 @@ async function requestAction(endpoint,body){
   method:body?"POST":"GET",mode:"cors",cache:"no-store",
   headers:{"Content-Type":"application/json","X-IGC-Bridge-Token":actionBridge.token},
   ...(body?{body:JSON.stringify(body)}:{})
- });
+ }).catch(()=>{throw Error("Local Windows controller unreachable. No operation confirmed. Close the affected app window and reopen Insta Cleaner Pro; if it persists, use the startup diagnostic. Do not retry an uncertain action.");});
  const value=await response.json();
  if(!response.ok){
   const err=new Error(value.error||"The local connection did not complete the request.");

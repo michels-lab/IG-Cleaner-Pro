@@ -2759,6 +2759,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <div class="btnrow" style="margin-top:10px">
 <button class="btn" onclick="resetDoubleCheckCycle()">Reiniciar ciclo Double Check</button>
 <button class="btn" onclick="resetRecheckCycle()">Reiniciar ciclo Revisar de nuevo</button>
+<button class="btn red" onclick="igcCancelCurrentFocusBatch()">Cancel active batch</button>
 </div>
 </div><div class="panel">
 <div class="title">🧾 Sesión actual, selección y verificación en vivo</div>
@@ -9900,7 +9901,21 @@ function igcParsePendingRecord(node,source){
   if(Object.hasOwn(node,'label_values')&&!Array.isArray(node.label_values))return {rows:[],invalid:true};
   const labels=pendingLabelMap(node),rows=[];
   const parentValues=[...(labels.usernames||[]),node.username,node.user,node.value];
-  const parentUrls=[...(labels.urls||[]),node.url,node.href];
+  // Native label_values URL is optional profile metadata, not necessarily Instagram.
+  // A verified Username label admits auxiliary external HTTP(S) URLs without
+  // treating them as identity evidence or navigating to them. Explicit hrefs
+  // and Instagram URL/username conflicts retain the strict identity gate.
+  const explicitLabelUser=igcPendingIdentity(labels.usernames||[],[]);
+  const labelUrls=(labels.urls||[]).filter(value=>{
+    if(!explicitLabelUser)return true;
+    try{
+      const url=new URL(value);
+      const host=url.hostname.toLowerCase();
+      return !(['http:','https:'].includes(url.protocol)&&
+        host!=='instagram.com'&&!host.endsWith('.instagram.com'));
+    }catch{return true}
+  });
+  const parentUrls=[...labelUrls,node.url,node.href];
   const add=(values,urls,ts)=>{
     const username=igcPendingIdentity(values,urls);
     if(!username)return false;
@@ -10539,6 +10554,12 @@ function recoverSectionActiveBatch(kind){
   recoverActiveFocusBatch();
 }
 
+function igcCancelCurrentFocusBatch(){
+  if(!activeFocusBatch?.rows?.length){
+    msg('No active batch to cancel.','i');return false;
+  }
+  return cancelActiveFocusBatch();
+}
 function cancelSectionActiveBatch(kind){
   if(!activeFocusBatch || activeFocusBatch.kind!==kind || !activeFocusBatch.rows?.length){
     msg('No hay tanda activa de esta sección para cancelar.','i');
@@ -10787,7 +10808,7 @@ function igcSidebarActiveBatch(kind){
   const active=activeFocusBatch?.kind===kind && activeFocusBatch?.rows?.length;
   if(!active)return '';
   const left=typeof activeBatchPendingRows==='function'?activeBatchPendingRows(activeFocusBatch):activeFocusBatch.rows;
-  return `<div class="session-insight igc-active-side-note"><b>Tanda activa:</b> ${esc(activeFocusBatch.label||kind)} · ${left.length} pendientes de confirmar.<div class="side-action-grid two"><button class="btn primary" onclick="recoverActiveFocusBatch()">Recuperar</button><button class="btn" onclick="reopenActiveFocusBatch()">Reabrir</button></div></div>`;
+  return `<div class="session-insight igc-active-side-note"><b>Tanda activa:</b> ${esc(activeFocusBatch.label||kind)} · ${left.length} pendientes de confirmar.<div class="side-action-grid two"><button class="btn primary" onclick="recoverActiveFocusBatch()">Recuperar</button><button class="btn" onclick="reopenActiveFocusBatch()">Reabrir</button><button class="btn red" onclick="cancelSectionActiveBatch('${kind}')">Cancel active batch</button></div></div>`;
 }
 function igcManualEventTime(item,now){
   const raw=item?.ts??item?.at??item?.timeMs??item?.createdAt;

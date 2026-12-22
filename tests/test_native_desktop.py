@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+import re
 import sys
 import unittest
 
@@ -483,6 +484,63 @@ class DesktopAppTests(unittest.TestCase):
                 native.start_controller(server)
         server.server_close.assert_called_once()
         server.shutdown.assert_not_called()
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows Chrome file-origin integration")
+    def test_real_chrome_renderer_reaches_both_scoped_controllers(self):
+        # This is the actual file:// UI and installed Chrome channel, not
+        # Python's HTTPConnection (which cannot reveal browser CORS failures).
+        from playwright.sync_api import sync_playwright
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sessions = []
+            try:
+                for slot in ("primary", "secondary"):
+                    home = root / slot
+                    content = native.prepare_html(DESKTOP_SOURCE,
+                        home / "IG-Cleaner-Pro.html", automation_activity=True)
+                    token = native.secrets.token_urlsafe(32)
+                    server = build_server(native.window_collector(home,
+                        home / "legacy", slot), token, 0)
+                    native.start_controller(server)
+                    sessions.append((content, server, token))
+                self.assertNotEqual(sessions[0][1].server_port, sessions[1][1].server_port)
+                with sync_playwright() as playwright:
+                    browser = playwright.chromium.launch(executable_path=str(native.chrome_path()))
+                    try:
+                        for idx, (content, server, token) in enumerate(sessions):
+                            context = browser.new_context()
+                            try:
+                                # Never contact Instagram or any external host.
+                                context.route(re.compile(r"^https?://"), lambda route:
+                                    route.continue_() if route.request.url.startswith(
+                                        "http://127.0.0.1:") else route.abort())
+                                page = context.new_page()
+                                page.goto(content.as_uri() + "#igc-robot=" +
+                                    str(server.server_port) + "." + token,
+                                    wait_until="domcontentloaded", timeout=60000)
+                                result = page.evaluate("""async ({port, token, wrong}) => {
+                                    async function read(endpoint, capability) {
+                                      const r = await fetch('http://127.0.0.1:'+port+endpoint,
+                                        {headers:{'Content-Type':'application/json',
+                                        'X-IGC-Bridge-Token':capability},cache:'no-store'});
+                                      return {status:r.status, body:await r.json()};
+                                    }
+                                    const counts=await read('/api/status',token);
+                                    const actions=await read('/api/actions/status',token);
+                                    const rejected=await read('/api/status',wrong);
+                                    return [counts.status,counts.body.running,
+                                      actions.status,actions.body.running,rejected.status];
+                                }""", {"port":server.server_port,"token":token,
+                                        "wrong":sessions[1-idx][2]})
+                                self.assertEqual(result, [200, False, 200, False, 403])
+                            finally:
+                                context.close()
+                    finally:
+                        browser.close()
+            finally:
+                for _, server, _ in reversed(sessions):
+                    server.shutdown()
+                    server.server_close()
 
     def test_startup_diagnostics_real_disposable_controllers_no_account_or_chrome(self):
         with TemporaryDirectory() as tmp:

@@ -93,6 +93,24 @@ assert.equal(groups.recent_follow_requests.length,1);
  const countTranslated=await ctx.parseZipPending([translated],"bilingual.zip");
  assert.equal(countTranslated,2);
  assert.deepEqual(Array.from(ctx.pendingRequestsRaw,x=>x.username).sort(),["testenglish_2","testespanol_1"]);
+ // Owner export regression: native Username label is authoritative when URL is
+ // an auxiliary external profile link. Never use that URL as a navigation target.
+ const auxiliary=shard('pending_follow_requests.json',[
+  {timestamp:1794258002,label_values:[{label:'URL',value:'https://example.org/profile/other'},{label:'Username',value:'valid.first'}]},
+  {timestamp:1794258003,label_values:[{label:'URL',value:'https://another.example/user'},{label:'Username',value:'valid.second'}]}
+ ]);
+ assert.equal(ctx.pendingUnreadableEntries(auxiliary.payload.data,'synthetic'),0);
+ assert.equal(await ctx.parseZipPending([auxiliary],'auxiliary.zip'),2);
+ assert.deepEqual(Array.from(ctx.pendingRequestsRaw,x=>x.username).sort(),['valid.first','valid.second']);
+ assert(ctx.pendingRequestsRaw.every(x=>x.href===ctx.profileUrl(x.username,'')&&!x.url));
+ for(const data of [
+  [{label_values:[{label:'URL',value:'https://example.org/profile/other'}]}],
+  [{label_values:[{label:'Username',value:'alice'},{label:'URL',value:'https://www.instagram.com/bob/'}]}],
+  [{label_values:[{label:'Username',value:'alice'},{label:'URL',value:'https://example.org/other'},{label:'Username',value:'bob'}]}],
+  [{string_list_data:[{value:'alice',href:'https://example.org/other'}]}]
+ ]){
+  assert.equal(ctx.pendingUnreadableEntries(data,'synthetic'),1);
+ }
  // Restore fixture baseline before the existing one-save atomic ZIP regression.
  ctx.pendingRequestsRaw=[{username:'saved.before',timestamp:1}];
  saved.length=0;
@@ -200,3 +218,23 @@ assert.equal(groups.recent_follow_requests.length,1);
  assert.equal(saved.length,original);
  console.log('GRANADA Pending ZIP: 725 requests in two numbered shards; strict category isolation, atomic failure, one runtime manual importer PASS');
 })().catch(err=>{console.error(err);process.exitCode=1});
+
+// Regress the hidden global dock: cancellation must be available from Review,
+// and a missing batch must not call the destructive legacy clear fallback.
+for(const rel of ['../desktop/ig_cleaner_pro_v120_27_synced_companion.html','../index.html']){
+ const source=fs.readFileSync(path.join(__dirname,rel),'utf8');
+ const boundary=source.indexOf('function igcCancelCurrentFocusBatch(){');
+ const ending=source.indexOf('function cancelSectionActiveBatch(kind){',boundary);
+ assert(boundary>=0&&ending>boundary);
+ const cancelCtx={activeFocusBatch:null,calls:0,msg:()=>{}};
+ cancelCtx.cancelActiveFocusBatch=()=>{cancelCtx.calls++;return true};
+ vm.createContext(cancelCtx);
+ vm.runInContext(source.slice(boundary,ending),cancelCtx);
+ assert.equal(cancelCtx.igcCancelCurrentFocusBatch(),false);
+ assert.equal(cancelCtx.calls,0);
+ cancelCtx.activeFocusBatch={kind:'main',rows:[{}]};
+ assert.equal(cancelCtx.igcCancelCurrentFocusBatch(),true);
+ assert.equal(cancelCtx.calls,1);
+ const reset=source.indexOf('onclick="resetRecheckCycle()"');
+ assert(reset>=0&&source.slice(reset,reset+500).includes('onclick="igcCancelCurrentFocusBatch()"'));
+}
