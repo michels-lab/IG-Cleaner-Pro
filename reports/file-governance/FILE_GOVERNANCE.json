@@ -24,12 +24,11 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 5
   },
-  "finding_total": 6,
-  "inventory_fingerprint": "5db693937b56e661990de3e80a0003912a0b82d5818509eea72943e5494616c9",
-  "evidence_fingerprint": "cda80d5eb26872f533d2b801b77355df437736c49ce2cb0c8cc19d91709d3d4a",
+  "finding_total": 5,
+  "inventory_fingerprint": "a69ca06642753573d31a1ac579aef62a632d8e9a3ff85943858526e3ec6714f0",
+  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -211,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "5e934472fd9ff19f856bf6b8c210b05ebee6c36b"
+      "blob": "0765ed909df301a721aa12e84e9d401f1c6bb574"
     },
     {
       "path": ".michelslab/project.yml",
@@ -253,7 +252,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "f2d92e54d87f2af37b1cd0ff59b17b46b5739d4f"
+      "blob": "a8588e96e21f458dedc01c18a9a3cdd5891bc2cf"
     },
     {
       "path": "README.md",
@@ -883,7 +882,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "1d243907c515894c02382a826ea4dfc943ad277f"
+      "blob": "b7ac5b04033bbd0f8d3fabea50bb4519e35fb24d"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -911,7 +910,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "6dfe1ec44f9ae9ebf2ac4bc1029b4abed7ef3a68"
+      "blob": "58485c059e4bb83be0d7d421630b41033d2e3a40"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1590,7 +1589,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "60963251c1b15487db8a810c79a9508fed6fcba1"
+      "blob": "0b59941d28d4bf5e181215278d22ed691d06e87e"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1639,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "2d9032a32e987c081b2368f41f523d83e4bb2853"
+      "blob": "62005b0e7f172b4c30534105949eeea4f77b9c18"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2297,7 +2296,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "d0a8f93d163eecf46a3a14062a00977a6959998e"
+      "blob": "d064a66063de22c5b945a9b8e74060b0d37b490a"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2892,7 +2891,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "90760d01cb1bb79a523eb7d5076032a8ffa25929"
+      "blob": "16b4b5f32cca9789d34d4334a14d829bfdf11472"
     },
     {
       "path": "tests/focus-default-reviewed.test.cjs",
@@ -4094,15 +4093,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "56399f3298f096f7",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "4 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/test_native_desktop.py, tests/zip-partial-relationships-preserve.test.cjs, tools/ig_cleaner_desktop.py",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
