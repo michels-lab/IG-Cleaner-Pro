@@ -27,7 +27,7 @@
     "BROKEN_RELATIVE_LINK": 5
   },
   "finding_total": 5,
-  "inventory_fingerprint": "a69ca06642753573d31a1ac579aef62a632d8e9a3ff85943858526e3ec6714f0",
+  "inventory_fingerprint": "96ba055116a588963c958cadab66afa5d682397094653f77319cf69fef007ebf",
   "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
@@ -210,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "0765ed909df301a721aa12e84e9d401f1c6bb574"
+      "blob": "3e636b6862604f569f628a825cf4a88b6bf128f0"
     },
     {
       "path": ".michelslab/project.yml",
@@ -252,7 +252,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "a8588e96e21f458dedc01c18a9a3cdd5891bc2cf"
+      "blob": "73058a2353bff0eb7c6ad75ec2b4df8a7872525f"
     },
     {
       "path": "README.md",
@@ -910,7 +910,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "58485c059e4bb83be0d7d421630b41033d2e3a40"
+      "blob": "8abfd65ade47fc0feb65fb0a52982ff3fd6c98be"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1589,7 +1589,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "0b59941d28d4bf5e181215278d22ed691d06e87e"
+      "blob": "e0aa2bbde7cda21e43acb5bce2e5711ad75edf90"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1638,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "62005b0e7f172b4c30534105949eeea4f77b9c18"
+      "blob": "0eba97bd6cc5e93824e9aecca6848d86262fbd70"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
