@@ -1,6 +1,8 @@
+**v120.86 — official stable GitHub release, published December 18, 2026 (UTC).** [Download 9 verified assets](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.86) · [governed publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50384333158) · exact source `c01dbaf543aab26c2e7fb3f83f9761de8c2e0bc4`. Owner regressions reported; physical acceptance pending.
+
 ## Estado actual — 18-dic-2026
 
-**Última estable publicada: [v120.85](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.85)** · source `d266673d740349a74fb26b518a77699ba9722090`. Se confirmó una regresión posterior a v120.77: v120.85 rechazaba un `value` descriptivo aun con un `href` de perfil válido. La corrección y su regresión negativa pasan localmente; el candidato estable v120.86 aún no está integrado ni publicado. CI exacta, HTML renderizado, Setup instalado/lanzado y APK firmado/instalado siguen pendientes; la aceptación de cuenta/dispositivo se mantiene post-release. [Bitácora](PROJECT_LOG.md) · [Auditoría](docs/INFRASTRUCTURE_AUDIT.md) · [Progreso](docs/PROJECT_PROGRESS.md).
+**Última estable publicada: [v120.86](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.86)** · source `c01dbaf543aab26c2e7fb3f83f9761de8c2e0bc4` · [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50384333158). El propietario reportó regresiones el 22-dic; ver [auditoría](docs/INFRASTRUCTURE_AUDIT.md).
 
 ## 2026-12-17 — Granada de convergencia y candidato FINAL v120.84
 
@@ -519,9 +521,9 @@ Local-first Instagram export analyzer by **Michel's Lab**. Review Following/Foll
 
 **New in v120.71:** Windows/Desktop has **two independently pinned InstaCleaner account tabs/windows** (open in tab / detach to window) and can request **two isolated persistent Chrome windows** for manual login to different Instagram accounts. Each owner/account Chrome login uses a different user-data folder, separate from exported robot data. The read-only Followers/Following bulk scanner offers owner-bound Recomendado/Más pausado/Personalizado safety controls and mandatory cooldown. **This is NOT two concurrent automated Unfollow/Cancel robots**: relationship-changing workers remain serial, and complete results with the owner's actual Instagram logins still need physical acceptance.
 
-**Current published stable: v120.85. Next reserved version: v120.86, not published.**
+**Current published stable: v120.86. Next reserved version: v120.87, not published.**
 
-v120.85 is published and its one-time owner authorization is consumed. The v120.86 request is reserved for governed final publication after exact-source gates pass. Real Instagram acceptance remains open; no RC, beta or Developer editions.
+v120.86 is published and its one-time owner authorization is consumed. A successor requires governed final publication after exact-source gates pass. Real Instagram acceptance remains open; no RC, beta or Developer editions.
 
 **Previous official release:** [v120.84](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84), published December 18, 2026 (UTC).
 

@@ -1,4 +1,4 @@
-## v120.86 — candidate FINAL (not published)
+## v120.86 — official stable release (published)
 
 - Fixes Pending ZIP imports where a descriptive display value accompanies a valid Instagram profile URL.
 - Keeps invalid, conflicting, or unverified identities rejected and preserves prior Pending data on failed imports; errors identify unreadable rows.

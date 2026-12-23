@@ -21,7 +21,7 @@ const storage=new Map(),posts=[],historyCalls=[];
 const first60=[...Array(60)].map((_,i)=>"requested."+String(i).padStart(3,"0"));
 const profiles=[...Array(95)].map((_,i)=>({username:"requested."+String(i).padStart(3,"0")}));
 const owner={owner:"login1",active:"ig1",accounts:[{account_key:"ig1",username:"my.handle"}]};
-let failHistory=false,wrongOwner=false,visitedNoClick=false;
+let failHistory=false,failTransport=false,wrongOwner=false,visitedNoClick=false;
 let state={owner:"",account:"",task:"",status:"idle",running:false,rows:[],
  attempted_usernames:[],total:0,remaining:0,successful:0,errors:0,protected:0,skipped:0,issues:[]};
 const ctx={
@@ -37,6 +37,7 @@ const ctx={
    assert.equal(opts.headers["X-IGC-Bridge-Token"],"0123456789abcdefghijabcdefgh");
    if(op==="history"){
      const request=JSON.parse(opts.body);historyCalls.push(request);
+     if(failTransport)throw TypeError("Failed to fetch");
      if(failHistory)throw Error("Windows robot history unavailable");
      return {ok:true,json:async()=>({
        ...request,owner:wrongOwner?"different-owner":request.owner,
@@ -89,7 +90,11 @@ vm.createContext(ctx);vm.runInContext(script[1],ctx,{timeout:1500});
  assert.equal(posts.length,2,"No action start when journal read fails");
  assert.match(el("igcAutoStatus").textContent,/history unavailable/);
 
- failHistory=false;wrongOwner=true;
+ failHistory=false;failTransport=true;
+ await ctx.igcAutoStart();
+ assert.equal(posts.length,2,"No action start after unreachable bridge");
+ assert.match(el("igcAutoStatus").textContent,/Local Windows controller unreachable.*No operation confirmed/);
+ failTransport=false;wrongOwner=true;
  await ctx.igcAutoStart();
  assert.equal(posts.length,2,"No action start on unexpected history scope");
  assert.match(el("igcAutoStatus").textContent,/did not match/);
