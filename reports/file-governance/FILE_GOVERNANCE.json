@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 577,
-  "classified_files_total": 573,
-  "docs_content_inspected": 202,
+  "tracked_files_total": 578,
+  "classified_files_total": 574,
+  "docs_content_inspected": 203,
   "large_docs_skipped": 4,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 199,
+    "document": 200,
     "index": 6,
     "installer_metadata": 1,
     "source": 59,
@@ -24,11 +24,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "818015f1a9d851d8235fccc41d42e944e8f9a2ba2faa85badfee21f9a3b0e483",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "5db693937b56e661990de3e80a0003912a0b82d5818509eea72943e5494616c9",
+  "evidence_fingerprint": "cda80d5eb26872f533d2b801b77355df437736c49ce2cb0c8cc19d91709d3d4a",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -882,7 +883,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "6f6aa860d847fd0308fe1b0810dd9fc18314c19e"
+      "blob": "1d243907c515894c02382a826ea4dfc943ad277f"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -2122,6 +2123,13 @@
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
       "blob": "7fad396aa2db7e478190bafbae10a809519e47c9"
+    },
+    {
+      "path": "docs/audits/OWNER_V12087_WINDOWS_FORWARDING_2026-12-23.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "0ee5a4d334e47ca5e68ccbe2ace63a2dd68fb7ea"
     },
     {
       "path": "docs/chatgpt-sources/README.md",
@@ -3535,7 +3543,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "53a2ac14213db88955e87160bebc82e80c619bcf"
+      "blob": "b61e1682af4adec5168057e8ed37d91522a54d3b"
     },
     {
       "path": "tests/test_profile_actions_chromium.py",
@@ -3710,7 +3718,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "933cc217df47a43f9b88ca3f8045d9c3575051d4"
+      "blob": "e094f196d39fc6d475f6529836e2b5d3175d0246"
     },
     {
       "path": "tools/action_chrome_profiles.py",
@@ -3836,7 +3844,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "deb16910450ef0c0059c29cc969251f5bc1cb7ab"
+      "blob": "0d46dda8a53b4d801db2a1b9adb16dfb6080535f"
     },
     {
       "path": "tools/ig_structured_probe.py",
@@ -4086,6 +4094,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "56399f3298f096f7",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "4 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/test_native_desktop.py, tests/zip-partial-relationships-preserve.test.cjs, tools/ig_cleaner_desktop.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
