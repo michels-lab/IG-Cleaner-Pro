@@ -4,15 +4,15 @@
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
   "as_of": "2026-12-22",
-  "scope": "P0 12 milestones; v120.86 published; owner reports HTML and Windows regressions; five physical gates remain pending",
+  "scope": "P0 12 milestones; v120.87 published; five physical gates remain pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "2026-12-22 owner regression Granada candidate: verified real ZIP parsing, direct filters and independent cycles; native Chrome forwarded-window lifecycle guarded; exact CI and publisher pending.",
-  "last_source_merge": "c01dbaf543aab26c2e7fb3f83f9761de8c2e0bc4",
-  "latest_verified_stable": "v120.86",
-  "release_hold": false,
+  "phase": "Owner regression Granada v120.87 published; next Double Check remainder PR #510 separate.",
+  "last_source_merge": "9df0669cd4f798169fdf28349b33d1f903765a28",
+  "latest_verified_stable": "v120.87",
+  "release_hold": true,
   "owner_physical_acceptance": false,
   "milestones": [
     {
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact PR #509 core/Windows/Android UI and packaged tests; integrate only green, official FINAL v120.87 authorized but not published.",
+  "next_step": "Owner tests stable v120.87; finish exact CI, merge and separately authorize next release for #510. Android fallback parity remains open.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6540,5 +6540,22 @@
     "release_hold": true,
     "owner_physical_acceptance": false,
     "master_sync": "Verified on master main e24f975ef0080a1ce44a69a55a0548303c99f052; #280 exact validator and progress checks SUCCESS"
+  },
+  "granada_20261222_owner_regression_release": {
+    "date": "2026-12-22",
+    "pr": 509,
+    "tested_pr_sha": "50c37fad6f3a3ccc3abf9452fe555fe1bc2c6c73",
+    "merge_sha": "9df0669cd4f798169fdf28349b33d1f903765a28",
+    "exact_pr_workflows": 7,
+    "publisher_run": 51229029817,
+    "publisher_jobs": "4/4 success",
+    "release": "v120.87",
+    "published_at": "2026-12-23T02:43:20Z",
+    "assets": 9,
+    "owner_physical_acceptance": false,
+    "progress_before": 58,
+    "progress_after": 58,
+    "followup_pr": 510,
+    "followup_head": "af625caa8a174939464fbc6dffb0d2354537472d"
   }
 }
