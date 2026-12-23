@@ -40,7 +40,9 @@ SolidCompression=yes
 SetupLogging=yes
 ; A second account window must not launch a concurrent installer wizard.
 SetupMutex=MichelsLab_InstaCleanerPro_Setup
-CloseApplications=yes
+; Require every account slot to exit before upgrading/uninstalling; do not force-close.
+AppMutex=Local\MichelsLab_InstaCleanerPro_Desktop,Local\MichelsLab_InstaCleanerPro_Desktop_SecondWindow,Local\MichelsLab_InstaCleanerPro_Developer,Local\MichelsLab_InstaCleanerPro_Developer_SecondWindow
+CloseApplications=no
 RestartApplications=no
 ; Same AppId and directory on every version: upgrade in place.
 ; Browser sessions, imported lists and robot journals live outside {app}.
@@ -57,10 +59,10 @@ english.DesktopShortcut=Create a desktop shortcut
 spanish.DesktopShortcut=Crear un acceso directo en el escritorio
 english.OptionalShortcuts=Optional shortcuts:
 spanish.OptionalShortcuts=Accesos directos opcionales:
+english.CloseWorkspacesBeforeUpgrade=Save your work, stop active robots and close all Insta Cleaner Pro windows before continuing.
+spanish.CloseWorkspacesBeforeUpgrade=Guarda tu trabajo, detén los robots activos y cierra todas las ventanas de Insta Cleaner Pro antes de continuar.
 english.LaunchApp=Launch Insta Cleaner Pro
 spanish.LaunchApp=Abrir Insta Cleaner Pro
-english.PinTaskbarHelp=Show how to pin Insta Cleaner Pro to the taskbar
-spanish.PinTaskbarHelp=Ver cómo anclar Insta Cleaner Pro a la barra de tareas
 english.DeveloperEdition=Create Developer Edition desktop shortcut (Start menu always available)
 spanish.DeveloperEdition=Crear acceso a Developer Edition en escritorio (disponible en Inicio)
 
@@ -70,7 +72,6 @@ Source: "{#PayloadDir}\README.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\BUILD-INFO.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\EXECUTABLE-SHA256.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PayloadDir}\chrome-extension\*"; DestDir: "{app}\chrome-extension"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "TaskbarPinning.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\Insta Cleaner Pro"; Filename: "{app}\InstaCleanerPro.exe"; IconFilename: "{app}\InstaCleanerPro.exe"
@@ -85,5 +86,11 @@ Name: "developeredition"; Description: "{cm:DeveloperEdition}"; GroupDescription
 
 [Run]
 Filename: "{app}\InstaCleanerPro.exe"; Description: "{cm:LaunchApp}"; Flags: nowait postinstall skipifsilent
-; Windows taskbar pinning is always a human choice, not a shell hack.
-Filename: "{sys}\notepad.exe"; Parameters: """{app}\TaskbarPinning.txt"""; Description: "{cm:PinTaskbarHelp}"; Flags: nowait postinstall skipifsilent unchecked
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if CheckForMutexes('Local\MichelsLab_InstaCleanerPro_Desktop,Local\MichelsLab_InstaCleanerPro_Desktop_SecondWindow,Local\MichelsLab_InstaCleanerPro_Developer,Local\MichelsLab_InstaCleanerPro_Developer_SecondWindow') then
+    Result := ExpandConstant('{cm:CloseWorkspacesBeforeUpgrade}');
+end;

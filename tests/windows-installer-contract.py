@@ -9,7 +9,6 @@ ROOT = Path(__file__).resolve().parents[1]
 script = ROOT / "packaging/windows-installer/InstaCleanerPro.iss"
 installer = script.read_text(encoding="utf-8")
 license_text = (ROOT / "LICENSE.txt").read_text(encoding="utf-8")
-guide = (ROOT / "packaging/windows-installer/TaskbarPinning.txt").read_text(encoding="utf-8")
 manifest = json.loads((ROOT / "release/distribution-manifest.json").read_text(encoding="utf-8"))
 request = json.loads((ROOT / ".michelslab/release-request.json").read_text(encoding="utf-8"))
 artifact_tag = artifact_release_tag(manifest, request)
@@ -26,15 +25,25 @@ for value in (
     "WizardStyle=modern", "PrivilegesRequired=lowest",
     "UsePreviousAppDir=yes", "Uninstallable=yes",
     "Flags: unchecked", 'Tasks: desktopicon',
-    'skipifsilent unchecked', "TaskbarPinning.txt", '{autodesktop}',
+    '{autodesktop}',
     'chrome-extension\\*', "InstaCleanerPro.exe",
     "VersionInfoCompany=Michel's Lab",
 ):
     assert value in installer, f"Installer required contract missing: {value}"
 assert "UninstallDelete" not in installer
 assert re.search(r"^Source:\s+\"{#PayloadDir}\\InstaCleanerPro.exe\"", installer, re.M)
-assert 'anclar' in guide.lower() and 'pin' in guide.lower()
-assert 'taskbar' in guide.lower()
+# Setup must neither fake pinning nor close an active account slot.
+for setup in script.parent.glob("*.iss"):
+    assert not re.search(r"TaskbarPinning[.]txt|(?:Pin)?TaskbarHelp|notepad[.]exe|Show how to pin|Ver cómo anclar|RequestPinCurrentAppAsync|taskbarpin|User Pinned", setup.read_text(encoding="utf-8"), re.I), setup
+assert not (script.parent / "TaskbarPinning.txt").exists()
+import sys
+sys.path.insert(0, str(ROOT / 'tools'))
+from windows_workspace_picker import instance_mutex_name
+expected_mutexes = {instance_mutex_name(slot, developer=dev) for slot in ("primary", "secondary") for dev in (False, True)}
+actual_mutexes = set(re.search(r"^AppMutex=(.+)$", installer, re.M).group(1).split(","))
+assert actual_mutexes == expected_mutexes
+assert "CloseApplications=no" in installer and "RestartApplications=no" in installer
+assert "CheckForMutexes('" + ",".join(re.search(r"^AppMutex=(.+)$", installer, re.M).group(1).split(",")) + "')" in installer
 assert win["artifactTemplate"] == "IG-Cleaner-Pro-Windows-Setup-v{version}.exe"
 assert win["artifact"] == f"IG-Cleaner-Pro-Windows-Setup-{artifact_tag}.exe"
 assert win["portableLegacyZipTemplate"] == "IG-Cleaner-Pro-Automatic-Robot-Windows-v{version}.zip"
@@ -138,3 +147,6 @@ assert re.fullmatch(r"[a-f0-9]{64}", manifest["releasePolicy"]["lastPublishedSet
 assert "lastPublishedSetupSha256" in smoke and "currentStableRelease" in smoke
 for workflow_path in (".github/workflows/release.yml", ".github/workflows/profile-counts-windows-preview.yml"):
     assert "-VerifyPublishedUpgrade" in (ROOT / workflow_path).read_text(encoding="utf-8")
+
+assert "Setup refused all four live workspace mutexes" in smoke
+assert "Blocked Setup changed the installed executable" in smoke

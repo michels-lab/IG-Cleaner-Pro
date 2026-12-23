@@ -1992,7 +1992,7 @@ class WindowsUpdater:
             self.installer_process = process
             self.install_windows_release = release_windows
             self._set(status="installer_started",
-                      message="Windows Setup started. Complete or cancel its wizard; no installation success is assumed.",
+                      message="Windows Setup started. Save work, stop active robots and close all Insta Cleaner Pro windows before continuing in Setup; no installation success is assumed.",
                       notes=f"Local pre-update state backup: {backup.name}")
             if release_windows is not None:
                 try:
