@@ -304,6 +304,27 @@ const same=(list,prior)=>assert.deepEqual(Array.from(list,x=>x.username),prior);
  vm.runInContext(take("function snapshotComparisonPresentation(","let snapshotComparisonEpoch="),c);
  const receipt=()=>({scope:c.igcLocalLedgerScope(),following:c.followingRaw,followers:c.followersRaw,pending:c.pendingRequestsRaw,
   followingComplete:true,followersImported:true,pendingComplete:true,coverage});
+ // Normal dashboard reload must not fabricate a new Pending observation
+ // when durable rows are byte-equivalent to the imported list.
+ const storage=new Map();
+ Object.assign(c,{LS_PENDING_REQUESTS:"pending",LS_PENDING_OPENED:"opened",LS_PENDING_REVIEW_META:"review",
+  LS_PENDING_SNOOZE:"snooze",localStorage:{getItem:k=>storage.get(k)??null},loadSet:()=>new Set(),
+  clearExpiredPendingSnoozes(){},renderLastActionClock(){},loadDailyGoal(){},renderGoalPanel(){},
+  renderPacePanel(){},renderSafetyPanel(){},renderDailySummary(){}});
+ vm.runInContext(take("function loadPendingState(","function savePendingRequests("),c);
+ vm.runInContext(take("function renderAdvancedDashboard(){","function reviewedTodayStillPending("),c);
+ c.pendingRequestsRaw=[{username:"pending.fixture",timestamp:1,href:"https://www.instagram.com/pending.fixture/"}];
+ storage.set("pending",JSON.stringify(c.pendingRequestsRaw));
+ const observed=receipt();
+ c.renderAdvancedDashboard();
+ assert.equal(c.pendingRequestsRaw,observed.pending,"Unchanged persisted Pending must not invalidate ZIP receipt");
+ assert.equal(c.igcZipObservationCurrent(observed),true);
+ assert.deepEqual(Array.from(c.currentSnapshot("full.zip","zip",observed).pending,r=>Array.from(r)),[["pending.fixture",1]]);
+ storage.set("pending",JSON.stringify([{username:"different.fixture",timestamp:2}]));
+ c.renderAdvancedDashboard();
+ assert.equal(c.igcZipObservationCurrent(observed),false,"Real durable list change must still fence old observation");
+ assert.throws(()=>c.currentSnapshot("stale.zip","zip",observed),/observation changed/);
+ c.pendingRequestsRaw=[];
  const all=c.currentSnapshot("empty.zip","zip",receipt());assert.equal(c.snapshotHasObservation(all),true);
  assert.equal(all.listCoverage.following,true);assert.equal(all.listCoverage.followers,true);assert.equal(all.listCoverage.pending,true);
  const partial=c.currentSnapshot("following-only.zip","zip",{...receipt(),followersImported:false,pendingComplete:false});

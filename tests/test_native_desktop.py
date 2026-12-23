@@ -427,6 +427,18 @@ class DesktopAppTests(unittest.TestCase):
                     process.wait.assert_called_once()
                     warning.assert_not_called()
                 app_args = spawned.call_args.args[0]
+                # Inspect the very file the production launcher passed to Chrome.
+                # Before v120.88 this file lacked the lifecycle hook even though
+                # the smoke path and standalone manual fetch tests passed.
+                from urllib.parse import urlsplit, unquote
+                app_url = next(arg[len("--app="):] for arg in app_args if arg.startswith("--app="))
+                url = urlsplit(app_url)
+                prepared = native.ui_document_path(root / "app", workspace, native.BUNDLED_HTML)
+                self.assertEqual(unquote(url.path), unquote(urlsplit(prepared.resolve().as_uri()).path))
+                rendered = prepared.read_text(encoding="utf-8")
+                self.assertEqual(rendered.count("status.id='igcNativeConnectionStatus'"), 1)
+                self.assertIn("/api/desktop/heartbeat", rendered)
+                self.assertTrue(url.fragment.startswith("igc-robot=33477."))
                 self.assertTrue(any(x.startswith("--user-data-dir=")
                                     and ("secondary" in x) == (workspace == "secondary")
                                     for x in app_args))
@@ -558,8 +570,7 @@ class DesktopAppTests(unittest.TestCase):
             try:
                 for slot in ("primary", "secondary"):
                     home = root / slot
-                    content = native.prepare_html(DESKTOP_SOURCE,
-                        home / "IG-Cleaner-Pro.html", automation_activity=True, window_lease=True)
+                    content = native.prepare_installed_workspace_html(DESKTOP_SOURCE, home, slot)
                     token = native.secrets.token_urlsafe(32)
                     server = build_server(native.window_collector(home,
                         home / "legacy", slot), token, 0, desktop_heartbeat=lambda: None)
@@ -580,6 +591,11 @@ class DesktopAppTests(unittest.TestCase):
                                 page.goto(content.as_uri() + "#igc-robot=" +
                                     str(server.server_port) + "." + token,
                                     wait_until="domcontentloaded", timeout=60000)
+                                # Require the real installed script to connect on its own,
+                                # before any test-authored request can mask a missing hook.
+                                page.wait_for_function("""() => document.getElementById(
+                                    'igcNativeConnectionStatus')?.textContent ===
+                                    'Installed local controller connected.'""", timeout=60000)
                                 result = page.evaluate("""async ({port, token, wrong}) => {
                                     async function read(endpoint, capability) {
                                       const r = await fetch('http://127.0.0.1:'+port+endpoint,

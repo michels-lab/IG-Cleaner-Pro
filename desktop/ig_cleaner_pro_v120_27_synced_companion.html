@@ -10404,7 +10404,15 @@ function loadLocalState(){
   }catch{}
 }
 
-function loadPendingState(pruneExpired=true){try{pendingRequestsRaw=JSON.parse(localStorage.getItem(LS_PENDING_REQUESTS)||'[]')||[]}catch{pendingRequestsRaw=[]}pendingOpenedSet=loadSet(LS_PENDING_OPENED);try{pendingReviewedMeta=JSON.parse(localStorage.getItem(LS_PENDING_REVIEW_META)||'{}')||{}}catch{pendingReviewedMeta={}}try{pendingSnoozeMap=JSON.parse(localStorage.getItem(LS_PENDING_SNOOZE)||'{}')||{}}catch{pendingSnoozeMap={}}if(pruneExpired)clearExpiredPendingSnoozes()}
+function loadPendingState(pruneExpired=true){
+  // Dashboard refresh is a read of the durable list, not a new observation.
+  // Keep the exact live array when its verified stored rows have not changed;
+  // ZIP history receipts intentionally fence actual replacements by identity.
+  try{
+    const stored=JSON.parse(localStorage.getItem(LS_PENDING_REQUESTS)||'[]')||[];
+    if(JSON.stringify(stored)!==JSON.stringify(pendingRequestsRaw))pendingRequestsRaw=stored;
+  }catch{pendingRequestsRaw=[]}
+  pendingOpenedSet=loadSet(LS_PENDING_OPENED);try{pendingReviewedMeta=JSON.parse(localStorage.getItem(LS_PENDING_REVIEW_META)||'{}')||{}}catch{pendingReviewedMeta={}}try{pendingSnoozeMap=JSON.parse(localStorage.getItem(LS_PENDING_SNOOZE)||'{}')||{}}catch{pendingSnoozeMap={}}if(pruneExpired)clearExpiredPendingSnoozes()}
 function savePendingRequests(){localStorage.setItem(LS_PENDING_REQUESTS,JSON.stringify(pendingRequestsRaw||[]))}
 function savePendingOpened(){saveSet(LS_PENDING_OPENED,pendingOpenedSet)}
 function savePendingReviewedMeta(){localStorage.setItem(LS_PENDING_REVIEW_META,JSON.stringify(pendingReviewedMeta||{}));window.igcQueueStateSync?.('pending-review')}
