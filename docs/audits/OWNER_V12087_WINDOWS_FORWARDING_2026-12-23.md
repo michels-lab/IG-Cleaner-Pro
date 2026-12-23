@@ -1,0 +1,9 @@
+# Owner Windows acceptance — v120.87 · 2026-12-23
+
+Owner reported that the separate Chrome window opened and Windows displayed `ChromeForwardedRendererUnavailable` at `chrome_session`; the earlier v120.86 window was still open during upgrade. Physical acceptance of v120.87 is failed/pending, not inferred from prior CI. No user handles, screenshots, tokens, or private data stored.
+
+Root confirmed in exact published source: normal `main()` calls `prepare_html(... automation_activity=...)` without `window_lease=True`; installer smoke passes True and direct integration fixtures supplied the hook manually. A forwarded launcher exits zero but the actual UI has no automatic heartbeat; the backend therefore times out even when the renderer physically opens. This is independent of Chrome local-network permission; actual network availability is not proved by this report.
+
+Fix: one shared installed-workspace renderer preparation path for normal launch, smoke and diagnostics, both slots. Existing origin, token, CORS and session data unchanged. Local controlled execution of actual extracted `main` and preparation against full published HTML, with fake Chrome/controller: hook counts before [0,0], after [1,1] (primary/secondary). Python compile succeeded. Tests inspect the actual production launch file; Windows Chromium now waits for the real automatic pulse before manually calling any endpoint. Exact hosted QA pending.
+
+Upgrade issue: both tags have identical Inno AppId and default install path; old visible Chrome renderer while updating does not establish duplicate installation. Do not clear data or force-close a running robot; direct Setup must reject open old windows, including lifecycle/orphan considerations. Installer PR #507 owns the overlapping Setup file; coordinate guard there, and verify physical upgrade with both slots. Separate from source fix and no release yet.
