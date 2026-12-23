@@ -1,3 +1,8 @@
+## 2026-12-23 — v120.88 exact owner authorization and final packaging gate
+
+- Installer #507 exact head 6e16fc5b622e614802d4e016d8e8e357e40b1fbf passed 5/5 hosted workflows including Inno build, real wizard and pinned published-artifact migration/install/uninstall [51431797018](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/51431797018); merged 65c86a4ebae339dc145875d5082f766a7626f306. All installer changed files were unchanged in current main versus tested base; final combined exact-version QA still mandatory.
+- Owner explicit one-use authorization: “Sí, publicar v120.88 cuando pasen todos los gates.” Prepare v120.88 FINAL (not published); v120.87 stays current official until verified publisher. Master #301 merged 2c41c6f2ab062b84c6a92282a8498753fd3576f8. No acceptance, real Instagram action or data deletion claimed. Scope 7/12 P0.
+
 ## 2026-12-23 — Exact combined review and original ZIP verification
 
 - PR #510 exact combined `107a1fb7f15b4003fc9ea3ffcfec59c13d08bec5`: six of six hosted workflows passed, including Windows installed run [51430895815](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/51430895815); merge `3a1a8b8a9bd3f0654ef6158cb2842de4c2fbabaa`. Independent Double Check remaining and awaiting confirmation, reviewed-active filter and ZIP receipt root fix now coexist on main.

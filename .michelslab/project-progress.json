@@ -9,10 +9,10 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.87 owner regression fixes and combined Double Check merged; installer closed-window admission in hosted Windows QA.",
-  "last_source_merge": "3a1a8b8a9bd3f0654ef6158cb2842de4c2fbabaa",
+  "phase": "v120.88 authorized FINAL candidate; #507 Windows installer source integrated; exact combined QA required.",
+  "last_source_merge": "65c86a4ebae339dc145875d5082f766a7626f306",
   "latest_verified_stable": "v120.87",
-  "release_hold": true,
+  "release_hold": false,
   "owner_physical_acceptance": false,
   "milestones": [
     {
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Complete exact #507 Windows installed gate and verify release authorization; owner acceptance remains open.",
+  "next_step": "Exact combined v120.88 candidate and official governed publisher; do not claim release or physical pass until verified.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6575,7 +6575,10 @@
     "combined_review_ci": "6/6 SUCCESS",
     "original_zip_source_vm": "CRC PASS, both canonical lists 12463/22260/83, dashboard snapshot counts match; not physical IndexedDB",
     "installer_head": "6e16fc5b622e614802d4e016d8e8e357e40b1fbf",
-    "installer_ci": "4/5 SUCCESS, Windows running",
-    "master_merge": "05a8610d458426629be965899c26dbff7b47f438"
+    "installer_ci": "5/5 SUCCESS",
+    "master_merge": "05a8610d458426629be965899c26dbff7b47f438",
+    "installer_merge": "65c86a4ebae339dc145875d5082f766a7626f306",
+    "owner_release_authorization": "exact v120.88 once, conditional on all automated gates",
+    "master_combined_merge": "2c41c6f2ab062b84c6a92282a8498753fd3576f8"
   }
 }

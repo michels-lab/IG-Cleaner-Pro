@@ -523,6 +523,8 @@ Local-first Instagram export analyzer by **Michel's Lab**. Review Following/Foll
 
 **Current published stable: v120.87. Next reserved version: v120.88, not published.**
 
+v120.88 has one-time owner authorization conditional on all exact automated gates; no physical acceptance or publication yet.
+
 v120.86 is published and its one-time owner authorization is consumed. A successor requires governed final publication after exact-source gates pass. Real Instagram acceptance remains open; no RC, beta or Developer editions.
 
 **Previous official release:** [v120.84](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84), published December 18, 2026 (UTC).

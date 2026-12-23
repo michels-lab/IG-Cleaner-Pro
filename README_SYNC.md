@@ -30,7 +30,7 @@ Owner explicitly authorized official stable distribution for subsequent physical
 
 > **Auth email issue (2026-10-11):** Hosted Supabase Auth/Brevo email templates remain a separate unresolved infrastructure check; successful GitHub release does not certify OTP deliverability.
 
-Current published stable: **v120.87**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.87), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/51229029817), 9 SHA-256 assets. The next reserved development version **v120.88 is not authorized**. Physical startup acceptance remains open.
+Current published stable: **v120.87**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.87), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/51229029817), 9 SHA-256 assets. The next reserved development version **v120.88 is authorized for governed FINAL publication only after exact-source gates pass**. Physical startup acceptance remains open.
 
 ## v120.41 — Safe app-user switch and Desktop Instagram registry refresh
 
