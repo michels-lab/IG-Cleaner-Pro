@@ -3,7 +3,7 @@
   "audit_kind": "deterministic_full_tracked_tree",
   "tracked_files_total": 578,
   "classified_files_total": 574,
-  "docs_content_inspected": 203,
+  "docs_content_inspected": 204,
   "large_docs_skipped": 4,
   "excluded_reports": 4,
   "roles": {
@@ -14,9 +14,8 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 200,
+    "document": 201,
     "index": 6,
-    "installer_metadata": 1,
     "source": 59,
     "test": 169,
     "text_metadata": 2,
@@ -24,11 +23,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "96ba055116a588963c958cadab66afa5d682397094653f77319cf69fef007ebf",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "9a6b51e37c34185ee77da59ed14aeeb6cd94b971bde677d928e405594e72dfaa",
+  "evidence_fingerprint": "1f27a3ebe0a86c48d0a13d7594ca830514ae45e1455cc415ca2da127fa31409f",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -63,7 +63,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "0b8184f1b922fe789b20825ec766bc60811931d7"
+      "blob": "235a4b29dc25a195dadd7d6a00336f6e6b7e95cb"
     },
     {
       "path": ".github/workflows/android-about-visual.yml",
@@ -231,7 +231,7 @@
       "role": "agent",
       "purpose": "assistant role/instructions",
       "certainty": "rule",
-      "blob": "f0ab313384b973ab2fc0a26c234ed97eb6e048aa"
+      "blob": "5c960bd8a9f87e50f046158fd0cbbb637cd3f3ac"
     },
     {
       "path": "LICENSE.txt",
@@ -2124,6 +2124,13 @@
       "blob": "7fad396aa2db7e478190bafbae10a809519e47c9"
     },
     {
+      "path": "docs/audits/2026-12-18-installer-taskbar-owner-decision.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "a4340f39040584ccae1af3f007469907d09e446c"
+    },
+    {
       "path": "docs/audits/OWNER_V12087_WINDOWS_FORWARDING_2026-12-23.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -2352,7 +2359,7 @@
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "5f7bad0eee41209c79b908ca830115fc89568ae5"
+      "blob": "459888d6fbfa94295113a8a7bf706ca7d9a0b6e6"
     },
     {
       "path": "packaging/windows-installer/InstaCleanerProDeveloper.iss",
@@ -2360,13 +2367,6 @@
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
       "blob": "cd77b1f6f27a1cd1c6c69c8987c636531f2597c4"
-    },
-    {
-      "path": "packaging/windows-installer/TaskbarPinning.txt",
-      "role": "installer_metadata",
-      "purpose": "Windows taskbar installer configuration",
-      "certainty": "inferred",
-      "blob": "c1eb67659ccb5125ba28eb5ff8671e47bdb7cb91"
     },
     {
       "path": "release/RELEASE_NOTES.md",
@@ -3682,7 +3682,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "515ea7787f8f01fdd4bfe8c2eb2878a9eb73a2aa"
+      "blob": "19d905eb41d88ea4f4d303830961c983c437004f"
     },
     {
       "path": "tests/windows-local-recovery-browser.py",
@@ -3997,7 +3997,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "37d1c5a77b909f446261c7f2cb8c4d2f56bb848d"
+      "blob": "c3f4a0fbd0874919070e33748aa071c1da16971e"
     },
     {
       "path": "tools/test_windows_installer_wizard.ps1",
@@ -4039,7 +4039,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4ecbac164b5ba8892161bba82666678cc8b9d549"
+      "blob": "df9705eef4549a4e58bed0643fa383ed8f1fa5ab"
     },
     {
       "path": "tools/windows_workspace_picker.py",
@@ -4093,6 +4093,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "4e9b3c7f9e3dbf24",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "4 implementation/config paths changed since this log's last commit; examples: packaging/windows-installer/InstaCleanerPro.iss, tests/windows-installer-contract.py, tools/test_windows_installer.ps1, tools/windows_updater.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
