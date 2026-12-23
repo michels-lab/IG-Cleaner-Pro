@@ -110,3 +110,56 @@ const ws=web.slice(web.indexOf("function updateSessionPanel(){"),web.indexOf("\n
 for(const label of ["reviewed this session","unresolved this session","relationship changed"]){
   assert(ws.includes("<span>"+label+"</span>"),"Missing English standalone session label: "+label);
 }
+
+/* The cards and lower KPIs must use the same verified ledger and eligible cohort.
+   Run this against each distributed workspace, not just a duplicate test model. */
+for(const file of ["../desktop/ig_cleaner_pro_v120_27_synced_companion.html","../index.html"]){
+  const ui=fs.readFileSync(path.join(__dirname,file),"utf8");
+  const take=(from,to)=>{const i=ui.lastIndexOf(from),j=ui.indexOf(to,i+from.length);assert(i>=0&&j>i,file+": "+from);return ui.slice(i,j)};
+  let scope="one",corrupt="",changeDuringRead=false,reads=0;
+  const ledgers={one:{recheck:["a"],double:["b","c"]},two:{recheck:[],double:[]}};
+  const profileRows={one:[{username:"a"},{username:"b"},{username:"c"},{username:"self"},{username:"a"},{username:"protected"},{username:"paused"},{username:"unknown",htmlUnknown:true},{username:"mutual",followsBack:true},{username:"bad/name"}],two:[{username:"different"}]};
+  const element={innerHTML:""};
+  const env={Set,Math,document:{getElementById:()=>element},
+    window:{IGC_INSTAGRAM_PROFILES:{accounts:[{account_key:"one",username:"self"},{account_key:"two",username:"self2"}],active:"one"}},
+    igcReadRecheckCycle:mode=>{
+      if(mode===corrupt)throw Error("Unreadable ledger");
+      const observed=scope,values=ledgers[observed][mode];reads++;
+      if(changeDuringRead&&reads===2)scope="two";
+      return {scope:observed,raw:JSON.stringify(values),epochRaw:null,seen:new Set(values)};
+    },
+    withTempMode:(_mode,f)=>f(),buildRowsForMode:()=>profileRows[scope],
+    protectedSet:new Set(["protected"]),isSnoozed:r=>r.username==="paused",
+    isDoneValidForMode:r=>r.username==="a",doneSet:new Set(["a"]),
+    calcPriority:()=>({score:0})};
+  vm.createContext(env);
+  vm.runInContext(take("function v96NoMeSigueRowsForRecheck(","function v96OpenNoMeSigueRecheck("),env);
+  vm.runInContext(take("function igcReviewCycleView(mode)","/* ========================="),env);
+  const snapshot=mode=>JSON.parse(JSON.stringify(env.igcReviewCycleView(mode)));
+  assert.deepEqual(snapshot("recheck"),{total:3,remaining:2,awaiting:0,reviewed:1},file);
+  assert.deepEqual(snapshot("double"),{total:3,remaining:1,awaiting:0,reviewed:1},file);
+  assert.equal(snapshot("recheck").remaining,env.v96NoMeSigueRowsForRecheck("recheck").length);
+  assert.equal(snapshot("double").remaining,env.v96NoMeSigueRowsForRecheck("double").length);
+  assert(ui.includes("kind===\'double\'?\'Double Check remaining\'"),file+": explicit remaining label");
+  ledgers.one.double.push("a");assert.equal(snapshot("double").remaining,0,"Confirmed final eligible profile exhausts cycle");
+  ledgers.one.double.pop();
+  env.activeFocusBatch={kind:"main",reviewMode:"double",rows:[{username:"b"}]};
+  assert.equal(snapshot("double").awaiting,1,"Reserved batch is not a completed review");
+  assert.equal(snapshot("recheck").awaiting,0);
+  env.renderDoubleCheckStats();
+  assert.match(element.innerHTML,/1 awaiting confirmation/);
+  env.activeFocusBatch=null;
+  assert.match(element.innerHTML,/<b>1<\/b><span>Double Check remaining/);
+  assert.match(element.innerHTML,/<b>2<\/b><span>Recheck remaining/);
+  corrupt="double";assert.equal(env.igcReviewCycleView("double"),null);
+  env.renderDoubleCheckStats();
+  assert.match(element.innerHTML,/<b>—<\/b><span>Double Check remaining/);
+  assert.match(element.innerHTML,/<b>2<\/b><span>Recheck remaining/);
+  corrupt="";scope="two";env.window.IGC_INSTAGRAM_PROFILES.active="two";
+  assert.deepEqual(snapshot("double"),{total:1,remaining:1,awaiting:0,reviewed:0});
+  scope="one";reads=0;changeDuringRead=true;
+  // Simulate ledger/scope changing between the two verified reads.
+  env.igcReadRecheckCycle=mode=>{const s=reads++===0?"one":"two";const v=ledgers[s][mode];return {scope:s,raw:JSON.stringify(v),epochRaw:null,seen:new Set(v)}};
+  assert.equal(env.igcReviewCycleView("recheck"),null);
+}
+console.log("PASS: review-cycle KPI, actual eligibility, unreadable ledger and account-switch parity across Desktop and standalone HTML");
