@@ -4,15 +4,15 @@
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
   "as_of": "2026-12-22",
-  "scope": "P0 12 milestones; v120.86 published; owner reports HTML and Windows regressions; five physical gates remain pending",
+  "scope": "P0 12 milestones; v120.87 published; five physical gates remain pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "2026-12-22 owner regression Granada candidate: verified real ZIP parsing, direct filters and independent cycles; native Chrome forwarded-window lifecycle guarded; exact CI and publisher pending.",
-  "last_source_merge": "c01dbaf543aab26c2e7fb3f83f9761de8c2e0bc4",
-  "latest_verified_stable": "v120.86",
-  "release_hold": false,
+  "phase": "2026-12-23: v120.87 owner regressions #512 integrated; Double Check combined candidate pending exact QA; direct Setup open-window admission pending.",
+  "last_source_merge": "4d1dc01b73c3c034fadede58df25ede133df3b96",
+  "latest_verified_stable": "v120.87",
+  "release_hold": true,
   "owner_physical_acceptance": false,
   "milestones": [
     {
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact PR #509 core/Windows/Android UI and packaged tests; integrate only green, official FINAL v120.87 authorized but not published.",
+  "next_step": "Verify exact combined #510 SHA and safe upgrade guard; test official release on owner machine after publication.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6540,5 +6540,35 @@
     "release_hold": true,
     "owner_physical_acceptance": false,
     "master_sync": "Verified on master main e24f975ef0080a1ce44a69a55a0548303c99f052; #280 exact validator and progress checks SUCCESS"
+  },
+  "granada_20261222_owner_regression_release": {
+    "date": "2026-12-22",
+    "pr": 509,
+    "tested_pr_sha": "50c37fad6f3a3ccc3abf9452fe555fe1bc2c6c73",
+    "merge_sha": "9df0669cd4f798169fdf28349b33d1f903765a28",
+    "exact_pr_workflows": 7,
+    "publisher_run": 51229029817,
+    "publisher_jobs": "4/4 success",
+    "release": "v120.87",
+    "published_at": "2026-12-23T02:43:20Z",
+    "assets": 9,
+    "owner_physical_acceptance": false,
+    "progress_before": 58,
+    "progress_after": 58,
+    "followup_pr": 510,
+    "followup_head": "af625caa8a174939464fbc6dffb0d2354537472d"
+  },
+  "granada_20261223_owner_regression": {
+    "date": "2026-12-23",
+    "last_stable": "v120.87",
+    "merged_pr": 512,
+    "merged_sha": "4d1dc01b73c3c034fadede58df25ede133df3b96",
+    "exact_head": "c3a0e39ada6056694a5156298d6933ce7a2583a5",
+    "exact_workflows": "6/6 success",
+    "receipt_merge": "82671ce87bdf16c9a35b4fdf81791e86707785a2",
+    "candidate_pr": 510,
+    "progress_before": 58,
+    "progress_after": 58,
+    "physical_acceptance": false
   }
 }

@@ -919,6 +919,16 @@ def prepare_html(source: Path, destination: Path, *, automation_activity=False, 
     return destination
 
 
+def prepare_installed_workspace_html(source: Path, home: Path, workspace: str, *, developer=False) -> Path:
+    """One UI preparation path for real launches, installer smoke and diagnostics.
+
+    The forwarded-window lease is part of the installed controller protocol,
+    not an optional smoke-test decoration. Retain the stable file origin.
+    """
+    return prepare_html(source, ui_document_path(home, workspace, BUNDLED_HTML),
+                        automation_activity=not developer, window_lease=True)
+
+
 def window_collector(home: Path, legacy: Path, workspace: str, *, developer=False) -> Collector:
     """Share the canonical WAL, never the two Windows robot Chrome sessions.
 
@@ -1228,8 +1238,7 @@ def _diagnostic_isolated_controllers(source):
         try:
             for slot in ("primary", "secondary"):
                 root = scratch / slot
-                prepare_html(source, ui_document_path(root, slot, BUNDLED_HTML),
-                             automation_activity=True)
+                prepare_installed_workspace_html(source, root, slot)
                 token = secrets.token_urlsafe(32)
                 collector = window_collector(root, root / "legacy", slot)
                 server = build_server(collector, token, 0)
@@ -1387,8 +1396,8 @@ def main(argv=None) -> int:
             home = app_home() / "developer-edition" if args.developer else app_home()
             legacy = Path.home() / ".ig-cleaner-pro"
             validate_workspace_paths(home, legacy, developer=args.developer, filename=BUNDLED_HTML)
-            page = prepare_html(source, ui_document_path(home, args.workspace or "primary", BUNDLED_HTML),
-                                automation_activity=not args.developer, window_lease=True)
+            page = prepare_installed_workspace_html(source, home, args.workspace or "primary",
+                                                    developer=args.developer)
             if page.stat().st_size < 100_000:
                 raise RuntimeError("The installed interface is incomplete.")
             browser = chrome_path()
@@ -1443,8 +1452,8 @@ def main(argv=None) -> int:
             legacy = Path.home() / ".ig-cleaner-pro"
             validate_workspace_paths(home, legacy, developer=args.developer, filename=BUNDLED_HTML)
             phase = "prepare_ui"
-            page = prepare_html(source, ui_document_path(home, workspace, BUNDLED_HTML),
-                                automation_activity=not args.developer)
+            page = prepare_installed_workspace_html(source, home, workspace,
+                                                    developer=args.developer)
             phase = "chrome_discovery"
             browser = chrome_path()
             phase = "workspace_prepare"

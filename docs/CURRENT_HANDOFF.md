@@ -1,7 +1,15 @@
+## 2026-12-23 — Owner regression convergence
+
+v120.87 remains published; physical feedback rejected Windows forwarded launch and historical ZIP save. #512 exact head c3a0e39ada6056694a5156298d6933ce7a2583a5 passed 6/6 workflows including real Windows installer, merged 4d1dc01b73c3c034fadede58df25ede133df3b96. #511 publication receipt merged 82671ce87bdf16c9a35b4fdf81791e86707785a2. #510 independent Double Check remainder passed 6/6; combined source retains #512 verified Pending identity fix and prior receipt. Require exact combined candidate QA. Owner also reports old v120.86 Chrome window stayed open during upgrade; installer work remains separate. No real Instagram action or physical acceptance claimed; 58% (7/12 P0). v120.88 not published.
+
 ## 2026-12-22 — Review cycle remaining (successor to #509)
 
 - Owner explicitly requests the number of profiles still to pass Double Check. Desktop/HTML use the actual eligible recheck/double selector and verified cycle ledger for both the card and lower KPIs. The cycle records assigned attempts, not confirmed reviews; an active assigned-but-unconfirmed cohort is shown separately. Reviewed status and cycle membership remain distinct; account changes, unreadable ledger and snapshot changes never appear as a fabricated zero. Labels are explicitly English; no persisted codes or history rewritten.
 - Local Node regression checks eligible deduplication, own/protected/snoozed/unknown exclusion, independent review modes, cycle exhaustion and corruption/account switching on both Windows and HTML sources. Android committed fallback asset still contains older cycle logic (no verified ledger reader); do not claim parity, and do not blindly replace Android's native-specific engine. Windows-first order applies. This work does not alter the already integrated v120.87 publisher candidate or claim a new P0 milestone. Exact CI required before integration.
+
+## 2026-12-22 CST — FINAL v120.87 published
+
+Official stable [v120.87](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.87), published 2026-12-23T02:43:20Z, exact source `9df0669cd4f798169fdf28349b33d1f903765a28` (PR #509 tested `50c37fad6f3a3ccc3abf9452fe555fe1bc2c6c73`, equal merge tree). [Publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/51229029817) 4/4 SUCCESS: gate, exact rendered UI, installed Windows, production-signed Android installed/launch and checksum publication; all nine assets have GitHub SHA-256 digests. Setup SHA-256 `254b1b9684b970445523832576aa6832713967d220fb23114726a5b8f48a0b1b`. Imported real private ZIP locally without persisting private data; 12463 Following, 22260 Followers and 83/83 Pending. No live Instagram actions or owner device acceptance. Explicit v120.87 override consumed; next v120.88 reserved, not authorized. Progress 7/12 P0 (58%), unchanged. Follow-up #510 explicit Double Check remaining, separate from release, locally tested Desktop/HTML; Android fallback parity unresolved.
 
 ## 2026-12-22 — QA checkpoint on #509
 

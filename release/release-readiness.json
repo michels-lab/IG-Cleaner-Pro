@@ -1,7 +1,7 @@
 {
   "schema": "ig-cleaner-release-readiness-v1",
-  "release_hold": false,
-  "reason": "Explicit owner instruction on 2026-12-22: \"soluciona desde el origen y da release\" authorizes FINAL v120.87 only after every applicable automated gate.",
+  "release_hold": true,
+  "reason": "v120.87 published; tag-specific authorization consumed. Future release v120.88 not authorized. Pending post-release owner review.",
   "owner_final_acceptance": {
     "approved": false,
     "release_tag": null,
@@ -31,17 +31,20 @@
     173,
     176
   ],
-  "next_version": "v120.87",
-  "notes": "v120.86 remains official until governed publication of v120.87 succeeds. No future release or physical acceptance authorized.",
+  "next_version": "v120.88",
+  "notes": "Official stable v120.87 published from exact source and 4/4 governed jobs with nine verified assets. No physical acceptance asserted.",
   "owner_device_review_release_override": {
-    "authorized": true,
+    "authorized": false,
     "release_tag": "v120.87",
     "source": "explicit-owner-chat-instruction-2026-12-22",
     "owner_direct_quote": "soluciona desde el origen y da release",
     "physical_tests_deferred": true,
     "automated_publisher_gates_required": true,
     "previous_published_release": "v120.86",
-    "disclosure": "Exact tag only. PENDING POST-RELEASE OWNER REVIEW; all automated publisher gates mandatory; no Instagram actions or physical acceptance asserted."
+    "disclosure": "Consumed once by official FINAL v120.87; not reusable. Pending physical owner review.",
+    "consumed_by_release": "v120.87",
+    "consumed_run": 51229029817,
+    "consumed_at": "2026-12-23T02:43:20Z"
   },
   "owner_device_review_release_override_history": [
     {
