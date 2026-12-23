@@ -2686,8 +2686,8 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <h3>🧹 Following cleanup</h3>
 <div class="module-sub">Cuentas que sigues, especialmente las que no te siguen de vuelta.</div>
 <div class="module-kpis">
-<div class="module-kpi"><b>0</b><span>no me siguen</span></div>
-<div class="module-kpi"><b>0</b><span>pendientes</span></div>
+<div class="module-kpi"><b>0</b><span>do not follow back</span></div>
+<div class="module-kpi"><b>0</b><span>pending</span></div>
 <div class="module-kpi"><b>0%</b><span>avance</span></div>
 <div class="module-kpi"><b>0</b><span>riesgo alto</span></div>
 </div>
@@ -2765,11 +2765,11 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <div class="title">🧾 Sesión actual, selección y verificación en vivo</div>
 <div class="session-grid" id="sessionStatsPanel">
 <div class="session-card"><b>0</b><span>seleccionados</span></div>
-<div class="session-card"><b>0</b><span>seleccionados verificados</span></div>
-<div class="session-card"><b>0</b><span>seleccionados pendientes</span></div>
-<div class="session-card"><b>0</b><span>verificados que no me siguen</span></div>
-<div class="session-card"><b>0</b><span>verificados que sí me siguen</span></div>
-<div class="session-card"><b>0</b><span>abiertos sesión</span></div>
+<div class="session-card"><b>0</b><span>selected, reviewed</span></div>
+<div class="session-card"><b>0</b><span>selected, pending</span></div>
+<div class="session-card"><b>0</b><span>reviewed non-followbacks</span></div>
+<div class="session-card"><b>0</b><span>reviewed followbacks</span></div>
+<div class="session-card"><b>0</b><span>opened this session</span></div>
 </div>
 <div class="session-insight" id="sessionInsight">
       Selecciona cuentas para ver el desglose en vivo.
@@ -3086,7 +3086,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 </tr>
 </thead>
 <tbody id="tableBody">
-<tr><td colspan="14" style="text-align:center;color:var(--muted);padding:40px">Carga archivos primero.</td></tr>
+<tr><td colspan="14" style="text-align:center;color:var(--muted);padding:40px">Import files first.</td></tr>
 </tbody>
 </table>
 </div>
@@ -3114,7 +3114,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <div class="title">📌 En vivo</div>
 <div class="live-mini-grid" id="floatingSessionStats">
 <div class="live-mini"><b>0</b><span>seleccionados</span></div>
-<div class="live-mini"><b>0</b><span>pendientes</span></div>
+<div class="live-mini"><b>0</b><span>pending</span></div>
 </div>
 <div class="session-insight" id="floatingSessionInsight">
       Selecciona cuentas para ver el desglose sin subir hasta arriba.
@@ -3123,7 +3123,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <div class="always-summary-title">Resumen cuenta</div>
 <div class="always-grid">
 <div class="always-kpi"><b>0</b><span>yo sigo</span></div>
-<div class="always-kpi"><b>0</b><span>me siguen</span></div>
+<div class="always-kpi"><b>0</b><span>follow back</span></div>
 </div>
 </div>
 <div data-lite-goal="main"></div>
@@ -3131,7 +3131,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <div class="recent-activity-panel">
 <div class="recent-activity-title">📈 Actividad reciente</div>
 <div class="recent-grid" id="recentActivityStats">
-<div class="recent-kpi"><b>0</b><span>revisadas hoy</span></div>
+<div class="recent-kpi"><b>0</b><span>reviewed today</span></div>
 <div class="recent-kpi"><b>0</b><span>últimas 24 h</span></div>
 </div>
 <div class="recent-note" id="recentActivityNote">Sin historial todavía.</div>
@@ -3228,7 +3228,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <div class="panel followers-focus-highlight">
 <div class="title">Mutuos · followers que también sigues</div>
 <div class="focuslab-note">Esta subvista muestra <b>solo a los followers que también sigues</b> (mutuos). Tiene su propio foco 20/30/40 y sus propias razones de sospecha. Los focos 20/30/40 empiezan por los followers mutuos más antiguos. Un foco SIEMPRE abre perfiles en pestañas y deja abierta la confirmación; no es un botón para seleccionar gente. Los focos se usan aquí arriba en la tab; el panel de la derecha queda fijo solo para seguir tu sesión sin perder el avance. En v70 el foco usa el historial automático: prioriza perfiles nunca revisados/menos tocados y evita repetir rápido los que quedaron sin confirmar.</div>
-<div class="focuslab-kpi-row" id="followersMutualStats"><div class="focuslab-kpi"><b>0</b><span>mutuos</span></div><div class="focuslab-kpi"><b>0</b><span>riesgo alto</span></div><div class="focuslab-kpi"><b>0</b><span>riesgo medio</span></div><div class="focuslab-kpi"><b>0</b><span>revisados</span></div><div class="focuslab-kpi"><b>0</b><span>pendientes</span></div></div>
+<div class="focuslab-kpi-row" id="followersMutualStats"><div class="focuslab-kpi"><b>0</b><span>mutuos</span></div><div class="focuslab-kpi"><b>0</b><span>riesgo alto</span></div><div class="focuslab-kpi"><b>0</b><span>riesgo medio</span></div><div class="focuslab-kpi"><b>0</b><span>reviewed</span></div><div class="focuslab-kpi"><b>0</b><span>pending</span></div></div>
 <div class="panel pro-quick-panel section-workflow-panel">
 <div class="title">⚡ Flujo rápido — Seguidores que sigo</div>
 <div class="workflow-grid">
@@ -6326,14 +6326,14 @@ function renderStats(){
   const critical=allRows.filter(r=>calcPriority(r).level==='critica').length;
   const recheck=typeof countRecheckNotFollowing==='function'?countRecheckNotFollowing():0;
   document.getElementById('statsRow').innerHTML=`
-    <div class="stat"><b>${total}</b><span>siguiendo</span></div>
-    <div class="stat"><b style="color:var(--orange)">${rawBad}</b><span>no me siguen real</span></div>
+    <div class="stat"><b>${total}</b><span>following</span></div>
+    <div class="stat"><b style="color:var(--orange)">${rawBad}</b><span>exported non-followbacks</span></div>
     <div class="stat"><b style="color:var(--blue)">${rawGood}</b><span>actually follow back</span></div>
-    <div class="stat"><b style="color:var(--red)">${effectiveBadCount}</b><span>malas pendientes</span></div>
-    <div class="stat"><b>${done}</b><span>revisados vigentes</span></div>
-    <div class="stat"><b style="color:var(--orange)">${recheck}</b><span>revisables de nuevo</span></div>
-    <div class="stat"><b style="color:var(--purple)">${prot}</b><span>protegidos</span></div>
-    <div class="stat"><b style="color:var(--red)">${critical}</b><span>prioridad crítica</span></div>
+    <div class="stat"><b style="color:var(--red)">${effectiveBadCount}</b><span>unresolved non-followbacks</span></div>
+    <div class="stat"><b>${done}</b><span>current reviews</span></div>
+    <div class="stat"><b style="color:var(--orange)">${recheck}</b><span>eligible for recheck</span></div>
+    <div class="stat"><b style="color:var(--purple)">${prot}</b><span>protected</span></div>
+    <div class="stat"><b style="color:var(--red)">${critical}</b><span>critical priority</span></div>
   `;
 }
 
@@ -6349,16 +6349,16 @@ function getPageRows(){
 function renderTable(){
   const body=document.getElementById('tableBody');
   if(!allRows.length){
-    body.innerHTML='<tr><td colspan="14" style="text-align:center;color:var(--muted);padding:40px">Carga archivos primero.</td></tr>';
-    document.getElementById('tableInfo').textContent='0 filas';
-    document.getElementById('pageInfo').textContent='Página 0/0';
+    body.innerHTML='<tr><td colspan="14" style="text-align:center;color:var(--muted);padding:40px">Import files first.</td></tr>';
+    document.getElementById('tableInfo').textContent='0 rows';
+    document.getElementById('pageInfo').textContent='Page 0/0';
     applyColumnVisibility();
     return;
   }
   if(!filteredRows.length){
-    body.innerHTML='<tr><td colspan="14" style="text-align:center;color:var(--muted);padding:40px">Sin resultados para estos filtros.</td></tr>';
-    document.getElementById('tableInfo').textContent='0 visibles';
-    document.getElementById('pageInfo').textContent='Página 0/0';
+    body.innerHTML='<tr><td colspan="14" style="text-align:center;color:var(--muted);padding:40px">No results match these filters.</td></tr>';
+    document.getElementById('tableInfo').textContent='0 visible';
+    document.getElementById('pageInfo').textContent='Page 0/0';
     applyColumnVisibility();
     return;
   }
@@ -6584,19 +6584,19 @@ function renderAlwaysAccountSummary(){
       <div class="always-section-title">Totales reales</div>
       <div class="always-grid">
         <div class="always-kpi neutral"><b>${s.followingCount}</b><span>yo sigo</span></div>
-        <div class="always-kpi ok"><b>${s.followersCount}</b><span>me siguen</span></div>
+        <div class="always-kpi ok"><b>${s.followersCount}</b><span>follow back</span></div>
         <div class="always-kpi neutral"><b>${s.mutual}</b><span>mutuos reales</span></div>
-        <div class="always-kpi hot"><b>${s.rawNotFollowingBack}</b><span>no me siguen real</span></div>
+        <div class="always-kpi hot"><b>${s.rawNotFollowingBack}</b><span>exported non-followbacks</span></div>
       </div>
     </div>
 
     <div class="always-section">
       <div class="always-section-title">Cómo cambian al revisar</div>
       <div class="always-grid">
-        <div class="always-kpi warn"><b>${s.unresolvedBad}</b><span>no me siguen pendientes</span></div>
-        <div class="always-kpi ok"><b>${s.resolvedBad}</b><span>no me siguen ya resueltos</span></div>
+        <div class="always-kpi warn"><b>${s.unresolvedBad}</b><span>unresolved non-followbacks</span></div>
+        <div class="always-kpi ok"><b>${s.resolvedBad}</b><span>resolved non-followbacks</span></div>
         <div class="always-kpi ok"><b>${s.wouldLookGood}</b><span>buenas/resueltas</span></div>
-        <div class="always-kpi neutral"><b>${s.reviewed}</b><span>revisados following</span></div>
+        <div class="always-kpi neutral"><b>${s.reviewed}</b><span>reviewed following</span></div>
       </div>
       <div class="always-progress"><div class="always-progress-fill" style="width:${progressWidth}%"></div></div>
       <div class="always-progress-label">
@@ -6610,7 +6610,7 @@ function renderAlwaysAccountSummary(){
       <div class="always-grid">
         <div class="always-kpi neutral"><b style="color:#cbd5e1">${s.probablyClosed}</b><span>prob. cerradas</span></div>
         <div class="always-kpi warn"><b>${s.possibleRefollow}</b><span>posible re-follow</span></div>
-        <div class="always-kpi neutral"><b>${s.protectedCount}</b><span>protegidas</span></div>
+        <div class="always-kpi neutral"><b>${s.protectedCount}</b><span>protected</span></div>
         <div class="always-kpi ok"><b>${s.resolved}</b><span>resueltas total</span></div>
       </div>
     </div>
@@ -7325,7 +7325,7 @@ function renderGoalPanel(){
   const pct=dailyGoal?Math.min(100,Math.round((today/dailyGoal)*1000)/10):0;
   const missing=dailyGoal?Math.max(0,dailyGoal-today):0;
   el.innerHTML=`<div class="goal-grid">
-    <div class="goal-kpi"><b>${today}</b><span>revisadas hoy</span></div>
+    <div class="goal-kpi"><b>${today}</b><span>reviewed today</span></div>
     <div class="goal-kpi"><b>${dailyGoal||'—'}</b><span>meta diaria</span></div>
     <div class="goal-kpi"><b>${pct}%</b><span>avance</span></div>
     <div class="goal-kpi"><b>${missing}</b><span>faltan</span></div>
@@ -7344,10 +7344,10 @@ function renderPacePanel(){
   if(rate>0&&remaining>0)eta=formatDuration((remaining/rate)*60*60*1000);
   else if(remaining===0)eta='terminado';
   panel.innerHTML=`<div class="pace-kpi"><b>${hour}/h</b><span>reviewed in last hour</span></div>
-    <div class="pace-kpi"><b>${three}/h</b><span>revisadas 3 h</span></div>
+    <div class="pace-kpi"><b>${three}/h</b><span>reviewed in 3 h</span></div>
     <div class="pace-kpi"><b>${openHour}/h</b><span>opened in last hour</span></div>
-    <div class="pace-kpi"><b>${openThree}/h</b><span>abiertas 3 h</span></div>
-    <div class="pace-kpi"><b>${remaining}</b><span>pendientes reales</span></div>
+    <div class="pace-kpi"><b>${openThree}/h</b><span>opened in 3 h</span></div>
+    <div class="pace-kpi"><b>${remaining}</b><span>actual pending</span></div>
     <div class="pace-kpi"><b>${eta}</b><span>tiempo estimado</span></div>`;
   if(note)note.textContent=rate>0?`Estimate based on the pace over ${three?'the last 3 hours':'the last hour'}.`:'Not enough activity to estimate.';
 }
@@ -7361,7 +7361,7 @@ function renderSafetyPanel(){
   else if(opened1h>=45||reviewed1h>=45){level='medium';label='MEDIO';text='ve con calma';}
   panel.innerHTML=`<div class="safety-kpi ${level}"><b>${label}</b><span>${text}</span></div>
     <div class="safety-kpi"><b>${opened1h}</b><span>abiertos 1 h</span></div>
-    <div class="safety-kpi"><b>${reviewed1h}</b><span>revisadas 1 h</span></div>
+    <div class="safety-kpi"><b>${reviewed1h}</b><span>reviewed in 1 h</span></div>
     <div class="safety-kpi"><b>${actionLog.filter(a=>a.ts>=startOfLastHoursTs(1)).length}</b><span>acciones 1 h</span></div>`;
   if(note)note.textContent=level==='high'?'High pace: consider pausing to avoid opening too many tabs.':level==='medium'?'Moderate pace: moving quickly, but still manageable.':'Normal pace.';
 }
@@ -7450,11 +7450,11 @@ function renderRecentActivity(){
 
   const s=recentActivitySummary();
   grid.innerHTML=`
-    <div class="recent-kpi good"><b>${s.reviewed1h}</b><span>revisadas 1 h</span></div>
-    <div class="recent-kpi good"><b>${s.reviewed3h}</b><span>revisadas 3 h</span></div>
+    <div class="recent-kpi good"><b>${s.reviewed1h}</b><span>reviewed in 1 h</span></div>
+    <div class="recent-kpi good"><b>${s.reviewed3h}</b><span>reviewed in 3 h</span></div>
 
-    <div class="recent-kpi opened"><b>${s.opened1h}</b><span>abiertas 1 h</span></div>
-    <div class="recent-kpi opened"><b>${s.opened3h}</b><span>abiertas 3 h</span></div>
+    <div class="recent-kpi opened"><b>${s.opened1h}</b><span>opened in 1 h</span></div>
+    <div class="recent-kpi opened"><b>${s.opened3h}</b><span>opened in 3 h</span></div>
 
     <div class="recent-kpi focused"><b>${s.focusOpened1h}</b><span>foco 1 h</span></div>
     <div class="recent-kpi focused"><b>${s.focusOpened3h}</b><span>foco 3 h</span></div>
@@ -7462,17 +7462,17 @@ function renderRecentActivity(){
     <div class="recent-kpi action"><b>${s.actions1h}</b><span>acciones 1 h</span></div>
     <div class="recent-kpi action"><b>${s.actions3h}</b><span>acciones 3 h</span></div>
 
-    <div class="recent-kpi good"><b>${s.reviewedToday}</b><span>revisadas hoy</span></div>
-    <div class="recent-kpi good"><b>${s.reviewed24}</b><span>revisadas 24 h</span></div>
+    <div class="recent-kpi good"><b>${s.reviewedToday}</b><span>reviewed today</span></div>
+    <div class="recent-kpi good"><b>${s.reviewed24}</b><span>reviewed in 24 h</span></div>
 
-    <div class="recent-kpi opened"><b>${s.openedToday}</b><span>abiertas hoy</span></div>
-    <div class="recent-kpi opened"><b>${s.opened24}</b><span>abiertas 24 h</span></div>
+    <div class="recent-kpi opened"><b>${s.openedToday}</b><span>opened today</span></div>
+    <div class="recent-kpi opened"><b>${s.opened24}</b><span>opened in 24 h</span></div>
 
-    <div class="recent-kpi"><b>${s.batchesToday}</b><span>tandas hoy</span></div>
-    <div class="recent-kpi"><b>${s.batches24}</b><span>tandas 24 h</span></div>
+    <div class="recent-kpi"><b>${s.batchesToday}</b><span>batches today</span></div>
+    <div class="recent-kpi"><b>${s.batches24}</b><span>batches in 24 h</span></div>
 
-    <div class="recent-kpi"><b>${s.protectedToday}</b><span>protegidas hoy</span></div>
-    <div class="recent-kpi"><b>${s.reopenedToday}</b><span>reabiertas hoy</span></div>
+    <div class="recent-kpi"><b>${s.protectedToday}</b><span>protected today</span></div>
+    <div class="recent-kpi"><b>${s.reopenedToday}</b><span>reopened today</span></div>
   `;
 
   renderAdvancedDashboard();
@@ -7948,10 +7948,10 @@ function renderDoubleCheckStats(){
   if(!el)return;
   const s=doubleCheckStats();
   el.innerHTML=`
-    <div class="focuslab-kpi"><b>${s.total}</b><span>NO ME SIGUE total</span></div>
-    <div class="focuslab-kpi"><b>${s.pending}</b><span>faltan double check</span></div>
+    <div class="focuslab-kpi"><b>${s.total}</b><span>eligible non-followbacks</span></div>
+    <div class="focuslab-kpi"><b>${s.pending}</b><span>Double Check remaining</span></div>
     <div class="focuslab-kpi"><b>${s.seen}</b><span>ya pasaron ciclo</span></div>
-    <div class="focuslab-kpi"><b>${s.unverified}</b><span>no verificados vigentes</span></div>
+    <div class="focuslab-kpi"><b>${s.unverified}</b><span>not currently reviewed</span></div>
   `;
 }
 
@@ -8882,9 +8882,9 @@ function importFullBackup(input){
 
 function renderBackupStats(){
   document.getElementById('backupStats').innerHTML=`
-    <div class="stat"><b>${protectedSet.size}</b><span>protegidos</span></div>
-    <div class="stat"><b>${doneSet.size}</b><span>revisados guardados</span></div>
-    <div class="stat"><b>${Object.keys(reviewedMeta).length}</b><span>revisados inteligentes</span></div>
+    <div class="stat"><b>${protectedSet.size}</b><span>protected</span></div>
+    <div class="stat"><b>${doneSet.size}</b><span>saved reviews</span></div>
+    <div class="stat"><b>${Object.keys(reviewedMeta).length}</b><span>smart reviews</span></div>
     <div class="stat"><b>${Object.values(reviewedMeta).filter(m=>m&&m.reviewedAt).length}</b><span>with review date</span></div>
     <div class="stat"><b>${followingRaw.length}</b><span>following cargados</span></div>
     <div class="stat"><b>${followersRaw.length}</b><span>followers cargados</span></div>
@@ -8895,10 +8895,10 @@ function renderBackupStats(){
     <div class="stat"><b>${guidedSession100?1:0}</b><span>active 100-profile session</span></div>
     <div class="stat"><b>${dailyGoal||0}</b><span>meta diaria</span></div>
     <div class="stat"><b>${pendingRequestsRaw.length}</b><span>pending requests</span></div>
-    <div class="stat"><b>${recentActivitySummary().reviewed1h}</b><span>revisadas 1 h</span></div>
-    <div class="stat"><b>${recentActivitySummary().reviewed3h}</b><span>revisadas 3 h</span></div>
-    <div class="stat"><b>${recentActivitySummary().reviewedToday}</b><span>revisadas hoy</span></div>
-    <div class="stat"><b>${recentActivitySummary().reviewed24}</b><span>revisadas 24 h</span></div>
+    <div class="stat"><b>${recentActivitySummary().reviewed1h}</b><span>reviewed in 1 h</span></div>
+    <div class="stat"><b>${recentActivitySummary().reviewed3h}</b><span>reviewed in 3 h</span></div>
+    <div class="stat"><b>${recentActivitySummary().reviewedToday}</b><span>reviewed today</span></div>
+    <div class="stat"><b>${recentActivitySummary().reviewed24}</b><span>reviewed in 24 h</span></div>
   `;
 }
 
@@ -9273,12 +9273,12 @@ function renderProfileConclusion(m){
       </div>
       <div class="analysis-box">
         <b style="color:var(--purple)">${m.fans}</b>
-        <span>Te siguen y no sigues</span>
+        <span>Followers you do not follow</span>
         <small>${m.fansPct}% de tus followers son gente que tú no sigues. Puede ser buena señal si son reales.</small>
       </div>
       <div class="analysis-box">
         <b style="color:var(--orange)">${m.reviewedPct}%</b>
-        <span>Avance revisado</span>
+        <span>Review progress</span>
         <small>${m.reviewedFollowing} revisados vigentes. Cambiaron relación: ${m.changedFollowing}.</small>
       </div>
     </div>
@@ -9365,19 +9365,19 @@ function renderEstimatedProgress(followingRows,followerRows){
     <div class="progress-track"><div class="progress-fill" style="width:${Math.max(1,followingPct)}%"></div></div>
 
     <div class="progress-grid">
-      <div class="progress-kpi"><b>${followingReviewed}</b><span>following verificados</span></div>
-      <div class="progress-kpi"><b style="color:var(--orange)">${followingPending}</b><span>following pendientes</span></div>
-      <div class="progress-kpi"><b style="color:var(--red)">${followingPendingBad}</b><span>pendientes no me siguen</span></div>
-      <div class="progress-kpi"><b style="color:var(--green)">${followingPendingGood}</b><span>pendientes sí me siguen</span></div>
+      <div class="progress-kpi"><b>${followingReviewed}</b><span>reviewed following</span></div>
+      <div class="progress-kpi"><b style="color:var(--orange)">${followingPending}</b><span>pending following</span></div>
+      <div class="progress-kpi"><b style="color:var(--red)">${followingPendingBad}</b><span>pending non-followbacks</span></div>
+      <div class="progress-kpi"><b style="color:var(--green)">${followingPendingGood}</b><span>pending followbacks</span></div>
 
-      <div class="progress-kpi"><b style="color:var(--red)">${followingReviewedBad}</b><span>verificados resueltos</span></div>
-      <div class="progress-kpi"><b style="color:var(--green)">${followingReviewedGood}</b><span>verificados buenos</span></div>
-      <div class="progress-kpi"><b style="color:var(--red)">${criticalPending}</b><span>críticos pendientes</span></div>
-      <div class="progress-kpi"><b style="color:var(--orange)">${priorityPending}</b><span>alta+ pendiente</span></div>
+      <div class="progress-kpi"><b style="color:var(--red)">${followingReviewedBad}</b><span>resolved reviews</span></div>
+      <div class="progress-kpi"><b style="color:var(--green)">${followingReviewedGood}</b><span>reviewed followbacks</span></div>
+      <div class="progress-kpi"><b style="color:var(--red)">${criticalPending}</b><span>critical pending</span></div>
+      <div class="progress-kpi"><b style="color:var(--orange)">${priorityPending}</b><span>high+ pending</span></div>
 
-      <div class="progress-kpi"><b>${followersReviewed}</b><span>followers verificados</span></div>
-      <div class="progress-kpi"><b style="color:var(--orange)">${followersPending}</b><span>followers pendientes</span></div>
-      <div class="progress-kpi"><b style="color:var(--red)">${followersHighRiskPending}</b><span>followers riesgo alto pendiente</span></div>
+      <div class="progress-kpi"><b>${followersReviewed}</b><span>reviewed followers</span></div>
+      <div class="progress-kpi"><b style="color:var(--orange)">${followersPending}</b><span>pending followers</span></div>
+      <div class="progress-kpi"><b style="color:var(--red)">${followersHighRiskPending}</b><span>high-risk pending followers</span></div>
       <div class="progress-kpi"><b>${followersPct}%</b><span>avance followers</span></div>
       <div class="progress-kpi"><b style="color:#cbd5e1">${followingProbClosed}</b><span>following prob. cerradas</span></div>
       <div class="progress-kpi"><b style="color:#cbd5e1">${followersProbClosed}</b><span>followers prob. cerradas</span></div>
@@ -10176,9 +10176,9 @@ function renderPendingSessionPanel(){
   const active=pendingRows().filter(r=>!r.reviewed&&!r.snoozed).length;
   const paused=pendingSnoozedActiveCount();
   panel.innerHTML=`
-    <div class="tab-session-card"><b>${openToday}</b><span>tandas hoy</span></div>
-    <div class="tab-session-card"><b>${reviewedToday}</b><span>revisados hoy</span></div>
-    <div class="tab-session-card"><b>${reopenToday}</b><span>reabiertos hoy</span></div>
+    <div class="tab-session-card"><b>${openToday}</b><span>batches today</span></div>
+    <div class="tab-session-card"><b>${reviewedToday}</b><span>reviewed today</span></div>
+    <div class="tab-session-card"><b>${reopenToday}</b><span>reopened today</span></div>
     <div class="tab-session-card"><b>${snoozeToday}</b><span>pausas hoy</span></div>
     <div class="tab-session-card"><b>${active}</b><span>activos</span></div>
     <div class="tab-session-card"><b>${paused}</b><span>pausados</span></div>`;
@@ -10196,9 +10196,9 @@ function renderMutualSessionPanel(){
   const active=followersMutualRows().filter(r=>!r.done&&!r.protected&&!isSnoozed(r)).length;
   const paused=mutualSnoozedActiveCount();
   panel.innerHTML=`
-    <div class="tab-session-card"><b>${openToday}</b><span>tandas hoy</span></div>
-    <div class="tab-session-card"><b>${reviewedToday}</b><span>revisados hoy</span></div>
-    <div class="tab-session-card"><b>${reopenToday}</b><span>reabiertos hoy</span></div>
+    <div class="tab-session-card"><b>${openToday}</b><span>batches today</span></div>
+    <div class="tab-session-card"><b>${reviewedToday}</b><span>reviewed today</span></div>
+    <div class="tab-session-card"><b>${reopenToday}</b><span>reopened today</span></div>
     <div class="tab-session-card"><b>${snoozeToday}</b><span>pausas hoy</span></div>
     <div class="tab-session-card"><b>${active}</b><span>activos</span></div>
     <div class="tab-session-card"><b>${paused}</b><span>pausados</span></div>`;
@@ -10500,7 +10500,7 @@ function focusAvailabilityHTML(kind){
         <div class="focus-availability-kpi ${stuck?'hot':'ok'}"><b>${a.activeBlocked}</b><span>${secondLabel}</span></div>
         <div class="focus-availability-kpi ${thirdValue?'warn':''}"><b>${thirdValue||0}</b><span>${thirdLabel}</span></div>
         <div class="focus-availability-kpi"><b>${a.riskAvailable||0}</b><span>riesgo disponible</span></div>
-        <div class="focus-availability-kpi"><b>${a.reviewed||0}</b><span>revisados</span></div>
+        <div class="focus-availability-kpi"><b>${a.reviewed||0}</b><span>reviewed</span></div>
         <div class="focus-availability-kpi"><b>${a.snoozed||0}</b><span>pausados</span></div>
         <div class="focus-availability-kpi"><b>${a.shown||0}</b><span>mostrados tabla</span></div>
         <div class="focus-availability-kpi"><b>${fourthValue||0}</b><span>${fourthLabel}</span></div>
@@ -11270,10 +11270,10 @@ function renderFollowersSessionPanel(){
   const available=rows.filter(isFollowerOpenableForFocus).length;
   const inBatch=rows.filter(r=>isInActiveFocus(r,'followers')).length;
   panel.innerHTML=`
-    <div class="tab-session-card"><b>${openToday}</b><span>tandas hoy</span></div>
-    <div class="tab-session-card"><b>${reviewedToday}</b><span>revisados hoy</span></div>
-    <div class="tab-session-card"><b>${reopenToday}</b><span>reabiertos hoy</span></div>
-    <div class="tab-session-card"><b>${protectedCount}</b><span>protegidos</span></div>
+    <div class="tab-session-card"><b>${openToday}</b><span>batches today</span></div>
+    <div class="tab-session-card"><b>${reviewedToday}</b><span>reviewed today</span></div>
+    <div class="tab-session-card"><b>${reopenToday}</b><span>reopened today</span></div>
+    <div class="tab-session-card"><b>${protectedCount}</b><span>protected</span></div>
     <div class="tab-session-card"><b>${available}</b><span>abribles</span></div>
     <div class="tab-session-card"><b>${inBatch}</b><span>en tanda activa</span></div>`;
   const last=lastActionForSource(['followers']);
@@ -11396,7 +11396,7 @@ function renderFollowersMutualTab(){
   const rows=followersMutualFilteredRows();
   const total=allRows.length, high=allRows.filter(r=>r.riskLevel==='alto').length, med=allRows.filter(r=>r.riskLevel==='medio').length, reviewed=allRows.filter(r=>r.done).length, pending=allRows.filter(r=>!r.done&&!r.protected&&!isSnoozed(r)).length, shown=rows.length;
   const stats=document.getElementById('followersMutualStats');
-  if(stats)stats.innerHTML=`<div class="focuslab-kpi"><b>${total}</b><span>mutuos</span></div><div class="focuslab-kpi"><b>${high}</b><span>riesgo alto</span></div><div class="focuslab-kpi"><b>${shown}</b><span>mostrados</span></div><div class="focuslab-kpi"><b>${reviewed}</b><span>revisados</span></div><div class="focuslab-kpi"><b>${pending}</b><span>pendientes</span></div>`;
+  if(stats)stats.innerHTML=`<div class="focuslab-kpi"><b>${total}</b><span>mutuos</span></div><div class="focuslab-kpi"><b>${high}</b><span>riesgo alto</span></div><div class="focuslab-kpi"><b>${shown}</b><span>mostrados</span></div><div class="focuslab-kpi"><b>${reviewed}</b><span>reviewed</span></div><div class="focuslab-kpi"><b>${pending}</b><span>pending</span></div>`;
   const body=document.getElementById('followersMutualTableBody');
   if(!body)return;
   if(!rows.length){body.innerHTML='<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:26px">No hay resultados con el filtro actual. Cambia a “Todos” o “Activos sin revisar”.</td></tr>';return;}
@@ -11440,7 +11440,7 @@ function renderFollowersAllWorkspace(){
     <div class="igc-followers-kpi"><b>${available}</b><span>abribles</span></div>
     <div class="igc-followers-kpi"><b>${high}</b><span>riesgo alto</span></div>
     <div class="igc-followers-kpi"><b>${unreviewed}</b><span>sin revisar</span></div>
-    <div class="igc-followers-kpi"><b>${reviewed}</b><span>revisados</span></div>`;
+    <div class="igc-followers-kpi"><b>${reviewed}</b><span>reviewed</span></div>`;
   if(!all.length){body.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:28px">No followers you do not follow were found in the imported exports.</td></tr>';return;}
   const q=(document.getElementById('followersAllSearch')?.value||'').trim().toLowerCase();
   const filter=document.getElementById('followersAllFilter')?.value||'all';
@@ -11716,7 +11716,7 @@ function renderNextSessionPlan(f,p,m){
     <h3>🎯 Plan automático de próxima sesión</h3>
     <div class="module-sub">Reparto sugerido para revisar 100 perfiles sin pensar demasiado. Prioriza módulos con más pendiente vivo.</div>
     <div class="next-session-plan">
-      <div class="next-session-item"><b>${fN}</b><span>following/no me siguen</span></div>
+      <div class="next-session-item"><b>${fN}</b><span>following / non-followbacks</span></div>
       <div class="next-session-item"><b>${pN}</b><span>pending requests</span></div>
       <div class="next-session-item"><b>${mN}</b><span>seguidores que sigo</span></div>
     </div>
@@ -12126,23 +12126,29 @@ function resetRecheckCycle(show=true){
 
 // Patch stats to include both cycles if the UI exists.
 const oldRenderDoubleCheckStatsV95 = typeof renderDoubleCheckStats==='function' ? renderDoubleCheckStats : null;
+function igcReviewCycleView(mode){
+  try{
+    const observed=igcReadRecheckCycle(mode);
+    const all=v96NoMeSigueRowsForRecheck(mode,true,observed);
+    const current=igcReadRecheckCycle(mode);
+    if(observed.scope!==current.scope||observed.raw!==current.raw||observed.epochRaw!==current.epochRaw)return null;
+    const active=typeof activeFocusBatch==='undefined'?null:activeFocusBatch;
+    const reserved=new Set(active?.kind==='main'&&active.reviewMode===mode?active.rows.map(r=>r.username):[]);
+    const awaiting=all.filter(r=>reserved.has(r.username)&&observed.seen.has(r.username)).length;
+    return {total:all.length,remaining:all.filter(r=>!observed.seen.has(r.username)).length,awaiting,
+      reviewed:all.filter(r=>isDoneValidForMode(r,'following')).length};
+  }catch{return null;}
+}
 function renderDoubleCheckStats(){
   const el=document.getElementById('doubleCheckStats');
-  if(!el){
-    if(oldRenderDoubleCheckStatsV95)oldRenderDoubleCheckStatsV95();
-    return;
-  }
-  const all=recheckCandidateRowsByCycle('double',true);
-  const doubleSeen=getCycleSeen('double');
-  const recheckSeen=getCycleSeen('recheck');
-  const doublePending=all.filter(r=>!doubleSeen.has(r.username)).length;
-  const recheckPending=all.filter(r=>!recheckSeen.has(r.username)).length;
-  const unverified=all.filter(r=>!isDoneValidForMode(r,'following')).length;
+  if(!el)return;
+  const double=igcReviewCycleView('double'),recheck=igcReviewCycleView('recheck');
+  const shared=double||recheck;
   el.innerHTML=`
-    <div class="focuslab-kpi"><b>${all.length}</b><span>NO ME SIGUE total</span></div>
-    <div class="focuslab-kpi"><b>${doublePending}</b><span>faltan double check</span></div>
-    <div class="focuslab-kpi"><b>${recheckPending}</b><span>faltan revisar nuevo</span></div>
-    <div class="focuslab-kpi"><b>${unverified}</b><span>no verificados vigentes</span></div>
+    <div class="focuslab-kpi"><b>${shared?.total??'—'}</b><span>eligible non-followbacks</span></div>
+    <div class="focuslab-kpi"><b>${double?.remaining??'—'}</b><span>Double Check remaining</span>${double?.awaiting?'<small>'+double.awaiting+' awaiting confirmation</small>':''}</div>
+    <div class="focuslab-kpi"><b>${recheck?.remaining??'—'}</b><span>Recheck remaining</span></div>
+    <div class="focuslab-kpi"><b>${shared?shared.total-shared.reviewed:'—'}</b><span>not currently reviewed</span></div>
   `;
 }
 
@@ -12213,7 +12219,7 @@ function v96NoMeSigueRowsForRecheck(mode='recheck',includeSeen=false,observed=nu
 }
 function v96OpenNoMeSigueRecheck(n=30,mode='recheck'){
   if(activeFocusBatch?.rows?.length){
-    msg('Ya existe una tanda sin confirmar. Recupérala, confírmala o cancélala antes de abrir otra.','w');return false;
+    msg('An unconfirmed batch already exists. Recover, confirm or cancel it before opening another.','w');return false;
   }
   if(!Number.isSafeInteger(n)||n<=0)return false;
   let observed;
@@ -13007,7 +13013,14 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
   }
   function stateFor(kind){
     const c=cache(false), popupOk=!!q('safeFocusPopup');
-    if(['main','recheck','double'].includes(kind)){
+    if(kind==='recheck'||kind==='double'){
+      const cycle=igcReviewCycleView(kind);
+      if(!cycle)return viewState('Cycle unavailable','—',tag('status','check saved cycle','warn'));
+      return state(kind==='double'?'Double Check remaining':'Recheck remaining',cycle.remaining,Math.min(30,cycle.remaining),kind==='recheck'?'warn':(cycle.remaining?'ok':'bad'),[
+        tag('awaiting confirmation',cycle.awaiting),tag('reviewed',cycle.reviewed),tag('eligible',cycle.total),tag('popup',popupOk?'OK':'missing',popupOk?'ok':'bad')
+      ].join(' '));
+    }
+    if(kind==='main'){
       const rows=rowsFor(kind);
       return state('available',rows.length,Math.min(30,rows.length),kind==='recheck'?'warn':(rows.length?'ok':'bad'),[
         tag('reviewed',c.noMeSigue.filter(r=>isDoneValidForMode(r,'following')).length),
@@ -14697,7 +14710,7 @@ function renderFs(){
   document.getElementById('igcFocusSessionSub').textContent=`Cuenta ${Math.min(FS.index+1,total)} de ${total} · las decisiones se guardan una por una.`;
   if(res>=total){
     document.getElementById('igcFocusSessionWork').style.display='none';const sm=document.getElementById('igcFocusSummary');sm.classList.add('show');
-    sm.innerHTML=`<h3>Focus completado</h3><div class="igc-fs-summary-grid"><div><b>${res}</b><span>resueltos</span></div><div><b>${c.keep+c.protected}</b><span>conservar / proteger</span></div><div><b>${c.reviewed+c.pending+c.accepted}</b><span>revisados / estado</span></div><div><b>${c.paused+c.other}</b><span>pausados / otros</span></div></div><div class="igc-import-report-actions"><button class="btn primary" onclick="igcFocusSessionFinish()">Terminar sesión</button><button class="btn" onclick="showPage('moduleDashboard');igcFocusSessionClose(true)">Volver al Command Center</button></div>`;return;
+    sm.innerHTML=`<h3>Focus completado</h3><div class="igc-fs-summary-grid"><div><b>${res}</b><span>resueltos</span></div><div><b>${c.keep+c.protected}</b><span>conservar / proteger</span></div><div><b>${c.reviewed+c.pending+c.accepted}</b><span>reviews / status</span></div><div><b>${c.paused+c.other}</b><span>pausados / otros</span></div></div><div class="igc-import-report-actions"><button class="btn primary" onclick="igcFocusSessionFinish()">Terminar sesión</button><button class="btn" onclick="showPage('moduleDashboard');igcFocusSessionClose(true)">Volver al Command Center</button></div>`;return;
   }
   document.getElementById('igcFocusSessionWork').style.display='block';document.getElementById('igcFocusSummary').classList.remove('show');
   let row=fsCurrent();if(!row||FS.results[row.username]){const ni=fsNextUnresolved(FS.index-1,1);if(ni>=0){FS.index=ni;row=fsCurrent()}}

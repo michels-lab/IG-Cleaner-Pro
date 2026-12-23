@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "Owner regression Granada v120.87 published; next Double Check remainder PR #510 separate.",
-  "last_source_merge": "9df0669cd4f798169fdf28349b33d1f903765a28",
+  "phase": "2026-12-23: v120.87 owner regressions #512 integrated; Double Check combined candidate pending exact QA; direct Setup open-window admission pending.",
+  "last_source_merge": "4d1dc01b73c3c034fadede58df25ede133df3b96",
   "latest_verified_stable": "v120.87",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Owner tests stable v120.87; finish exact CI, merge and separately authorize next release for #510. Android fallback parity remains open.",
+  "next_step": "Verify exact combined #510 SHA and safe upgrade guard; test official release on owner machine after publication.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6557,5 +6557,18 @@
     "progress_after": 58,
     "followup_pr": 510,
     "followup_head": "af625caa8a174939464fbc6dffb0d2354537472d"
+  },
+  "granada_20261223_owner_regression": {
+    "date": "2026-12-23",
+    "last_stable": "v120.87",
+    "merged_pr": 512,
+    "merged_sha": "4d1dc01b73c3c034fadede58df25ede133df3b96",
+    "exact_head": "c3a0e39ada6056694a5156298d6933ce7a2583a5",
+    "exact_workflows": "6/6 success",
+    "receipt_merge": "82671ce87bdf16c9a35b4fdf81791e86707785a2",
+    "candidate_pr": 510,
+    "progress_before": 58,
+    "progress_after": 58,
+    "physical_acceptance": false
   }
 }
