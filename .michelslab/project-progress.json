@@ -3,14 +3,14 @@
   "project": "IG Cleaner Pro",
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
-  "as_of": "2026-12-22",
+  "as_of": "2026-12-23",
   "scope": "P0 12 milestones; v120.87 published; five physical gates remain pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "2026-12-23: v120.87 owner regressions #512 integrated; Double Check combined candidate pending exact QA; direct Setup open-window admission pending.",
-  "last_source_merge": "4d1dc01b73c3c034fadede58df25ede133df3b96",
+  "phase": "v120.87 owner regression fixes and combined Double Check merged; installer closed-window admission in hosted Windows QA.",
+  "last_source_merge": "3a1a8b8a9bd3f0654ef6158cb2842de4c2fbabaa",
   "latest_verified_stable": "v120.87",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact combined #510 SHA and safe upgrade guard; test official release on owner machine after publication.",
+  "next_step": "Complete exact #507 Windows installed gate and verify release authorization; owner acceptance remains open.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6569,6 +6569,13 @@
     "candidate_pr": 510,
     "progress_before": 58,
     "progress_after": 58,
-    "physical_acceptance": false
+    "physical_acceptance": false,
+    "combined_review_merge": "3a1a8b8a9bd3f0654ef6158cb2842de4c2fbabaa",
+    "combined_review_head": "107a1fb7f15b4003fc9ea3ffcfec59c13d08bec5",
+    "combined_review_ci": "6/6 SUCCESS",
+    "original_zip_source_vm": "CRC PASS, both canonical lists 12463/22260/83, dashboard snapshot counts match; not physical IndexedDB",
+    "installer_head": "6e16fc5b622e614802d4e016d8e8e357e40b1fbf",
+    "installer_ci": "4/5 SUCCESS, Windows running",
+    "master_merge": "05a8610d458426629be965899c26dbff7b47f438"
   }
 }
