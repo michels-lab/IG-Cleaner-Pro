@@ -70,6 +70,32 @@ try {
     CheckBrowserFixture 'browser-check'
   }
   CheckRecoveryFixture 'seed'
+  # Actual Windows named mutexes simulate each old account launcher independently.
+  # A silent update must fail, not replace the existing executable or user data.
+  if ($recoveryFixture) {
+    $beforeBlockDigest = if ($previousDigest) { $previousDigest } else { $null }
+    foreach ($name in @('Local\MichelsLab_InstaCleanerPro_Desktop','Local\MichelsLab_InstaCleanerPro_Desktop_SecondWindow','Local\MichelsLab_InstaCleanerPro_Developer','Local\MichelsLab_InstaCleanerPro_Developer_SecondWindow')) {
+      $created = $false
+      $held = [System.Threading.Mutex]::new($false, $name, [ref]$created)
+      try {
+        if (!$created) { throw "Unexpected preexisting fixture mutex: $name" }
+        $blocked = $false
+        try {
+          RunBounded $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('/DIR="'+$prefix+'"')) 'Active workspace install must refuse' 45
+        } catch {
+          if ($_.Exception.Message -notmatch 'Active workspace install must refuse exited [1-9][0-9]* after') { throw }
+          $blocked = $true
+        }
+        if (!$blocked) { throw "Setup erroneously succeeded while $name exists" }
+        $blockedExe = Join-Path $prefix 'InstaCleanerPro.exe'
+        if ($beforeBlockDigest) {
+          if ((Get-FileHash -LiteralPath $blockedExe -Algorithm SHA256).Hash -ne $beforeBlockDigest) { throw "Blocked Setup changed the installed executable" }
+        } elseif (Test-Path -LiteralPath $blockedExe) { throw "Blocked Setup wrote an executable" }
+        if (!(Test-Path -LiteralPath $marker)) { throw "Blocked Setup changed user data" }
+      } finally { $held.Dispose() }
+    }
+    Write-Host 'PASS: Setup refused all four live workspace mutexes without overwriting installed bytes.'
+  }
   RunBounded $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',('/DIR="'+$prefix+'"'),('/LOG="'+$log+'"')) 'Setup'
   $exe = Join-Path $prefix "InstaCleanerPro.exe"
   $uninstaller = Join-Path $prefix "unins000.exe"

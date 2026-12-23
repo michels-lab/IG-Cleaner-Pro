@@ -1,16 +1,14 @@
-## v120.85 — candidate FINAL (not published)
+## v120.86 — official stable release (published)
 
-- Windows: verified backup durability before Setup, shared privacy and recovery inventory admission, no overwrite of old backup/generation, retention stops if restore authority changes.
-- Real upgrade test from published v120.84 in both preview and governed publisher.
-- Windows, standalone HTML and signed Android version alignment; Android feature scope unchanged; owner physical acceptance pending.
+- Fixes Pending ZIP imports where a descriptive display value accompanies a valid Instagram profile URL.
+- Keeps invalid, conflicting, or unverified identities rejected and preserves prior Pending data on failed imports; errors identify unreadable rows.
+- Adds regression coverage for the valid-URL fallback and row diagnostics. Exact-source CI, Desktop rendering, installed Windows Setup, signed Android installation and checksum gates remain mandatory; owner physical acceptance remains pending.
 
-**v120.84 — official stable GitHub release, published December 18, 2026 (UTC).** [Download](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84) · [Publisher 4/4 SUCCESS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50212948526) · exact source `1953b4084d5cc123eb5cd9815f743fbef2875416`, nine published assets with GitHub SHA-256 digests. Physical acceptance remains pending.
+**v120.85 — official stable GitHub release, published December 18, 2026 (UTC).** [Download](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.85) · [Publisher SUCCESS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50259665938) · exact source `d266673d740349a74fb26b518a77699ba9722090`, nine published assets with GitHub SHA-256 digests. Physical acceptance remains pending.
 
-## v120.84 — candidate FINAL (not yet published)
+## v120.84 — official stable GitHub release
 
-- Pending Double Check, Focus and reopen use persisted cohort and first-review authority; prevent stale, blocked, own or protected profiles from being opened; record only admitted requests.
-- Windows local recovery hardening since v120.83: scoped generations and durable restore receipts, isolated account data, inventory and staged-content validation, source-bound backup checksums before Setup.
-- Explicit one-time release authorization on 17-Dec; all official automated source, installed Windows, rendered UI, signature and checksum gates remain mandatory. Physical Instagram/device acceptance is separate and pending. No Developer Edition.
+- Published December 18, 2026 (UTC); source `1953b4084d5cc123eb5cd9815f743fbef2875416`; [publisher run 50212948526](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50212948526). Physical acceptance remains pending.
 
 ## Unreleased integration — December 8, 2026 (#424 merged; v120.84 reserved, NOT published)
 

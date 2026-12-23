@@ -839,7 +839,7 @@ def bundled_html() -> Path:
     return base / "ui" / BUNDLED_HTML
 
 
-def prepare_html(source: Path, destination: Path, *, automation_activity=False) -> Path:
+def prepare_html(source: Path, destination: Path, *, automation_activity=False, window_lease=False) -> Path:
     """Copy on content change, adding only the single-account activity view."""
     if not source.is_file():
         raise FileNotFoundError("The installed executable is missing the Insta Cleaner interface.")
@@ -865,6 +865,13 @@ def prepare_html(source: Path, destination: Path, *, automation_activity=False) 
         if position < 0 or b"igcAutomationActivityPanel" in incoming:
             raise ValueError("The Windows activity panel cannot be inserted safely.")
         incoming = incoming[:position] + (AUTOMATION_ACTIVITY_PANEL + WINDOWS_RECOVERY_PANEL).encode("utf-8") + incoming[position:]
+    if window_lease:
+        # All installed windows receive the lease, including the diagnostic mode.
+        marker = b"</body>"
+        position = incoming.rfind(marker)
+        if position < 0 or b"igcNativeConnectionStatus" in incoming:
+            raise ValueError("The installed window lifecycle adapter cannot be inserted safely.")
+        incoming = incoming[:position] + WINDOWS_WINDOW_LEASE_HOOK.encode("utf-8") + incoming[position:]
     expected = hashlib.sha256(incoming).digest()
 
     def identity(path):
@@ -912,6 +919,16 @@ def prepare_html(source: Path, destination: Path, *, automation_activity=False) 
     return destination
 
 
+def prepare_installed_workspace_html(source: Path, home: Path, workspace: str, *, developer=False) -> Path:
+    """One UI preparation path for real launches, installer smoke and diagnostics.
+
+    The forwarded-window lease is part of the installed controller protocol,
+    not an optional smoke-test decoration. Retain the stable file origin.
+    """
+    return prepare_html(source, ui_document_path(home, workspace, BUNDLED_HTML),
+                        automation_activity=not developer, window_lease=True)
+
+
 def window_collector(home: Path, legacy: Path, workspace: str, *, developer=False) -> Collector:
     """Share the canonical WAL, never the two Windows robot Chrome sessions.
 
@@ -935,6 +952,81 @@ def chrome_path() -> Path:
         if candidate and Path(candidate).is_file():
             return Path(candidate)
     raise FileNotFoundError("Install Google Chrome to open Insta Cleaner and use its Instagram robot.")
+
+
+class ChromeForwardedRendererUnavailable(RuntimeError):
+    """Chrome accepted launch but did not connect the renderer."""
+
+
+class DesktopWindowLease:
+    """Keep a forwarded Chrome app window's own token-protected controller alive.
+
+    Chrome may pass --app to an already-running process for the same user-data
+    directory and immediately exit zero. The renderer, not that transient
+    launcher, is then the evidence of the open window. No account data or
+    robot commands are carried by this lease.
+    """
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self.last_seen = None
+        self.lock = threading.Lock()
+
+    def heartbeat(self):
+        with self.lock:
+            self.last_seen = self.clock()
+
+    def remaining(self, ttl=150):
+        with self.lock:
+            return None if self.last_seen is None else max(0, ttl - (self.clock() - self.last_seen))
+
+
+def wait_for_chrome_session(process, lease, *, clock=time.monotonic, sleep=time.sleep):
+    """Normal Chrome lifetime remains authoritative; handle fast forwarding."""
+    started = clock()
+    result = process.wait()
+    if result != 0 or clock() - started >= 8:
+        return result
+    deadline = clock() + 30
+    while lease.remaining() is None and clock() < deadline:
+        sleep(min(1, max(0, deadline - clock())))
+    if lease.remaining() is None:
+        raise ChromeForwardedRendererUnavailable("Chrome handed off the window but the renderer did not reach its local controller.")
+    while (remaining := lease.remaining()) > 0:
+        sleep(min(1, remaining))
+    return result
+
+
+WINDOWS_WINDOW_LEASE_HOOK = r"""
+<script>
+(function(){
+ const match=/(?:^|[&#])igc-robot=(\d{2,5})\.([A-Za-z0-9_-]{20,})(?:&|$)/.exec(location.hash);
+ if(!match||window.AndroidBridge)return;
+ const pane=document.getElementById('page-automations');
+ const status=document.createElement('p');
+ status.id='igcNativeConnectionStatus';status.className='note';
+ status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ status.textContent='Checking installed local controller…';
+ if(pane)pane.prepend(status);
+ let busy=false;
+ async function heartbeat(){
+  if(busy)return;
+  busy=true;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),5000);
+  try{
+   const response=await fetch('http://127.0.0.1:'+match[1]+'/api/desktop/heartbeat',{
+    headers:{'X-IGC-Bridge-Token':match[2]},cache:'no-store',signal:controller.signal});
+   if(!response.ok||(await response.json()).connected!==true)throw Error('Controller refused heartbeat');
+   status.textContent='Installed local controller connected.';
+  }catch{
+   status.textContent='Local controller unreachable. Close this Insta Cleaner window and relaunch from Start. If Chrome asks for local network access, allow only this installed window. No robot action was retried.';
+  }finally{clearTimeout(timeout);busy=false;}
+ }
+ void heartbeat();setInterval(heartbeat,5000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void heartbeat()});
+})();
+</script>
+"""
 
 
 def chrome_app_args(executable: Path, page: Path, workspace: Path, port: int, token: str, *, developer=False):
@@ -1030,7 +1122,7 @@ def startup_error_message(phase: str, error: Exception) -> str:
         "smoke": "Check the installed application.",
     }
     phase = phase if phase in hints else "package"
-    allowed = (ChromeProcessExit, FileNotFoundError, PermissionError, OSError,
+    allowed = (ChromeProcessExit, ChromeForwardedRendererUnavailable, FileNotFoundError, PermissionError, OSError,
                RuntimeError, ValueError, ImportError)
     kind = next((cls.__name__ for cls in allowed if type(error) is cls), "UnexpectedError")
     details = []
@@ -1039,6 +1131,8 @@ def startup_error_message(phase: str, error: Exception) -> str:
         details.append(f"Windows code: 0x{winerror & 0xffffffff:08X}")
     if isinstance(error, ChromeProcessExit):
         details.append(f"Chrome exit code: {error.exit_code}")
+    if isinstance(error, ChromeForwardedRendererUnavailable):
+        hints[phase] = "Chrome delegated the window but it did not reach the local controller. Close this account window and relaunch from Start; check Chrome local network access if prompted."
     try:
         version = app_version()
         if not isinstance(version, str) or not 0 < len(version) <= 32 or any(
@@ -1144,8 +1238,7 @@ def _diagnostic_isolated_controllers(source):
         try:
             for slot in ("primary", "secondary"):
                 root = scratch / slot
-                prepare_html(source, ui_document_path(root, slot, BUNDLED_HTML),
-                             automation_activity=True)
+                prepare_installed_workspace_html(source, root, slot)
                 token = secrets.token_urlsafe(32)
                 collector = window_collector(root, root / "legacy", slot)
                 server = build_server(collector, token, 0)
@@ -1303,8 +1396,8 @@ def main(argv=None) -> int:
             home = app_home() / "developer-edition" if args.developer else app_home()
             legacy = Path.home() / ".ig-cleaner-pro"
             validate_workspace_paths(home, legacy, developer=args.developer, filename=BUNDLED_HTML)
-            page = prepare_html(source, ui_document_path(home, args.workspace or "primary", BUNDLED_HTML),
-                                automation_activity=not args.developer)
+            page = prepare_installed_workspace_html(source, home, args.workspace or "primary",
+                                                    developer=args.developer)
             if page.stat().st_size < 100_000:
                 raise RuntimeError("The installed interface is incomplete.")
             browser = chrome_path()
@@ -1359,8 +1452,8 @@ def main(argv=None) -> int:
             legacy = Path.home() / ".ig-cleaner-pro"
             validate_workspace_paths(home, legacy, developer=args.developer, filename=BUNDLED_HTML)
             phase = "prepare_ui"
-            page = prepare_html(source, ui_document_path(home, workspace, BUNDLED_HTML),
-                                automation_activity=not args.developer)
+            page = prepare_installed_workspace_html(source, home, workspace,
+                                                    developer=args.developer)
             phase = "chrome_discovery"
             browser = chrome_path()
             phase = "workspace_prepare"
@@ -1376,9 +1469,11 @@ def main(argv=None) -> int:
             updater = (None if args.developer else
                        WindowsUpdater(app_version(), home, legacy / "profile-counts", workspace=workspace,
                                       reserve_install_windows=lambda: reserve_other_windows_for_setup(workspace)))
+            window_lease = DesktopWindowLease()
             server = build_server(
                 collector, token, 0, updater=updater,
-                developer_mode=args.developer, audit_root=legacy / "profile-counts")
+                developer_mode=args.developer, audit_root=legacy / "profile-counts",
+                desktop_heartbeat=window_lease.heartbeat)
             phase = "controller_start"
             worker = start_controller(server)
             try:
@@ -1397,7 +1492,7 @@ def main(argv=None) -> int:
                     browser, page, chrome_workspace, server.server_port, token,
                     developer=args.developer))
                 phase = "chrome_session"
-                exit_code = chrome.wait()
+                exit_code = wait_for_chrome_session(chrome, window_lease)
                 if exit_code != 0:
                     raise ChromeProcessExit(exit_code)
                 phase = "shutdown"

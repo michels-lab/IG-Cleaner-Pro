@@ -3,16 +3,16 @@
   "project": "IG Cleaner Pro",
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
-  "as_of": "2026-12-18",
-  "scope": "P0 12 milestones; v120.85 published; five physical acceptance gates pending",
+  "as_of": "2026-12-22",
+  "scope": "P0 12 milestones; v120.87 published; five physical gates remain pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.85 official stable published; Android partial-cache review-state fix integrated and exact main CI green.",
-  "last_source_merge": "8cbd2ad26835a8b161d0a80e5b41e68e50f9041f",
-  "latest_verified_stable": "v120.85",
-  "release_hold": false,
+  "phase": "Owner regression Granada v120.87 published; next Double Check remainder PR #510 separate.",
+  "last_source_merge": "9df0669cd4f798169fdf28349b33d1f903765a28",
+  "latest_verified_stable": "v120.87",
+  "release_hold": true,
   "owner_physical_acceptance": false,
   "milestones": [
     {
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Finish exact candidate checks and official publisher; verify stable assets and consume authorization; retain five post-release physical milestones.",
+  "next_step": "Owner tests stable v120.87; finish exact CI, merge and separately authorize next release for #510. Android fallback parity remains open.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -225,27 +225,30 @@
     }
   },
   "last_continuation": {
-    "date": "2026-11-20",
-    "source_pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/395",
-    "source_branch": "qa/focus-bulk-789-existing-decisions-20261120",
-    "source_head_sha": "5ec91b5d1c5fc366b9e87824cbae83e077fa22e5",
-    "test_code_sha": "4a2c15869c1db412786d208676a4fbc20e0a187a",
-    "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/docs/audits/2026-11-20-focus-789-existing-decisions.md",
-    "status": "merged_5_of_5_exact_head_ci_success_physical_pending",
-    "progress_before": 50,
-    "progress_after": 50,
-    "verified_milestones": 6,
+    "date": "2026-12-22",
+    "source_pr": 509,
+    "source_branch": "granada/owner-regressions-20261222",
+    "source_head_sha": "b525329605f8141dfb8e7c1ee69ed2031e604e0f",
+    "status": "prior exact head failed fixture; successor source and local tests ready",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
     "total_milestones": 12,
-    "scope": "Regression ejecuta funciones reales con 789 decisiones anteriores, 30 nuevas, error en escritura segunda clave, recarga y A→B→A",
-    "pending": "PR integrado; siguen #360/#371/#377 y robots Unfollow/Cancel reales sin aceptación, v120.81 bloqueada",
-    "owner_live_qa": "pending",
-    "latest_public_release": "v120.80",
-    "merged_commit": "badf10cd98b4bfc43c8879d162e83f994667de66",
-    "ci_runs": [
-      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/44824715855",
-      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/44824715821",
-      "https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/44824715854"
-    ]
+    "scope": [
+      "strict private ZIP parser: Following 12463, Followers 22260, Pending 83",
+      "direct filter/cycle parity",
+      "native Chrome window heartbeat lease",
+      "selected review-session localization",
+      "exact v120.87 authorization"
+    ],
+    "pending": [
+      "exact successor CI",
+      "Windows actual renderer and installer",
+      "full localization",
+      "official release"
+    ],
+    "owner_live_qa": "not accepted; no actual account actions",
+    "latest_public_release": "v120.86"
   },
   "granada_history": [
     {
@@ -6537,5 +6540,22 @@
     "release_hold": true,
     "owner_physical_acceptance": false,
     "master_sync": "Verified on master main e24f975ef0080a1ce44a69a55a0548303c99f052; #280 exact validator and progress checks SUCCESS"
+  },
+  "granada_20261222_owner_regression_release": {
+    "date": "2026-12-22",
+    "pr": 509,
+    "tested_pr_sha": "50c37fad6f3a3ccc3abf9452fe555fe1bc2c6c73",
+    "merge_sha": "9df0669cd4f798169fdf28349b33d1f903765a28",
+    "exact_pr_workflows": 7,
+    "publisher_run": 51229029817,
+    "publisher_jobs": "4/4 success",
+    "release": "v120.87",
+    "published_at": "2026-12-23T02:43:20Z",
+    "assets": 9,
+    "owner_physical_acceptance": false,
+    "progress_before": 58,
+    "progress_after": 58,
+    "followup_pr": 510,
+    "followup_head": "af625caa8a174939464fbc6dffb0d2354537472d"
   }
 }

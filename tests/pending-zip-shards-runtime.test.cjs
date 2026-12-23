@@ -93,6 +93,24 @@ assert.equal(groups.recent_follow_requests.length,1);
  const countTranslated=await ctx.parseZipPending([translated],"bilingual.zip");
  assert.equal(countTranslated,2);
  assert.deepEqual(Array.from(ctx.pendingRequestsRaw,x=>x.username).sort(),["testenglish_2","testespanol_1"]);
+ // Owner export regression: native Username label is authoritative when URL is
+ // an auxiliary external profile link. Never use that URL as a navigation target.
+ const auxiliary=shard('pending_follow_requests.json',[
+  {timestamp:1794258002,label_values:[{label:'URL',value:'https://example.org/profile/other'},{label:'Username',value:'valid.first'}]},
+  {timestamp:1794258003,label_values:[{label:'URL',value:'https://another.example/user'},{label:'Username',value:'valid.second'}]}
+ ]);
+ assert.equal(ctx.pendingUnreadableEntries(auxiliary.payload.data,'synthetic'),0);
+ assert.equal(await ctx.parseZipPending([auxiliary],'auxiliary.zip'),2);
+ assert.deepEqual(Array.from(ctx.pendingRequestsRaw,x=>x.username).sort(),['valid.first','valid.second']);
+ assert(ctx.pendingRequestsRaw.every(x=>x.href===ctx.profileUrl(x.username,'')&&!x.url));
+ for(const data of [
+  [{label_values:[{label:'URL',value:'https://example.org/profile/other'}]}],
+  [{label_values:[{label:'Username',value:'alice'},{label:'URL',value:'https://www.instagram.com/bob/'}]}],
+  [{label_values:[{label:'Username',value:'alice'},{label:'URL',value:'https://example.org/other'},{label:'Username',value:'bob'}]}],
+  [{string_list_data:[{value:'alice',href:'https://example.org/other'}]}]
+ ]){
+  assert.equal(ctx.pendingUnreadableEntries(data,'synthetic'),1);
+ }
  // Restore fixture baseline before the existing one-save atomic ZIP regression.
  ctx.pendingRequestsRaw=[{username:'saved.before',timestamp:1}];
  saved.length=0;
@@ -134,7 +152,7 @@ assert.equal(groups.recent_follow_requests.length,1);
  const beforePartialNames=ctx.pendingRequestsRaw.map(x=>x.username);
  await assert.rejects(
    ()=>ctx.parseZipPending([a,mixed],'mixed-valid-invalid-shard.zip'),
-   /pending_follow_requests_4\.json.*1 solicitud\(es\).*Se conservaron los Pending anteriores/,
+   /pending_follow_requests_4\.json.*1 solicitud\(es\).*filas con problema \(desde 1\): 2.*Se conservaron los Pending anteriores/,
    'Readable rows must not mask one bad sent-request row in the same shard.');
  assert.deepEqual(ctx.pendingRequestsRaw.map(x=>x.username),beforePartialNames);
  assert.equal(saved.length,beforePartialCount);
@@ -200,3 +218,51 @@ assert.equal(groups.recent_follow_requests.length,1);
  assert.equal(saved.length,original);
  console.log('GRANADA Pending ZIP: 725 requests in two numbered shards; strict category isolation, atomic failure, one runtime manual importer PASS');
 })().catch(err=>{console.error(err);process.exitCode=1});
+
+// Regress the hidden global dock: cancellation must be available from Review,
+// and a missing batch must not call the destructive legacy clear fallback.
+for(const rel of ['../desktop/ig_cleaner_pro_v120_27_synced_companion.html','../index.html']){
+ const source=fs.readFileSync(path.join(__dirname,rel),'utf8');
+ const boundary=source.indexOf('function igcCancelCurrentFocusBatch(){');
+ const ending=source.indexOf('function cancelSectionActiveBatch(kind){',boundary);
+ assert(boundary>=0&&ending>boundary);
+ const cancelCtx={activeFocusBatch:null,calls:0,msg:()=>{}};
+ cancelCtx.cancelActiveFocusBatch=()=>{cancelCtx.calls++;return true};
+ vm.createContext(cancelCtx);
+ vm.runInContext(source.slice(boundary,ending),cancelCtx);
+ assert.equal(cancelCtx.igcCancelCurrentFocusBatch(),false);
+ assert.equal(cancelCtx.calls,0);
+ cancelCtx.activeFocusBatch={kind:'main',rows:[{}]};
+ assert.equal(cancelCtx.igcCancelCurrentFocusBatch(),true);
+ assert.equal(cancelCtx.calls,1);
+ const reset=source.indexOf('onclick="resetRecheckCycle()"');
+ assert(reset>=0&&source.slice(reset,reset+500).includes('onclick="igcCancelCurrentFocusBatch()"'));
+}
+
+ // Review shortcut must reset stale filters and use the same predicate as its count.
+ for(const rel of ['../desktop/ig_cleaner_pro_v120_27_synced_companion.html','../index.html']){
+  const source=fs.readFileSync(path.join(__dirname,rel),'utf8');
+  const start=source.indexOf('function reviewedBadNotClosed(row){');
+  const end=source.indexOf('function exportTomorrowPendingCSV(){',start);
+  assert(start>=0&&end>start);
+  const nodes=new Map();
+  const el=id=>{if(!nodes.has(id))nodes.set(id,{value:'stale',checked:true});return nodes.get(id)};
+  const rows=[{username:'eligible',reviewed:true},{username:'closed',reviewed:true,closed:true},{username:'not-reviewed'},{username:'protected',reviewed:true},{username:'snoozed',reviewed:true,snoozed:true},{username:'mutual',reviewed:true,followsBack:true}];
+  const ctx={document:{getElementById:el},protectedSet:new Set(['protected']),isSnoozed:r=>!!r.snoozed,
+   isDoneValidForMode:(r,m)=>m==='following'&&r.reviewed,withTempMode:(m,fn)=>fn(),
+   isProbablyClosed:r=>!!r.closed&&el('markOldReviewedClosed').checked,
+   setMode:()=>{el('markOldReviewedClosed').checked=true},dateFrom:'stale',dateTo:'stale',
+   updateDateHint:()=>{},showPage:()=>{},msg:()=>{},filteredRows:[]};
+  ctx.applyFilters=()=>{ctx.filteredRows=rows.filter(ctx.reviewedBadNotClosed)};
+  vm.createContext(ctx); vm.runInContext(source.slice(start,end),ctx);
+  ctx.showReviewedBadNotClosed();
+  assert.deepEqual(ctx.filteredRows.map(r=>r.username),['eligible']);
+  for(const id of ['searchInput','excelReasonText','dateFrom','dateTo','reviewedFrom','reviewedTo'])assert.equal(el(id).value,'');
+  for(const id of ['reasonFilter','excelProtected','excelReviewed','excelRelation','excelPriority','excelRisk','reviewReasonFilter'])assert.equal(el(id).value,'all');
+  assert.equal(ctx.dateFrom,null);assert.equal(ctx.dateTo,null);
+  assert(source.includes('c.following.filter(reviewedBadNotClosed).length'));
+  assert(source.includes("return safe(()=>v96NoMeSigueRowsForRecheck(kind,false),[])"));
+  el('markOldReviewedClosed').checked=false;
+  ctx.showReviewedBadNotClosed();
+  assert.deepEqual(ctx.filteredRows.map(r=>r.username),['eligible','closed']);
+ }

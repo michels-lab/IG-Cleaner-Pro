@@ -1,10 +1,8 @@
-## 2026-12-18 — Granada de integridad transaccional y candidato v120.85
+**v120.87 — official stable GitHub release, published December 22, 2026 (Mexico City).** [Download 9 verified assets](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.87) · [governed publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/51229029817) · exact source `9df0669cd4f798169fdf28349b33d1f903765a28`. Physical owner acceptance pending.
 
-**58% → 58% (7/12 P0).** **v120.84 — official stable GitHub release, published December 18, 2026 (UTC).** [Download](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84) · [Publisher 4/4 SUCCESS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50212948526) · exact source `1953b4084d5cc123eb5cd9815f743fbef2875416`, nine published assets with GitHub SHA-256 digests. Physical acceptance remains pending.
-Candidato FINAL v120.85 autorizado por "da release", no publicado. [Auditoría](docs/INFRASTRUCTURE_AUDIT.md) · [Progreso](docs/PROJECT_PROGRESS.md).
-- Reproducidos cuatro fallos en el código base: ZIP sustituido durante flush, manifiesto que admite rutas privadas, inventario de recuperación sin límite común y poda obsoleta al iniciar restore. Verificación tras flush y tras publicación con recibo independiente ligado a fuentes, política de entradas compartida, publicación exclusiva sin sobreescritura, chequeo de revisión de restore antes de cada poda y comprobación final antes de Setup. Cinco pruebas añadidas (incluye sustitución posterior y colisión); 95/95 updater PASS local.
-- Migración Windows de binario oficial v120.84 a candidato a partir de SHA-256 fijado en manifiesto; mismo test ejecutado por preview y publicador final. No se concluye PASS antes de CI exacta. #448 y #416 abiertos, sin acciones Instagram/Supabase ni borrado de almacenes, sin nueva edición. Límites: no snapshot de filesystem ni atomicidad multiproceso contra escritor hostil; se preservan originales y se exige reentrada verificable.
-- Candidato Windows/HTML/Android v120.85, misma firma, todos los gates automatizados obligatorios. Aceptación física POST-RELEASE PENDING.
+## Estado actual — 22-dic-2026
+
+**Última estable publicada: [v120.87](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.87)** · [auditoría](docs/INFRASTRUCTURE_AUDIT.md).
 
 ## 2026-12-17 — Granada de convergencia y candidato FINAL v120.84
 
@@ -519,15 +517,15 @@ Local-first Instagram export analyzer by **Michel's Lab**. Review Following/Foll
 
 ## Current release
 
-**v120.81 — official stable GitHub release, published November 24, 2026 (UTC).** [Download 9 verified assets](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.81) · [governed publisher 4/4 SUCCESS](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/45319438358) · tagged source `fc1cd03a476dc4c5797e90e89e18d22733c34175`. Windows Setup installation/launch/uninstall and production-signed Android APK emulator installation/launch passed; Home/About screenshot evidence and checksums verified. [Official receipt](docs/GRANADA_V12081_FINAL_RECEIPT_2026-11-23.md). Owner live Instagram/physical Samsung checks remain open.
+**v120.85 — official stable GitHub release, published December 18, 2026 (UTC).** [Download 9 verified assets](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.85) · [governed publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50259665938) · tagged source `d266673d740349a74fb26b518a77699ba9722090`. Owner live Instagram/physical Samsung checks remain open.
 
 **New in v120.71:** Windows/Desktop has **two independently pinned InstaCleaner account tabs/windows** (open in tab / detach to window) and can request **two isolated persistent Chrome windows** for manual login to different Instagram accounts. Each owner/account Chrome login uses a different user-data folder, separate from exported robot data. The read-only Followers/Following bulk scanner offers owner-bound Recomendado/Más pausado/Personalizado safety controls and mandatory cooldown. **This is NOT two concurrent automated Unfollow/Cancel robots**: relationship-changing workers remain serial, and complete results with the owner's actual Instagram logins still need physical acceptance.
 
-**Current published stable: v120.84. Next reserved version: v120.85, not published.**
+**Current published stable: v120.87. Next reserved version: v120.88, not published.**
 
-v120.81 is published and its one-time owner authorization is consumed. v120.82 is reserved without authorization. Real Instagram acceptance remains open; no RC, beta or Developer editions.
+v120.86 is published and its one-time owner authorization is consumed. A successor requires governed final publication after exact-source gates pass. Real Instagram acceptance remains open; no RC, beta or Developer editions.
 
-**Previous official release:** [v120.80](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.80), published November 18, 2026 (UTC), official publisher 44235048175.
+**Previous official release:** [v120.84](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.84), published December 18, 2026 (UTC).
 
 **New in v120.70 (Windows):** **Automations → Verify live Followers and Following** reads both lists using bulk same-origin authenticated Instagram JSON pages, **not individual target profile visits**, without a ZIP. Compared account identities use numeric Instagram IDs to handle username renames. Corrects the **real user's v120.69 250-page failure** with up to 200 requested members per JSON page, a 1500-page/100k-member bound, and fail-closed incomplete results. No automatic Unfollow, no cookie export, and no overwriting prior complete historical snapshots.
 

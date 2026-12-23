@@ -58,7 +58,18 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
         self.assertIs(prior84[0]['authorized'], False)
         self.assertEqual(prior84[0]['consumed_by_release'], 'v120.84')
         self.assertEqual(prior84[0]['consumed_run'], 50212948526)
+        prior85 = [item for item in history if item.get('release_tag') == 'v120.85']
+        self.assertEqual(len(prior85), 1)
+        self.assertIs(prior85[0]['authorized'], False)
+        self.assertEqual(prior85[0]['consumed_by_release'], 'v120.85')
+        self.assertEqual(prior85[0]['consumed_run'], 50259665938)
+        prior86 = [item for item in history if item.get('release_tag') == 'v120.86']
+        self.assertEqual(len(prior86), 1)
+        self.assertIs(prior86[0]['authorized'], False)
+        self.assertEqual(prior86[0]['consumed_by_release'], 'v120.86')
+        self.assertEqual(prior86[0]['consumed_run'], 50384333158)
         self.assertTrue(override['automated_publisher_gates_required'])
+        self.assertEqual(override['previous_published_release'], 'v120.86')
         request = json.loads((ROOT/'.michelslab/release-request.json').read_text(encoding='utf-8'))
         active = request.get('authorized') is True and request.get('status') in ('requested', 'authorized')
         if active:
@@ -66,8 +77,9 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
             self.assertEqual(request['tag'], next_tag)
             self.assertTrue(override['authorized'])
             self.assertEqual(override['release_tag'], next_tag)
-            self.assertEqual(next_tag, 'v120.85')
-            self.assertEqual(override['source'], 'explicit-owner-chat-instruction-2026-12-18')
+            self.assertEqual(next_tag, 'v120.87')
+            self.assertEqual(override['owner_direct_quote'], 'soluciona desde el origen y da release')
+            self.assertEqual(override['source'], 'explicit-owner-chat-instruction-2026-12-22')
             check_readiness(self.current, next_tag, {})
             for key, wrong in (
                 ('release_tag', 'v120.77'), ('source', 'old authorization'),
@@ -91,15 +103,15 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
             self.assertFalse(override['authorized'])
             with self.assertRaises(ReleaseBlocked):
                 check_readiness(self.current, next_tag, {})
-        for old in ('v120.76', 'v120.77', 'v120.78', 'v120.79', 'v120.80', 'v120.81', 'v120.82', 'v120.83', 'v120.84'):
+        for old in ('v120.76', 'v120.77', 'v120.78', 'v120.79', 'v120.80', 'v120.81', 'v120.82', 'v120.83', 'v120.84', 'v120.85', 'v120.86'):
             if old == next_tag:
                 continue
             with self.subTest(old_tag=old), self.assertRaises(ReleaseBlocked):
                 check_readiness(self.current, old, {})
         self.assertTrue(any(not value for value in self.current['critical_acceptance'].values()))
         if request.get('status') == 'published':
-            self.assertEqual(request.get('tag'), 'v120.85')
-            self.assertEqual(self.current['next_version'], 'v120.86')
+            self.assertEqual(request.get('tag'), 'v120.87')
+            self.assertEqual(self.current['next_version'], 'v120.88')
             self.assertFalse(request.get('authorized'))
             self.assertEqual(override.get('consumed_by_release'), request['tag'])
             self.assertEqual(override.get('consumed_run'), request['published_run'])
@@ -139,9 +151,9 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
 
     def test_owner_acceptance_for_wrong_version_never_works(self):
         with self.assertRaisesRegex(ReleaseBlocked,"does not match"):
-            check_readiness(self.valid,"v120.77",self.closed)
+            check_readiness(self.valid,"v120.85",self.closed)
         case=deepcopy(self.valid)
-        case["owner_final_acceptance"]["release_tag"]="v120.77"
+        case["owner_final_acceptance"]["release_tag"]="v120.85"
         with self.assertRaises(ReleaseBlocked):
             check_readiness(case,self.current["next_version"],self.closed)
 

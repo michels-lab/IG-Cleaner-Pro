@@ -1,6 +1,6 @@
 ## Progreso global obligatorio — Granada 2026-11-19
 
-**Último corte validado**: [50% (6/12 hitos) de la ruta hacia v120.81](../docs/PROJECT_PROGRESS.md). Cada Granada comienza revalidando ese denominador y termina con % actualizado, hito actual, qué falta, bitácora local y registro en [Main Repo](https://github.com/michels-lab/Michel-Software-Standards/blob/main/reports/PROJECT_PROGRESS.md). Fuente integrada no equivale a aprobación física de Instagram ni release. Si el master no se pudo escribir, informar `MASTER_SYNC_BLOCKED` con SHA y causa.
+**Último corte validado**: [58% (7/12 hitos) de la ruta P0 posterior a v120.85](../docs/PROJECT_PROGRESS.md). Cinco hitos físicos de cuenta/robots siguen pendientes. Cada Granada comienza revalidando ese denominador y termina con % actualizado, hito actual, qué falta, bitácora local y registro en [Main Repo](https://github.com/michels-lab/Michel-Software-Standards/blob/main/reports/PROJECT_PROGRESS.md). Fuente integrada no equivale a aprobación física de Instagram ni release. Si el master no se pudo escribir, informar `MASTER_SYNC_BLOCKED` con SHA y causa.
 
 ## GRANADA AMBICIOSA — ampliación del propietario (2026-10-20)
 
