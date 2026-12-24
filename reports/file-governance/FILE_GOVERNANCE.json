@@ -23,12 +23,11 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 5
   },
-  "finding_total": 6,
-  "inventory_fingerprint": "9a6b51e37c34185ee77da59ed14aeeb6cd94b971bde677d928e405594e72dfaa",
-  "evidence_fingerprint": "1f27a3ebe0a86c48d0a13d7594ca830514ae45e1455cc415ca2da127fa31409f",
+  "finding_total": 5,
+  "inventory_fingerprint": "46f8fa4f997e52e84fb3b199a0c96d749325413d60a69752bc19982b6777e093",
+  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -210,7 +209,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "3e636b6862604f569f628a825cf4a88b6bf128f0"
+      "blob": "7be8e16048d180cbf9ada87d47894ab4390aad39"
     },
     {
       "path": ".michelslab/project.yml",
@@ -224,7 +223,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "df24f8925e550207dfe620fc593a6955044566fb"
+      "blob": "5bb8796685dd764fe73386f452a1962a07ac1ed7"
     },
     {
       "path": "AGENTS.md",
@@ -252,28 +251,28 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "73058a2353bff0eb7c6ad75ec2b4df8a7872525f"
+      "blob": "865fc449434900d9199a1472447f16535e36a6c1"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "3fbe47c5b91f76f13a03a98208a280dc38dd075c"
+      "blob": "c163bfe86ee7fcc9d9bb74a0462cdb3f9f1dddf5"
     },
     {
       "path": "README_SYNC.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "9e3fb82dba0ecf1d092aa80a9870e9ecb52ec4f7"
+      "blob": "638ac8210ab5b9d13f9a65702adbaca8016763e3"
     },
     {
       "path": "android/app/build.gradle.kts",
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "273ec87de73c0859c51e217fc8e0e9afbf5cb2d8"
+      "blob": "df279dda89b3e79a914ae75a73b5faa38cc2fb6d"
     },
     {
       "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java",
@@ -882,7 +881,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "b7ac5b04033bbd0f8d3fabea50bb4519e35fb24d"
+      "blob": "8313661fa5a55e8ca082457b79d725e1891e1056"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -910,7 +909,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "8abfd65ade47fc0feb65fb0a52982ff3fd6c98be"
+      "blob": "7c6f75352c3fd866fdcb5add91ef5696887d3285"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1589,7 +1588,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "e0aa2bbde7cda21e43acb5bce2e5711ad75edf90"
+      "blob": "ded46675938dc224a8e1d751b2fb90d55a59cd4e"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1638,7 +1637,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "0eba97bd6cc5e93824e9aecca6848d86262fbd70"
+      "blob": "df91833581a26b3d1610cca42a0704ad745a9ab4"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2373,28 +2372,28 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "04f5eed5a7af858f97b3f69bdccdba594b1be8d1"
+      "blob": "f0feed00ef6023f756de61e905eb254d9169e166"
     },
     {
       "path": "release/android-signing.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "4d12163781e4ed3c86dbccc15318ba471c333b04"
+      "blob": "a22eebc84303ea8cd8086f9343d9be1be8635f38"
     },
     {
       "path": "release/distribution-manifest.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "6f9a26516943b74ad02522cccb928a926cca16f5"
+      "blob": "2067102f1300f03b10639c8cf26a566d3e731b52"
     },
     {
       "path": "release/release-readiness.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "f129997188a9b381854c3f47bbf1de2aeca1c0f8"
+      "blob": "927ca58c103b02108a1f9aca0becf06f247d759e"
     },
     {
       "path": "supabase/email-templates/confirmation.html",
@@ -3619,7 +3618,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c790714b72034a794d6655a832fec2b190c451b4"
+      "blob": "3742a96d00964f8bde4b5c79aff09f896d582d8d"
     },
     {
       "path": "tests/test_robot_interlock.py",
@@ -3934,7 +3933,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4eecb2ce033e799bdd59c79e0f41e77a037bffc1"
+      "blob": "3ea0d5cfa74e58db11725054bc7c9ce975965d62"
     },
     {
       "path": "tools/repository_file_auditor.py",
@@ -4093,15 +4092,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "4e9b3c7f9e3dbf24",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "4 implementation/config paths changed since this log's last commit; examples: packaging/windows-installer/InstaCleanerPro.iss, tests/windows-installer-contract.py, tools/test_windows_installer.ps1, tools/windows_updater.py",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
