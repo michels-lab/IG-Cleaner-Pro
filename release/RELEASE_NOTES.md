@@ -1,3 +1,10 @@
+## v120.88 — authorized FINAL candidate (not published)
+
+- Normal desktop launcher and smoke use the same authenticated Chrome heartbeat preparation; ZIP history preserves verified Pending observation through dashboard refresh.
+- Double Check remaining and awaiting confirmation use independent account-scoped cycle eligibility. Reviewed-active list and its indicator share a predicate.
+- Windows Setup rejects all four active account-launcher mutexes, avoids forced exit and removes the instructional taskbar action. The previous stable installed artifact migration passed in candidate QA. A Chrome renderer orphaned without its launcher and full localization/Android fallback parity remain open; do not imply physical owner acceptance.
+- Owner explicitly authorized this exact FINAL tag once after all automated gates. No live Instagram actions or user data removal.
+
 ## v120.86 — official stable release (published)
 
 - Fixes Pending ZIP imports where a descriptive display value accompanies a valid Instagram profile URL.
