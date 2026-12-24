@@ -3,16 +3,16 @@
   "project": "IG Cleaner Pro",
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
-  "as_of": "2026-12-23",
-  "scope": "P0 12 milestones; v120.87 published; five physical gates remain pending",
+  "as_of": "2026-12-24",
+  "scope": "P0 12 milestones; v120.88 published; five physical gates remain pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.88 authorized FINAL candidate; #507 Windows installer source integrated; exact combined QA required.",
-  "last_source_merge": "65c86a4ebae339dc145875d5082f766a7626f306",
-  "latest_verified_stable": "v120.87",
-  "release_hold": false,
+  "phase": "v120.88 FINAL published; exact 7/7 candidate and 4/4 publisher; nine verified assets.",
+  "last_source_merge": "b0512fa7f1b9359edcaeb3497f496f18976662b6",
+  "latest_verified_stable": "v120.88",
+  "release_hold": true,
   "owner_physical_acceptance": false,
   "milestones": [
     {
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Exact combined v120.88 candidate and official governed publisher; do not claim release or physical pass until verified.",
+  "next_step": "Owner physical Windows upgrade, ZIP historical receipt and isolated account automation acceptance; localization and Android fallback parity remain open.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4936,7 +4936,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "#487 exact Windows and integration; #490 exact Windows/NTFS and combined base validation; hold preserved.",
+  "next_audit": "Physical Windows startup and two-account isolation, historical ZIP, localization and Android fallback cycle parity; v120.89 unauthorized.",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -6579,6 +6579,126 @@
     "master_merge": "05a8610d458426629be965899c26dbff7b47f438",
     "installer_merge": "65c86a4ebae339dc145875d5082f766a7626f306",
     "owner_release_authorization": "exact v120.88 once, conditional on all automated gates",
-    "master_combined_merge": "2c41c6f2ab062b84c6a92282a8498753fd3576f8"
+    "master_combined_merge": "2c41c6f2ab062b84c6a92282a8498753fd3576f8",
+    "publication": {
+      "date": "2026-12-24",
+      "tag": "v120.88",
+      "published_at": "2026-12-24T17:25:27Z",
+      "release_url": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.88",
+      "source_sha": "b0512fa7f1b9359edcaeb3497f496f18976662b6",
+      "publisher_run": 51632224084,
+      "publisher_jobs_passed": 4,
+      "candidate_workflows_passed": 7,
+      "assets": [
+        {
+          "name": "IG-Cleaner-Pro-Android-v120.88.apk",
+          "sha256": "a6a3a88872fcc954fd9d00c7152fd6ff09c1f969ffd44b97be0224724e8649ff",
+          "bytes": 8033968
+        },
+        {
+          "name": "IG-Cleaner-Pro-Automatic-Robot-Windows-v120.88.zip",
+          "sha256": "5119163e91f5106cc3eff9ffcb6f76fc03bc49eb3f66db2e567e4b268091826e",
+          "bytes": 49197516
+        },
+        {
+          "name": "IG-Cleaner-Pro-Desktop-v120.88.html",
+          "sha256": "38353275671fed80fe5af1c8195b39f40832cbd5aa5b29095157b77e2ffde7d8",
+          "bytes": 3772249
+        },
+        {
+          "name": "IG-Cleaner-Pro-Desktop-v120.88.zip",
+          "sha256": "35643a393c0ac4c59b2d2af446cdafbb97d261b179d4e822f82296ba1c0561d7",
+          "bytes": 1543625
+        },
+        {
+          "name": "IG-Cleaner-Pro-Windows-Setup-v120.88.exe",
+          "sha256": "0c7a9624efa332f554fe356fc499e7fb201095c05bc1e2aa5988e819a2c5bb5e",
+          "bytes": 51096309
+        },
+        {
+          "name": "IG-Cleaner-Pro-Windows-Setup-v120.88.exe.sha256",
+          "sha256": "a177dbf18e3b5e94597ec66c4e3f3dc0cff87655c88e40a69d3c4b25a62b651f",
+          "bytes": 108
+        },
+        {
+          "name": "Instagram-Cleaner-Pro-v120.88-logo.png",
+          "sha256": "83606858fa1c8ed61a5a76779b4b8330befb185ae3d7c66859c285aa4a67d2ff",
+          "bytes": 1021049
+        },
+        {
+          "name": "Instagram-Cleaner-Pro-v120.88-PRIVACY.md",
+          "sha256": "f195268d10039308b7972195de452af12fdc29f54341553edcceec76f2a68403",
+          "bytes": 5555
+        },
+        {
+          "name": "SHA256SUMS.txt",
+          "sha256": "cb43128c0a42c2eea16190291b3bbf78044f53c92a68a8893bb5ad0f277c4849",
+          "bytes": 854
+        }
+      ],
+      "owner_physical_acceptance": false,
+      "next_reserved": "v120.89",
+      "release_hold": true
+    }
+  },
+  "granada_20261224_v12088_publication": {
+    "date": "2026-12-24",
+    "tag": "v120.88",
+    "published_at": "2026-12-24T17:25:27Z",
+    "release_url": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.88",
+    "source_sha": "b0512fa7f1b9359edcaeb3497f496f18976662b6",
+    "publisher_run": 51632224084,
+    "publisher_jobs_passed": 4,
+    "candidate_workflows_passed": 7,
+    "assets": [
+      {
+        "name": "IG-Cleaner-Pro-Android-v120.88.apk",
+        "sha256": "a6a3a88872fcc954fd9d00c7152fd6ff09c1f969ffd44b97be0224724e8649ff",
+        "bytes": 8033968
+      },
+      {
+        "name": "IG-Cleaner-Pro-Automatic-Robot-Windows-v120.88.zip",
+        "sha256": "5119163e91f5106cc3eff9ffcb6f76fc03bc49eb3f66db2e567e4b268091826e",
+        "bytes": 49197516
+      },
+      {
+        "name": "IG-Cleaner-Pro-Desktop-v120.88.html",
+        "sha256": "38353275671fed80fe5af1c8195b39f40832cbd5aa5b29095157b77e2ffde7d8",
+        "bytes": 3772249
+      },
+      {
+        "name": "IG-Cleaner-Pro-Desktop-v120.88.zip",
+        "sha256": "35643a393c0ac4c59b2d2af446cdafbb97d261b179d4e822f82296ba1c0561d7",
+        "bytes": 1543625
+      },
+      {
+        "name": "IG-Cleaner-Pro-Windows-Setup-v120.88.exe",
+        "sha256": "0c7a9624efa332f554fe356fc499e7fb201095c05bc1e2aa5988e819a2c5bb5e",
+        "bytes": 51096309
+      },
+      {
+        "name": "IG-Cleaner-Pro-Windows-Setup-v120.88.exe.sha256",
+        "sha256": "a177dbf18e3b5e94597ec66c4e3f3dc0cff87655c88e40a69d3c4b25a62b651f",
+        "bytes": 108
+      },
+      {
+        "name": "Instagram-Cleaner-Pro-v120.88-logo.png",
+        "sha256": "83606858fa1c8ed61a5a76779b4b8330befb185ae3d7c66859c285aa4a67d2ff",
+        "bytes": 1021049
+      },
+      {
+        "name": "Instagram-Cleaner-Pro-v120.88-PRIVACY.md",
+        "sha256": "f195268d10039308b7972195de452af12fdc29f54341553edcceec76f2a68403",
+        "bytes": 5555
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "sha256": "cb43128c0a42c2eea16190291b3bbf78044f53c92a68a8893bb5ad0f277c4849",
+        "bytes": 854
+      }
+    ],
+    "owner_physical_acceptance": false,
+    "next_reserved": "v120.89",
+    "release_hold": true
   }
 }

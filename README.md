@@ -1,8 +1,8 @@
-**v120.87 — official stable GitHub release, published December 22, 2026 (Mexico City).** [Download 9 verified assets](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.87) · [governed publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/51229029817) · exact source `9df0669cd4f798169fdf28349b33d1f903765a28`. Physical owner acceptance pending.
+**v120.88 — official stable GitHub release, published December 24, 2026 (Mexico City).** [Download 9 verified assets](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.88) · [governed publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/51632224084) · exact source `b0512fa7f1b9359edcaeb3497f496f18976662b6`. Physical owner acceptance pending.
 
 ## Estado actual — 22-dic-2026
 
-**Última estable publicada: [v120.87](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.87)** · [auditoría](docs/INFRASTRUCTURE_AUDIT.md).
+**Última estable publicada: [v120.88](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.88)** · [auditoría](docs/INFRASTRUCTURE_AUDIT.md).
 
 ## 2026-12-17 — Granada de convergencia y candidato FINAL v120.84
 
@@ -521,9 +521,9 @@ Local-first Instagram export analyzer by **Michel's Lab**. Review Following/Foll
 
 **New in v120.71:** Windows/Desktop has **two independently pinned InstaCleaner account tabs/windows** (open in tab / detach to window) and can request **two isolated persistent Chrome windows** for manual login to different Instagram accounts. Each owner/account Chrome login uses a different user-data folder, separate from exported robot data. The read-only Followers/Following bulk scanner offers owner-bound Recomendado/Más pausado/Personalizado safety controls and mandatory cooldown. **This is NOT two concurrent automated Unfollow/Cancel robots**: relationship-changing workers remain serial, and complete results with the owner's actual Instagram logins still need physical acceptance.
 
-**Current published stable: v120.87. Next reserved version: v120.88, not published.**
+**Current published stable: v120.88. Next reserved version: v120.89, not published.**
 
-v120.88 has one-time owner authorization conditional on all exact automated gates; no physical acceptance or publication yet.
+v120.88 is published and one-time owner authorization is consumed; v120.89 is not authorized. Physical acceptance remains pending.
 
 v120.86 is published and its one-time owner authorization is consumed. A successor requires governed final publication after exact-source gates pass. Real Instagram acceptance remains open; no RC, beta or Developer editions.
 
