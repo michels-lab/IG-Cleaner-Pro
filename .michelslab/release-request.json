@@ -1,12 +1,12 @@
 {
   "version": "120.88",
   "tag": "v120.88",
-  "authorized": true,
+  "authorized": false,
   "authorization_source": "Explicit owner instruction 2026-12-23: \"Sí, publicar v120.88 cuando pasen todos los gates.\" Exact tag only, all automated gates.",
   "requested_channel": "stable",
   "github_prerelease": false,
   "android_stable_artifact": "signed-production-keystore",
-  "status": "requested",
+  "status": "published",
   "previous_stable_release": "v120.87",
   "requested_at": "2026-12-23",
   "owner_acceptance_note": "PENDING POST-RELEASE OWNER REVIEW; no live Instagram or physical acceptance asserted.",
@@ -18,5 +18,10 @@
     "published_at": "2026-12-23T02:43:20Z",
     "release_url": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.87",
     "asset_count": 9
-  }
+  },
+  "published_run": 51632224084,
+  "published_commit": "b0512fa7f1b9359edcaeb3497f496f18976662b6",
+  "published_at": "2026-12-24T17:25:27Z",
+  "asset_count": 9,
+  "published_release_url": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.88"
 }

@@ -1,3 +1,9 @@
+## 2026-12-24 — v120.88 FINAL published
+
+- [Official stable release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.88), exact tag source `b0512fa7f1b9359edcaeb3497f496f18976662b6`, [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/51632224084) 4/4 SUCCESS; candidate PR #514 exact 7/7, equal Git tree. Nine assets with SHA-256, Windows Setup `0c7a9624efa332f554fe356fc499e7fb201095c05bc1e2aa5988e819a2c5bb5e`. Integrated Windows installer/upgrade and startup, rendered UI, signed Android APK emulator install/startup passed.
+- Original ZIP source verification: 12,463 Following, 22,260 Followers, 83 Pending; historical receipt survives reload. Chrome renderer/controller lease, independent Double Check remaining/confirmation, existing launcher upgrade guard and removal of misleading taskbar guide integrated (#512/#510/#507).
+- Owner one-use authorization consumed; v120.89 reserved, not authorized. P0 7/12 (58%) unchanged. Physical owner Windows/Instagram acceptance, orphan Chrome without launcher, full localization and Android fallback cycle parity remain open. No real Instagram action or browser data deletion claimed.
+
 ## 2026-12-23 — v120.88 exact owner authorization and final packaging gate
 
 - Installer #507 exact head 6e16fc5b622e614802d4e016d8e8e357e40b1fbf passed 5/5 hosted workflows including Inno build, real wizard and pinned published-artifact migration/install/uninstall [51431797018](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/51431797018); merged 65c86a4ebae339dc145875d5082f766a7626f306. All installer changed files were unchanged in current main versus tested base; final combined exact-version QA still mandatory.
