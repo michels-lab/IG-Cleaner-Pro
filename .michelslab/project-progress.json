@@ -4,15 +4,15 @@
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
   "as_of": "2026-12-28",
-  "scope": "P0 12 milestones; v120.88 published; five physical gates remain pending",
+  "scope": "P0 12 milestones; v120.89 published; five physical gates remain pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.89 exact owner-authorized FINAL candidate; unified Double Check, native parity and Focus recovery; hosted QA pending.",
-  "last_source_merge": "b0512fa7f1b9359edcaeb3497f496f18976662b6",
-  "latest_verified_stable": "v120.88",
-  "release_hold": false,
+  "phase": "v120.89 FINAL published, Double Check and verified storage recovery; physical owner acceptance pending.",
+  "last_source_merge": "b693243b16299e02ee260fb595eb416e5bd53e19",
+  "latest_verified_stable": "v120.89",
+  "release_hold": true,
   "owner_physical_acceptance": false,
   "milestones": [
     {
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Exact combined hosted QA then official governed publisher, after verification; owner physical acceptance pending.",
+  "next_step": "Physical owner acceptance and follow-up localization; v120.90 requires fresh authorization.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -4936,7 +4936,7 @@
     "physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: previous #241 governance rejected unrelated Michel's Life Releases evidence and table drift. Reentry on same PR."
   },
-  "next_audit": "Physical Windows startup and two-account isolation, historical ZIP, localization and Android fallback cycle parity; v120.89 unauthorized.",
+  "next_audit": "Physical Windows startup, two-account isolation, historical ZIP, localization and Android real-device parity; v120.90 unauthorized.",
   "granada_20261211_focus_durable_authority": {
     "pr": 480,
     "head": "a77aace3ba07cc81189726269f75a943131111da",
@@ -6719,9 +6719,16 @@
     "pr": 516,
     "local_node_files": 23,
     "local_release_readiness_tests": 9,
-    "hosted_ci": "pending",
+    "hosted_ci": "7/7 SUCCESS",
     "owner_authorization": "soluciona los problemas desde el origen y da release",
-    "stable": "v120.88",
-    "physical_acceptance": false
+    "stable": "v120.89",
+    "physical_acceptance": false,
+    "source_head": "77c81e73a2d7c16c8945b17f0d85db3288410174",
+    "merge_sha": "b693243b16299e02ee260fb595eb416e5bd53e19",
+    "publisher_run": 52435718629,
+    "publisher_jobs": "4/4 SUCCESS",
+    "published_at": "2026-12-29T02:58:40Z",
+    "published_release_url": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.89",
+    "asset_count": 9
   }
 }
