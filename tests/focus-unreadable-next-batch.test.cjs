@@ -1,23 +1,16 @@
 "use strict";
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
-const html=fs.readFileSync(path.join(__dirname,'../desktop/ig_cleaner_pro_v120_27_synced_companion.html'),'utf8');
-const start=html.indexOf('function igcFocusStorageReady(){');
-const end=html.indexOf('\nfunction saveActiveFocusBatch()',start);
-assert(start>=0&&end>start,'Focus storage readiness function exists');
-const fn=html.slice(start,end);
-const ctx={globalThis:{igcFocusUnreadableBatch:true},igcAssertFocusStorageCurrent(){this.checked=true},msg(){},console};
-vm.createContext(ctx);vm.runInContext(fn+';this.ready=igcFocusStorageReady();',ctx);
-assert.equal(ctx.ready,true,'an unreadable old cohort does not block Review or next-batch readiness');
-assert.equal(ctx.checked,true,'account/scope and concurrent-write baseline is still verified');
-const saveStart=html.indexOf('function saveActiveFocusBatch()');
-const saveEnd=html.indexOf('\nfunction loadActiveFocusBatch()',saveStart);
-const save=html.slice(saveStart,saveEnd);
-assert(save.includes('if(globalThis.igcFocusUnreadableBatch){'),'replacement batch explicitly handles the unreadable snapshot');
-assert(save.includes('igcAssertFocusStorageCurrent();\n    globalThis.igcFocusUnreadableBatch=false;'),'replacement is allowed only after verifying the original bytes and account scope');
-assert(!save.includes('throw error;\n  }\n  igcAssertFocusStorageCurrent();'),'unreadable cohort is not a hard lock');
-const loadStart=html.indexOf('function loadActiveFocusBatch()');
-const loadEnd=html.indexOf('\nfunction activeBatchUserSet',loadStart);
-const load=html.slice(loadStart,loadEnd);
-assert(load.includes('activeFocusBatch=null;'),'undecodable snapshot is not treated as an active/protected cohort');
-assert(load.includes('next batch'),'rebuild behavior is documented at load recovery');
-console.log('PASS: unreadable Focus cohort is orphaned; next batch can rebuild from source profiles while storage-scope safeguards remain.');
+for(const entry of ['index.html','desktop/ig_cleaner_pro_v120_27_synced_companion.html']){
+const html=fs.readFileSync(path.join(__dirname,'..',entry),'utf8');
+const start=html.indexOf('function igcFocusStorageReady(){'),end=html.indexOf('\nfunction saveActiveFocusBatch()',start);
+const scope={raw:'corrupt',scope:'A'};
+const ctx={globalThis:{igcFocusUnreadableBatch:true,igcFocusStorageBaseline:scope},igcAssertFocusStorageCurrent:()=>{},msg(){},console,Error};
+vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
+assert.equal(ctx.igcFocusStorageReady(),true);
+ctx.globalThis.igcFocusStorageBaseline=null;assert.equal(ctx.igcFocusStorageReady(),false);
+const save=html.slice(end,html.indexOf('\nfunction loadActiveFocusBatch()',end));
+assert(save.includes('arguments[1]!==observed'));assert(save.includes('!batch||!observed'));
+const set=html.slice(html.indexOf('function setActiveFocusBatch('),html.indexOf('function clearActiveFocusBatch('));
+assert(set.includes('replacementReceipt=observed'));assert(set.includes('saveActiveFocusBatch(activeFocusBatch,replacementReceipt)'));
+}
+console.log('PASS: unreadable snapshot permits selection, explicit verified replacement only; denied reads remain blocked.');

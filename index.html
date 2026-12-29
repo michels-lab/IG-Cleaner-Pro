@@ -3983,9 +3983,9 @@ function igcWriteVerifiedFocusCohort(payload,scope=igcFocusStorageScope()){
 }
 function igcFocusStorageReady(){
   try{
-    // An unreadable cohort is orphaned, not a lock on Review. Keep its exact
-    // storage baseline until the owner starts a replacement batch; ordinary
-    // account/scope and concurrent-window checks still apply.
+    // An observed unreadable snapshot permits selection only. A denied read
+    // has no baseline and must remain fail-closed.
+    if(globalThis.igcFocusUnreadableBatch&&!globalThis.igcFocusStorageBaseline)throw Error('Unreadable Focus storage');
     igcAssertFocusStorageCurrent();
     return true;
   }catch(error){
@@ -3996,13 +3996,14 @@ function igcFocusStorageReady(){
 function saveActiveFocusBatch(){
   const batch=arguments.length?arguments[0]:activeFocusBatch;
   if(typeof window!=='undefined')window.igcFocusWriteAttempt=null;
-  // A malformed cohort must never lock Review. Its rows were never opened
-  // or reviewed when recovery was raised; the source dataset and review ledgers
-  // remain authoritative. On the next explicit batch start, rebuild from those
-  // sources and replace only this unreadable snapshot after checking its exact
-  // observed bytes and account scope.
+  // Only a confirmed new Start can replace unreadable bytes. Ordinary save,
+  // cleanup, import and retry paths never obtain this exact baseline receipt.
   const replacingUnreadable=!!globalThis.igcFocusUnreadableBatch;
-  if(replacingUnreadable)igcAssertFocusStorageCurrent();
+  const observed=globalThis.igcFocusStorageBaseline;
+  if(replacingUnreadable&&(!batch||!observed||observed.raw===null||arguments[1]!==observed)){
+    const error=new Error('Unreadable saved Focus cohort: explicit owner recovery required.');
+    error.name='FocusRecoveryRequired';error.focusReason='unreadable_saved_cohort';throw error;
+  }
   igcAssertFocusStorageCurrent();
   if(!batch){igcWriteVerifiedFocusCohort(null);return}
   igcValidateFocusCohort(batch);
@@ -4058,7 +4059,7 @@ function loadActiveFocusBatch(){
     globalThis.igcFocusUnreadableBatch=false;
   }catch(e){
     // Preserve every byte of the unconfirmed prior cohort for owner recovery.
-    // A new Start/Retry must never replace this damaged source of evidence.
+    // Only an explicitly confirmed new Start may replace this snapshot.
     console.error('Focus: saved cohort could not be decoded',e);
     activeFocusBatch=null;
     globalThis.igcFocusUnreadableBatch=true;
@@ -4144,6 +4145,19 @@ function setActiveFocusBatch(kind,rows,label){
   if(activeFocusBatch?.rows?.length){
     msg('Conservé la tanda activa en almacenamiento. Confírmala o cancélala antes de iniciar otra.','w');return false;
   }
+  let replacementReceipt=null;
+  if(globalThis.igcFocusUnreadableBatch){
+    try{
+      const observed=globalThis.igcFocusStorageBaseline;
+      if(!observed||observed.raw===null)throw Error('Unreadable Focus storage');
+      igcAssertFocusStorageCurrent();
+      const spanish=typeof document!=='undefined'&&document.documentElement.lang==='es';
+      if(!confirm(spanish?'La tanda sin confirmar anterior es ilegible. ¿Reemplazar solo esa tanda al guardar la nueva? No se borrarán revisiones, protegidos ni historial. Cancela para exportar un respaldo primero.':'The previous unconfirmed batch is unreadable. Replace only that batch when the new one is saved? Reviews, protected profiles and history stay intact. Cancel to export a backup first.'))return false;
+      if(globalThis.igcFocusStorageBaseline!==observed||activeFocusBatch?.rows?.length)throw Error('Saved Focus cohort changed during confirmation');
+      igcAssertFocusStorageCurrent();
+      replacementReceipt=observed;
+    }catch(e){msg('Saved Focus storage changed or could not be read. No batch was replaced. Reload this workspace.','w');return false;}
+  }
   const previous=activeFocusBatch,previousExtra=activeExtraReviewBatch;
   activeFocusBatch={kind,label,rows:(rows||[]).map(safeBatchRow),openedAt:Date.now(),status:'opened_unconfirmed'};
   // Pending Double Check must be on disk from the FIRST cohort write. A
@@ -4160,7 +4174,7 @@ function setActiveFocusBatch(kind,rows,label){
   activeExtraReviewBatch=activeFocusBatch;
   // Persist the unconfirmed cohort FIRST. An exhausted browser storage quota
   // must never silently turn a failed open into a saved 'open' history event.
-  try{saveActiveFocusBatch()}catch(e){
+  try{saveActiveFocusBatch(activeFocusBatch,replacementReceipt)}catch(e){
     console.error('Focus: cannot persist active batch',e);
     try{if(typeof window!=='undefined')window.igcLastFocusStorageError=igcFocusStorageDiagnostic(e,activeFocusBatch)}catch{}
     activeFocusBatch=previous;
