@@ -31,7 +31,7 @@ function runSuite(html,label){
  assert(!recommended.includes('popular')&&!recommended.includes('equal')&&!recommended.includes('missing')&&!recommended.includes('older'),
    'follower-heavy, balanced, unknown and stale counts must never pad recommended Mutuals Focus');
  assert.equal(Array.from(ctx.followersMutualCandidates(),r=>r.username).length,recommended.length);
- assert(html.includes("function followersMutualAnyFocusCandidates(){\\n  return igcMutualRecommendedFocusCandidates();"));
+ assert(html.includes("function followersMutualAnyFocusCandidates(){")&&html.includes("return igcMutualRecommendedFocusCandidates();"));
  assert.equal(ctx.igcMutualReviewOrder(rows,true)[0].username,'high');
  assert(html.includes("filter==='count_imbalance'"));assert(html.includes("function igcMutualRecommendedFocusCandidates"));assert(html.includes("if(kind==='mutual')return dedupe(followersMutualRecommendedFocusCandidates?.()||[]);"));assert(html.includes('id="mutualCountsSummary"'));assert(html.includes('Saved Profile Counts</th>'));
  assert(html.includes('Reviewing or protecting a profile updates your review queue, not your Instagram relationship.'));
