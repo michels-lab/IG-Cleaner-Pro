@@ -1,3 +1,8 @@
+## 2026-12-29 — English Review alert follow-up
+
+- Owner explicitly clarified the problem was the Spanish explanatory message in the English UI. Translated the complete dynamic Review cleanup/alerts summary, including the message, headings and progress labels, without touching arithmetic, review state or Instagram actions. Added runtime-copy regression to English UI contract. The intentional Spanish standalone remains Spanish.
+- Local exact-source checks: 22 Node suites, 5 availability contracts and English UI passed before the final wording-only change; previous Profile Counts CI failed an outdated ratio contract that lacked required observation timestamps. Updated that contract and verified it locally against the new ordering. Final head CI is still required.
+
 ## 2026-12-29 — Owner clarification: Review alert and priority in Mutuals
 
 - The owner meant the explanatory alert text below the Review metrics, not a change to the counters. Replaced the ambiguous permanent statement with snapshot/review-queue vs observed relationship semantics, in English Desktop and Spanish standalone. No counter arithmetic changes in this follow-up.

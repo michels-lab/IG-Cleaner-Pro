@@ -7199,14 +7199,14 @@ function renderAlwaysAccountSummary(){
   const progressWidth=Math.max(0,Math.min(100,s.cleanupPct));
   el.classList.add('good-glow');
   el.innerHTML=`
-    <div class="always-summary-title">Resumen fijo de limpieza</div>
+    <div class="always-summary-title">Cleanup summary</div>
 
     <div class="always-section">
-      <div class="always-section-title">Totales reales</div>
+      <div class="always-section-title">Imported relationship totals</div>
       <div class="always-grid">
-        <div class="always-kpi neutral"><b>${s.followingCount}</b><span>yo sigo</span></div>
-        <div class="always-kpi ok"><b>${s.followersCount}</b><span>follow me</span></div>
-        <div class="always-kpi neutral"><b>${s.mutual}</b><span>mutuos reales</span></div>
+        <div class="always-kpi neutral"><b>${s.followingCount}</b><span>Following</span></div>
+        <div class="always-kpi ok"><b>${s.followersCount}</b><span>Followers</span></div>
+        <div class="always-kpi neutral"><b>${s.mutual}</b><span>Mutuals in export</span></div>
         <div class="always-kpi hot"><b>${s.rawNotFollowingBack}</b><span>exported non-followbacks</span></div>
       </div>
     </div>
@@ -7216,23 +7216,23 @@ function renderAlwaysAccountSummary(){
       <div class="always-grid">
         <div class="always-kpi warn"><b>${s.unresolvedBad}</b><span>Unreviewed non-followbacks</span></div>
         <div class="always-kpi ok"><b>${s.resolvedBad}</b><span>resolved non-followbacks</span></div>
-        <div class="always-kpi ok"><b>${s.wouldLookGood}</b><span>buenas/resueltas</span></div>
+        <div class="always-kpi ok"><b>${s.wouldLookGood}</b><span>Following retained or resolved</span></div>
         <div class="always-kpi neutral"><b>${s.reviewed}</b><span>Reviewed Following</span></div>
       </div>
       <div class="always-progress"><div class="always-progress-fill" style="width:${progressWidth}%"></div></div>
       <div class="always-progress-label">
-        Avance sobre “no me siguen”: <b>${s.cleanupPct}%</b> resuelto · quedan <b>${s.pendingPct}%</b> pendientes.
-        <span class="delta-badge">-${s.cleanupDone} ya no pesan como malos</span>
+        Non-followback queue: <b>${s.cleanupPct}%</b> resolved · <b>${s.pendingPct}%</b> pending.
+        <span class="delta-badge">-${s.cleanupDone} no longer pending</span>
       </div>
     </div>
 
     <div class="always-section">
-      <div class="always-section-title">Alertas</div>
+      <div class="always-section-title">Alerts</div>
       <div class="always-grid">
-        <div class="always-kpi neutral"><b style="color:#cbd5e1">${s.probablyClosed}</b><span>old reviewed · unverified</span></div>
-        <div class="always-kpi warn"><b>${s.possibleRefollow}</b><span>posible re-follow</span></div>
-        <div class="always-kpi neutral"><b>${s.protectedCount}</b><span>protected</span></div>
-        <div class="always-kpi ok"><b>${s.resolved}</b><span>resolved · all Following</span></div>
+        <div class="always-kpi neutral"><b style="color:#cbd5e1">${s.probablyClosed}</b><span>Old reviews · unverified</span></div>
+        <div class="always-kpi warn"><b>${s.possibleRefollow}</b><span>Possible re-follow</span></div>
+        <div class="always-kpi neutral"><b>${s.protectedCount}</b><span>Protected</span></div>
+        <div class="always-kpi ok"><b>${s.resolved}</b><span>Resolved · all Following</span></div>
       </div>
     </div>
 
