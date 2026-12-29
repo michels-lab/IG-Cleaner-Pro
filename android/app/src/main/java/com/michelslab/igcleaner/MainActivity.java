@@ -2407,7 +2407,7 @@ public final class MainActivity extends AppCompatActivity {
             total++;
             if (seen.contains(username)) visited++;
         }
-        doubleCheckCycleStats.setText("Double Check remaining: " + Math.max(0, total - visited) +
+        doubleCheckCycleStats.setText("Synced cycle: Double Check remaining: " + Math.max(0, total - visited) +
                 " · " + visited + " included in batches / " + total + " previously reviewed eligible");
     }
 
