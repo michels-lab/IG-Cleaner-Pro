@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 581,
-  "classified_files_total": 577,
+  "tracked_files_total": 582,
+  "classified_files_total": 578,
   "docs_content_inspected": 204,
   "large_docs_skipped": 4,
   "excluded_reports": 4,
@@ -17,17 +17,18 @@
     "document": 201,
     "index": 6,
     "source": 59,
-    "test": 172,
+    "test": 173,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "71316662520402faf8cf22a4db93c961e76873df8a526a01895e367a189baa59",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "cfa5ee8f9b32eabc917d9cb296ca9186cea6cc44f367a8053e51a2bc873a1b20",
+  "evidence_fingerprint": "4d2d6a184b612f4749203327826640b032937431200dd18685f5e5ca6fb93291",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -881,7 +882,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "cb7611991570d0a0ccc2bbd3391b1302c09b6e1c"
+      "blob": "ee4e4e7c7f2ea12f3ee8c225f8d4da211f9e10c5"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -2302,7 +2303,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "394d9dd0e39f3605b1f6a88580f4b126e1a55abb"
+      "blob": "547846a660748710a736f934bff0d71bad6dcf95"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2890,7 +2891,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0ad30df28c82c9b2c0ee30f063202a3ae7ca7a85"
+      "blob": "86d8a984a29bd68b53fb8358931e5de4609bc094"
     },
     {
       "path": "tests/focus-counters-no-rebound.test.cjs",
@@ -2982,6 +2983,13 @@
       "purpose": "code/test implementation",
       "certainty": "rule",
       "blob": "bb6044cbcfbcc424df67bbceba99df620f968ccc"
+    },
+    {
+      "path": "tests/focus-unreadable-next-batch.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "e3bb52e7cc524fc656ef20a5bc59a9b2c1bec817"
     },
     {
       "path": "tests/java/ExportTransactionTest.java",
@@ -4113,6 +4121,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "a0929d80fc86d7a2",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "4 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/focus-corrupt-cohort-guard.test.cjs, tests/focus-unreadable-next-batch.test.cjs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
