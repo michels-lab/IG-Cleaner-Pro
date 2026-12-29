@@ -112,3 +112,7 @@ for outdated in (
     assert outdated not in static_workspaces, f"Untranslated static workspace copy: {outdated}"
 
 print("English UI, cloud-delete guard and legacy review compatibility passed.")
+
+# The Review explanatory alert is runtime HTML and must match Desktop's English locale.
+assert "Reviewing or protecting a profile updates your review queue, not your Instagram relationship." in ui
+assert "Lógica: “no me siguen real” nunca cambia" not in ui
