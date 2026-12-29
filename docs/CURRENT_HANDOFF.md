@@ -1,3 +1,9 @@
+## 2026-12-28 — v120.89 FINAL published
+
+- [Official stable v120.89](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.89), published 2026-12-29T02:58:40Z (December 28 Mexico City), exact tag source `b693243b16299e02ee260fb595eb416e5bd53e19`. [Publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52435718629) **4/4 SUCCESS**, 9 assets with SHA-256; Setup `6711d9782426687179dfb1ee0a113366f8a669621a1c5a0888f86d4be65dc515`.
+- [PR #516](https://github.com/michels-lab/IG-Cleaner-Pro/pull/516) exact head `77c81e73a2d7c16c8945b17f0d85db3288410174`, **7/7 workflows SUCCESS**, merged tree identical. 23 Node suites, 9 release readiness cases, English UI and 7 evidence transfer tests passed locally; Android visual gates included 16 functional cases per viewport. Installed Windows and signed APK startup passed automated QA.
+- Single second-review Double Check, no first-review rows, change/oldest ordering, visible Review counters, recovery classification and native Android parity. No real Instagram actions, browser data deletion or physical acceptance asserted. Exact owner authorization consumed; v120.90 not authorized. P0 **7/12 (58%)** unchanged. Full localization and physical owner machine incident reproduction remain pending.
+
 ## 2026-12-28 — Granada v120.89 exact owner-authorized candidate
 
 - PR #516 previous exact head failed two hosted gates because tests still required the removed Recheck button/reset. Updated the contracts to require Double Check and Cancel, and explicitly reject the extra button. Added the 15-fresh/15-reviewed and partial-cohort negative coverage, preserved legacy cycle history. Confirmed the real desktop and standalone logic prevents first-time padding and displays counters on entering Review.
