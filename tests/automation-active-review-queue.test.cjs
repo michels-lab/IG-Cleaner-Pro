@@ -10,6 +10,7 @@ try{
  const packaged=fs.readFileSync(standalone,'utf8');
  for(const [label,html] of [['source',source],['packaged standalone',packaged]])runSuite(html,label);
 }finally{fs.rmSync(temp,{recursive:true,force:true});}
+// Exercise the exact queue selector used by Review, not a duplicate test implementation.
 function runSuite(html,label){
  assert(html.includes('id="igcAutomationActiveReviewPanel"'),label+': separate Review section exists');
  assert(html.includes('id="igcAutomationActiveReviewBatchSize"'),label+': independent batch size control exists');
