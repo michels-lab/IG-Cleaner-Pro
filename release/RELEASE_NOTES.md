@@ -2,7 +2,7 @@
 
 - Mutuals recovery: current tier is revalidated on saved bulk and individual reopen; retain unconfirmed storage; no fallback across tiers, no exclusion for missing counts. [#533](https://github.com/michels-lab/IG-Cleaner-Pro/pull/533).
 - Review: replace the filter card with Open 30 active profiles from the independent Automations Available queue; no inferred status or cross-account evidence. Confirm before advancing; refresh immediately after durable review, cancel or pause. [#532](https://github.com/michels-lab/IG-Cleaner-Pro/pull/532).
-- Both source heads passed five of six source workflows at preparation; Windows installed gates still running. Combined candidate requires its own exact gates and real Chromium synthetic 30→5→3 fixture. v120.93 remains official stable; 58% (7/12), physical acceptance pending. No live IG relationship action performed.
+- Both source heads passed 6/6 exact workflows including installed Windows and merged (#532 `f2b5fd28d3b7e194b5fba9d755cfd855875b1c67`, #533 `673d527d7bea2523f486801b205d295026d0b644`). Exact combined Chromium 390/1280 fixture passed 30→5→3; candidate release documentation gate caught stale wording, corrected below without weakening any gate. Combined candidate requires its own exact gates and real Chromium synthetic 30→5→3 fixture. v120.93 remains official stable; 58% (7/12), physical acceptance pending. No live IG relationship action performed.
 
 ## 2026-12-29 — v120.93 FINAL published
 

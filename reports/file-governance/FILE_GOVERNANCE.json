@@ -23,12 +23,11 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 5
   },
-  "finding_total": 6,
-  "inventory_fingerprint": "9e1181e7538acd0b64c46b92bf3337f034d8095fe8a4cd2c0a395605ea4b4e21",
-  "evidence_fingerprint": "1c3a92d5c9836e7d44dc5e68b0ba4b4266d6ac52ba0c23073b0a53c1a3498d24",
+  "finding_total": 5,
+  "inventory_fingerprint": "e1f5dcd393e9b8b30bfddc6d60988417752407203a8d84302b67f8e890a2ea7f",
+  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -210,7 +209,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "890eb15bf004fef9a856b02372787e02ba2fb223"
+      "blob": "921d767a4d603a04ad73ce98a364c193472215a4"
     },
     {
       "path": ".michelslab/project.yml",
@@ -224,7 +223,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "94a502aa9e45e5b17deec03376aa3867fb95a214"
+      "blob": "ee6b2278eb0cfd55e5c9e7814633a8e21a7f4d9d"
     },
     {
       "path": "AGENTS.md",
@@ -252,21 +251,21 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "4aa688fb6646ed40e70391ead70e659ee44aeb0e"
+      "blob": "e5256b8a548e5062eb6c2866eb231a3d87945c16"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "d6acef5d67076eee9a04a44a2cc6082a01aed44a"
+      "blob": "a7e37a103c38b837f194cfe6204297038650644d"
     },
     {
       "path": "README_SYNC.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "58f7a62cc98826de69dda497a5f14083fb0aedba"
+      "blob": "47ba978ea9758d6cfa1abad6ef603e5b86e7cc64"
     },
     {
       "path": "android/app/build.gradle.kts",
@@ -910,7 +909,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "6606412429c4009cb15341bae0d529f612614316"
+      "blob": "aee844294cc31120bf2b1bb7c4808460936e24fd"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1589,7 +1588,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "a5f6e8476048f0d75739caf7efba614435e316c0"
+      "blob": "90563b0be1d93daff88bb5056ba2c5844326ddd2"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1638,14 +1637,14 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "c8a73e1e4dc9116353ac356b4336566cbf21871c"
+      "blob": "f66817ac617b52d90bb69399e3d1b73b4d384842"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "53d90b34115462c409038b1fdcc9dfd6178fd4c3"
+      "blob": "3ab7af6599e009e7bc8cc55add7f0d1d93c359d8"
     },
     {
       "path": "docs/audits/2026-11-17-automation-history-casefold-reconciliation.md",
@@ -2373,7 +2372,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "eee1085e85a30ee49f2f4443d9e01c86f9ae71ad"
+      "blob": "075f6f4a165f606fe24d9a894691d4a89346c8d5"
     },
     {
       "path": "release/android-signing.json",
@@ -2387,14 +2386,14 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "29d17ea4a5f0de12e4e6f12f400e1ced23caa3c1"
+      "blob": "d9ba09a4dde1d8ad0039003223f8459b185d2072"
     },
     {
       "path": "release/release-readiness.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "98fc01bb1ad8f2c84a4af163e3156a6b2daf1ed9"
+      "blob": "425d996c62e56df246b5cfc4268df1c9ef44a73b"
     },
     {
       "path": "supabase/email-templates/confirmation.html",
@@ -3675,7 +3674,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "334d26af06b6435c91766e6a5e9ee6eb11e645a3"
+      "blob": "def872f33a81fbafdeee21d4a2c2f49a96f6129d"
     },
     {
       "path": "tests/test_windows_ci_exitcode_gate.py",
@@ -4128,15 +4127,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "882c5f9a5b9b640c",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "1 implementation/config paths changed since this log's last commit; examples: .michelslab/project-progress.json",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],

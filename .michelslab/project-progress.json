@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "Granada independent Available review and saved Mutuals recovery convergence; v120.94 candidate exact QA pending; v120.93 stable",
-  "last_source_merge": "9e0f6891ebd02c837ab0c87c20075a41bec67998",
+  "phase": "Independent Available review and saved Mutuals recovery merged 6/6 each; exact combined browser PASS; v120.94 release QA pending",
+  "last_source_merge": "673d527d7bea2523f486801b205d295026d0b644",
   "latest_verified_stable": "v120.93",
   "release_hold": false,
   "owner_physical_acceptance": false,
@@ -6772,6 +6772,13 @@
     "status": "candidate exact gates pending",
     "stable": "v120.93",
     "candidate": "v120.94",
-    "physical_acceptance": false
+    "physical_acceptance": false,
+    "source_merges": [
+      "f2b5fd28d3b7e194b5fba9d755cfd855875b1c67",
+      "673d527d7bea2523f486801b205d295026d0b644"
+    ],
+    "source_workflows": "6/6 SUCCESS each",
+    "browser_run": 52640181688,
+    "browser_result": "SUCCESS real synthetic browser 30→5→3"
   }
 }
