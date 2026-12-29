@@ -1,3 +1,7 @@
+## Mutual manual review recommendation (Windows)
+
+Mutuals uses the active workspace's saved Profile Counts observations: the default visible list, ordinary Focus and Recommended batches prioritize eligible profiles with at least 100 Following and a Following/Followers ratio of at least 3, then review history and age. Ranking also considers absolute Following volume, approximate measurements and observations older than 90 days. The count columns show the saved values and date; zero followers has no mathematical ratio. Missing/error/future counts do not penalize a profile. The filter selects high imbalance for manual review only; it is not a claim of fraud, and does not change relationships, reviews or protected state. Oldest-first remains available for display. A saved preview is preserved until the owner explicitly replaces it. The standalone and Android have no native Profile Counts store integration.
+
 ## Double Check availability (read-only, Windows)
 
 Use **Automations → Profile Counts → Double Check availability**. The queue is exactly the current account's previously confirmed, non-followback Double Check remainder, never first reviews, protected/snoozed profiles, or the owner. A change of scope or cycle while staging aborts admission. The existing visible Chrome worker, pacing, authentication, pause and resume controls are reused. No follow/unfollow, cancellation, review confirmation or Double Check cycle advancement occurs.

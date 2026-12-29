@@ -3496,11 +3496,11 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <div class="workflow-grid">
 <button class="workflow-card recommended" data-focus-card="mutualRecommended" onclick="followersMutualSmartBatch(30)">
 <b>🧠 Recommended batch of 30</b>
-<span>Open a balanced batch with automatic priority in this tab.</span>
+<span>Prioritize mutuals with many Following and few Followers, using saved Profile Counts and review history.</span>
 </button>
 <button class="workflow-card focus" data-focus-card="mutualFocus30" onclick="followersMutualFocusN(30)">
 <b>💡 Focus 30</b>
-<span>Open 30 older available mutual profiles. Replace unavailable ones to fill the batch.</span>
+<span>Open up to 30 available mutual profiles in the same recommended order.</span>
 </button>
 <button class="workflow-card warning" data-focus-card="mutualRisk30" onclick="followersMutualRiskN(30)">
 <b>⚠ Risk 30</b>
@@ -3524,6 +3524,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <button class="quick-chip blue" onclick="quickMutualView('active')">Active unreviewed</button>
 <button class="quick-chip green" onclick="quickMutualView('reviewed')">Reviewed</button>
 <button class="quick-chip green" onclick="quickMutualView('protected')">Keep / protected</button>
+<button class="quick-chip blue" onclick="quickMutualView('count_imbalance')">High following-to-follower ratio</button>
 <button class="quick-chip red" onclick="quickMutualView('risk_high')">High risk</button>
 <button class="quick-chip orange" onclick="quickMutualView('risk')">Medium/high risk</button>
 <button class="quick-chip purple" onclick="quickMutualView('snoozed')">Paused</button>
@@ -3533,8 +3534,9 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 </div>
 </div>
 <div class="focus-filterbar">
-<div><label>Filter</label><select id="mutualInternalFilter" onchange="renderFollowersMutualTab()"><option value="active">Active unreviewed</option><option value="available_focus">Eligible for Focus</option><option value="blocked_focus">Blocked from Focus</option><option value="all">All</option><option value="unreviewed">Unreviewed</option><option value="reviewed">Reviewed</option><option value="protected">Protected</option><option value="snoozed">Paused</option><option value="risk">Medium/high risk</option><option value="risk_high">High risk</option><option value="closed">Old reviewed (unverified)</option><option value="expired_snooze">Pausas vencidas</option><option value="needs_attention">Needs attention</option></select></div>
+<div><label>Filter</label><select id="mutualInternalFilter" onchange="renderFollowersMutualTab()"><option value="active">Active unreviewed</option><option value="available_focus">Eligible for Focus</option><option value="blocked_focus">Blocked from Focus</option><option value="all">All</option><option value="unreviewed">Unreviewed</option><option value="reviewed">Reviewed</option><option value="protected">Protected</option><option value="snoozed">Paused</option><option value="risk">Medium/high risk</option><option value="risk_high">High risk</option><option value="closed">Old reviewed (unverified)</option><option value="expired_snooze">Pausas vencidas</option><option value="needs_attention">Needs attention</option><option value="count_imbalance">High following-to-follower ratio</option></select></div>
 <div><label>Minimal risk</label><select id="mutualRiskFilter" onchange="renderFollowersMutualTab()"><option value="all">All</option><option value="medio">Medium/high</option><option value="alto">High</option></select></div>
+<div><label>Sort by</label><select id="mutualOrder" onchange="renderFollowersMutualTab()"><option value="recommended">Recommended (saved Profile Counts)</option><option value="oldest">Oldest first</option></select></div>
 <div><label>Age</label><select id="mutualAgeFilter" onchange="renderFollowersMutualTab()"><option value="0">Any date</option><option value="30">+30 days</option><option value="90">+90 days</option><option value="180">+180 days</option><option value="365">+1 year</option></select></div>
 <div><label>Search username</label><input id="mutualSearchBox" oninput="renderFollowersMutualTab()" placeholder="@username"/></div>
 </div>
@@ -3545,7 +3547,8 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <button class="btn" onclick="exportFollowersMutualCSV()">⬇ Export analysis</button>
 <button class="btn" onclick="exportMutualDecisionsCSV()">⬇ Export decisions</button>
 </div>
-<div class="focuslab-mini-table"><table><thead><tr><th>Username</th><th>Profile</th><th>Relationship</th><th>Followed you on</th><th>Reviewed</th><th>Decision</th><th>Review date</th><th>History</th><th>Risk</th><th>Reasons</th><th>Status</th></tr></thead><tbody id="followersMutualTableBody"><tr><td colspan="11" style="text-align:center;color:var(--muted);padding:26px">Import your Followers and Following to use this tab.</td></tr></tbody></table></div>
+<p class="note" id="mutualCountsSummary">Saved observations guide manual review only. Missing counts are not a negative signal.</p>
+<div class="focuslab-mini-table"><table><thead><tr><th>Username</th><th>Profile</th><th>Relationship</th><th>Followed you on</th><th>Reviewed</th><th>Decision</th><th>Review date</th><th>History</th><th>Username risk</th><th>Reasons</th><th>Saved Profile Counts</th><th>Status</th></tr></thead><tbody id="followersMutualTableBody"><tr><td colspan="12" style="text-align:center;color:var(--muted);padding:26px">Import your Followers and Following to use this tab.</td></tr></tbody></table></div>
 </div>
 </div>
 </div>
@@ -7233,8 +7236,7 @@ function renderAlwaysAccountSummary(){
       </div>
     </div>
 
-    <div class="closed-note">Old reviewed is an age heuristic, not a live Instagram result. Resolved includes all Following, not only non-followbacks.<br>
-      Lógica: “no me siguen real” nunca cambia porque es el dato bruto del export. “No me siguen pendientes” sí baja cuando verificas/proteges, porque esas cuentas ya quedan resueltas.
+    <div class="closed-note">The latest import is a snapshot. Reviewing or protecting a profile updates your review queue, not your Instagram relationship. Import a new export or use a verified relationship check to refresh relationship evidence. Old reviewed profiles are not confirmed closed.
     </div>
   `;
 }
@@ -12023,9 +12025,7 @@ function pendingAnyFocusCandidates(){
 }
 
 function followersMutualAnyFocusCandidates(){
-  return followersMutualRows()
-    .filter(isMutualOpenableForFocus)
-    .sort(igcMutualFocusSort);
+  return igcMutualReviewOrder(followersMutualRows().filter(isMutualOpenableForFocus));
 }
 
 function pendingFocusN(n){const prepared=igcTryOpenPreparedFocus('pending',n);if(prepared!=='none'){renderPendingRequests();return prepared==='opened'}const rows=focusBatchFill(pendingCandidateRows(),pendingAnyFocusCandidates(),n,'pending');if(!rows.length){offerAlternativeFocus('pending',n,`pending foco ${n}`);renderPendingRequests();return;}openConfirmedFocusRows(rows,`pending foco ${n}`,'pending',n);renderPendingRequests()}
@@ -12138,6 +12138,7 @@ function quickMutualView(filter){
   if(age)age.value='0';
   const risk=document.getElementById('mutualRiskFilter');
   if(risk)risk.value='all';
+  const order=document.getElementById('mutualOrder');if(order)order.value='recommended';
   const q=document.getElementById('mutualSearchBox');
   if(q)q.value='';
   showPage('followersMutual');
@@ -12169,47 +12170,51 @@ function followersMutualFilteredRows(){
     if(filter==='snoozed')return snoozed;
     if(filter==='risk')return ['medio','alto'].includes(r.riskLevel)&&!r.done&&!r.protected&&!snoozed;
     if(filter==='risk_high')return r.riskLevel==='alto'&&!r.done&&!r.protected&&!snoozed;
+    if(filter==='count_imbalance')return isMutualOpenableForFocus(r)&&!!igcMutualRatioInfo(r)?.recommended;
     if(filter==='closed')return isProbablyClosed(r);
     if(filter==='expired_snooze')return isExpiredSnooze(r);
     if(filter==='needs_attention')return mutualNeedsAttention(r);
     return true;
   });
 
-  return rows.sort(followerOldestFirstSort);
+  return igcMutualReviewOrder(rows,document.getElementById('mutualOrder')?.value==='oldest');
 }
-// Mutuals uses Profile Counts strictly to PRIORITIZE human Focus review.
-// A high Following/Followers ratio is not evidence of bot/fraud or permission to unfollow.
-function igcMutualRatioInfo(row){
+// Saved, same-workspace Profile Counts guides human review; it never changes
+// relationship state or implies a fake account. Missing and invalid data is neutral.
+function igcMutualRatioInfo(row,now=Date.now()){
   const value=window.igcCountsGetRecord?.(row?.username);
   if(!value||value.status!=='ok')return null;
+  const valid=n=>typeof n==='number'?Number.isSafeInteger(n)&&n>=0:typeof n==='string'&&/^\d+$/.test(n)&&Number.isSafeInteger(Number(n));
+  if(!valid(value.followers)||!valid(value.following))return null;
+  const checked=Date.parse(value.checked_at||'');
+  if(!Number.isFinite(checked)||checked>now+60000)return null;
   const followers=Number(value.followers),following=Number(value.following);
-  if(!Number.isFinite(followers)||!Number.isFinite(following)||followers<0||following<0||
-     value.followers===''||value.following==='')return null;
-  return {ratio:following/Math.max(1,followers),followers,following,approximate:!!value.approximate};
+  const approximate=value.approximate===true||value.approximate==='true';
+  const stale=now-checked>90*86400000;
+  // A tiny account following 8 people with 1 follower should not dominate
+  // an account following thousands. Score is uncapped and volume-aware.
+  const ratio=following/Math.max(1,followers);
+  const recommended=following>=100&&ratio>=3;
+  const score=recommended?Math.log2(ratio)*Math.log10(following+1)*(approximate?.75:1)*(stale?.5:1):0;
+  return {ratio,followers,following,approximate,stale,recommended,score,checked};
 }
-function igcMutualRatioBonus(row){
-  const v=igcMutualRatioInfo(row);if(!v)return 0;
-  return Math.min(45,Math.max(0,Math.log2(Math.max(1,v.ratio))*9))*(v.approximate?.75:1);
+function igcMutualRatioBonus(row){return igcMutualRatioInfo(row)?.score||0;}
+function igcMutualReviewOrder(rows,oldest=false){
+  if(oldest)return [...rows].sort(followerOldestFirstSort);
+  const now=Date.now();
+  // Read counts and history once per row; avoid repeated scoped storage access
+  // on every comparator call across large Following lists.
+  return rows.map(row=>({row,eligible:isMutualOpenableForFocus(row),score:igcMutualRatioInfo(row,now)?.score||0,
+    history:historyFocusScore(row,'mutual')}))
+    .sort((a,b)=>Number(b.eligible)-Number(a.eligible)||b.score-a.score||b.history-a.history||followerOldestFirstSort(a.row,b.row))
+    .map(x=>x.row);
 }
 function igcMutualFocusSort(a,b){
-  const score=r=>historyFocusScore(r,'mutual')+igcMutualRatioBonus(r);
-  const diff=score(b)-score(a);
-  return diff||followerOldestFirstSort(a,b);
+  return Number(isMutualOpenableForFocus(b))-Number(isMutualOpenableForFocus(a))||igcMutualRatioBonus(b)-igcMutualRatioBonus(a)||historyFocusScore(b,'mutual')-historyFocusScore(a,'mutual')||followerOldestFirstSort(a,b);
 }
 function followersMutualSmartCandidates(){
-  return followersMutualRows()
-    .filter(r=>isMutualOpenableForFocus(r)&&!recentlyFailedHistory(r,3))
-    .sort((a,b)=>{
-      const ratioPriority=igcMutualRatioBonus(b)-igcMutualRatioBonus(a);
-      if(ratioPriority!==0)return ratioPriority;
-      const hist=historyFocusScore(b,'mutual')-historyFocusScore(a,'mutual');
-      if(hist!==0)return hist;
-      const ageA=followerAgeDays(a), ageB=followerAgeDays(b);
-      const bucketA=(ageA>=365?3:ageA>=180?2:ageA>=90?1:0)+(a.riskLevel==='alto'?3:a.riskLevel==='medio'?1:0);
-      const bucketB=(ageB>=365?3:ageB>=180?2:ageB>=90?1:0)+(b.riskLevel==='alto'?3:b.riskLevel==='medio'?1:0);
-      if(bucketA!==bucketB)return bucketB-bucketA;
-      return followerOldestFirstSort(a,b);
-    });
+  return igcMutualReviewOrder(followersMutualRows()
+    .filter(r=>isMutualOpenableForFocus(r)&&!recentlyFailedHistory(r,3)));
 }
 function followersMutualSmartBatch(n){
   const rows=focusBatchFill(followersMutualSmartCandidates(),followersMutualAnyFocusCandidates(),n,'mutual');
@@ -12222,9 +12227,7 @@ function followersMutualRows(){
   return followersAnalysisRows().filter(r=>r.iFollow).sort(followerOldestFirstSort);
 }
 function followersMutualCandidates(){
-  return followersMutualRows()
-    .filter(isMutualOpenableForFocus)
-    .sort(igcMutualFocusSort);
+  return igcMutualReviewOrder(followersMutualRows().filter(isMutualOpenableForFocus));
 }
 function followersMutualFocusN(n){
   const prepared=igcTryOpenPreparedFocus('mutual',n);
@@ -12235,9 +12238,8 @@ function followersMutualFocusN(n){
   renderFollowersMutualTab();
 }
 function followersMutualRiskN(n){
-  const primary=followersMutualRows()
-    .filter(r=>isMutualOpenableForFocus(r)&&['alto','medio'].includes(r.riskLevel))
-    .sort(igcMutualFocusSort);
+  const primary=igcMutualReviewOrder(followersMutualRows()
+    .filter(r=>isMutualOpenableForFocus(r)&&['alto','medio'].includes(r.riskLevel)));
   const rows=focusBatchFill(primary,followersMutualAnyFocusCandidates(),n,'mutual');
   if(!rows.length){offerAlternativeFocus('mutual',n,`seguidores mutuos riesgo ${n}`);renderFollowersMutualTab();return;}
   openConfirmedFocusRows(rows,`seguidores mutuos riesgo ${n}`,'mutual',n);
@@ -12253,17 +12255,24 @@ function renderFollowersMutualTab(){
   const total=allRows.length, high=allRows.filter(r=>r.riskLevel==='alto').length, med=allRows.filter(r=>r.riskLevel==='medio').length, reviewed=allRows.filter(r=>r.done).length, pending=allRows.filter(r=>!r.done&&!r.protected&&!isSnoozed(r)).length, shown=rows.length;
   const stats=document.getElementById('followersMutualStats');
   if(stats)stats.innerHTML=`<div class="focuslab-kpi"><b>${total}</b><span>mutuos</span></div><div class="focuslab-kpi"><b>${high}</b><span>high risk</span></div><div class="focuslab-kpi"><b>${shown}</b><span>mostrados</span></div><div class="focuslab-kpi"><b>${reviewed}</b><span>reviewed</span></div><div class="focuslab-kpi"><b>${pending}</b><span>pending</span></div>`;
+  const evidence=document.getElementById('mutualCountsSummary');
+  if(evidence){
+    const candidates=allRows.filter(isMutualOpenableForFocus).map(r=>igcMutualRatioInfo(r));
+    evidence.textContent=candidates.filter(Boolean).length+' / '+candidates.length+' eligible mutuals with saved counts · '+candidates.filter(v=>v?.recommended).length+' recommended by imbalance. Counts are dated observations, not proof of fraud.';
+  }
   const body=document.getElementById('followersMutualTableBody');
   if(!body)return;
-  if(!rows.length){body.innerHTML='<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:26px">No results match this filter. Try All or Active unreviewed.</td></tr>';return;}
+  if(!rows.length){body.innerHTML='<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:26px">No results match this filter. Try All or Active unreviewed.</td></tr>';return;}
   const tableRows=rows.slice(0,300);
   body.innerHTML=tableRows.map(r=>{
     const cls=r.riskLevel==='alto'?'bred':r.riskLevel==='medio'?'borange':'bblue';
     const blockReason=mutualNoOpenReason(r);
-    const ratio=igcMutualRatioInfo(r),ratioLabel=ratio?(' · '+ratio.ratio.toFixed(1)+'× siguiendo/seguidores'+(ratio.approximate?' ≈':'') ):'';
+    const ratio=igcMutualRatioInfo(r);
+    const countsLabel=ratio?('Following '+ratio.following.toLocaleString()+' · Followers '+ratio.followers.toLocaleString()+' · '+(ratio.followers===0?'Ratio undefined (zero followers)':ratio.ratio.toFixed(1)+'×')+(ratio.approximate?' approx.':'')+(ratio.stale?' · older reading':'')+' · '+new Date(ratio.checked).toLocaleDateString()):'No verified counts';
+    const recommendation=ratio?.recommended&&isMutualOpenableForFocus(r)?'<span class="badge borange">Prioritize manually</span> ':'';
     const status=r.done?'revisado':(r.protected?'protegido':'pending');
-    const reviewedText=mutualReviewStatusLabel(r);const decisionText=mutualReviewDecisionLabel(r);const reviewedDate=mutualReviewDateLabel(r);const reviewedBadge=r.done?'<span class="badge bgreen">Sí, revisado</span>':'<span class="badge bblue">No revisado</span>';const decisionBadge=r.done?`<span class="badge bpurple">${esc(decisionText)}</span>`:'<span class="muted">—</span>';return `<tr class="${r.done?'done':''}"><td><div class="username">@${esc(r.username)}</div></td><td><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></td><td><span class="badge bgreen">${esc(r.relation)}</span></td><td><span class="date">${esc(formatDateFromTs(r.dateMain)||'sin fecha')}</span></td><td>${reviewedBadge}</td><td>${decisionBadge}</td><td><span class="date">${esc(reviewedDate)}</span></td><td><div class="reason">${esc(historyFocusLabel(r))}</div></td><td><span class="badge ${cls}">${r.riskLevel} · ${r.riskScore}</span></td><td><div class="reason">${esc(r.riskReasons.join(' · ')+ratioLabel)}</div></td><td><span class="focuslab-status ${status==='pending'?'pending':'opened'}">${esc(status)}</span></td></tr>`
-  }).join('') || '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:26px">No mutual followers match this filter.</td></tr>';
+    const reviewedText=mutualReviewStatusLabel(r);const decisionText=mutualReviewDecisionLabel(r);const reviewedDate=mutualReviewDateLabel(r);const reviewedBadge=r.done?'<span class="badge bgreen">Sí, revisado</span>':'<span class="badge bblue">No revisado</span>';const decisionBadge=r.done?`<span class="badge bpurple">${esc(decisionText)}</span>`:'<span class="muted">—</span>';return `<tr class="${r.done?'done':''}"><td><div class="username">@${esc(r.username)}</div></td><td><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></td><td><span class="badge bgreen">${esc(r.relation)}</span></td><td><span class="date">${esc(formatDateFromTs(r.dateMain)||'sin fecha')}</span></td><td>${reviewedBadge}</td><td>${decisionBadge}</td><td><span class="date">${esc(reviewedDate)}</span></td><td><div class="reason">${esc(historyFocusLabel(r))}</div></td><td><span class="badge ${cls}">${r.riskLevel} · ${r.riskScore}</span></td><td><div class="reason">${esc(r.riskReasons.join(' · '))}</div></td><td>${recommendation}<div class="reason">${esc(countsLabel)}</div></td><td><span class="focuslab-status ${status==='pending'?'pending':'opened'}">${esc(status)}</span></td></tr>`
+  }).join('') || '<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:26px">No mutual followers match this filter.</td></tr>';
 }
 function exportFollowersMutualCSV(){
   const rows=followersMutualRows();
@@ -12530,7 +12539,7 @@ window.igcRenderPrecisionAudit=igcRenderPrecisionAudit;
 function focusContextText(row,kind='main'){
   if(!row)return '';const parts=[];
   if(kind==='pending'){const request=igcContextSince('Solicitud desde',row.timestamp||row.dateMain);if(request)parts.push(request);if(row.name)parts.push(row.name);const review=igcReviewChangeInfo(row,'pending');if(review.text)parts.push(review.text);return parts.filter(Boolean).join(' · ')||'Pending request'}
-  if(kind==='mutual'){const following=igcContextSince('Lo sigues desde',row.dateOther),follower=igcContextSince('Te sigue desde',row.dateMain);if(following)parts.push(following);if(follower)parts.push(follower);else if(row.isFollower)parts.push('Te sigue');const ratio=igcMutualRatioInfo(row);if(ratio)parts.push('Siguiendo / seguidores: '+ratio.ratio.toFixed(1)+'×'+(ratio.approximate?' (aprox.)':''))}
+  if(kind==='mutual'){const following=igcContextSince('Lo sigues desde',row.dateOther),follower=igcContextSince('Te sigue desde',row.dateMain);if(following)parts.push(following);if(follower)parts.push(follower);else if(row.isFollower)parts.push('Te sigue');const ratio=igcMutualRatioInfo(row);if(ratio)parts.push('Following '+ratio.following.toLocaleString()+' / Followers '+ratio.followers.toLocaleString()+' · '+(ratio.followers===0?'Ratio undefined (zero followers)':ratio.ratio.toFixed(1)+'×')+(ratio.approximate?' (approx.)':'')+(ratio.stale?' · older reading':''))}
   else if(kind==='followers'){const follower=igcContextSince('Te sigue desde',row.dateMain),following=igcContextSince('Lo sigues desde',row.dateOther);if(follower)parts.push(follower);else parts.push('Te sigue');if(row.iFollow){if(following)parts.push(following);else parts.push('También lo sigues')}else parts.push('Tú no lo sigues')}
   else{const following=igcContextSince('Lo sigues desde',row.dateMain),follower=igcContextSince('Te sigue desde',row.dateOther);if(following)parts.push(following);if(row.followsBack||row.isFollower||row.relationGood){if(follower)parts.push(follower);else if(row.htmlUnknown)parts.push('Si te sigue actualmente: no verificable con este HTML');else parts.push('Te sigue')}else parts.push('No te sigue')}
   const order=igcRelationshipOrderText(row,kind);if(order)parts.push(order);const change=igcZipChangeInfo(row,kind);if(change.text)parts.push(change.text);const review=igcReviewChangeInfo(row,kind);if(review.text)parts.push(review.text);const stable=igcStableRelationInfo(row,kind);if(stable.stable)parts.push(stable.text);
@@ -18751,7 +18760,11 @@ function countsIngest(s,work){
  const result=countsIngestTail.then(()=>{countsScopeCheck(s);return work(s)});
  countsIngestTail=result.catch(()=>{});return result;
 }
-function countsCommitHint(s){countsScopeCheck(s);try{window.igcScheduleWindowsRecovery?.()}catch{}}
+function refreshMutualCountsView(s){
+ if(!countsScopeCurrent(s))return;
+ if(document.getElementById('page-followersMutual')?.classList?.contains('active'))try{window.renderFollowersMutualTab?.()}catch(e){console.warn('Mutual count view refresh failed',e)}
+}
+function countsCommitHint(s){countsScopeCheck(s);try{window.igcScheduleWindowsRecovery?.()}catch{}refreshMutualCountsView(s)}
 function normalize(u){const v=String(u||'').trim().replace(/^@/,'').toLowerCase();return USER.test(v)?v:''}
 function discoveredKey(){return 'igc_profile_discovered_v1__'+encodeURIComponent(context().owner)+'__'+encodeURIComponent(context().account)}
 function discovered(){try{const v=JSON.parse(window.localStorage.getItem(discoveredKey())||'null');return v?.schema==='igc-browser-following-v1'&&Array.isArray(v.usernames)?v.usernames.map(normalize).filter(Boolean):[]}catch{return []}}
@@ -19738,10 +19751,10 @@ if(robot&&robot.port>0&&robot.port<=65535){
 }
 window.igcCountsRobotRestoreConfig();
 window.igcCountsRobotPreview();
-const orig=window.showPage;if(typeof orig==='function')window.showPage=function(id){const result=orig.apply(this,arguments);if(id==='automations'){window.igcCountsRobotRestoreConfig();window.igcCountsRobotPreview();window.igcCountsRender()}if(id==='automations'||id==='list'){window.igcRenderDoubleAvailability();void window.igcRefreshDoubleAvailability()}return result};
+const orig=window.showPage;if(typeof orig==='function')window.showPage=function(id){const result=orig.apply(this,arguments);if(id==='automations'){window.igcCountsRobotRestoreConfig();window.igcCountsRobotPreview();window.igcCountsRender()}if(id==='automations'||id==='list'){window.igcRenderDoubleAvailability();void window.igcRefreshDoubleAvailability()}if(id==='followersMutual'){try{const scope=captureCountsScope();countsHydrate(scope).then(()=>refreshMutualCountsView(scope)).catch(e=>countsStorageError(e,scope))}catch{}}return result};
 function initializeCounts(){
  window.igcCountsRender();let s;
- try{s=captureCountsScope();countsHydrate(s).then(()=>{if(countsScopeCurrent(s))window.igcCountsRender()}).catch(e=>countsStorageError(e,s))}
+ try{s=captureCountsScope();countsHydrate(s).then(()=>{if(countsScopeCurrent(s)){window.igcCountsRender();refreshMutualCountsView(s)}}).catch(e=>countsStorageError(e,s))}
  catch(e){countsStorageError(e,s)}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initializeCounts);else initializeCounts();

@@ -1,3 +1,9 @@
+## 2026-12-29 — Owner clarification: Review alert and priority in Mutuals
+
+- The owner meant the explanatory alert text below the Review metrics, not a change to the counters. Replaced the ambiguous permanent statement with snapshot/review-queue vs observed relationship semantics, in English Desktop and Spanish standalone. No counter arithmetic changes in this follow-up.
+- Mutuals already read Profile Counts but the visible list was oldest-first, and the regular Focus history score could swamp the small capped ratio bonus. One recommendation ordering now drives the visible list and normal/Smart Focus, with manual oldest-first choice and a high-imbalance filter. Uses saved same-account measurements only, shows Following, Followers, ratio, date, approximate and stale flags; a volume-aware signal (at least 100 Following and ratio at least 3, stale after 90 days) ranks eligible profiles, not automated decisions. Missing, invalid, failed, or future observations do not become negative evidence. Protected, paused and handled profiles remain excluded from Focus. Explicitly prepared batches remain frozen.
+- Local synthetic JS contract checked ranking/guards; remote package/CI pending at the new head. Android and standalone HTML lack the scoped Profile Counts worker/store; new mutual count ranking applies to Windows Desktop. No live Instagram actions, new release or physical acceptance claimed.
+
 ## 2026-12-28 — Double Check availability and Review modal isolation (development)
 
 - Owner reported the legacy Review dialog appearing inside Automations and asked for an automatic availability check of remaining Double Check profiles; 635 “probably closed” was an age heuristic, not an Instagram observation.
