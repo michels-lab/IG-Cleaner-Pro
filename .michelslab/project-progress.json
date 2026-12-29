@@ -9,9 +9,9 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "Mutuals source #529 integrated; v120.93 exact release QA pending; v120.92 stable",
-  "last_source_merge": "cba78cf02276b44412ca01c59feaa0935b049869",
-  "latest_verified_stable": "v120.92",
+  "phase": "v120.93 FINAL published, verified nine GitHub assets and approved 4/4 publisher jobs; physical acceptance pending",
+  "last_source_merge": "9e0f6891ebd02c837ab0c87c20075a41bec67998",
+  "latest_verified_stable": "v120.93",
   "release_hold": false,
   "owner_physical_acceptance": false,
   "milestones": [
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Complete #529 Windows installed gate and integrate; exact release branch mandatory CI, publisher, verified assets and receipt; physical owner acceptance pending.",
+  "next_step": "Continue P0 physical acceptance and localization, no new owner release confirmation required under standing mandate; next technical request v120.94 not created.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-12-29",
@@ -6741,5 +6741,21 @@
       "policy_ci": "3/3 SUCCESS",
       "local_release_gate": "9/9 PASS"
     }
+  },
+  "granada_20261229_v12093_receipt": {
+    "tag": "v120.93",
+    "source": "9e0f6891ebd02c837ab0c87c20075a41bec67998",
+    "publisher": 52627740364,
+    "published_at": "2026-12-29T22:40:27Z",
+    "asset_count": 9,
+    "release_id": 503125660,
+    "setup_sha256": "f61f40a1202c37ea3ce1df1a883e65b3bcf98fe102da71d79a3c36f4428967f9",
+    "source_pr": 529,
+    "release_pr": 530,
+    "source_workflows": "6/6 SUCCESS",
+    "release_workflows": "8/8 SUCCESS",
+    "publisher_jobs": "4/4 SUCCESS",
+    "owner_acceptance": false,
+    "standing_policy_master_pr": 325
   }
 }

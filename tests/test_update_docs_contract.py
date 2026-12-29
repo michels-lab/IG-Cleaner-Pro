@@ -73,7 +73,8 @@ class UpdateGuideContract(unittest.TestCase):
                 sync)
             self.assertIn("only after exact-source gates pass", sync)
         else:
-            self.assertIn(f"next reserved development version **{reserved} is not authorized", sync)
+            self.assertIn(f"next reserved development version **{reserved} has no active technical release request", sync)
+            self.assertIn("Permanent owner authorization remains active", sync)
         self.assertIn(f"https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/{stable}", sync)
         self.assertIn("docs/GRANADA_45_V12059_STABLE_RECEIPT_2026-10-23.md", readme)
         self.assertIn("docs/GRANADA_46_V12060_STABLE_RECEIPT_2026-10-23.md", readme)

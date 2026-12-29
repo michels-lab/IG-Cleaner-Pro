@@ -1,3 +1,7 @@
+## 2026-12-29 — v120.93 FINAL published
+
+[Official stable v120.93](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.93) published 2026-12-29T22:40:27Z, release ID 503125660, exact source `9e0f6891ebd02c837ab0c87c20075a41bec67998`, [publisher 52627740364](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52627740364) **4/4 SUCCESS**; API latest confirms non-draft/non-prerelease and 9 uploaded SHA-256 assets. Setup SHA-256 `f61f40a1202c37ea3ce1df1a883e65b3bcf98fe102da71d79a3c36f4428967f9`. Mutuals #529 source 6/6, #530 exact release QA 8/8; Windows installed and signed Android emulator verified. Physical Instagram/device acceptance still pending (7/12, 58%). Technical request consumed; future FINAL releases are permanently authorized by Main Repo #325, no fresh owner approval. Next version v120.94 has no active technical request, not published.
+
 ## 2026-12-29 — Granada: strict Mutuals cohorts integrated (#526)
 
 ## 2026-12-29 — v120.93 FINAL preparation and permanent owner publication mandate

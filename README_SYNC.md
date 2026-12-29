@@ -1,3 +1,7 @@
+## 2026-12-29 — v120.93 FINAL published
+
+[Official stable v120.93](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.93) published 2026-12-29T22:40:27Z, release ID 503125660, exact source `9e0f6891ebd02c837ab0c87c20075a41bec67998`, [publisher 52627740364](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52627740364) **4/4 SUCCESS**; API latest confirms non-draft/non-prerelease and 9 uploaded SHA-256 assets. Setup SHA-256 `f61f40a1202c37ea3ce1df1a883e65b3bcf98fe102da71d79a3c36f4428967f9`. Mutuals #529 source 6/6, #530 exact release QA 8/8; Windows installed and signed Android emulator verified. Physical Instagram/device acceptance still pending (7/12, 58%). Technical request consumed; future FINAL releases are permanently authorized by Main Repo #325, no fresh owner approval. Next version v120.94 has no active technical request, not published.
+
 ## 2026-12-29 — v120.93 FINAL preparation (not published)
 
 The owner standing authorization now applies without a fresh confirmation. Mutuals exhausts valid Following > Followers, then all other valid counts, then profiles without counts. Exact packaged/installed gates remain mandatory; v120.92 remains the latest published stable until verified publication. No physical account acceptance claimed.
@@ -34,7 +38,7 @@ Owner explicitly authorized official stable distribution for subsequent physical
 
 > **Auth email issue (2026-10-11):** Hosted Supabase Auth/Brevo email templates remain a separate unresolved infrastructure check; successful GitHub release does not certify OTP deliverability.
 
-Current published stable: **v120.92**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.92), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52530683988), 9 SHA-256 assets. The next reserved development version **v120.93 is authorized for governed FINAL publication only after exact-source gates pass** under the permanent 2026-12-29 owner mandate. Physical startup acceptance remains open.
+Current published stable: **v120.93**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.93), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52627740364), 9 SHA-256 assets. The next reserved development version **v120.94 has no active technical release request**. Permanent owner authorization remains active; all exact-source gates are mandatory. Physical startup acceptance remains open.
 
 ## v120.41 — Safe app-user switch and Desktop Instagram registry refresh
 
@@ -131,7 +135,7 @@ Manual/device validation is still required before calling the Android stable art
 
 ## Release rule
 
-The next reserved release target is **v120.93**, not published. v120.92 published from `81686ee9eb4962201f5bc2454b482d8a98a2d6d2`; one-use authorization consumed. Physical acceptance remains pending.
+The next reserved release target is **v120.94**, not published. The v120.93 technical request was consumed; standing owner authority remains active. Physical acceptance remains pending.
 
 Authority: `release/distribution-manifest.json`.
 
