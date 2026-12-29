@@ -26,7 +26,7 @@
     "BROKEN_RELATIVE_LINK": 5
   },
   "finding_total": 5,
-  "inventory_fingerprint": "a3b34891a1b6f0a204c6e21181e74d9d2cadd2032ab5b24fb3f0528446600bd7",
+  "inventory_fingerprint": "71316662520402faf8cf22a4db93c961e76873df8a526a01895e367a189baa59",
   "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
@@ -209,7 +209,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "f8096641c205e325ee49343334ae536a148ce59d"
+      "blob": "9cc36d213a4f6cf17c0378f5bbc04ccaddd86ea1"
     },
     {
       "path": ".michelslab/project.yml",
@@ -223,7 +223,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "cdfc4ce01c5a14b5a26ac81f50e8e89e9c81f5d4"
+      "blob": "7d6132b203b74f1bcf75c2ea29fc2c3651b7d1e8"
     },
     {
       "path": "AGENTS.md",
@@ -251,28 +251,28 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "284512ee01deacc04ca292c8490dc668a8131c2a"
+      "blob": "3ad8a5ade65ec72f7fe944992d8203270cae8289"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "98e765ebfd0bc56bf7cd1d368fbd1e560d0579d8"
+      "blob": "483ade9c384b3084fd9e0e6c748785b6063abbe0"
     },
     {
       "path": "README_SYNC.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "3d7caa56e567d16c24e02ec797c1a3667a5e1727"
+      "blob": "b14d5aed0b213de60900329563c0ad4e1d64fef8"
     },
     {
       "path": "android/app/build.gradle.kts",
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "879d4faa437f1abdca837be02ff84ed13791d9fc"
+      "blob": "38288444b6d060fe5992aa59e9722ceae1a44e3e"
     },
     {
       "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java",
@@ -881,7 +881,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "81eeffd33d6acde285df5dd4d4afc2a41e380296"
+      "blob": "cb7611991570d0a0ccc2bbd3391b1302c09b6e1c"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -909,7 +909,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "c0ede6906fad671399562f6751165c1b0a658572"
+      "blob": "a867d302998e6fed4edb6c1b16899d1f1aff4109"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1588,7 +1588,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "cc94cf0216fd395a1e889a7de63e981df972e8f4"
+      "blob": "d0df2fdc9286c5192245ce39fd16dc06d08f9ab7"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1637,14 +1637,14 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "142b3fc41c3943bcc836f020dfcbde457e02a26e"
+      "blob": "7b2117ca99b1b853da33ccae76e84400f3ed4d50"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "8a712a6bd8569cb482b1a86b6abd9fa8e00bd4e6"
+      "blob": "3e79af2e605aecb08ed32034609febcfa1fdd565"
     },
     {
       "path": "docs/audits/2026-11-17-automation-history-casefold-reconciliation.md",
@@ -2372,28 +2372,28 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "ed47134bbfddff8c6c2bb7ab937238f0a171b9da"
+      "blob": "98509be28542fd15ec6c3d0903811489c73a9ba2"
     },
     {
       "path": "release/android-signing.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "a68c699f38cd7fffbe2c1abbdcece0d5eb783a74"
+      "blob": "f0a169a85d4876ded19f8d288dbf22e575ac6de0"
     },
     {
       "path": "release/distribution-manifest.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "988dd6cd1e6ba866dbdf458ea3318a77ed53f838"
+      "blob": "d1f033a2f4e10fa7c2677abcad6c1cd7211e8eda"
     },
     {
       "path": "release/release-readiness.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "23a2cc8c78cdb7bfd0b7ba1705b89312b362f27a"
+      "blob": "ba7069669b0ec8ab887b6522ca943747b25e5068"
     },
     {
       "path": "supabase/email-templates/confirmation.html",
@@ -3044,14 +3044,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e298cf2cfc0324d567d18024c1e9439f39649cc0"
+      "blob": "a27c3d21d3e48867a0648898adee603805cb8475"
     },
     {
       "path": "tests/mutual-focus-ratio.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6c93fab6de48e9d899b87bbc384f6a594e2c74a9"
+      "blob": "9f341dbd19224ef79b998b45ff6e8e05cfa53475"
     },
     {
       "path": "tests/native-webview-device-sync.test.cjs",
@@ -3639,7 +3639,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "538754621cedfb457dcb8f332cc0a976454f3474"
+      "blob": "80415f7092b0a6a18739f2f6aabe369a4fdefa00"
     },
     {
       "path": "tests/test_robot_interlock.py",
@@ -3954,7 +3954,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c6a9d149eced55ea95345d304c70fc45ad765d6c"
+      "blob": "7fe993085ff49f4a6a417711e67ee88abc71842a"
     },
     {
       "path": "tools/repository_file_auditor.py",
