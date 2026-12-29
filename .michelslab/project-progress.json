@@ -9,10 +9,10 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.91 published; pending Focus recovery and isolated active queue integration",
-  "last_source_merge": "5622a61c91780df48f3ae98d44f384340c0d1e10",
+  "phase": "v120.91 published; #521 and #522 integrated; v120.92 FINAL candidate authorized, exact-source gates pending",
+  "last_source_merge": "921b89ee55391921e8c765274bd0dc887972cc85",
   "latest_verified_stable": "v120.91",
-  "release_hold": true,
+  "release_hold": false,
   "owner_physical_acceptance": false,
   "milestones": [
     {
@@ -6757,5 +6757,19 @@
       521,
       522
     ]
+  },
+  "granada_20261229_v12092_candidate": {
+    "source_prs": [
+      521,
+      522
+    ],
+    "merged": "921b89ee55391921e8c765274bd0dc887972cc85",
+    "checks_521": "7/7 SUCCESS",
+    "checks_522": "6/6 SUCCESS",
+    "authorized": true,
+    "tag": "v120.92",
+    "physical_acceptance": false,
+    "progress_before": 58,
+    "progress_after": 58
   }
 }

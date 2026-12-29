@@ -527,7 +527,7 @@ Local-first Instagram export analyzer by **Michel's Lab**. Review Following/Foll
 
 **Current published stable: v120.91. Next reserved version: v120.92, not published.**
 
-v120.91 is published and one-time owner authorization is consumed; v120.92 is not authorized. Physical acceptance remains pending.
+v120.91 is published and one-time owner authorization is consumed; v120.92 is explicitly authorized for governed FINAL publication only after exact-source gates pass. Physical acceptance remains pending.
 
 v120.86 is published and its one-time owner authorization is consumed. A successor requires governed final publication after exact-source gates pass. Real Instagram acceptance remains open; no RC, beta or Developer editions.
 
@@ -596,3 +596,4 @@ Fixed two real Focus partial-write paths: when an active Pending cohort was save
 ## GRANADA — Unified Focus reopen (shipped v120.81; owner QA pending)
 
 Both Active Batch Reopen and Reviewed Reopen now use the same recovery-first implementation: already-resolved profiles are excluded, owner Reviewed and direct links appear **before** Chrome requests, one rejected popup does not suppress the remaining profiles, and failed secondary history/audit writes cannot erase a saved cohort. The unused timer-based launcher that incorrectly claimed profiles were opened was removed from source. Production-function negative cases are wired to CI. [Audit](docs/audits/2026-11-19-focus-reopen-single-path.md) · [Owner storage issue #371](https://github.com/michels-lab/IG-Cleaner-Pro/issues/371). Requires real owner-browser acceptance. Published stable is v120.81 after 4/4 governed publisher checks; owner acceptance remains pending.
+

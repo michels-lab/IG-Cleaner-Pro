@@ -1,7 +1,7 @@
 {
   "schema": "ig-cleaner-release-readiness-v1",
-  "release_hold": true,
-  "reason": "v120.91 FINAL published; exact owner authorization consumed. v120.92 not authorized.",
+  "release_hold": false,
+  "reason": "Exact v120.92 FINAL owner authorization; all automated publisher gates mandatory; physical acceptance remains pending.",
   "owner_final_acceptance": {
     "approved": false,
     "release_tag": null,
@@ -32,19 +32,16 @@
     176
   ],
   "next_version": "v120.92",
-  "notes": "Strict same-account Profile Counts priority for every Following > Followers Mutuals review candidate; source and packaged standalone HTML regressions. Physical owner review remains pending.",
+  "notes": "Merged #521 and #522: scoped active-profile review queue and safe explicit unreadable Focus cohort recovery. No live actions or physical acceptance.",
   "owner_device_review_release_override": {
-    "authorized": false,
-    "release_tag": "v120.91",
-    "source": "explicit-owner-chat-instruction-2026-12-29-mutuals-fix",
-    "owner_direct_quote": "corrige el problema y despues da release",
+    "authorized": true,
+    "release_tag": "v120.92",
+    "source": "explicit-owner-chat-instruction-2026-12-29-v12092-final",
+    "owner_direct_quote": "Sí, publicar v120.92 FINAL si pasa todo",
     "physical_tests_deferred": true,
     "automated_publisher_gates_required": true,
-    "previous_published_release": "v120.90",
-    "disclosure": "Consumed by official v120.91 FINAL; no future approval or physical acceptance.",
-    "consumed_by_release": "v120.91",
-    "consumed_run": 52500802638,
-    "consumed_at": "2026-12-29T10:37:59Z"
+    "previous_published_release": "v120.91",
+    "disclosure": "One-use exact v120.92 FINAL after all automated publisher gates; no future release authorization or physical acceptance."
   },
   "owner_device_review_release_override_history": [
     {
@@ -233,6 +230,19 @@
       "consumed_by_release": "v120.90",
       "consumed_run": 52471889311,
       "consumed_at": "2026-12-29T07:32:11Z"
+    },
+    {
+      "authorized": false,
+      "release_tag": "v120.91",
+      "source": "explicit-owner-chat-instruction-2026-12-29-mutuals-fix",
+      "owner_direct_quote": "corrige el problema y despues da release",
+      "physical_tests_deferred": true,
+      "automated_publisher_gates_required": true,
+      "previous_published_release": "v120.90",
+      "disclosure": "Consumed by official v120.91 FINAL; no future approval or physical acceptance.",
+      "consumed_by_release": "v120.91",
+      "consumed_run": 52500802638,
+      "consumed_at": "2026-12-29T10:37:59Z"
     }
   ]
 }
