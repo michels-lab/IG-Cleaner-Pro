@@ -29,6 +29,10 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   };
   vm.createContext(ctx);
   vm.runInContext(part("function safeBatchRow(","function activeBatchUserSet("),ctx);
+  // Load the real production persistence/recovery functions into this VM.
+  // Without this segment, setActiveFocusBatch can accidentally exercise an
+  // incomplete harness rather than the verified storage implementation.
+  vm.runInContext(part("function igcFocusStorageScope(","function activeBatchUserSet("),ctx);
   vm.runInContext(part("function setActiveFocusBatch(","function clearActiveFocusBatch("),ctx);
   vm.runInContext(part("function clearActiveFocusBatch(","function activeBatchRowResolved("),ctx);
   vm.runInContext(part("function forceClearStuckFocusBatch(","function recoverActiveFocusBatch("),ctx);
@@ -60,18 +64,26 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   storage.set("A::history",originalHistory);
   const damaged=storage.get("A::activeFocus");
   ctx.loadActiveFocusBatch();
-  assert.equal(ctx.igcFocusUnreadableBatch,true,entry+": corrupt cohort must be a blocker");
-  assert.equal(ctx.activeFocusBatch,null);
-  // A fresh, apparently valid cohort must never replace an unreadable previous one.
-  ctx.activeFocusBatch=cohort;
-  assert.throws(()=>ctx.saveActiveFocusBatch(),/Hay una tanda guardada ilegible/);
-  assert.equal(storage.get("A::activeFocus"),damaged);
+  assert.equal(ctx.igcFocusUnreadableBatch,true,entry+": corrupt cohort is detected");
   ctx.activeFocusBatch=null;
-  assert.equal(ctx.setActiveFocusBatch("main",cohort.rows,"new batch"),false,
-    entry+": Focus opening cannot claim a new saved batch over damaged data");
-  assert.equal(ctx.activeFocusBatch,null);
-  assert.equal(seen.includes("history"),false);
+  assert.equal(ctx.setActiveFocusBatch("main",cohort.rows,"declined"),false);
   assert.equal(storage.get("A::activeFocus"),damaged);
+  assert.throws(()=>ctx.saveActiveFocusBatch(cohort),/explicit owner recovery/);
+  assert.throws(()=>ctx.saveActiveFocusBatch(null),/explicit owner recovery/);
+  approve=true;
+  assert.equal(ctx.setActiveFocusBatch("main",cohort.rows,"new batch","",true),true,
+    entry+": unreadable cohort must not block the next batch");
+  assert.equal(ctx.activeFocusBatch.rows.length,30);
+  const rebuiltRaw=storage.get("A::activeFocus");
+  assert.notEqual(rebuiltRaw,damaged,"a successful explicit batch start commits its verified replacement");
+  assert.equal(JSON.parse(rebuiltRaw).rows.length,30);
+  assert.equal(ctx.igcFocusUnreadableBatch,false,"the unreadable flag clears only after verified replacement");
+  assert.equal(seen.includes("history"),false);
+  approve=false;
+  // Recreate the orphan to verify that deletion still requires explicit owner recovery.
+  storage.set("A::activeFocus",damaged);
+  ctx.loadActiveFocusBatch();
+  ctx.activeFocusBatch=null;
   assert.throws(()=>ctx.clearActiveFocusBatch(),/explicit owner recovery/);
   assert.equal(storage.get("A::activeFocus"),damaged);
   assert.equal(ctx.forceClearStuckFocusBatch(),false,"Deleting damaged evidence needs approval");
@@ -95,13 +107,16 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   current="A";ctx.loadActiveFocusBatch();
   assert.equal(ctx.igcFocusUnreadableBatch,true);
   assert.equal(ctx.activeFocusBatch,null);
-  // Only the explicit, owner-confirmed destructive cleanup may abandon A's
-  // damaged unconfirmed cohort; all earlier decisions/history are untouched.
-  approve=true;
-  assert.equal(ctx.forceClearStuckFocusBatch(),true);
-  assert.equal(storage.has("A::activeFocus"),false);
+  // The owner can replace the orphan with a newly built, verified cohort.
+  approve=true;current="A";ctx.loadActiveFocusBatch();
+  const beforeRecovery=storage.get("A::activeFocus");
+  ctx.confirm=()=>{storage.set("A::activeFocus",beforeRecovery+' changed');return true};
+  assert.equal(ctx.setActiveFocusBatch("main",cohort.rows,"raced","",true),false);
+  assert.equal(storage.get("A::activeFocus"),beforeRecovery+' changed');
+  storage.set("A::activeFocus",beforeRecovery);ctx.loadActiveFocusBatch();ctx.confirm=()=>approve;
+  assert.equal(ctx.setActiveFocusBatch("main",cohort.rows,"confirmed replacement","",true),true);
   assert.equal(ctx.igcFocusUnreadableBatch,false);
-  assert.equal(ctx.activeFocusBatch,null);
+  assert.equal(ctx.activeFocusBatch.rows.length,30);
   assert.equal(storage.get("A::reviewed"),originalReviews);
   assert.equal(storage.get("A::pending"),"PENDING-ORIGINAL");
   assert.equal(storage.get("A::protected"),"PROTECTED-ORIGINAL");
@@ -115,7 +130,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   // Read permission errors are also fail-closed and never treated as empty.
   denyRead=true;ctx.loadActiveFocusBatch();
   assert.equal(ctx.igcFocusUnreadableBatch,true);
-  assert.throws(()=>ctx.saveActiveFocusBatch(),/Hay una tanda guardada ilegible/);
+  assert.throws(()=>ctx.saveActiveFocusBatch(),/explicit owner recovery/);
   denyRead=false;
   const safe=storage.get("A::activeFocus");
   assert.equal(safe!==null,true);
@@ -146,7 +161,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     assert.equal(ctx.igcFocusUnreadableBatch,true,entry+": malformed JSON-shaped cohort must block recovery");
     assert.equal(ctx.activeFocusBatch,null);
     ctx.activeFocusBatch=cohort;
-    assert.throws(()=>ctx.saveActiveFocusBatch(),/FocusRecoveryRequired|Hay una tanda guardada ilegible/);
+    assert.throws(()=>ctx.saveActiveFocusBatch(),/explicit owner recovery/);
     assert.equal(storage.get("A::activeFocus"),raw);
     assert.equal(storage.get("A::reviewed"),originalReviews);
     assert.equal(storage.get("A::history"),originalHistory);
@@ -275,5 +290,5 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     ctx.window.toggleDone("person.0",false);
     assert.equal(events.at(-1).action,"review_removed");
   }
-  console.log("PASS "+entry+": malformed Focus preserves bytes and 789 history, blocked overwrite, A-B-A, denied/owner confirmed delete");
+  console.log("PASS "+entry+": malformed Focus preserves bytes and 789 history, explicit replacement, A-B-A, denied/owner confirmed delete");
 }
