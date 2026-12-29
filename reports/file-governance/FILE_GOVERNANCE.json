@@ -23,11 +23,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "80041a9b26d64edf9084fc10a6597f5318c042afab3fde1f7274bbfcf3435c8c",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "9e1181e7538acd0b64c46b92bf3337f034d8095fe8a4cd2c0a395605ea4b4e21",
+  "evidence_fingerprint": "1c3a92d5c9836e7d44dc5e68b0ba4b4266d6ac52ba0c23073b0a53c1a3498d24",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -209,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "c9a46ac7a388dc1a48cc66e9dc65c36b76301037"
+      "blob": "890eb15bf004fef9a856b02372787e02ba2fb223"
     },
     {
       "path": ".michelslab/project.yml",
@@ -223,14 +224,14 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "a3c88695f6f985e95e72e72b19828fb328cc2df6"
+      "blob": "94a502aa9e45e5b17deec03376aa3867fb95a214"
     },
     {
       "path": "AGENTS.md",
       "role": "agent",
       "purpose": "assistant role/instructions",
       "certainty": "rule",
-      "blob": "5c960bd8a9f87e50f046158fd0cbbb637cd3f3ac"
+      "blob": "d20d4662cc6716a96465038988b509554cc8a168"
     },
     {
       "path": "LICENSE.txt",
@@ -251,28 +252,28 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "3bd9da9ddcdca4ff3ca3406a51d6e7c699faad96"
+      "blob": "4aa688fb6646ed40e70391ead70e659ee44aeb0e"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "0bdd18d3dc5bbc49accac29ad382a855d22285a1"
+      "blob": "d6acef5d67076eee9a04a44a2cc6082a01aed44a"
     },
     {
       "path": "README_SYNC.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "615bb4950e8f7d5973066f1b8aa11fb88579ada9"
+      "blob": "58f7a62cc98826de69dda497a5f14083fb0aedba"
     },
     {
       "path": "android/app/build.gradle.kts",
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "6e3b956496a55d40b2d4af65541b45c4ef5bfa95"
+      "blob": "ac539f06b4fe2b1102af1b1a1719b9c98fae5160"
     },
     {
       "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java",
@@ -881,7 +882,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "f6f988638deebf2f52c8178ad1a6b59be9b03535"
+      "blob": "98f3071b53db39cfdf75b082f94f2fe8576954c6"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -909,7 +910,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "2ab02a39cc8b42ee3c24571c7dd1c08e0d27398c"
+      "blob": "6606412429c4009cb15341bae0d529f612614316"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1588,7 +1589,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "42d58199307f84014b1aa056ed3814cdd14b78b2"
+      "blob": "a5f6e8476048f0d75739caf7efba614435e316c0"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1637,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "497066ff14f1a1db5639570819b954f251a06710"
+      "blob": "c8a73e1e4dc9116353ac356b4336566cbf21871c"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2372,28 +2373,28 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "ba250664efa1e7676e1daefa12a88ad9f19f95e5"
+      "blob": "eee1085e85a30ee49f2f4443d9e01c86f9ae71ad"
     },
     {
       "path": "release/android-signing.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "493d6ec71bf4f76c2e837f50ec6250a6b884109e"
+      "blob": "2d44e7f222e19f1a1411d567ea6f379db631552c"
     },
     {
       "path": "release/distribution-manifest.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "86454afea3c26cf4ac264f51b5854b16a1858d92"
+      "blob": "29d17ea4a5f0de12e4e6f12f400e1ced23caa3c1"
     },
     {
       "path": "release/release-readiness.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "6c22af3ce6476504e1a9f5272f4ba9bcd52e3af7"
+      "blob": "98fc01bb1ad8f2c84a4af163e3156a6b2daf1ed9"
     },
     {
       "path": "supabase/email-templates/confirmation.html",
@@ -3653,7 +3654,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "22b4ccefb311c5991678f0987859b9ba6957cb55"
+      "blob": "3723cdb7201514fbf6a626401f2219bd02a0ad35"
     },
     {
       "path": "tests/test_robot_interlock.py",
@@ -3968,7 +3969,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "47bd7cc5b59fd06965fc14d2e6ccc5fbb7981792"
+      "blob": "5f0a17fac6569a64ee6f90ae06366d7b2de35642"
     },
     {
       "path": "tools/repository_file_auditor.py",
@@ -4127,6 +4128,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "882c5f9a5b9b640c",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "1 implementation/config paths changed since this log's last commit; examples: .michelslab/project-progress.json",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
