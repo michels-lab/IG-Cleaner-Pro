@@ -5644,7 +5644,7 @@ function showPage(id){
   if(id==='followersMutual'){renderFollowersMutualTab();renderMutualRealtimePanel();renderLightGoalPanels?.();}
   if(id==='followersFans'){renderFollowersAllWorkspace();renderFollowersRealtimePanel();renderLightGoalPanels?.();}
   if(id==='pendingRequests'){renderPendingRequests();renderPendingRealtimePanel();renderLightGoalPanels?.();}
-  if(id==='list'){updateSessionPanel();renderDoubleCheckStats();renderActionLog();renderRecentActivity();renderAdvancedDashboard();window.igcRenderAutomationActiveReview?.();if(robot){try{const ctx=captureCountsScope();if(!doubleAvailabilityCache||doubleAvailabilityCache.identity!==ctx.identity)window.igcRefreshDoubleAvailability?.()}catch(e){}}}
+  if(id==='list'){updateSessionPanel();renderDoubleCheckStats();renderActionLog();renderRecentActivity();renderAdvancedDashboard();window.igcRenderAutomationActiveReview?.();if(typeof robot!=='undefined'&&robot){try{const ctx=captureCountsScope();if(!doubleAvailabilityCache||doubleAvailabilityCache.identity!==ctx.identity)window.igcRefreshDoubleAvailability?.()}catch(e){}}}
   applyColumnVisibility();
   renderActiveBatchDock();
   // An initially-open <details> does not reliably fire its toggle event
