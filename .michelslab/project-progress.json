@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.92 official stable; strict Mutuals count-based cohorts integrated in main as eb5491f; exact PR-head CI 9/9 SUCCESS; post-merge main validation tracked separately",
+  "phase": "Mutual cohorts corrected at source; candidate CI and integration pending; v120.92 stable",
   "last_source_merge": "eb5491fef0d74ec8361aeeb35883cfdb380c708d",
   "latest_verified_stable": "v120.92",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Continue remaining P0 storage/quota and owner acceptance gates (#371, #360, #377, #164, #172); keep v120.93 unauthorized; no real account actions.",
+  "next_step": "Verify exact candidate CI and integration; master receipt; v120.93 only after authorization and release gates. Remaining P0 and owner acceptance unchanged.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-12-29",
@@ -6723,5 +6723,17 @@
       522,
       523
     ]
+  },
+  "granada_20261229_mutual_exhaustive": {
+    "date": "2026-12-29",
+    "state": "candidate",
+    "source_blob": "f6f988638deebf2f52c8178ad1a6b59be9b03535",
+    "policy": [
+      "following greater than followers",
+      "other reliable saved counts",
+      "unknown counts only after both known tiers exhausted"
+    ],
+    "local_regressions": "mutual-counts-priority, mutual-focus-ratio, Focus priority, storage/popup; desktop and root no-repeat portions",
+    "limitations": "CI, Android packaged checks and physical Instagram acceptance pending"
   }
 }

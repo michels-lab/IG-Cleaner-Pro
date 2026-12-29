@@ -10,7 +10,8 @@ assert(ctx.igcMutualRatioBonus({username:'underfollowed'})>ctx.igcMutualRatioBon
 assert(ctx.igcMutualRatioInfo({username:'slight'}).recommended,'101/100 must qualify');
 assert(ctx.igcMutualFocusSort({username:'slight'},{username:'popular'})<0,'binary imbalance tier outranks history');
 assert.equal(ctx.igcMutualRatioInfo({username:'invalid'}),null);assert.equal(ctx.igcMutualRatioInfo({username:'missing'}),null);assert(ctx.igcMutualRatioBonus({username:'rounded'})>0);
-assert(html.includes("if(kind==='mutual')return dedupe("));assert(html.includes("igcMutualRecommendedRows(followersMutualRows())"));
+assert(html.includes("if(kind==='mutual')return dedupe("));assert(html.includes("igcMutualQueue(followersMutualRows()).rows"));
 assert(html.includes("return igcMutualReviewOrder(rows,document.getElementById('mutualOrder')?.value==='oldest')"));
 assert(!/window\.igcAutoChoose\('mutual'\)/.test(html),'Mutuals must remain manual review');
 console.log('PASS: strict Following>Followers priority and missing-data safety');
+

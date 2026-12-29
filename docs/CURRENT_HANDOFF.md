@@ -1,5 +1,10 @@
 ## 2026-12-29 — Granada: strict Mutuals cohorts integrated (#526)
 
+## 2026-12-29 — Granada: Mutuals exhaustive count-priority cohorts
+
+Owner correction: unknown counts must be deferred, never excluded. One eligible queue now partitions positive Following−Followers, other saved counts, then unavailable counts. Current tier only (no padding); same order for table, filters, cards, new-change/smart/priority and prepared cohorts. Revalidation before durable batch admission and storage retry prevents stale menus from bypassing priority. Scoped count refresh on entry/return/explicit refresh; no continuous polling. Local fixture regression, mutual ratio, Focus priority and storage/popup checks passed; full packaged and Android checks pending CI. No live account actions or physical acceptance. v120.92 remains stable (7/12 milestones, 58%); candidate not published.
+
+
 - [PR #526](https://github.com/michels-lab/IG-Cleaner-Pro/pull/526) merged into `main` as `eb5491fef0d74ec8361aeeb35883cfdb380c708d`; tested PR head `e0cc2c1632f6c1409ba49fe56549318fa688c0d2`.
 - Exact PR-head validation: **9/9 check runs SUCCESS**. Workflows: [IG Cleaner Pro CI](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52537620307), [Desktop rendered UI](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52537620365), [Profile Counts feature tests](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52537620445), [Android About rendered UI](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52537620291), [isolated Android Developer runtime CI](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52537620362), and [integrated Windows app preview](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52537620313).
 - Fix: strict count-based recommendation cohorts across normal, risk and prepared paths; no silent padding with lower-tier or unknown-count profiles; ordinary review remains explicit; prepared cohorts bind ordered count evidence and are revalidated at the final opening boundary.

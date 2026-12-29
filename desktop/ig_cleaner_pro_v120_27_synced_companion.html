@@ -3507,7 +3507,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
   <div class="focuslab-grid followers-mutual-section">
 <div class="panel followers-focus-highlight">
 <div class="title">Mutuals · followers you also follow</div>
-<div class="focuslab-note">This workspace shows <b>only people who follow you and whom you follow back</b> (mutuals). They have independent Focus 20/30/40 batches and risk reasons. Focus opens only eligible mutuals whose saved Following count exceeds Followers. Ordinary review is separate; shorter batches are never padded. The right-side panel stays fixed to track your session. Review history also helps avoid quick repeats.</div>
+<div class="focuslab-note">This workspace shows <b>only people who follow you and whom you follow back</b> (mutuals). They have independent Focus 20/30/40 batches and risk reasons. Focus exhausts eligible mutuals with Following greater than Followers first, then other saved counts, then profiles without counts. Batches never cross tiers. The right-side panel stays fixed to track your session. Review history also helps avoid quick repeats.</div>
 <div class="focuslab-kpi-row" id="followersMutualStats"><div class="focuslab-kpi"><b>0</b><span>mutuos</span></div><div class="focuslab-kpi"><b>0</b><span>high risk</span></div><div class="focuslab-kpi"><b>0</b><span>medium risk</span></div><div class="focuslab-kpi"><b>0</b><span>reviewed</span></div><div class="focuslab-kpi"><b>0</b><span>pending</span></div></div>
 <div class="panel pro-quick-panel section-workflow-panel">
 <div class="title">⚡ Quick flow — Mutuals</div>
@@ -3518,14 +3518,11 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 </button>
 <button class="workflow-card focus" data-focus-card="mutualFocus30" onclick="followersMutualFocusN(30)">
 <b>💡 Focus 30</b>
-<span>Open up to 30 count-based recommendations. No ordinary or unknown-count padding.</span>
+<span>Open up to 30 from the current review tier. No padding from later tiers.</span>
 </button>
 <button class="workflow-card warning" data-focus-card="mutualRisk30" onclick="followersMutualRiskN(30)">
 <b>⚠ Risk 30</b>
-<span>Open only count-based recommendations with medium or high risk.</span>
-</button>
-<button class="workflow-card" onclick="followersMutualOrdinaryBatch(30)">
-<b>Ordinary review 30</b><span>Explicitly review other eligible mutuals, including profiles without verified counts. Not a ratio recommendation.</span>
+<span>Open medium- and high-risk profiles in the current review tier only.</span>
 </button>
 <button class="workflow-card info" data-focus-card="mutualBlocked" onclick="viewBlockedFocus('mutual')">
 <b>🧩 View blocked</b>
@@ -3545,7 +3542,8 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <button class="quick-chip blue" onclick="quickMutualView('active')">Active unreviewed</button>
 <button class="quick-chip green" onclick="quickMutualView('reviewed')">Reviewed</button>
 <button class="quick-chip green" onclick="quickMutualView('protected')">Keep / protected</button>
-<button class="quick-chip blue" onclick="quickMutualView('count_imbalance')">High following-to-follower ratio</button>
+<button class="quick-chip blue" onclick="quickMutualView('count_imbalance')">Following exceeds Followers</button>
+<button class="quick-chip" onclick="quickMutualView('counts_missing')">Without verified counts</button>
 <button class="quick-chip red" onclick="quickMutualView('risk_high')">High risk</button>
 <button class="quick-chip orange" onclick="quickMutualView('risk')">Medium/high risk</button>
 <button class="quick-chip purple" onclick="quickMutualView('snoozed')">Paused</button>
@@ -3555,7 +3553,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 </div>
 </div>
 <div class="focus-filterbar">
-<div><label>Filter</label><select id="mutualInternalFilter" onchange="renderFollowersMutualTab()"><option value="active">Active unreviewed</option><option value="available_focus">Eligible for Focus</option><option value="blocked_focus">Blocked from Focus</option><option value="all">All</option><option value="unreviewed">Unreviewed</option><option value="reviewed">Reviewed</option><option value="protected">Protected</option><option value="snoozed">Paused</option><option value="risk">Medium/high risk</option><option value="risk_high">High risk</option><option value="closed">Old reviewed (unverified)</option><option value="expired_snooze">Pausas vencidas</option><option value="needs_attention">Needs attention</option><option value="count_imbalance">High following-to-follower ratio</option></select></div>
+<div><label>Filter</label><select id="mutualInternalFilter" onchange="renderFollowersMutualTab()"><option value="active">Active unreviewed</option><option value="available_focus">Eligible in current tier</option><option value="deferred_focus">Eligible in later tiers</option><option value="counts_missing">Without verified counts</option><option value="blocked_focus">Blocked from Focus</option><option value="all">All</option><option value="unreviewed">Unreviewed</option><option value="reviewed">Reviewed</option><option value="protected">Protected</option><option value="snoozed">Paused</option><option value="risk">Medium/high risk</option><option value="risk_high">High risk</option><option value="closed">Old reviewed (unverified)</option><option value="expired_snooze">Pausas vencidas</option><option value="needs_attention">Needs attention</option><option value="count_imbalance">High following-to-follower ratio</option></select></div>
 <div><label>Minimal risk</label><select id="mutualRiskFilter" onchange="renderFollowersMutualTab()"><option value="all">All</option><option value="medio">Medium/high</option><option value="alto">High</option></select></div>
 <div><label>Sort by</label><select id="mutualOrder" onchange="renderFollowersMutualTab()"><option value="recommended">Recommended (saved Profile Counts)</option><option value="oldest">Oldest first</option></select></div>
 <div><label>Age</label><select id="mutualAgeFilter" onchange="renderFollowersMutualTab()"><option value="0">Any date</option><option value="30">+30 days</option><option value="90">+90 days</option><option value="180">+180 days</option><option value="365">+1 year</option></select></div>
@@ -10963,15 +10961,15 @@ function focusFunnelData(kind){
   }
 
   const rows=followersMutualRows();
-  const available=rows.filter(isMutualOpenableForFocus).length;
+  const queue=igcMutualQueue(rows),available=queue.rows.length,eligibleTotal=Object.values(queue.counts).reduce((a,b)=>a+b,0),deferred=eligibleTotal-available;
   const activeBlocked=rows.filter(r=>isInActiveFocus(r,'mutual')&&!activeBatchRowResolved(r,'mutual')).length;
   const reviewed=rows.filter(r=>r.done).length;
   const protectedCount=rows.filter(r=>r.protected).length;
   const snoozed=rows.filter(r=>isSnoozed(r)).length;
   const historyBlocked=rows.filter(r=>!r.done&&!r.protected&&!isSnoozed(r)&&!isInActiveFocus(r,'mutual')&&tooRepeatedForNormalFocus(r)).length;
-  const riskAvailable=rows.filter(r=>isMutualOpenableForFocus(r)&&['medio','alto'].includes(r.riskLevel)).length;
+  const riskAvailable=queue.rows.filter(r=>['medio','alto'].includes(r.riskLevel)).length;
   const shown=typeof followersMutualFilteredRows==='function'?followersMutualFilteredRows().length:0;
-  const notOpenable=Math.max(0,rows.length-available);
+  const notOpenable=Math.max(0,rows.length-eligibleTotal);
   const reasons=[
     ['revisados',reviewed],
     ['protegidos',protectedCount],
@@ -10979,7 +10977,7 @@ function focusFunnelData(kind){
     ['tanda activa',activeBlocked],
     ['bloqueados historial',historyBlocked]
   ].sort((a,b)=>b[1]-a[1]);
-  return {kind,total:rows.length,shown,available,notOpenable,activeBlocked,reviewed,snoozed,openedLegacy:0,detectedAccepted:0,riskAvailable,protectedCount,historyBlocked,mainReason:reasons[0]||['sin bloqueo',0]};
+  return {kind,total:rows.length,shown,available,deferred,tier:queue.tier,notOpenable,activeBlocked,reviewed,snoozed,openedLegacy:0,detectedAccepted:0,riskAvailable,protectedCount,historyBlocked,mainReason:reasons[0]||['sin bloqueo',0]};
 }
 
 function focusFunnelHTML(kind){
@@ -11006,7 +11004,8 @@ function focusFunnelHTML(kind){
       <div class="focus-funnel-title">🔎 Embudo de foco</div>
       <div class="focus-funnel-row"><b>Module total</b><strong>${f.total}</strong></div>
       <div class="focus-funnel-row"><b>Mostrados tabla</b><strong>${f.shown}</strong></div>
-      <div class="focus-funnel-row ok"><b>Eligible for Focus</b><strong>${f.available}</strong></div>
+      <div class="focus-funnel-row ok"><b>${kind==='mutual'?'Eligible in current tier':'Eligible for Focus'}</b><strong>${f.available}</strong></div>
+      ${kind==='mutual'?'<div class="focus-funnel-row"><b>Eligible in later tiers</b><strong>'+f.deferred+'</strong></div>':''}
       <div class="focus-funnel-row ${f.notOpenable?'hot':''}"><b>No abribles</b><strong>${f.notOpenable}</strong></div>
       <div class="focus-funnel-row ${f.activeBlocked?'hot':''}"><b>En tanda activa</b><strong>${f.activeBlocked}</strong></div>
       <div class="focus-funnel-row"><b>Reviewed</b><strong>${f.reviewed}</strong></div>
@@ -11051,7 +11050,7 @@ function viewAvailableFocus(kind){
   const risk=document.getElementById('mutualRiskFilter'); if(risk)risk.value='all';
   const q=document.getElementById('mutualSearchBox'); if(q)q.value='';
   showPage('followersMutual'); renderFollowersMutualTab();
-  msg('Mostrando seguidores que sigo abribles por foco.','i');
+  msg('Showing mutuals eligible in the current Focus tier.','i');
 }
 
 function unlockModule(kind){
@@ -11153,17 +11152,17 @@ function mutualFocusAvailability(){
   const protectedCount=rows.filter(r=>r.protected).length;
   const snoozed=rows.filter(r=>isSnoozed(r)).length;
   const historyBlocked=rows.filter(r=>!r.done&&!r.protected&&!isSnoozed(r)&&!activeSet.has(r.username)&&tooRepeatedForNormalFocus(r)).length;
-  const available=rows.filter(isMutualOpenableForFocus).length;
-  const riskAvailable=rows.filter(r=>isMutualOpenableForFocus(r)&&['medio','alto'].includes(r.riskLevel)).length;
+  const queue=igcMutualQueue(rows),available=queue.rows.length,deferred=Object.values(queue.counts).reduce((a,b)=>a+b,0)-available;
+  const riskAvailable=queue.rows.filter(r=>['medio','alto'].includes(r.riskLevel)).length;
   const shown=typeof followersMutualFilteredRows==='function'?followersMutualFilteredRows().length:0;
-  return {total:rows.length,available,activeBlocked,reviewed,protectedCount,snoozed,historyBlocked,riskAvailable,shown};
+  return {total:rows.length,available,deferred,tier:queue.tier,activeBlocked,reviewed,protectedCount,snoozed,historyBlocked,riskAvailable,shown};
 }
 
 function focusAvailabilityHTML(kind){
   const a=kind==='pending'?pendingFocusAvailability():mutualFocusAvailability();
   const stuck=a.activeBlocked>0;
   const none=a.available===0;
-  const mainLabel=kind==='pending'?'disponibles foco':'disponibles foco';
+  const mainLabel=kind==='pending'?'disponibles foco':'eligible in current tier';
   const secondLabel=kind==='pending'?'en tanda activa':'en tanda activa';
   const thirdLabel=kind==='pending'?'abiertos previos':'bloq. historial';
   const thirdValue=kind==='pending'?a.openedLegacy:a.historyBlocked;
@@ -11180,6 +11179,7 @@ function focusAvailabilityHTML(kind){
       <div class="focus-availability-title">🧭 Disponibilidad real para foco</div>
       <div class="focus-availability-grid">
         <div class="focus-availability-kpi ${a.available?'ok':'hot'}"><b>${a.available}</b><span>${mainLabel}</span></div>
+        ${kind==='mutual'?'<div class="focus-availability-kpi"><b>'+a.deferred+'</b><span>eligible in later tiers</span></div>':''}
         <div class="focus-availability-kpi ${stuck?'hot':'ok'}"><b>${a.activeBlocked}</b><span>${secondLabel}</span></div>
         <div class="focus-availability-kpi ${thirdValue?'warn':''}"><b>${thirdValue||0}</b><span>${thirdLabel}</span></div>
         <div class="focus-availability-kpi"><b>${a.riskAvailable||0}</b><span>riesgo disponible</span></div>
@@ -11635,7 +11635,7 @@ function renderMutualRealtimePanel(){
   const el=document.getElementById('mutualRealtimePanel');if(!el)return;
   const rows=followersMutualRows();
   const available=rows.filter(isMutualOpenableForFocus).length;
-  const recommended=igcMutualRecommendedRows(rows).length;
+  const queue=igcMutualQueue(rows);
   const pendingLive=rows.filter(r=>!r.done&&!r.protected&&!isSnoozed(r)&&!isInActiveFocus(r,'mutual')).length;
   const reviewed=rows.filter(r=>r.done).length;
   const protectedCount=rows.filter(r=>r.protected).length;
@@ -11645,10 +11645,10 @@ function renderMutualRealtimePanel(){
   const activeCount=activeFocusBatch?.kind==='mutual'?(typeof activeBatchPendingRows==='function'?activeBatchPendingRows(activeFocusBatch).length:(activeFocusBatch.rows?.length||0)):0;
   el.innerHTML=`${igcStandardActivityTop('mutual','Mutuals')}
     <div class="igc-secondary-live"><div class="igc-secondary-live-title">Current status</div>${igcSidebarStats([
-      {value:pendingLive,label:'active pending'},{value:reviewed,label:'reviewed'},{value:activeCount,label:'in active batch'},{value:protectedCount,label:'protected'},{value:paused,label:'paused'},{value:recommended,label:'recommended for Focus'},{value:available-recommended,label:'other eligible'},{value:probClosed,label:'possibly closed'},{value:riskHigh,label:'high risk'},{value:rows.length,label:'mutuals'}
-    ])}<div class="session-insight"><b>Mutuals:</b> ${rows.length} profiles · ${pendingLive} pending · ${recommended} recommended for Focus; ${available-recommended} other eligible.</div></div>
+      {value:pendingLive,label:'active pending'},{value:reviewed,label:'reviewed'},{value:activeCount,label:'in active batch'},{value:protectedCount,label:'protected'},{value:paused,label:'paused'},{value:queue.rows.length,label:'available in current tier'},{value:queue.counts.imbalance,label:'Following > Followers'},{value:queue.counts.known,label:'other saved counts'},{value:queue.counts.unknown,label:'without counts'},{value:probClosed,label:'possibly closed'},{value:riskHigh,label:'high risk'},{value:rows.length,label:'mutuals'}
+    ])}<div class="session-insight"><b>Mutuals:</b> ${rows.length} profiles · ${pendingLive} pending · ${igcMutualTierLabel(queue.tier)}: ${queue.rows.length} eligible now.</div></div>
     ${igcSidebarActiveBatch('mutual')}
-    <div class="side-control-center"><div class="side-control-title">⚡ Focus mode</div><div class="side-action-grid focus-grid igc-focus-pair-grid"><div class="igc-focus-pair"><button class="btn focus-btn small-focus" onclick="followersMutualFocusN(20)">💡 Focus 20</button><button class="btn igc-preview-focus-btn" onclick="igcPreviewNextFocus('mutual',20)">👁 View next</button></div><div class="igc-focus-pair"><button class="btn focus-btn small-focus" onclick="followersMutualFocusN(30)">💡 Focus 30</button><button class="btn igc-preview-focus-btn" onclick="igcPreviewNextFocus('mutual',30)">👁 View next</button></div><div class="igc-focus-pair"><button class="btn focus-btn small-focus" onclick="followersMutualFocusN(40)">💡 Focus 40</button><button class="btn igc-preview-focus-btn" onclick="igcPreviewNextFocus('mutual',40)">👁 View next</button></div></div><div class="igc-prepared-focus-status" data-igc-prepared-kind="mutual"></div><div class="side-control-title">🎯 Prepare batch</div><div class="side-action-grid two"><button class="btn orange" onclick="followersMutualSmartBatch(30)">🧠 Recommended 30</button><button class="btn red" onclick="followersMutualRiskN(30)">⚠ Risk 30</button><button class="btn" onclick="followersMutualOrdinaryBatch(30)">Ordinary review 30</button></div><div class="side-control-title">👁 Quick views</div><div class="side-action-grid two"><button class="btn" onclick="quickMutualView('active')">Activos</button><button class="btn green" onclick="quickMutualView('reviewed')">Reviewed</button><button class="btn purple" onclick="quickMutualView('protected')">Protected</button><button class="btn red" onclick="quickMutualView('risk_high')">High risk</button><button class="btn" onclick="viewAvailableFocus('mutual')">Abribles</button><button class="btn orange" onclick="viewBlockedFocus('mutual')">No abribles</button></div><div class="side-control-title">✅ Acciones</div><div class="side-action-grid two"><button class="btn" onclick="recoverSectionActiveBatch('mutual')">Recover batch</button><button class="btn red" onclick="cancelSectionActiveBatch('mutual')">Cancelar activa</button><button class="btn" onclick="igcRefreshMutualCounts()">Refresh saved counts</button><button class="btn" onclick="exportMutualDecisionsCSV()">Export decisions</button></div></div>`;
+    <div class="side-control-center"><div class="side-control-title">⚡ Focus mode</div><div class="side-action-grid focus-grid igc-focus-pair-grid"><div class="igc-focus-pair"><button class="btn focus-btn small-focus" onclick="followersMutualFocusN(20)">💡 Focus 20</button><button class="btn igc-preview-focus-btn" onclick="igcPreviewNextFocus('mutual',20)">👁 View next</button></div><div class="igc-focus-pair"><button class="btn focus-btn small-focus" onclick="followersMutualFocusN(30)">💡 Focus 30</button><button class="btn igc-preview-focus-btn" onclick="igcPreviewNextFocus('mutual',30)">👁 View next</button></div><div class="igc-focus-pair"><button class="btn focus-btn small-focus" onclick="followersMutualFocusN(40)">💡 Focus 40</button><button class="btn igc-preview-focus-btn" onclick="igcPreviewNextFocus('mutual',40)">👁 View next</button></div></div><div class="igc-prepared-focus-status" data-igc-prepared-kind="mutual"></div><div class="side-control-title">🎯 Prepare batch</div><div class="side-action-grid two"><button class="btn orange" onclick="followersMutualSmartBatch(30)">🧠 Recommended 30</button><button class="btn red" onclick="followersMutualRiskN(30)">⚠ Risk 30</button></div><div class="side-control-title">👁 Quick views</div><div class="side-action-grid two"><button class="btn" onclick="quickMutualView('active')">Activos</button><button class="btn green" onclick="quickMutualView('reviewed')">Reviewed</button><button class="btn purple" onclick="quickMutualView('protected')">Protected</button><button class="btn red" onclick="quickMutualView('risk_high')">High risk</button><button class="btn" onclick="viewAvailableFocus('mutual')">Abribles</button><button class="btn orange" onclick="viewBlockedFocus('mutual')">No abribles</button></div><div class="side-control-title">✅ Acciones</div><div class="side-action-grid two"><button class="btn" onclick="recoverSectionActiveBatch('mutual')">Recover batch</button><button class="btn red" onclick="cancelSectionActiveBatch('mutual')">Cancelar activa</button><button class="btn" onclick="igcRefreshMutualCounts()">Refresh saved counts</button><button class="btn" onclick="exportMutualDecisionsCSV()">Export decisions</button></div></div>`;
 }
 function renderFollowersRealtimePanel(){
   const el=document.getElementById('followersFansRealtimePanel');if(!el)return;
@@ -12201,6 +12201,7 @@ function followersMutualFilteredRows(){
   const minAge=Number(document.getElementById('mutualAgeFilter')?.value||0);
   const q=(document.getElementById('mutualSearchBox')?.value||'').toLowerCase().replace('@','').trim();
 
+  const currentTier=new Set(['available_focus','deferred_focus'].includes(filter)?igcMutualQueue(rows).rows.map(r=>r.username):[]);
   rows=rows.filter(r=>{
     const age=followerAgeDays(r);
     if(q && !(r.username||'').toLowerCase().includes(q))return false;
@@ -12211,7 +12212,9 @@ function followersMutualFilteredRows(){
     const snoozed=isSnoozed(r);
     if(filter==='all')return true;
     if(filter==='active')return !r.done&&!r.protected&&!snoozed;
-    if(filter==='available_focus')return isMutualOpenableForFocus(r);
+    if(filter==='available_focus')return currentTier.has(r.username);
+    if(filter==='deferred_focus')return isMutualOpenableForFocus(r)&&!currentTier.has(r.username);
+    if(filter==='counts_missing')return isMutualOpenableForFocus(r)&&!igcMutualRatioInfo(r);
     if(filter==='blocked_focus')return !isMutualOpenableForFocus(r);
     if(filter==='unreviewed')return !r.done&&!r.protected&&!snoozed;
     if(filter==='reviewed')return r.done;
@@ -12252,62 +12255,70 @@ function igcMutualRatioInfo(row,now=Date.now()){
   return {ratio,followers,following,imbalance,approximate,stale,recommended,score,checked};
 }
 function igcMutualRatioBonus(row){return igcMutualRatioInfo(row)?.score||0;}
+// Use one comparator for table ordering and the actual cohort.
+function igcMutualEntryCompare(a,b){
+  const rank=c=>c?.recommended?2:c?1:0;
+  const ar=rank(a.counts),br=rank(b.counts);
+  return Number(b.eligible)-Number(a.eligible)||br-ar||
+    (ar===2&&br===2?b.counts.score-a.counts.score:ar===1&&br===1?b.counts.ratio-a.counts.ratio:0)||
+    b.history-a.history||followerOldestFirstSort(a.row,b.row);
+}
+function igcMutualEntry(row,now){
+  return {row,counts:igcMutualRatioInfo(row,now),eligible:isMutualOpenableForFocus(row),history:historyFocusScore(row,'mutual')};
+}
 function igcMutualReviewOrder(rows,oldest=false){
   if(oldest)return [...rows].sort(followerOldestFirstSort);
   const now=Date.now();
-  // Read counts and history once per row; avoid repeated scoped storage access
-  // on every comparator call across large Following lists.
-  return rows.map(row=>{const counts=igcMutualRatioInfo(row,now);return {row,eligible:isMutualOpenableForFocus(row),
-    priority:counts?.recommended===true,score:counts?.score||0,history:historyFocusScore(row,'mutual')};})
-    .sort((a,b)=>Number(b.eligible)-Number(a.eligible)||Number(b.priority)-Number(a.priority)||b.score-a.score||b.history-a.history||followerOldestFirstSort(a.row,b.row))
-    .map(x=>x.row);
+  return rows.map(row=>igcMutualEntry(row,now)).sort(igcMutualEntryCompare).map(x=>x.row);
 }
 function igcMutualFocusSort(a,b){
-  const ac=igcMutualRatioInfo(a),bc=igcMutualRatioInfo(b);
-  return Number(isMutualOpenableForFocus(b))-Number(isMutualOpenableForFocus(a))||
-    Number(bc?.recommended===true)-Number(ac?.recommended===true)||
-    (bc?.score||0)-(ac?.score||0)||
-    historyFocusScore(b,'mutual')-historyFocusScore(a,'mutual')||followerOldestFirstSort(a,b);
+  const now=Date.now();
+  return igcMutualEntryCompare(igcMutualEntry(a,now),igcMutualEntry(b,now));
 }
-// A single strict recommendation pool. Ordinary manual review stays explicit.
-function igcMutualRecommendedRows(rows,now=Date.now()){
-  return rows.map(row=>({row,counts:igcMutualRatioInfo(row,now)}))
-    .filter(x=>isMutualOpenableForFocus(x.row)&&x.counts?.recommended===true)
-    .map(x=>({...x,history:historyFocusScore(x.row,'mutual')}))
-    .sort((a,b)=>b.counts.score-a.counts.score||b.history-a.history||followerOldestFirstSort(a.row,b.row))
-    .map(x=>x.row);
+// Exhaust one tier at a time, using scoped evidence. Unknown counts never
+// disappear: they become the normal Focus queue after known-count profiles.
+function igcMutualTierOf(counts){
+  return !counts?'unknown':counts.recommended?'imbalance':'known';
+}
+function igcMutualQueue(rows,now=Date.now()){
+  const tiers={imbalance:[],known:[],unknown:[]};
+  for(const row of rows){
+    if(!isMutualOpenableForFocus(row))continue;
+    const counts=igcMutualRatioInfo(row,now);
+    tiers[igcMutualTierOf(counts)].push({row,counts,eligible:true});
+  }
+  const counts=Object.fromEntries(Object.entries(tiers).map(([tier,list])=>[tier,list.length]));
+  const tier=['imbalance','known','unknown'].find(k=>counts[k]>0)||'none';
+  // Other tiers need only totals; avoid sorting thousands of deferred rows.
+  const current=tier==='none'?[]:tiers[tier].map(x=>({...x,history:historyFocusScore(x.row,'mutual')})).sort(igcMutualEntryCompare);
+  return {tier,counts,rows:current.map(x=>x.row)};
 }
 function igcMutualCountsReason(row){
   const c=igcMutualRatioInfo(row);
-  if(!c)return 'No verified Profile Counts · not a ratio recommendation';
+  if(!c)return 'Counts unavailable · review after eligible profiles with saved counts';
   const ratio=c.followers===0?'zero followers':c.ratio.toFixed(2)+'×';
-  return (c.recommended?'Following exceeds followers':'Following does not exceed followers')+
+  return (c.recommended?'Following exceeds followers':'Other profile with saved counts')+
     ' · Following '+c.following.toLocaleString()+' / Followers '+c.followers.toLocaleString()+
     ' · '+ratio+' · '+new Date(c.checked).toLocaleDateString()+
     (c.approximate?' · approximate':'')+(c.stale?' · older observation':'');
 }
-function followersMutualSmartCandidates(){return igcMutualRecommendedRows(followersMutualRows());}
+function igcMutualTierLabel(tier){
+  return ({imbalance:'Following exceeds followers',known:'Other saved counts',unknown:'Counts unavailable',none:'No eligible profiles'})[tier];
+}
+function followersMutualSmartCandidates(){return igcMutualQueue(followersMutualRows()).rows;}
 function followersMutualRiskCandidates(){return followersMutualCandidates().filter(r=>['alto','medio'].includes(r.riskLevel));}
 function igcOpenMutualRecommendation(rows,n,label){
-  if(window.igcMutualCountsReady?.()===false){msg('Profile Counts are refreshing or unavailable. Wait for the saved data before opening a recommendation.','w');return false;}
-  if(!rows.length){msg('No eligible count-based recommendations. Review saved Profile Counts or choose Ordinary review explicitly. No tabs opened.','w');renderFollowersMutualTab();return false;}
+  if(window.igcMutualCountsReady?.()===false){msg('Profile Counts are refreshing or unavailable. Wait for the saved data before opening a batch.','w');return false;}
+  if(!rows.length){msg('No eligible profiles for this Focus in the current review tier. No tabs opened.','w');renderFollowersMutualTab();return false;}
   const opened=openConfirmedFocusRows(rows.slice(0,n),label,'mutual',n,{exact:true});
   renderFollowersMutualTab();return opened;
 }
 function followersMutualSmartBatch(n){return igcOpenMutualRecommendation(followersMutualSmartCandidates(),n,'Mutuals · recommended '+n);}
-function followersMutualOrdinaryBatch(n){
-  if(window.igcMutualCountsReady?.()===false){msg('Profile Counts are refreshing or unavailable. Refresh saved counts before choosing ordinary review.','w');return false;}
-  const rows=igcMutualReviewOrder(followersMutualRows().filter(isMutualOpenableForFocus))
-    .filter(r=>igcMutualRatioInfo(r)?.recommended!==true).slice(0,n);
-  if(!rows.length){msg('No eligible ordinary-review profiles.','i');return false;}
-  const opened=openConfirmedFocusRows(rows,'Mutuals · ordinary review '+n,'mutual',n,{exact:true});
-  renderFollowersMutualTab();return opened;
-}
 
 function followersMutualRows(){
   return followersAnalysisRows().filter(r=>r.iFollow).sort(followerOldestFirstSort);
 }
-function followersMutualCandidates(){return igcMutualRecommendedRows(followersMutualRows());}
+function followersMutualCandidates(){return igcMutualQueue(followersMutualRows()).rows;}
 function followersMutualFocusN(n){
   if(window.igcMutualCountsReady?.()===false){msg('Profile Counts are refreshing or unavailable. Wait for the saved data before opening a recommendation.','w');return false;}
   const prepared=igcTryOpenPreparedFocus('mutual',n);
@@ -12327,8 +12338,9 @@ function renderFollowersMutualTab(){
   if(stats)stats.innerHTML=`<div class="focuslab-kpi"><b>${total}</b><span>mutuos</span></div><div class="focuslab-kpi"><b>${high}</b><span>high risk</span></div><div class="focuslab-kpi"><b>${shown}</b><span>mostrados</span></div><div class="focuslab-kpi"><b>${reviewed}</b><span>reviewed</span></div><div class="focuslab-kpi"><b>${pending}</b><span>pending</span></div>`;
   const evidence=document.getElementById('mutualCountsSummary');
   if(evidence){
-    const candidates=allRows.filter(isMutualOpenableForFocus).map(r=>igcMutualRatioInfo(r));
-    evidence.textContent=(window.igcMutualCountsReady?.()===false?'Saved counts refreshing or unavailable · ': '')+candidates.filter(v=>v?.recommended).length+' recommended · '+candidates.filter(v=>v&&!v.recommended).length+' ordinary · '+candidates.filter(v=>!v).length+' without verified counts. Focus opens only recommended profiles; counts are dated observations, not proof of fraud.';
+    const queue=igcMutualQueue(allRows);
+    evidence.textContent=(window.igcMutualCountsReady?.()===false?'Saved counts refreshing or unavailable · ': '')+
+      'Current tier: '+igcMutualTierLabel(queue.tier)+' · '+queue.counts.imbalance+' following-heavy · '+queue.counts.known+' other saved counts · '+queue.counts.unknown+' without verified counts. Later tiers become available automatically; counts are not proof of fraud.';
   }
   const body=document.getElementById('followersMutualTableBody');
   if(!body)return;
@@ -12339,7 +12351,7 @@ function renderFollowersMutualTab(){
     const blockReason=mutualNoOpenReason(r);
     const ratio=igcMutualRatioInfo(r);
     const countsLabel=ratio?('Following '+ratio.following.toLocaleString()+' · Followers '+ratio.followers.toLocaleString()+' · '+(ratio.followers===0?'Ratio undefined (zero followers)':ratio.ratio.toFixed(1)+'×')+(ratio.approximate?' approx.':'')+(ratio.stale?' · older reading':'')+' · '+new Date(ratio.checked).toLocaleDateString()):'No verified counts';
-    const recommendation=ratio?.recommended&&isMutualOpenableForFocus(r)?'<span class="badge borange">Recommended</span> ':ratio&&!ratio.recommended?'<span class="badge bblue">Ordinary review</span> ':!ratio?'<span class="badge bblue">Counts unavailable</span> ':'';
+    const recommendation=ratio?.recommended&&isMutualOpenableForFocus(r)?'<span class="badge borange">Recommended</span> ':ratio&&!ratio.recommended?'<span class="badge bblue">Other saved counts</span> ':!ratio?'<span class="badge bblue">Counts unavailable</span> ':'';
     const status=r.done?'revisado':(r.protected?'protegido':'pending');
     const reviewedText=mutualReviewStatusLabel(r);const decisionText=mutualReviewDecisionLabel(r);const reviewedDate=mutualReviewDateLabel(r);const reviewedBadge=r.done?'<span class="badge bgreen">Sí, revisado</span>':'<span class="badge bblue">No revisado</span>';const decisionBadge=r.done?`<span class="badge bpurple">${esc(decisionText)}</span>`:'<span class="muted">—</span>';return `<tr class="${r.done?'done':''}"><td><div class="username">@${esc(r.username)}</div></td><td><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></td><td><span class="badge bgreen">${esc(r.relation)}</span></td><td><span class="date">${esc(formatDateFromTs(r.dateMain)||'sin fecha')}</span></td><td>${reviewedBadge}</td><td>${decisionBadge}</td><td><span class="date">${esc(reviewedDate)}</span></td><td><div class="reason">${esc(historyFocusLabel(r))}</div></td><td><span class="badge ${cls}">${r.riskLevel} · ${r.riskScore}</span></td><td><div class="reason">${esc(r.riskReasons.join(' · '))}</div></td><td>${recommendation}<div class="reason">${esc(countsLabel)}</div></td><td><span class="focuslab-status ${status==='pending'?'pending':'opened'}">${esc(status)}</span></td></tr>`
   }).join('') || '<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:26px">No mutual followers match this filter.</td></tr>';
@@ -12587,7 +12599,7 @@ function igcConfirmBatchQuality(rows,kind='main',label=''){
 }
 function igcNewChangeRows(kind='main'){
   if(kind==='pending')return pendingRows().filter(r=>igcIsNewChange(r,'pending')&&isPendingOpenableForFocus(r));
-  if(kind==='mutual')return followersMutualRows().filter(r=>igcIsNewChange(r,'mutual')&&isMutualOpenableForFocus(r));
+  if(kind==='mutual')return followersMutualCandidates().filter(r=>igcIsNewChange(r,'mutual')&&isMutualOpenableForFocus(r));
   if(kind==='followers')return followersAnalysisRows().filter(r=>!r.iFollow&&igcIsNewChange(r,'followers')&&isFollowerOpenableForFocus(r));
   return withTempMode('following',()=>buildRowsForMode('following'))
     .filter(r=>igcIsNewChange(r,'main')&&isMainFocusOpenable(r));
@@ -13935,10 +13947,17 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
   const sameTargets=actual=>Array.isArray(actual)&&actual.length===targets.length&&
     actual.every((r,j)=>r?.username===targets[j].username&&r?.href===targets[j].href);
   // Recheck evidence at the actual opening boundary, including storage retries.
-  const mutualOrdinary=kind==='mutual'&&(/^Mutuals · ordinary review \d+$/.test(label)||/^cambios nuevos · mutual \d+$/.test(label));
-  const mutualCountsValid=()=>kind!=='mutual'||mutualOrdinary||(window.igcMutualCountsReady?.()!==false&&rows.every(r=>igcMutualRatioInfo(r)?.recommended===true));
+  const initialMutualTier=kind==='mutual'?igcMutualQueue(followersMutualRows()).tier:null;
+  const mutualCountsValid=()=>kind!=='mutual'||(window.igcMutualCountsReady?.()!==false&&
+    rows.every(r=>igcMutualTierOf(igcMutualRatioInfo(r))===initialMutualTier));
+  const mutualAdmission=()=>{
+    if(kind!=='mutual')return true;
+    const current=igcMutualQueue(followersMutualRows());
+    const allowed=new Set(current.rows.map(r=>r.username));
+    return current.tier===initialMutualTier&&rows.every(r=>allowed.has(r.username));
+  };
   const selectionValid=()=>sameScope()&&sameTargets(rows)&&igcSavedFocusTargetsEligible(kind,rows)&&
-    mutualCountsValid()&&rows.every(r=>!activeBatchRowResolved(r,kind));
+    mutualCountsValid()&&mutualAdmission()&&rows.every(r=>!activeBatchRowResolved(r,kind));
   const denied=()=>{msg('Focus selection or account changed. No profile tabs were requested. Recover the saved batch if present.','w');return false;};
   if(!selectionValid())return denied();
 
@@ -16029,7 +16048,7 @@ function dataSignature(kind,candidates){
     const c=igcMutualRatioInfo(r);
     return [r.username,c?.followers,c?.following,c?.checked,c?.approximate,c?.stale];
   });
-  return imported+'.mutual-ratio-v2.'+h(JSON.stringify(evidence));
+  return imported+'.mutual-ratio-v3.'+h(JSON.stringify(evidence));
 }
 function dedupe(list){const seen=new Set(),out=[];(list||[]).forEach(r=>{if(!r?.username||seen.has(r.username))return;seen.add(r.username);out.push(r)});return out}
 // GRANADA: fill each Focus cohort across ALL eligible priority tiers. Previously

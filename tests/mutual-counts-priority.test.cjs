@@ -10,6 +10,7 @@ try {
  const packaged=fs.readFileSync(standalone,'utf8');assert(packaged.length>source.length);
  for(const [label,html] of [['source',source],['packaged standalone',packaged]]){runSuite(html,label);runCohortSuite(html,label);}
 } finally {fs.rmSync(temp,{recursive:true,force:true});}
+
 function runSuite(html,label){
  const first=html.indexOf('// Saved, same-workspace Profile Counts guides human review'),end=html.indexOf('function followersMutualSmartBatch(',first);
  assert(first>=0&&end>first,label+': priority functions exist');
@@ -30,7 +31,7 @@ function runSuite(html,label){
  assert(html.includes("filter==='count_imbalance'"));assert(html.includes('id="mutualCountsSummary"'));assert(html.includes('Saved Profile Counts</th>'));
  assert(html.includes('Reviewing or protecting a profile updates your review queue, not your Instagram relationship.'));
 }
-console.log('PASS: source + built standalone enforce strict Following>Followers cohorts; safe evidence and exclusions');
+console.log('PASS: source + built standalone enforce ordered Mutuals cohorts; unknown counts reviewed after known');
 
 function runCohortSuite(html,label){
  const now=Date.now(), rec=(followers,following)=>({status:'ok',followers,following,checked_at:new Date(now).toISOString()});
@@ -55,12 +56,12 @@ function runCohortSuite(html,label){
  assert.equal(ctx.followersMutualFocusN(30),false);assert.equal(opens.length,0);
  assert.equal(ctx.followersMutualSmartBatch(30),false);assert.equal(opens.length,0);
  assert.equal(ctx.followersMutualRiskN(30),false);assert.equal(opens.length,0);
- assert.equal(ctx.followersMutualOrdinaryBatch(30),false);assert.equal(opens.length,0);
+ 
  ctx.igcMutualCountsReady=()=>true;
  ctx.followersMutualFocusN(30);assert.deepEqual(opens.at(-1).users,['positive','moderate']);assert(opens.at(-1).opts.exact);
  ctx.followersMutualSmartBatch(30);assert.deepEqual(opens.at(-1).users,['positive','moderate']);
  ctx.followersMutualRiskN(30);assert.deepEqual(opens.at(-1).users,['positive']);
- ctx.followersMutualOrdinaryBatch(30);assert.deepEqual(new Set(opens.at(-1).users),new Set(['report','equal','unknown']));
+
  ctx.igcPreviewNextFocus('mutual',30);const k='ig_v12024_prepared_focus_batches',batchKey='mutual:30';
  assert.deepEqual(JSON.parse(storage.get(k))[batchKey].usernames,['positive','moderate']);
  assert(elem('igcFocusPreviewList').innerHTML.includes('2,500'));
@@ -74,9 +75,19 @@ function runCohortSuite(html,label){
  assert.equal(ctx.igcOpenFocusPreviewBatch(),'stale');assert.equal(opens.length,before);
  assert.deepEqual(JSON.parse(storage.get(k))[batchKey].usernames,['report','moderate']);
  ctx.igcOpenFocusPreviewBatch();assert.deepEqual(opens.at(-1).users,['report','moderate']);
- // No candidates is not permission to pad; ordinary action remains separate.
+ // No known imbalance candidates: exhaust all other known counts, then unknown.
  records.report=rec(1937,824);records.moderate=rec(5000,10);
- const count=opens.length;assert.equal(ctx.followersMutualFocusN(30),false);assert.equal(opens.length,count);
+ assert.equal(ctx.igcMutualQueue(rows).tier,'known');
+ assert.deepEqual(names(ctx.igcMutualReviewOrder(rows)).slice(0,4),['equal','report','positive','moderate']);
+ ctx.followersMutualFocusN(30);assert.deepEqual(new Set(opens.at(-1).users),new Set(['report','positive','moderate','equal']));
+ for(const r of rows)if(records[r.username])r.done=true;
+ assert.equal(ctx.igcMutualQueue(rows).tier,'unknown');
+ ctx.followersMutualFocusN(30);assert.deepEqual(opens.at(-1).users,['unknown']);
+ assert.deepEqual({...ctx.igcMutualQueue(rows).counts},{imbalance:0,known:0,unknown:1});
+ // No remaining eligible profiles: no opening.
+ rows.find(r=>r.username==='unknown').done=true;const count=opens.length;
+ assert.equal(ctx.followersMutualFocusN(30),false);assert.equal(opens.length,count);
+ for(const r of rows)r.done=false;records.positive=rec(100,2500);
  // Check the actual final opening boundary, not only the selector.
  const openStart=html.indexOf('function openConfirmedFocusRows('),openEnd=html.indexOf('\n</script>',openStart+5);
  vm.runInContext(html.slice(openStart,openEnd),ctx);
@@ -88,5 +99,12 @@ function runCohortSuite(html,label){
  assert.equal(ctx.openConfirmedFocusRows([rows[1]],'Mutuals · Focus 30','mutual',30),false);assert.deepEqual(offered,['positive']);
  ctx.igcConfirmBatchQuality=r=>{records.positive=rec(5000,20);return true};
  assert.equal(ctx.openConfirmedFocusRows([rows[1]],'Mutuals · Focus 30','mutual',30,{exact:true}),false);
- console.log('PASS '+label+': strict short cohorts, ordinary separation, stale prepared counts, final boundary');
+ // An unknown-count batch is allowed only when no other known profile is eligible.
+ for(const r of rows)if(records[r.username])r.done=true;
+ ctx.igcConfirmBatchQuality=r=>{offered=names(r);return false};
+ assert.equal(ctx.openConfirmedFocusRows([rows[4]],'Mutuals · Focus 30','mutual',30,{exact:true}),false);assert.deepEqual(offered,['unknown']);
+ ctx.igcConfirmBatchQuality=()=>{rows[0].done=false;return true};
+ assert.equal(ctx.openConfirmedFocusRows([rows[4]],'Mutuals · Focus 30','mutual',30,{exact:true}),false);
+ console.log('PASS '+label+': tier exhaustion, unknown after known, stale prepared counts, final boundary');
 }
+
