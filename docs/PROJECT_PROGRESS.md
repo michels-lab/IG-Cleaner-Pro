@@ -1,3 +1,9 @@
+## 2026-12-29 — Granada v120.90 candidate
+
+- [PR #519](https://github.com/michels-lab/IG-Cleaner-Pro/pull/519): read-only Double Check availability using exact previously confirmed eligible cohort; native scoped evidence and no fabricated classification. Review drilldown, manual links, filters and CSV export; stale or failed controller responses shown explicitly and existing jobs respected.
+- Mutuals ranks manual reviews with account-scoped saved counts, following/follower imbalance, count volume, recency and review history; no automated unfollow. Review modal is hidden outside its workspace; English dynamic alert copy corrected.
+- Exact owner authorization for v120.90 only, pending candidate and publisher gates. Current verified stable remains v120.89; **58% (7/12)**, five physical milestones open. No live Instagram or physical acceptance asserted.
+
 ## 2026-12-28 — v120.89 FINAL published
 
 - [Official stable v120.89](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.89), published 2026-12-29T02:58:40Z (December 28 Mexico City), exact tag source `b693243b16299e02ee260fb595eb416e5bd53e19`. [Publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52435718629) **4/4 SUCCESS**, 9 assets with SHA-256; Setup `6711d9782426687179dfb1ee0a113366f8a669621a1c5a0888f86d4be65dc515`.

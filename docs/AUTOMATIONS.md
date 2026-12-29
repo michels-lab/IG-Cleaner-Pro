@@ -1,3 +1,7 @@
+## Double Check availability evidence (Windows)
+
+Review exposes a read-only detail list for the remaining confirmed Double Check cohort, with classification filter, safe manual profile links, and explicit CSV export. Unavailable is explicit evidence, not an inference from missing counts; errors remain inconclusive. Controller failure preserves cached evidence as stale and does not classify any new profiles. A running or paused ordinary Profile Counts job is not replaced by this audit. No review confirmations or Instagram relationship changes occur.
+
 ## Mutual manual review recommendation (Windows)
 
 Mutuals uses the active workspace's saved Profile Counts observations: the default visible list, ordinary Focus and Recommended batches prioritize eligible profiles with at least 100 Following and a Following/Followers ratio of at least 3, then review history and age. Ranking also considers absolute Following volume, approximate measurements and observations older than 90 days. The count columns show the saved values and date; zero followers has no mathematical ratio. Missing/error/future counts do not penalize a profile. The filter selects high imbalance for manual review only; it is not a claim of fraud, and does not change relationships, reviews or protected state. Oldest-first remains available for display. A saved preview is preserved until the owner explicitly replaces it. The standalone and Android have no native Profile Counts store integration.

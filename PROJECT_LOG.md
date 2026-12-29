@@ -1,3 +1,11 @@
+Local candidate regression: 26/26 Node suites, 5/5 availability Python tests and 9/9 release-readiness tests passed. Hosted exact-source and packaging checks still required.
+
+## 2026-12-29 — Granada v120.90 candidate
+
+- [PR #519](https://github.com/michels-lab/IG-Cleaner-Pro/pull/519): read-only Double Check availability using exact previously confirmed eligible cohort; native scoped evidence and no fabricated classification. Review drilldown, manual links, filters and CSV export; stale or failed controller responses shown explicitly and existing jobs respected.
+- Mutuals ranks manual reviews with account-scoped saved counts, following/follower imbalance, count volume, recency and review history; no automated unfollow. Review modal is hidden outside its workspace; English dynamic alert copy corrected.
+- Exact owner authorization for v120.90 only, pending candidate and publisher gates. Current verified stable remains v120.89; **58% (7/12)**, five physical milestones open. No live Instagram or physical acceptance asserted.
+
 ## 2026-12-29 — English Review alert follow-up
 
 - Owner explicitly clarified the problem was the Spanish explanatory message in the English UI. Translated the complete dynamic Review cleanup/alerts summary, including the message, headings and progress labels, without touching arithmetic, review state or Instagram actions. Added runtime-copy regression to English UI contract. The intentional Spanish standalone remains Spanish.
