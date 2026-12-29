@@ -1,3 +1,9 @@
+## 2026-12-28 — Double Check availability and Review modal isolation (development)
+
+- Owner reported the legacy Review dialog appearing inside Automations and asked for an automatic availability check of remaining Double Check profiles; 635 “probably closed” was an age heuristic, not an Instagram observation.
+- Reuse observable Chrome Profile Counts with dedicated cohort and evidence, explicit unavailable vs inconclusive, no mutations, retained successful measurements, per-account isolation and explicit owner handle. Desktop Review/Automations summary and filter; standalone points to Windows. Legacy Review overlay defaults hidden and navigation dismisses the view, preserving recovery. Clarify old-review heuristic and all-Following resolved total.
+- Local regression includes 5 dedicated availability/modal contracts and existing Focus suites; package/CI and real Windows/Instagram acceptance remain outstanding until verified. No release authorization for a new version assumed. Issues #518 and #176 remain open pending acceptance; no claimed physical profile results.
+
 ## 2026-12-28 — v120.89 FINAL published
 
 - [Official stable v120.89](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.89), published 2026-12-29T02:58:40Z (December 28 Mexico City), exact tag source `b693243b16299e02ee260fb595eb416e5bd53e19`. [Publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52435718629) **4/4 SUCCESS**, 9 assets with SHA-256; Setup `6711d9782426687179dfb1ee0a113366f8a669621a1c5a0888f86d4be65dc515`.

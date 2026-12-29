@@ -53,6 +53,21 @@ def _valid_count_scope(owner, account):
                 and "\0" not in owner and "\0" not in account)
 
 
+AVAILABILITY_MODE = "double_check_availability"
+AUDIT_MODES = ("oldest_first", AVAILABILITY_MODE)
+
+
+def availability_path(path):
+    return path.with_suffix(".double-check-availability.csv")
+
+
+def collection_cycle_path(path, mode, users):
+    if mode == AVAILABILITY_MODE:
+        cohort = hashlib.sha256("\n".join(sorted(users)).encode()).hexdigest()[:24]
+        return path.with_suffix(".double-check-" + cohort + ".json")
+    return audit_cycle_path(path)
+
+
 class Collector:
     def __init__(self, data_dir: Path, session_dir: Path):
         self.data_dir = data_dir
@@ -210,7 +225,7 @@ class Collector:
         if resume_authorized and request.get("resume_requested") is not True:
             raise ValueError("Invalid collection continuation.")
         audit_mode = request.get("audit_mode", "first_pass")
-        if audit_mode not in ("first_pass", "oldest_first"):
+        if audit_mode not in ("first_pass", *AUDIT_MODES):
             raise ValueError("Unsupported Profile Counts audit mode.")
         owner = str(request.get("owner") or "").strip()
         account = str(request.get("account") or "").strip()
@@ -219,6 +234,8 @@ class Collector:
         expected = valid_username(request.get("expected_handle") or "")
         if request.get("expected_handle") and not expected:
             raise ValueError("The expected Instagram username is invalid.")
+        if audit_mode == AVAILABILITY_MODE and not expected:
+            raise ValueError("A verified Instagram username is required for Double Check availability.")
         # Prefer the owner's already imported Following. Its list is source
         # data for this read-only counts scan, never proof of current followback.
         raw_users = request.get("usernames", [])
@@ -234,7 +251,7 @@ class Collector:
         ))
         if discover and normalized:
             raise ValueError("Choose imported profiles OR optional Instagram Following discovery.")
-        if audit_mode == "oldest_first" and discover:
+        if audit_mode in AUDIT_MODES and discover:
             raise ValueError("Re-audits require the already imported Following list.")
         # Pacing is retained internally; novice users do not need to see settings.
         pacing = dict(max_per_window=request.get("max_per_window", DEFAULT_COUNT),
@@ -271,12 +288,14 @@ class Collector:
             # Prepare disk reads and cycle validation in the candidate namespace
             # before publishing any owner, queue, flags or counters.
             users = [] if discover else normalized
+            if audit_mode == AVAILABILITY_MODE and expected in users:
+                raise ValueError("The account itself cannot enter Double Check availability.")
             candidate_path = self.result_path_for(owner, account)
             cycle = None
             try:
                 saved = read_results(candidate_path)
-                if audit_mode == "oldest_first":
-                    cycle_file = audit_cycle_path(candidate_path)
+                if audit_mode in AUDIT_MODES:
+                    cycle_file = collection_cycle_path(candidate_path, audit_mode, users)
                     previous = resume_cycle(cycle_file, users) if cycle_file.is_file() else None
                     if resume_authorized:
                         frozen = self.audit_cycle
@@ -546,16 +565,16 @@ class Collector:
                             visits = load_history(visits_file, saved)
                             rests_file = batch_path(self.result_path())
                             rests = load_batch_state(rests_file)
-                            if self.audit_mode == "oldest_first":
+                            if self.audit_mode in AUDIT_MODES:
                                 if not self.audit_cycle:
                                     raise RuntimeError("A user-confirmed re-audit cycle is required.")
-                                assert_cycle_current(audit_cycle_path(self.result_path()), self.audit_cycle)
+                                assert_cycle_current(collection_cycle_path(self.result_path(), self.audit_mode, self.usernames), self.audit_cycle)
                                 done = set(self.audit_cycle["done"])
                                 remaining = [u for u in self.audit_cycle["targets"] if u not in done]
                             else:
                                 remaining = [u for u in self.usernames if not valid_saved_measurement(saved.get(u))]
-                            self._update("running", "Re-auditing oldest measurements..."
-                                         if self.audit_mode == "oldest_first" else
+                            self._update("running", "Auditing Double Check availability..." if self.audit_mode == AVAILABILITY_MODE else "Re-auditing oldest measurements..."
+                                         if self.audit_mode in AUDIT_MODES else
                                          "Checking visible Instagram profiles...")
                             for index, username in enumerate(remaining, 1):
                                 if self.stop_signal.is_set():
@@ -579,13 +598,16 @@ class Collector:
                                 with self.lock:
                                     self.wait_until = 0
                                     self.current_profile = username
-                                if self.audit_mode == "oldest_first":
-                                    assert_cycle_current(audit_cycle_path(self.result_path()), self.audit_cycle)
+                                if self.audit_mode in AUDIT_MODES:
+                                    assert_cycle_current(collection_cycle_path(self.result_path(), self.audit_mode, self.usernames), self.audit_cycle)
                                 # Persist a budget event BEFORE navigating. Crashes and
                                 # blocked/login pages cannot silently reset the cooldown.
                                 visits = register_visit(visits_file, visits)
                                 try:
-                                    status, counts = collect_visible_counts(page, username)
+                                    if self.audit_mode == AVAILABILITY_MODE:
+                                        status, counts = collect_visible_counts(page, username, strict_availability=True)
+                                    else:
+                                        status, counts = collect_visible_counts(page, username)
                                 finally:
                                     visits = finish_visit(visits_file, visits)
                                     rests = finish_batch_visit(rests_file, rests, self.pause_every,
@@ -601,8 +623,15 @@ class Collector:
                                 if counts:
                                     row.update(followers=str(counts[0]), following=str(counts[1]),
                                                approximate=str(bool(counts[2])).lower())
-                                if self.audit_mode == "oldest_first":
-                                    assert_cycle_current(audit_cycle_path(self.result_path()), self.audit_cycle)
+                                if self.audit_mode in AUDIT_MODES:
+                                    assert_cycle_current(collection_cycle_path(self.result_path(), self.audit_mode, self.usernames), self.audit_cycle)
+                                if self.audit_mode == AVAILABILITY_MODE:
+                                    # Availability is latest attempt, independent of the
+                                    # last successful numerical measurement.
+                                    with self.lock:
+                                        evidence_file = availability_path(self.result_path())
+                                        evidence = read_results(evidence_file)
+                                        save_results(evidence_file, {**evidence, username: row}, expected=evidence)
                                 # A later blocked/failed recheck never erases the last
                                 # successful observation from the latest-results index.
                                 previous = saved.get(username, {})
@@ -616,9 +645,9 @@ class Collector:
                                     updated = {**saved, username: row}
                                     save_results(self.result_path(), updated, expected=saved)
                                     saved = updated
-                                if self.audit_mode == "oldest_first":
+                                if self.audit_mode in AUDIT_MODES:
                                     # Journal completion AFTER all durable per-profile writes.
-                                    self.audit_cycle = mark_attempt(audit_cycle_path(self.result_path()),
+                                    self.audit_cycle = mark_attempt(collection_cycle_path(self.result_path(), self.audit_mode, self.usernames),
                                                                     self.audit_cycle, username)
                                     completed = len(self.audit_cycle["done"])
                                     denominator = len(self.audit_cycle["targets"])
@@ -631,8 +660,8 @@ class Collector:
                                 return
                             assert_results_unchanged(self.result_path(), saved)
                             unresolved = any(not valid_saved_measurement(saved.get(u)) for u in self.usernames)
-                            if self.audit_mode == "oldest_first":
-                                assert_cycle_current(audit_cycle_path(self.result_path()), self.audit_cycle)
+                            if self.audit_mode in AUDIT_MODES:
+                                assert_cycle_current(collection_cycle_path(self.result_path(), self.audit_mode, self.usernames), self.audit_cycle)
                                 done = len(self.audit_cycle["done"])
                                 total = len(self.audit_cycle["targets"])
                                 self._update("complete" if done == total else "partial",
@@ -754,6 +783,9 @@ class Collector:
         with self.lock:
             if saved is None:
                 saved = read_results(self.result_path()) if self.owner and self.account else {}
+            if self.audit_mode == AVAILABILITY_MODE and self.owner and self.account:
+                evidence = read_results(availability_path(self.result_path()))
+                saved = {u: evidence[u] for u in self.audit_cycle["done"] if u in evidence} if self.audit_cycle else {}
             good = sum(valid_saved_measurement(saved.get(u)) for u in self.usernames)
             error = sum(saved.get(u, {}).get("status") == "error" for u in self.usernames)
             unavailable = sum(saved.get(u, {}).get("status") == "unavailable" for u in self.usernames)
@@ -810,6 +842,14 @@ class Collector:
             data = read(*args)
             payload = {"rows": data} if isinstance(data, list) else dict(data)
             return {**payload, "owner": self.owner, "account": self.account, "job_id": self.job_id}
+
+    def availability_results(self, request):
+        owner, account = str(request.get("owner") or ""), str(request.get("account") or "")
+        if not _valid_count_scope(owner, account):
+            raise ValueError("Select a valid IG Cleaner workspace.")
+        with self.lock:
+            evidence = read_results(availability_path(self.result_path_for(owner, account)))
+            return {"owner": owner, "account": account, "rows": list(evidence.values())}
 
     def results(self):
         with self.lock:
@@ -1046,7 +1086,7 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
         def do_POST(self):
             if not self._authorized():
                 return
-            if self.path not in ("/api/start", "/api/load", "/api/stop", "/api/resume", "/api/auto", "/api/queue/init", "/api/queue/append", "/api/continue", "/api/config", "/api/actions/start", "/api/actions/history", "/api/actions/pause", "/api/actions/cancel-batch", "/api/actions/continue", "/api/actions/protect", "/api/actions/skip", "/api/actions/review-batch", "/api/actions/approve-batch", "/api/actions/defer-protected-batch", "/api/actions/replan-batch", "/api/actions/new-batch", "/api/actions/deferred-batches", "/api/actions/recheck-batch", "/api/actions/recheck-history", "/api/actions/history-recheck-status", "/api/actions/open-profile", "/api/actions/open-dual-chrome", "/api/actions/dual-robots/start", "/api/actions/dual-robots/stop", "/api/actions/dual-robots/stop-one", "/api/actions/dual-robots/restart-one", "/api/actions/dual-robots/preflight", "/api/actions/dual-action-workspaces/configure", "/api/actions/dual-action-workspaces/preflight-new-one", "/api/actions/dual-action-workspaces/start-one", "/api/actions/dual-action-workspaces/pause-one", "/api/actions/dual-action-workspaces/cancel-batch-one", "/api/actions/dual-action-workspaces/review-one", "/api/actions/dual-action-workspaces/archived-one", "/api/actions/dual-action-workspaces/archived-detail-one", "/api/actions/dual-action-workspaces/open-review-one", "/api/actions/dual-action-workspaces/approve-one", "/api/actions/live-start", "/api/actions/live-stop", "/api/actions/live-results", "/api/developer/audit", "/api/developer/live-start", "/api/developer/live-stop", "/api/developer/action-start", "/api/developer/action-stop", "/api/update/check", "/api/update/download", "/api/update/cancel", "/api/update/install", "/api/recovery/preview", "/api/recovery/generations", "/api/recovery/export-generation", "/api/recovery/export-live", "/api/recovery/compare-live", "/api/recovery/capture-status", "/api/recovery/capture", "/api/recovery/inspect-import", "/api/recovery/adopt-import", "/api/recovery/begin-restore", "/api/recovery/finish-restore", "/api/recovery/abandon-restore"):
+            if self.path not in ("/api/double-check/availability", "/api/start", "/api/load", "/api/stop", "/api/resume", "/api/auto", "/api/queue/init", "/api/queue/append", "/api/continue", "/api/config", "/api/actions/start", "/api/actions/history", "/api/actions/pause", "/api/actions/cancel-batch", "/api/actions/continue", "/api/actions/protect", "/api/actions/skip", "/api/actions/review-batch", "/api/actions/approve-batch", "/api/actions/defer-protected-batch", "/api/actions/replan-batch", "/api/actions/new-batch", "/api/actions/deferred-batches", "/api/actions/recheck-batch", "/api/actions/recheck-history", "/api/actions/history-recheck-status", "/api/actions/open-profile", "/api/actions/open-dual-chrome", "/api/actions/dual-robots/start", "/api/actions/dual-robots/stop", "/api/actions/dual-robots/stop-one", "/api/actions/dual-robots/restart-one", "/api/actions/dual-robots/preflight", "/api/actions/dual-action-workspaces/configure", "/api/actions/dual-action-workspaces/preflight-new-one", "/api/actions/dual-action-workspaces/start-one", "/api/actions/dual-action-workspaces/pause-one", "/api/actions/dual-action-workspaces/cancel-batch-one", "/api/actions/dual-action-workspaces/review-one", "/api/actions/dual-action-workspaces/archived-one", "/api/actions/dual-action-workspaces/archived-detail-one", "/api/actions/dual-action-workspaces/open-review-one", "/api/actions/dual-action-workspaces/approve-one", "/api/actions/live-start", "/api/actions/live-stop", "/api/actions/live-results", "/api/developer/audit", "/api/developer/live-start", "/api/developer/live-stop", "/api/developer/action-start", "/api/developer/action-stop", "/api/update/check", "/api/update/download", "/api/update/cancel", "/api/update/install", "/api/recovery/preview", "/api/recovery/generations", "/api/recovery/export-generation", "/api/recovery/export-live", "/api/recovery/compare-live", "/api/recovery/capture-status", "/api/recovery/capture", "/api/recovery/inspect-import", "/api/recovery/adopt-import", "/api/recovery/begin-restore", "/api/recovery/finish-restore", "/api/recovery/abandon-restore"):
                 self._send(404, {"error": "Ruta desconocida."})
                 return
             is_recovery = self.path.startswith("/api/recovery/")
@@ -1289,6 +1329,8 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                     result = collector.begin_import(data)
                 elif self.path == "/api/queue/append":
                     result = collector.append_import(data)
+                elif self.path == "/api/double-check/availability":
+                    result = collector.availability_results(data)
                 elif self.path == "/api/auto":
                     result = collector.auto_start(data)
                 elif self.path == "/api/load":

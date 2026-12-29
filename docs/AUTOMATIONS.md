@@ -1,3 +1,9 @@
+## Double Check availability (read-only, Windows)
+
+Use **Automations → Profile Counts → Double Check availability**. The queue is exactly the current account's previously confirmed, non-followback Double Check remainder, never first reviews, protected/snoozed profiles, or the owner. A change of scope or cycle while staging aborts admission. The existing visible Chrome worker, pacing, authentication, pause and resume controls are reused. No follow/unfollow, cancellation, review confirmation or Double Check cycle advancement occurs.
+
+A separate owner/account availability CSV retains the latest observation per username; a cohort-specific resumable journal is isolated from ordinary Profile Counts re-audit. A successful visible measurement is Available; an explicit Instagram page-unavailable message is Unavailable (not proof of deletion, suspension or blocking); missing counts, redirects and errors are Inconclusive. Login/challenge/limits stop collection. Review and Automations display the same pending-cohort summary; results retain observed timestamps and can be filtered. Availability observations do not erase previous successful counts. The standalone HTML does not run the local Chrome controller; use the installed Windows application.
+
 ## 2026-10-19 — Developer real-login preservation: OTP, device registration and production write barriers
 
 Found a **real user login regression** caused by trying to perform production writes from an otherwise read-only Developer Edition. A valid native Android password or OTP login was followed by `touchDevice()` (Supabase device upsert) and thus could appear failed despite authentication. Both normal-user auth and production safety are now separate:

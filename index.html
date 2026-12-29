@@ -2475,6 +2475,9 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 #page-list.active{padding-right:26px!important}.page-section-live .focuslab-grid{padding-right:16px!important}.section-live-panel .title,.live-sidepanel .title{position:static!important;background:none!important;color:#7f93ac!important}
 .live-mini,.session-card,.always-kpi,.tab-session-card,.goal-kpi,.pace-kpi,.safety-kpi{background:#101b29!important;border-color:var(--igc-line)!important;border-radius:13px!important}
 /* Focus becomes a review session workspace */
+#extraFocusModal{position:fixed!important;inset:0!important;z-index:2147483000!important;align-items:center;justify-content:center}
+#extraFocusModal:not(.show){display:none!important}
+#extraFocusModal.show{display:flex!important}
 .safe-focus-popup,.modal#extraFocusModal{background:rgba(3,6,10,.84)!important;backdrop-filter:blur(16px)!important;padding:28px!important}
 .safe-focus-box,#extraFocusModal .modalbox{width:min(1120px,96vw)!important;max-width:none!important;height:min(760px,90vh)!important;max-height:90vh!important;overflow:hidden!important;padding:0!important;border-radius:28px!important;border:1px solid rgba(115,181,255,.24)!important;background:linear-gradient(145deg,#0f1a29,#09111c)!important;box-shadow:0 40px 120px rgba(0,0,0,.64)!important;display:grid!important;grid-template-rows:auto minmax(0,1fr)!important}
 .safe-focus-head,#extraFocusModal>.modalbox>h3,#extraFocusModal>.modalbox>p{padding-left:22px!important;padding-right:22px!important}.safe-focus-head{padding-top:18px!important;padding-bottom:15px!important;border-bottom:1px solid var(--igc-line)!important;background:rgba(255,255,255,.014)!important}.safe-focus-head h3,#extraFocusModal h3{font-size:22px!important;letter-spacing:-.03em!important}.safe-focus-head p,#extraFocusModal p{font-size:10px!important}.safe-focus-close,#extraFocusModal .x{background:#111d2b!important;border:1px solid var(--igc-line)!important;color:#dce9f7!important}
@@ -2752,6 +2755,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 </button>
 </div>
 <div class="focuslab-kpi-row" id="doubleCheckStats" style="margin-top:12px"></div>
+<div class="note">La auditoría de vigencia de Double Check se ejecuta desde Automations de la aplicación de Windows. No modifica revisiones ni relaciones.</div>
 <div class="btnrow" style="margin-top:10px">
 <button class="btn" onclick="resetDoubleCheckCycle()">Reset Double Check cycle</button>
 <button class="btn red" onclick="igcCancelCurrentFocusBatch()">Cancel active batch</button>
@@ -2801,7 +2805,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <option value="reviewed_bad_not_closed">Revisadas + no me siguen + no cerradas</option>
 <option value="pending">Pendientes</option>
 <option value="changed_reviewed">Revisados pero cambió relación</option>
-<option value="probably_closed">Probablemente cerrada</option>
+<option value="probably_closed">Revisada antigua (sin prueba de cierre)</option>
 <option value="possible_refollow">Posible re-follow accidental</option>
 <option value="snoozed">Pausadas temporalmente</option>
 <option value="priority_critical">Prioridad crítica</option>
@@ -2822,7 +2826,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <option value="long_username">Username largo</option>
 <option value="missing_date">Sin fecha</option>
 <option value="no_followback">No me sigue</option>
-<option value="probably_closed">Probablemente cerrada</option>
+<option value="probably_closed">Revisada antigua (sin prueba de cierre)</option>
 <option value="possible_refollow">Posible re-follow</option>
 </select>
 </div>
@@ -2856,7 +2860,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <label class="btn"><input id="hideProtected" onchange="applyFilters()" type="checkbox"/> Ocultar protegidos</label>
 <label class="btn"><input checked="" id="hideDone" onchange="applyFilters()" type="checkbox"/> Ocultar verificados</label>
 <label class="btn"><input checked="" id="hideLatestDay" onchange="applyFilters()" type="checkbox"/> Ocultar fecha más reciente/hoy</label>
-<label class="btn"><input checked="" id="markOldReviewedClosed" onchange="applyFilters()" type="checkbox"/> Marcar antiguas revisadas como probablemente cerradas</label>
+<label class="btn"><input checked="" id="markOldReviewedClosed" onchange="applyFilters()" type="checkbox"/> Marcar antiguas revisadas como revisadas antiguas (sin prueba de cierre)</label>
 <button class="btn" onclick="showVerifiedRows()">Mostrar verificados</button>
 <button class="btn" onclick="showLatestDayRows()">Mostrar fecha más reciente/hoy</button>
 <button class="btn" onclick="applyDefaultListView()">Vista default</button>
@@ -2892,7 +2896,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <option value="60">5+ años</option>
 </select>
 </div>
-<button class="btn" onclick="showProbablyClosed()">🪦 Ver probablemente cerradas</button>
+<button class="btn" onclick="showProbablyClosed()">🪦 Ver revisadas antiguas (sin prueba de cierre)</button>
 <button class="btn orange" onclick="showPossibleRefollow()">🔁 Ver posibles re-follow</button>
 <span class="date" id="dateHint">—</span>
 </div>
@@ -3030,7 +3034,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <button class="btn orange" onclick="nextRecommendedBlock40()">🎯 Recomendado 40</button>
 <button class="btn" onclick="showAllUsersDirect()">👥 Ver todos los usuarios</button>
 <button class="btn red" onclick="showPendingBadDirect()">🔥 Ver pendientes malos</button>
-<button class="btn" onclick="showProbablyClosed()">🪦 Ver probablemente cerradas</button>
+<button class="btn" onclick="showProbablyClosed()">🪦 Ver revisadas antiguas (sin prueba de cierre)</button>
 <button class="btn orange" onclick="showPossibleRefollow()">🔁 Ver posible re-follow</button>
 <button class="btn" onclick="undoLastVerificationBatch()">↩ Deshacer última verificación</button>
 <button class="btn primary" onclick="openSelectedPendingTabs()">🔗 Abrir seleccionados no revisados</button>
@@ -4991,6 +4995,8 @@ function cancelGuidedSession100(){
 
 
 function showPage(id){
+  const previous=document.querySelector?.('.page.active');
+  if(previous&&previous.id!=='page-'+id){closeExtraFocusModal();closeSafeFocusPopup();}
   cleanupResolvedActiveBatch('showPage');
   if(id==='list' && currentMode!=='following')setMode('following');
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -6374,7 +6380,7 @@ function renderTable(){
     const pr=calcPriority(r);
     const closed=isProbablyClosed(r);
     const refollow=isPossibleRefollow(r);
-    const closedBadge=closed?'<span class="closed-badge" title="Cuenta revisada con fecha antigua; si el enlace no abre, probablemente la cuenta cerró o cambió de usuario.">🪦 Probablemente cerrada</span>':'';
+    const closedBadge=closed?'<span class="closed-badge" title="Cuenta revisada con fecha antigua; si el enlace no abre, probablemente la cuenta cerró o cambió de usuario.">🪦 Revisada antigua (sin prueba de cierre)</span>':'';
     const refollowBadge=refollow?'<span class="refollow-badge" title="La cuenta fue revisada antes, pero la fecha actual de follow parece posterior a la revisión.">🔁 Posible re-follow</span>':'';
     const extraReasons=[];
     if(refollow)extraReasons.push(possibleRefollowReason(r));
@@ -6499,7 +6505,7 @@ function isProbablyClosed(row){
 }
 function probablyClosedReason(row){
   if(!isProbablyClosed(row))return '';
-  return `probablemente cerrada: revisada + antigüedad suficiente (${formatDateFromTs(row.dateMain) || 'sin fecha'})`;
+  return `revisada antigua: antigüedad, no prueba de cierre (${formatDateFromTs(row.dateMain) || 'sin fecha'})`;
 }
 function isPossibleRefollow(row){
   if(!row || !doneSet.has(row.username))return false;
@@ -6518,7 +6524,7 @@ function showProbablyClosed(){
   const er=document.getElementById('excelReviewed'); if(er)er.value='reviewed';
   applyFilters();
   showPage('list');
-  msg(`Mostrando ${filteredRows.length} cuentas probablemente cerradas.`, 'i');
+  msg(`Mostrando ${filteredRows.length} cuentas revisadas antiguas (sin prueba de cierre).`, 'i');
 }
 function showPossibleRefollow(){
   const hd=document.getElementById('hideDone'); if(hd)hd.checked=false;
@@ -6606,14 +6612,14 @@ function renderAlwaysAccountSummary(){
     <div class="always-section">
       <div class="always-section-title">Alertas</div>
       <div class="always-grid">
-        <div class="always-kpi neutral"><b style="color:#cbd5e1">${s.probablyClosed}</b><span>prob. cerradas</span></div>
+        <div class="always-kpi neutral"><b style="color:#cbd5e1">${s.probablyClosed}</b><span>revisadas antiguas · sin verificar</span></div>
         <div class="always-kpi warn"><b>${s.possibleRefollow}</b><span>posible re-follow</span></div>
         <div class="always-kpi neutral"><b>${s.protectedCount}</b><span>protected</span></div>
-        <div class="always-kpi ok"><b>${s.resolved}</b><span>resueltas total</span></div>
+        <div class="always-kpi ok"><b>${s.resolved}</b><span>resueltas · todos los seguidos</span></div>
       </div>
     </div>
 
-    <div class="closed-note">
+    <div class="closed-note">Las revisadas antiguas se estiman por antigüedad; no prueban cierre. Resueltas incluye todos los seguidos, no solo los que no te siguen.<br>
       Lógica: “no me siguen real” nunca cambia porque es el dato bruto del export. “No me siguen pendientes” sí baja cuando verificas/proteges, porque esas cuentas ya quedan resueltas.
     </div>
   `;
@@ -6728,7 +6734,7 @@ function updateSessionPanel(){
     <div class="session-card"><b>${p.visibleReviewed}</b><span>visible verified</span></div>
     <div class="session-card"><b style="color:var(--orange)">${p.visiblePending}</b><span>Visible pending</span></div>
     <div class="session-card"><b style="color:var(--orange)">${p.changed}</b><span>relationship changed</span></div>
-    <div class="session-card"><b style="color:#cbd5e1">${probClosedTotal}</b><span>likely inactive</span></div>
+    <div class="session-card"><b style="color:#cbd5e1">${probClosedTotal}</b><span>old reviewed (unverified)</span></div>
     <div class="session-card"><b style="color:var(--orange)">${refollowTotal}</b><span>possible re-follow</span></div>
     <div class="session-card"><b style="color:var(--yellow)">${p.hiddenSelected}</b><span>selected outside view</span></div>
   `;
@@ -6764,7 +6770,7 @@ function updateSessionPanel(){
       <div class="live-mini"><b style="color:var(--purple)">${sessionStats.protected}</b><span>protected this session</span></div>
       <div class="live-mini"><b>${p.selectedTotal}</b><span>visible selected</span></div>
       <div class="live-mini"><b style="color:var(--orange)">${p.selectedPending}</b><span>Visible pending</span></div>
-      <div class="live-mini"><b style="color:#cbd5e1">${probClosedTotal}</b><span>likely inactive</span></div>
+      <div class="live-mini"><b style="color:#cbd5e1">${probClosedTotal}</b><span>old reviewed (unverified)</span></div>
       <div class="live-mini"><b style="color:var(--orange)">${refollowTotal}</b><span>re-follow</span></div>
     `;
   }
@@ -9377,8 +9383,8 @@ function renderEstimatedProgress(followingRows,followerRows){
       <div class="progress-kpi"><b style="color:var(--orange)">${followersPending}</b><span>pending followers</span></div>
       <div class="progress-kpi"><b style="color:var(--red)">${followersHighRiskPending}</b><span>high-risk pending followers</span></div>
       <div class="progress-kpi"><b>${followersPct}%</b><span>avance followers</span></div>
-      <div class="progress-kpi"><b style="color:#cbd5e1">${followingProbClosed}</b><span>following prob. cerradas</span></div>
-      <div class="progress-kpi"><b style="color:#cbd5e1">${followersProbClosed}</b><span>followers prob. cerradas</span></div>
+      <div class="progress-kpi"><b style="color:#cbd5e1">${followingProbClosed}</b><span>following revisadas antiguas · sin verificar</span></div>
+      <div class="progress-kpi"><b style="color:#cbd5e1">${followersProbClosed}</b><span>followers revisadas antiguas · sin verificar</span></div>
       <div class="progress-kpi"><b style="color:var(--orange)">${followingRefollow}</b><span>posible re-follow</span></div>
     </div>
 
@@ -9389,7 +9395,7 @@ function renderEstimatedProgress(followingRows,followerRows){
       <br>
       Lectura rápida: si estás limpiando following, el dato más importante es “pendientes no me siguen” (${followingPendingBad}); ahí está el mayor potencial de reducción sin perder reciprocidad.
       <br>
-      Cuentas probablemente cerradas: ${followingProbClosed} en following y ${followersProbClosed} en followers. Posible re-follow accidental: ${followingRefollow}.
+      Cuentas revisadas antiguas (sin prueba de cierre): ${followingProbClosed} en following y ${followersProbClosed} en followers. Posible re-follow accidental: ${followingRefollow}.
     </div>
   `;
 }
@@ -11525,7 +11531,7 @@ function focusContextText(row,kind='main'){
   return parts.filter(Boolean).join(' · ') || row.relation || (row.riskReasons||[]).join(' · ') || '';
 }
 
-function closeExtraFocusModal(){const modal=document.getElementById('extraFocusModal');if(modal){modal.classList.remove('show');modal.style.display=''}}
+function closeExtraFocusModal(){const modal=document.getElementById('extraFocusModal');if(modal){modal.classList.remove('show');modal.style.display='none'}}
 function showExtraFocusModal(kind,rows,label){if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   
   // Legacy accepted-request review must use the same saved cohort as Safe Focus.
@@ -12285,9 +12291,7 @@ function resetDoubleCheckCycle(show=true){return igcResetRecheckCycle('double',s
 </script>
 <div class="modal" id="extraFocusModal">
 <div class="modalbox">
-<button class="x" onclick="closeExtraFocusModal()">×</button>
-<h3 id="extraFocusTitle">Revisión de foco</h3>
-<p class="muted" id="extraFocusText"></p>
+<div class="safe-focus-head"><div><h3 id="extraFocusTitle">Revisión de foco</h3><p class="muted" id="extraFocusText"></p></div><button class="safe-focus-close" onclick="closeExtraFocusModal()" aria-label="Cerrar revisión">×</button></div>
 
 
 
