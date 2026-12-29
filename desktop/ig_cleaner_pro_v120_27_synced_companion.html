@@ -2968,7 +2968,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 
 <div class="igc-page-flow"><div class="igc-page-head"><div class="igc-page-eyebrow">FOLLOWING WORKSPACE</div><h2>Review</h2><p>This section only covers accounts you follow. Your followers have their own module.</p></div><div class="panel igc-review-summary">
 <div class="title">Following — cleanup status</div>
-<div class="igc-section-purpose">Focus, Recheck, Double Check, protection and reviews for accounts you follow are managed here.</div>
+<div class="igc-section-purpose">Focus, Double Check, protection and reviews for accounts you follow are managed here.</div>
 <div class="statrow" id="statsRow"></div>
 </div><div class="panel v113-critical-panel" id="v113CriticalPanel">
 <div class="title">🚨 Critical priority overview</div>
@@ -14185,7 +14185,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
       <div class="v113-critical-card warn"><b>${risky.length}</b><strong>Medium/high risk</strong><span>Críticas con señales de riesgo.</span></div>
       <div class="v113-critical-card info"><b>${reviewed.length}</b><strong>Previously reviewed</strong><span>Still present even though they were reviewed.</span></div>
     `:`<div class="v113-critical-card info"><b>0</b><strong>No critical priority</strong><span>No hay cuentas críticas bajo las reglas actuales.</span></div>`;
-    plan.innerHTML=critical.length?`<b>Plan recomendado:</b><ol><li>Empieza por prioridad crítica real.</li><li>Después usa Recheck o Double Check.</li><li>Luego sigue con prioridad alta+.</li></ol>`:`<b>Plan recomendado:</b><ol><li>No hay prioridad crítica real en este momento.</li><li>Sigue con prioridad alta+ o Double Check general.</li></ol>`;
+    plan.innerHTML=critical.length?`<b>Plan recomendado:</b><ol><li>Empieza por prioridad crítica real.</li><li>Después usa Double Check.</li><li>Luego sigue con prioridad alta+.</li></ol>`:`<b>Plan recomendado:</b><ol><li>No hay prioridad crítica real en este momento.</li><li>Sigue con prioridad alta+ o Double Check general.</li></ol>`;
   }
   window.v113RefreshAll=function(force=false){
     clearTimeout(V113.timer);
@@ -14288,7 +14288,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     plan.innerHTML=`<b>Plan recomendado:</b><ol>
       <li>Empieza por las <b>${critical.length}</b> críticas del dashboard.</li>
       <li>Dentro de esas, prioriza las <b>${c.risk.length}</b> con riesgo medio/alto.</li>
-      <li>Después revisa las <b>${c.reviewed.length}</b> ya revisadas con Double Check/Recheck.</li>
+      <li>Después revisa las <b>${c.reviewed.length}</b> ya revisadas con Double Check.</li>
       <li>Separa las probables cerradas para no mezclarlas con cuentas reales.</li>
     </ol>`;
   }
@@ -14438,7 +14438,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
         key:'reviewAgain',
         title:'Revisar de nuevo',
         tone:'warn',
-        why:'Ya pasaron por revisión o están vigentes, pero siguen cayendo en crítica. No conviene marcarlas a ciegas: usa Double Check/Recheck.',
+        why:'Ya pasaron por revisión o están vigentes, pero siguen cayendo en crítica. No conviene marcarlas a ciegas: usa Double Check.',
         action:'Double check',
         rows:rows.filter(r=>isReviewed(r)&&!probablyClosed(r))
       },
@@ -15013,7 +15013,7 @@ tr.v119-html-unknown td{background:rgba(145,160,255,.035)}
     const src=S.source==='zip'?'ZIP':'carga manual';
     if(S.partial){
       el.innerHTML=`<b>HTML detectado · cobertura parcial · ${src}</b><br>
-        El export de Followers empieza después del historial observable de la cuenta. Por eso, <b>estar ausente del HTML no demuestra que alguien no te siga</b>. Las ausencias quedan como DESCONOCIDO y no entran a NO ME SIGUE, Foco, Recheck ni Double Check.
+        El export de Followers empieza después del historial observable de la cuenta. Por eso, <b>estar ausente del HTML no demuestra que alguien no te siga</b>. Las ausencias quedan como DESCONOCIDO y no entran a NO ME SIGUE, Foco ni Double Check.
         <div class="v119-kpis"><span class="v119-chip">${S.mutual} ME SIGUE confirmados</span><span class="v119-chip">${S.unknown} AUSENCIAS NO CONCLUYENTES</span><span class="v119-chip">${S.start?'followers desde '+fmt(S.start):'rango HTML no declarado'}</span><span class="v119-chip">historial observado desde ${fmt(S.oldestObserved)}</span></div>
         <div class="v119-note">JSON conserva exactamente su comportamiento anterior. Si el HTML cubre todo el historial observable, la app sí puede usar las ausencias como candidatos NO ME SIGUE.</div>`;
     }else{
