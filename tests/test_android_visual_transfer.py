@@ -75,7 +75,7 @@ class PrivateAndroidEvidenceTests(unittest.TestCase):
         self.assertIn("selector=class", script)
         self.assertIn("selector=notClass", script)
         self.assertIn("expected=2", script)
-        self.assertIn("expected=15", script)
+        self.assertIn("expected=16", script)
         self.assertLess(script.index("adb shell wm dismiss-keyguard"), script.index("for suite in visual functional"))
         self.assertIn("device.wakeUp()", source)
         self.assertIn('device.executeShellCommand("wm dismiss-keyguard")', source)
@@ -130,11 +130,11 @@ if args[:3] == ["shell", "am", "instrument"]:
     with Path("calls").open("a") as out:
         out.write(viewport + ":" + suite + "\\n")
     scenario = os.environ["IGC_SUITE_FIXTURE"]
-    count = 2 if suite == "visual" else 15
+    count = 2 if suite == "visual" else 16
     if scenario == "visual_count" and suite == "visual":
         count = 1
     if scenario == "functional_count" and suite == "functional":
-        count = 14
+        count = 15
     if scenario == "false_green" and suite == "visual":
         print("not a summary: OK (2 tests)")
     else:

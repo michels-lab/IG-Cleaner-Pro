@@ -78,7 +78,7 @@ for viewport in compact wide; do
     adb shell wm density 320
   fi
   # Run visual QA in a fresh instrumentation process before the other tests.
-  # The other 15 tests still execute at each viewport; no test is removed.
+  # The other 16 tests still execute at each viewport; no test is removed.
   adb shell am force-stop com.michelslab.igcleaner.beta
   adb shell input keyevent KEYCODE_WAKEUP
   adb shell wm dismiss-keyguard
@@ -95,7 +95,7 @@ for viewport in compact wide; do
       expected=2
     else
       selector=notClass
-      expected=15
+      expected=16
     fi
     suite_log="artifacts/visual/android/instrumentation-$viewport-$suite.txt"
     if ! adb shell am instrument -w -r -e viewport "$viewport" \

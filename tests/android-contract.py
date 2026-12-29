@@ -178,9 +178,10 @@ for token in ("createDoubleCheckBatch", "fetchDoubleCheckCycle", "persistDoubleC
     assert token in main, f"Native Double Check/last-batch missing: {token}"
 for token in ("followingAndFollowerDatesHaveCorrectDirectionAndHistory",
               "oldDesktopBatchDatesSurviveNewSnapshotAndUnknownsStayUnknown",
-              "pendingAndLastBatchUseOwnDatesAndSourceDevice"):
+              "pendingAndLastBatchUseOwnDatesAndSourceDevice",
+              "doubleCheckRequiresFollowingConfirmationAndPrioritizesStaleThenOldest"):
     assert token in focus_test, f"Missing runtime Focus insight QA: {token}"
-# 15 existing public tests + two new request-scope instrumentation cases.
+# 15 existing public tests + two request-scope cases + one Double Check eligibility case.
 request_scope_tests = (ROOT / "android/app/src/androidTest/java/com/michelslab/igcleaner/RememberedAccountSwitchTest.java").read_text(encoding="utf-8")
 for token in ("scopedTransportDiscardsLateSuccessAndNeverRefreshesDifferentOwner",
               "sameScopeRefreshRetainsFrozenPathAndUpsertDoesNotMutateInput"):
@@ -189,7 +190,7 @@ visual_runner = (ROOT / "tools/run_android_about_ui.sh").read_text(encoding="utf
 # Visual isolation must keep the entire public inventory: both About tests
 # plus all other classes, including the flavor-specific skipped tests.
 for token in ('for viewport in compact wide', 'for suite in visual functional',
-              'selector=class', 'expected=2', 'selector=notClass', 'expected=15',
+              'selector=class', 'expected=2', 'selector=notClass', 'expected=16',
               '-e "$selector" com.michelslab.igcleaner.AboutRenderTest'):
     assert token in visual_runner, f"Android instrumentation coverage missing: {token}"
 assert 'if ! grep -Eq "^OK ' in visual_runner, "Each native suite must prove its exact test count"

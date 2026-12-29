@@ -162,4 +162,25 @@ public final class FocusInsightsTest {
         assertTrue(desktopEvent.contains("Activity recorded"));
         assertFalse(desktopEvent.contains("0 profiles"));
     }
+    @Test
+    public void doubleCheckRequiresFollowingConfirmationAndPrioritizesStaleThenOldest() throws Exception {
+        JSONObject state = new JSONObject().put("reviewedMeta", new JSONObject()
+                .put("checked", new JSONObject().put("mode","following").put("reviewedAt",200L))
+                .put("other", new JSONObject().put("mode","followers").put("reviewedAt",100L)))
+                .put("profileHistory", new JSONObject()
+                        .put("opened", new JSONObject().put("events", new JSONArray().put(
+                                new JSONObject().put("event","open").put("details",new JSONObject().put("kind","main")))))
+                        .put("stale", new JSONObject().put("events", new JSONArray().put(
+                                new JSONObject().put("event","review").put("ts",300L).put("details",new JSONObject().put("kind","main"))))));
+        Map<String, JSONObject> followers = new HashMap<>();
+        java.util.Set<String> protectedUsers = new java.util.HashSet<>();
+        assertTrue(FocusInsights.doubleCheckEligible(state,"checked","self",followers,protectedUsers,1000L));
+        assertTrue(FocusInsights.doubleCheckEligible(state,"stale","self",followers,protectedUsers,1000L));
+        for (String user : new String[]{"fresh","opened","other","self"})
+            assertFalse(FocusInsights.doubleCheckEligible(state,user,"self",followers,protectedUsers,1000L));
+        assertTrue(FocusInsights.compareDoubleCheck(false,300L,true,100L)<0);
+        assertTrue(FocusInsights.compareDoubleCheck(true,100L,true,200L)<0);
+        state.put("followersEvidence",new JSONObject().put("partial",true));
+        assertFalse(FocusInsights.doubleCheckEligible(state,"checked","self",followers,protectedUsers,1000L));
+    }
 }

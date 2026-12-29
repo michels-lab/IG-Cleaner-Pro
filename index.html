@@ -2705,7 +2705,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 
 <div class="igc-page-flow"><div class="igc-page-head"><div class="igc-page-eyebrow">FOLLOWING WORKSPACE</div><h2>Review</h2><p>Esta sección trabaja únicamente con las cuentas que tú sigues. Los followers viven en su propio módulo.</p></div><div class="panel igc-review-summary">
 <div class="title">Following — estado de limpieza</div>
-<div class="igc-section-purpose">Foco, Recheck, Double Check, protección y revisión de las cuentas que tú sigues viven aquí.</div>
+<div class="igc-section-purpose">Foco, Double Check, protección y revisión de las cuentas que tú sigues viven aquí.</div>
 <div class="statrow" id="statsRow"></div>
 </div><div class="panel v113-critical-panel" id="v113CriticalPanel">
 <div class="title">🚨 Resumen de prioridad crítica</div>
@@ -2720,19 +2720,15 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <div class="v113-critical-plan" id="v113CriticalPlan"></div>
 </div><div class="panel pro-quick-panel">
 <div class="title">⚡ Foco y segunda revisión</div>
-<div class="focuslab-note igc-second-review-note"><b>Review cycles:</b> Focus selects pending reviews; <b>Recheck</b> prioritizes reviewed profiles and <b>Double Check</b> prioritizes unverified profiles. Both use separate cycles and confirmation dialogs.</div>
+<div class="focuslab-note igc-second-review-note"><b>Review cycles:</b> Focus handles first reviews. <b>Double Check</b> revisits previously confirmed non-followbacks: changed relationships first, then oldest reviews. No first-time profiles and no repeats within the cycle.</div>
 <div class="workflow-grid">
 <button class="workflow-card focus" data-focus-card="main" onclick="focusMode30()">
 <b>💡 Focus 30</b>
 <span>Select and open ONLY accounts that do not follow you back. Never pad the batch with mutuals.</span>
 </button>
-<button class="workflow-card warning" data-focus-card="recheck" onclick="openRecheckNotFollowingN(30)">
-<b>🔁 Recheck 30</b>
-<span>Prioritize previously reviewed non-followbacks; up to 30 per independent cycle. Confirm the batch afterward.</span>
-</button>
 <button class="workflow-card focus" data-focus-card="double" onclick="openDoubleCheckNoMeSigueN(30)">
 <b>🧿 Double Check 30</b>
-<span>Prioritize unverified non-followbacks; up to 30 per independent cycle. Confirm the batch afterward.</span>
+<span>Second pass of previously confirmed reviews. Changed relationships first, then oldest reviews. Up to 30; confirm afterward.</span>
 </button>
 <button class="workflow-card info" data-focus-card="reviewedNotFollowingView" onclick="showReviewedNotFollowingForRecheck()">
 <b>👁 View reviewed non-followback accounts</b>
@@ -2758,7 +2754,6 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 <div class="focuslab-kpi-row" id="doubleCheckStats" style="margin-top:12px"></div>
 <div class="btnrow" style="margin-top:10px">
 <button class="btn" onclick="resetDoubleCheckCycle()">Reset Double Check cycle</button>
-<button class="btn" onclick="resetRecheckCycle()">Reiniciar ciclo Revisar de nuevo</button>
 <button class="btn red" onclick="igcCancelCurrentFocusBatch()">Cancel active batch</button>
 </div>
 </div><div class="panel">
@@ -3961,10 +3956,10 @@ function igcObserveFocusStorage(raw){
 function igcAssertFocusStorageCurrent(){
   const observed=globalThis.igcFocusStorageBaseline;
   if(!observed)return;
-  if(observed.scope!==igcFocusStorageScope()||
-     localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)!==observed.raw){
+  const scopeChanged=observed.scope!==igcFocusStorageScope();
+  if(scopeChanged||localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)!==observed.raw){
     const error=new Error('Saved Focus cohort changed in another window or account. Reload this workspace before continuing.');
-    error.name='FocusRecoveryRequired';
+    error.name='FocusRecoveryRequired';error.focusReason=scopeChanged?'scope_changed':'cohort_changed';
     throw error;
   }
 }
@@ -3972,7 +3967,7 @@ function igcAssertFocusStorageCurrent(){
 function igcWriteVerifiedFocusCohort(payload,scope=igcFocusStorageScope()){
   const reject=()=>{
     const error=new Error('Saved Focus cohort changed in another window or account, or storage readback differs. Reload this workspace before continuing.');
-    error.name='FocusRecoveryRequired';throw error;
+    error.name='FocusRecoveryRequired';error.focusReason='write_readback_mismatch';throw error;
   };
   if(igcFocusStorageScope()!==scope)reject();
   if(payload===null)localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);
@@ -3999,7 +3994,7 @@ function saveActiveFocusBatch(){
   // during a new Focus attempt, a backup import or an implicit cleanup.
   if(globalThis.igcFocusUnreadableBatch){
     const error=new Error('Hay una tanda guardada ilegible. Exporta respaldo y decide su recuperación explícitamente antes de abrir otra tanda.');
-    error.name='FocusRecoveryRequired';
+    error.name='FocusRecoveryRequired';error.focusReason='unreadable_saved_cohort';
     throw error;
   }
   igcAssertFocusStorageCurrent();
@@ -4110,6 +4105,8 @@ function igcFocusStorageDiagnostic(error,batch){
   const allowedErrors=['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED','SecurityError','FocusRecoveryRequired','InvalidStateError','NotSupportedError','StorageError','Error'];
   const code=allowedErrors.includes(error?.name)?error.name:'StorageError';
   const attempt=typeof window!=='undefined'?window.igcFocusWriteAttempt:null;
+  const reasons=['scope_changed','cohort_changed','write_readback_mismatch','unreadable_saved_cohort'];
+  const reason=reasons.includes(error?.focusReason)?error.focusReason:null;
   const key='activeFocusBatch';
   const format=attempt?.format==='v4'?'v4':(attempt?.format==='v3'?'v3':'v2');
   const attempted=Number.isSafeInteger(attempt?.bytes)&&attempt.bytes>=0
@@ -4128,7 +4125,7 @@ function igcFocusStorageDiagnostic(error,batch){
   }catch{}
   // No error.message or localStorage VALUES enter the report: those can contain usernames.
   return code+' · key '+key+' · format '+format+' · attempted '+attempted+
-    ' · batch size '+batchKiB+' · storage used '+totalMiB+' (estimated)';
+    ' · batch size '+batchKiB+' · storage used '+totalMiB+' (estimated)'+(reason?' · recovery '+reason:'');
 }
 function setActiveFocusBatch(kind,rows,label){
   // Preserve the original public 3-argument signature for Desktop contracts.
@@ -5008,7 +5005,7 @@ function showPage(id){
   if(id==='followersMutual'){renderFollowersMutualTab();renderMutualRealtimePanel();renderLightGoalPanels?.();}
   if(id==='followersFans'){renderFollowersAllWorkspace();renderFollowersRealtimePanel();renderLightGoalPanels?.();}
   if(id==='pendingRequests'){renderPendingRequests();renderPendingRealtimePanel();renderLightGoalPanels?.();}
-  if(id==='list'){updateSessionPanel();renderActionLog();renderRecentActivity();renderAdvancedDashboard();}
+  if(id==='list'){updateSessionPanel();renderDoubleCheckStats();renderActionLog();renderRecentActivity();renderAdvancedDashboard();}
   applyColumnVisibility();
   renderActiveBatchDock();
 }
@@ -6314,6 +6311,7 @@ function renderAll(){
   renderTable();
   updateDateHint();
   updateSessionPanel();
+  renderDoubleCheckStats();
 }
 
 function renderStats(){
@@ -6331,7 +6329,7 @@ function renderStats(){
     <div class="stat"><b style="color:var(--blue)">${rawGood}</b><span>actually follow back</span></div>
     <div class="stat"><b style="color:var(--red)">${effectiveBadCount}</b><span>unresolved non-followbacks</span></div>
     <div class="stat"><b>${done}</b><span>current reviews</span></div>
-    <div class="stat"><b style="color:var(--orange)">${recheck}</b><span>eligible for recheck</span></div>
+    <div class="stat"><b style="color:var(--orange)">${recheck}</b><span>eligible for Double Check</span></div>
     <div class="stat"><b style="color:var(--purple)">${prot}</b><span>protected</span></div>
     <div class="stat"><b style="color:var(--red)">${critical}</b><span>critical priority</span></div>
   `;
@@ -8008,11 +8006,11 @@ function showReviewedNotFollowingForRecheck(){
   if(filter)filter.value='not_following_back';
   applyFilters();
   showPage('list');
-  msg('Mostrando NO ME SIGUE, incluyendo revisados. Usa “Revisar de nuevo 30” para reabrirlos.', 'i');
+  msg('Mostrando NO ME SIGUE, incluyendo revisados. Usa Double Check 30 para volver a comprobar los previamente revisados.', 'i');
 }
 
 function countRecheckNotFollowing(){
-  try{return mainRecheckNotFollowingRows().length;}catch(e){return 0}
+  try{return v96NoMeSigueRowsForRecheck('double',true).length;}catch(e){return 0}
 }
 
 function auditMainFocusLogic(){
@@ -12142,16 +12140,16 @@ function igcReviewCycleView(mode){
 function renderDoubleCheckStats(){
   const el=document.getElementById('doubleCheckStats');
   if(!el)return;
-  const double=igcReviewCycleView('double'),recheck=igcReviewCycleView('recheck');
-  const shared=double||recheck;
+  const double=igcReviewCycleView('double');
+  let first='—';
+  try{first=allMainFocusOpenableRows().length}catch{}
   el.innerHTML=`
-    <div class="focuslab-kpi"><b>${shared?.total??'—'}</b><span>eligible non-followbacks</span></div>
-    <div class="focuslab-kpi"><b>${double?.remaining??'—'}</b><span>Double Check remaining</span>${double?.awaiting?'<small>'+double.awaiting+' awaiting confirmation</small>':''}</div>
-    <div class="focuslab-kpi"><b>${recheck?.remaining??'—'}</b><span>Recheck remaining</span></div>
-    <div class="focuslab-kpi"><b>${shared?shared.total-shared.reviewed:'—'}</b><span>not currently reviewed</span></div>
+    <div class="focuslab-kpi"><b>${first}</b><span>first review available</span></div>
+    <div class="focuslab-kpi"><b>${double?.total??'—'}</b><span>previously reviewed eligible</span></div>
+    <div class="focuslab-kpi"><b>${double?.remaining??'—'}</b><span>Double Check remaining</span></div>
+    <div class="focuslab-kpi"><b>${double?.awaiting??'—'}</b><span>awaiting confirmation</span></div>
   `;
 }
-
 
 /* =========================
    V96 direct recheck/double-check fix
@@ -12181,41 +12179,46 @@ function igcEnsureRecheckCycleRows(batch,observed=null){
   }catch(error){msg('Ciclo de revisión ilegible o cambiado; conserva la tanda y recarga la cuenta.','w');return false;}
 }
 function v96NoMeSigueRowsForRecheck(mode='recheck',includeSeen=false,observed=null){
+  if(mode!=='double'&&mode!=='recheck')return [];
   let seen;
   try{seen=(observed||igcReadRecheckCycle(mode)).seen}catch{return [];}
   const registry=typeof window==='undefined'?null:window.IGC_INSTAGRAM_PROFILES;
   const own=String(registry?.accounts?.find(x=>x.account_key===registry.active)?.username||'').toLowerCase();
   const selected=new Set();
   const rows=withTempMode('following',()=>buildRowsForMode('following'));
-  return rows.filter(r=>{
-    if(!r||typeof r.username!=='string'||!/^[a-z0-9._]{1,30}$/.test(r.username)||r.username===own||selected.has(r.username))return false;
-    if(r.followsBack || r.relationGood || r.htmlUnknown)return false;       // actualmente NO ME SIGUE
-    if(protectedSet.has(r.username))return false;
-    if(isSnoozed(r))return false;
-    if(!includeSeen && seen.has(r.username))return false;
-    selected.add(r.username);return true;
-  }).sort((a,b)=>{
-    // "Revisar de nuevo" prioriza revisados vigentes; Double Check prioriza no verificados.
-    if(mode==='recheck'){
-      const ar=isDoneValidForMode(a,'following')?1:0;
-      const br=isDoneValidForMode(b,'following')?1:0;
-      if(br!==ar)return br-ar;
-    }else{
-      const au=isDoneValidForMode(a,'following')?0:1;
-      const bu=isDoneValidForMode(b,'following')?0:1;
-      if(bu!==au)return bu-au;
+  const ranked=[];
+  for(const r of rows){
+    if(!r||typeof r.username!=='string'||!/^[a-z0-9._]{1,30}$/.test(r.username)||r.username===own||selected.has(r.username))continue;
+    if(r.followsBack||r.relationGood||r.htmlUnknown||protectedSet.has(r.username)||isSnoozed(r))continue;
+    if(!includeSeen&&seen.has(r.username))continue;
+    const prior=igcPriorFollowingReview(r);
+    // Double Check includes only previously confirmed reviews, current or stale.
+    // Legacy Recheck remains recoverable, but no longer has a separate UI entry.
+    if(mode==='double'?!prior.confirmed:(prior.current||!prior.confirmed))continue;
+    selected.add(r.username);
+    ranked.push({r,at:prior.at,current:prior.current,priority:Number(calcPriority(r).score)||0});
+  }
+  return ranked.sort((a,b)=>
+    Number(a.current)-Number(b.current) ||
+    (mode==='recheck'?b.priority-a.priority:0) ||
+    // Unknown review dates rank after known dates, never invent a timestamp.
+    (a.at||Number.MAX_SAFE_INTEGER)-(b.at||Number.MAX_SAFE_INTEGER) || b.priority-a.priority ||
+    (a.r.dateMain||0)-(b.r.dateMain||0)||a.r.username.localeCompare(b.r.username)
+  ).map(x=>x.r);
+}
+function igcPriorFollowingReview(r){
+    if(isDoneValidForMode(r,'following'))return {current:true,confirmed:true,at:Number(typeof reviewedMeta!=='undefined'?reviewedMeta?.[r.username]?.reviewedAt:0)||0};
+    const meta=typeof reviewedMeta!=='undefined'?reviewedMeta?.[r.username]:null;
+    let at=meta?.mode==='following'&&Number(meta.reviewedAt)>0?Number(meta.reviewedAt):0;
+    let confirmed=at>0;
+    const history=typeof profileHistoryOf==='function'?profileHistoryOf(r.username):null;
+    for(const e of (Array.isArray(history?.events)?history.events:[])){
+      if(e?.event==='review'&&['main','following','manual'].includes(String(e.details?.kind||e.details?.section||''))){
+        confirmed=true;
+        at=Math.max(at,Number(e.ts||e.at||e.timestamp||0)||0);
+      }
     }
-
-    const ac=(doneSet.has(a.username)&&!isDoneValidForMode(a,'following'))?1:0;
-    const bc=(doneSet.has(b.username)&&!isDoneValidForMode(b,'following'))?1:0;
-    if(bc!==ac)return bc-ac;
-
-    const ap=calcPriority(a).score||0;
-    const bp=calcPriority(b).score||0;
-    if(bp!==ap)return bp-ap;
-
-    return (a.dateMain||0)-(b.dateMain||0)||a.username.localeCompare(b.username);
-  });
+    return {current:false,confirmed,at};
 }
 function v96OpenNoMeSigueRecheck(n=30,mode='recheck'){
   if(activeFocusBatch?.rows?.length){
@@ -12261,7 +12264,7 @@ function v96OpenNoMeSigueRecheck(n=30,mode='recheck'){
   return true;
 }
 
-function openRecheckNotFollowingN(n=30){return v96OpenNoMeSigueRecheck(n,'recheck');}
+function openRecheckNotFollowingN(n=30){return v96OpenNoMeSigueRecheck(n,'double');}
 function openDoubleCheckNoMeSigueN(n=30){return v96OpenNoMeSigueRecheck(n,'double');}
 function igcResetRecheckCycle(mode,show=true,observed=null){
   if(activeFocusBatch?.rows?.length){msg('Termina la tanda activa antes de reiniciar el ciclo.','w');return false;}
@@ -12706,7 +12709,7 @@ function igcSetFocusRecoveryUI(failed){
   const confirm=document.getElementById('safeFocusConfirmBtn');
   if(confirm)confirm.disabled=!!failed;
   const retry=document.getElementById('safeFocusRetryStorageBtn');
-  if(retry){retry.style.display=failed?'block':'none';retry.disabled=!failed;}
+  if(retry){retry.style.display=failed?'block':'none';retry.disabled=!failed;retry.textContent=String(igcFailedFocusBatch?.diagnostic||'').includes('FocusRecoveryRequired')?'Reload and recover saved state':'Retry save and open';}
   const diagnostic=document.getElementById('safeFocusDiagnosticBtn');
   if(diagnostic){const available=!!failed&&!!igcFailedFocusBatch?.diagnostic;diagnostic.style.display=available?'block':'none';diagnostic.disabled=!available;}
 }
@@ -12736,6 +12739,27 @@ function igcRetryFailedFocus(){
   if(!igcFailedFocusScopeMatches(failed)){
     msg('The account, session or workspace changed. Start a new Focus batch to avoid mixing profiles.','w');
     return false;
+  }
+  // A pre-write recovery fence is not a quota problem. A stale selection may
+  // depend on reviews or lists updated by another window. Reload all scoped
+  // state, not just the cohort key, and NEVER automatically open the old rows.
+  if(String(failed.diagnostic||'').includes('FocusRecoveryRequired')){
+    let raw,scope;
+    try{
+      scope=igcFocusStorageScope();
+      const observed=globalThis.igcFocusStorageBaseline;
+      if(observed&&observed.scope!==scope)throw Error('Workspace changed');
+      raw=localStorage.getItem(LS_ACTIVE_FOCUS_BATCH);
+      if(raw!==null)igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(raw)));
+      if(!igcFailedFocusScopeMatches(failed)||scope!==igcFocusStorageScope()||localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)!==raw)
+        throw Error('Saved cohort changed during recovery');
+    }catch{
+      msg('Saved Focus data is unreadable or changed again. Nothing was deleted or opened. Export a backup and keep the saved batch.','w');return false;
+    }
+    // A full reload is the existing authoritative hydration path for review,
+    // list, protection and cohort state. Do not overwrite any saved bytes.
+    msg('Reloading the current workspace to recover the saved state. No profiles will open automatically.','i');
+    location.reload();return false;
   }
   if(activeFocusBatch?.rows?.length){
     msg('Ya existe una tanda recuperable. Resuélvela antes de intentar otra.','w');
@@ -12789,14 +12813,15 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     if(popup){popup.style.display='flex';popup.classList.add('show');}
     const title=document.getElementById('safeFocusTitle');
     if(title)title.textContent='Focus paused · storage';
+    const recoveryFence=String(window.igcLastFocusStorageError||'').includes('FocusRecoveryRequired');
     const details=document.getElementById('safeFocusText');
-    if(details)details.textContent='No se guardó la tanda; NO se abrieron perfiles ni se marcaron revisiones. Exporta respaldo, libera espacio sin borrar los datos de InstaCleaner y pulsa Retry save and open.'+
-      (window.igcLastFocusStorageError?' Diagnóstico: '+window.igcLastFocusStorageError:'');
+    if(details)details.textContent=(recoveryFence?'Saved Focus state needs recovery. No profiles opened or reviews changed. Reload and recover saved state; keep all IG Cleaner data.':'Browser storage rejected the batch. No profiles opened or reviews changed. Export a backup, then use Retry save and open. Do not delete IG Cleaner data.')+
+      (window.igcLastFocusStorageError?' Diagnostic: '+window.igcLastFocusStorageError:'');
     const preview=document.getElementById('safeConfirmPreview');
-    if(preview)preview.textContent='Tanda sin guardar: no marques perfiles como revisados. El reintento guarda antes de abrir.';
+    if(preview)preview.textContent=recoveryFence?'Retry reloads the current workspace without opening stale selections.':'Batch not saved. Retry saves before opening. Do not mark profiles reviewed.';
     const list=document.getElementById('safeFocusList');
     if(list)list.innerHTML=rows.map(row=>'<div class="safe-focus-row"><b>@'+esc(row.username)+'</b><span>Not opened · save failed</span></div>').join('');
-    msg('Focus pausado por almacenamiento; ninguna pestaña solicitada ni revisión alterada. Usa Retry save and open.','e');
+    msg(recoveryFence?'Focus state needs recovery. No tabs requested or reviews changed.':'Focus paused by storage; no tabs requested or reviews changed.','e');
     return false;
   }
   const saved=activeFocusBatch,openedAt=saved?.openedAt;
@@ -13017,7 +13042,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
       const cycle=igcReviewCycleView(kind);
       if(!cycle)return viewState('Cycle unavailable','—',tag('status','check saved cycle','warn'));
       return state(kind==='double'?'Double Check remaining':'Recheck remaining',cycle.remaining,Math.min(30,cycle.remaining),kind==='recheck'?'warn':(cycle.remaining?'ok':'bad'),[
-        tag('awaiting confirmation',cycle.awaiting),tag('reviewed',cycle.reviewed),tag('eligible',cycle.total),tag('popup',popupOk?'OK':'missing',popupOk?'ok':'bad')
+        tag('awaiting confirmation',cycle.awaiting),tag('eligible',cycle.total),tag('popup',popupOk?'OK':'missing',popupOk?'ok':'bad')
       ].join(' '));
     }
     if(kind==='main'){
@@ -13104,7 +13129,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
       <div class="v113-critical-card warn"><b>${risky.length}</b><strong>Riesgo medio/alto</strong><span>Críticas con señales de riesgo.</span></div>
       <div class="v113-critical-card info"><b>${reviewed.length}</b><strong>Previously reviewed</strong><span>Still present even though they were reviewed.</span></div>
     `:`<div class="v113-critical-card info"><b>0</b><strong>No critical priority</strong><span>No hay cuentas críticas bajo las reglas actuales.</span></div>`;
-    plan.innerHTML=critical.length?`<b>Plan recomendado:</b><ol><li>Empieza por prioridad crítica real.</li><li>Después usa Recheck o Double Check.</li><li>Luego sigue con prioridad alta+.</li></ol>`:`<b>Plan recomendado:</b><ol><li>No hay prioridad crítica real en este momento.</li><li>Sigue con prioridad alta+ o Double Check general.</li></ol>`;
+    plan.innerHTML=critical.length?`<b>Plan recomendado:</b><ol><li>Empieza por prioridad crítica real.</li><li>Después usa Double Check.</li><li>Luego sigue con prioridad alta+.</li></ol>`:`<b>Plan recomendado:</b><ol><li>No hay prioridad crítica real en este momento.</li><li>Sigue con prioridad alta+ o Double Check general.</li></ol>`;
   }
   window.v113RefreshAll=function(force=false){
     clearTimeout(V113.timer);
@@ -13207,7 +13232,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     plan.innerHTML=`<b>Plan recomendado:</b><ol>
       <li>Empieza por las <b>${critical.length}</b> críticas del dashboard.</li>
       <li>Dentro de esas, prioriza las <b>${c.risk.length}</b> con riesgo medio/alto.</li>
-      <li>Después revisa las <b>${c.reviewed.length}</b> ya revisadas con Double Check/Recheck.</li>
+      <li>Después revisa las <b>${c.reviewed.length}</b> ya revisadas con Double Check.</li>
       <li>Separa las probables cerradas para no mezclarlas con cuentas reales.</li>
     </ol>`;
   }
@@ -13357,7 +13382,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
         key:'reviewAgain',
         title:'Revisar de nuevo',
         tone:'warn',
-        why:'Ya pasaron por revisión o están vigentes, pero siguen cayendo en crítica. No conviene marcarlas a ciegas: usa Double Check/Recheck.',
+        why:'Ya pasaron por revisión o están vigentes, pero siguen cayendo en crítica. No conviene marcarlas a ciegas: usa Double Check.',
         action:'Double check',
         rows:rows.filter(r=>isReviewed(r)&&!probablyClosed(r))
       },
@@ -13915,7 +13940,7 @@ tr.v119-html-unknown td{background:rgba(145,160,255,.035)}
     const src=S.source==='zip'?'ZIP':'carga manual';
     if(S.partial){
       el.innerHTML=`<b>HTML detectado · cobertura parcial · ${src}</b><br>
-        El export de Followers empieza después del historial observable de la cuenta. Por eso, <b>estar ausente del HTML no demuestra que alguien no te siga</b>. Las ausencias quedan como DESCONOCIDO y no entran a NO ME SIGUE, Foco, Recheck ni Double Check.
+        El export de Followers empieza después del historial observable de la cuenta. Por eso, <b>estar ausente del HTML no demuestra que alguien no te siga</b>. Las ausencias quedan como DESCONOCIDO y no entran a NO ME SIGUE, Foco ni Double Check.
         <div class="v119-kpis"><span class="v119-chip">${S.mutual} ME SIGUE confirmados</span><span class="v119-chip">${S.unknown} AUSENCIAS NO CONCLUYENTES</span><span class="v119-chip">followers desde ${fmt(S.start)}</span><span class="v119-chip">historial observado desde ${fmt(S.oldestObserved)}</span></div>
         <div class="v119-note">JSON conserva exactamente su comportamiento anterior. Si el HTML cubre todo el historial observable, la app sí puede usar las ausencias como candidatos NO ME SIGUE.</div>`;
     }else{
@@ -14663,7 +14688,7 @@ window.igcRenderImportReport=function(source='current',name=''){
 function commandCards19(s){
   const cards=[
     {tag:'REVIEW',n:s.mainAvailable,title:'Foco principal',desc:`${s.noBack.toLocaleString('es-MX')} cuentas actuales no te siguen.`,cmd:'review',label:'Iniciar Foco 30'},
-    {tag:'SECOND PASS',n:s.double,title:'Recheck / Double Check',desc:`${s.recheck.toLocaleString('es-MX')} pueden reabrirse; ${s.double.toLocaleString('es-MX')} faltan en el ciclo Double Check.`,cmd:'double',label:'Double Check 30'},
+    {tag:'SECOND PASS',n:s.double,title:'Double Check',desc:`${s.double.toLocaleString('es-MX')} faltan en el ciclo de segunda revisión.`,cmd:'double',label:'Double Check 30'},
     {tag:'MUTUALS',n:s.mutualAvailable,title:'Mutuals',desc:`${s.mutuals.toLocaleString('es-MX')} mutuals en total.`,cmd:'mutual',label:'Mutuals 30'},
     {tag:'FOLLOWERS',n:s.followerAvailable,title:'Followers que no sigo',desc:`${s.followerOnly.toLocaleString('es-MX')} followers están fuera de Mutuals.`,cmd:'followers',label:'Followers 30'},
     {tag:'PENDING',n:s.pendingAvailable,title:'Pending',desc:`${s.pending.toLocaleString('es-MX')} solicitudes cargadas.`,cmd:'pending',label:'Pending 30'}

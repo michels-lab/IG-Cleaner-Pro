@@ -17,7 +17,7 @@ account = ROOT / "android/app/src/main/res/layout/screen_account.xml"
 assert '<html lang="en">' in ui
 for label in (
     "Review Queue", "Focus 20", "Focus 30", "Focus 40",
-    "Mutual followers", "Recheck 30", "View reviewed non-followback accounts",
+    "Mutual followers", "Double Check 30", "View reviewed non-followback accounts",
     "Review date filter", "Import full Instagram export",
     "Audit logical gaps", "Pending requests", "Open these profiles",
     "Switch Instagram profile", "No active batch to recover.",

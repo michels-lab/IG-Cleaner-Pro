@@ -53,7 +53,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
  assert.equal(trace.filter(s=>s.startsWith("tab:")).length,0);assert.equal(c.activeFocusBatch.reviewMode,"double");
  c.activeFocusBatch=null;silent=false;trace.length=0;
  assert.equal(c.v96OpenNoMeSigueRecheck(30,"double"),true);
- assert.deepEqual(Array.from(c.activeFocusBatch.rows,r=>r.username).sort(),["first","second"]);
+ assert.deepEqual(Array.from(c.activeFocusBatch.rows,r=>r.username).sort(),["first"],"Double Check must not pad with never-reviewed second");
  assert.equal(trace[0],"saved");assert.equal(trace[1],"modal");assert.equal(trace.at(-1),"history");
  assert.equal(c.activeBatchRowResolved(rows[1],"main"),false);c.reviewedMeta.first.reviewedAt=201;
  assert.equal(c.activeBatchRowResolved(rows[1],"main"),true);
