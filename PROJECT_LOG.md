@@ -1,3 +1,28 @@
+Local candidate regression: 26/26 Node suites, 5/5 availability Python tests and 9/9 release-readiness tests passed. Hosted exact-source and packaging checks still required.
+
+## 2026-12-29 — Granada v120.90 candidate
+
+- [PR #519](https://github.com/michels-lab/IG-Cleaner-Pro/pull/519): read-only Double Check availability using exact previously confirmed eligible cohort; native scoped evidence and no fabricated classification. Review drilldown, manual links, filters and CSV export; stale or failed controller responses shown explicitly and existing jobs respected.
+- Mutuals ranks manual reviews with account-scoped saved counts, following/follower imbalance, count volume, recency and review history; no automated unfollow. Review modal is hidden outside its workspace; English dynamic alert copy corrected.
+- Exact owner authorization for v120.90 only, pending candidate and publisher gates. Current verified stable remains v120.89; **58% (7/12)**, five physical milestones open. No live Instagram or physical acceptance asserted.
+
+## 2026-12-29 — English Review alert follow-up
+
+- Owner explicitly clarified the problem was the Spanish explanatory message in the English UI. Translated the complete dynamic Review cleanup/alerts summary, including the message, headings and progress labels, without touching arithmetic, review state or Instagram actions. Added runtime-copy regression to English UI contract. The intentional Spanish standalone remains Spanish.
+- Local exact-source checks: 22 Node suites, 5 availability contracts and English UI passed before the final wording-only change; previous Profile Counts CI failed an outdated ratio contract that lacked required observation timestamps. Updated that contract and verified it locally against the new ordering. Final head CI is still required.
+
+## 2026-12-29 — Owner clarification: Review alert and priority in Mutuals
+
+- The owner meant the explanatory alert text below the Review metrics, not a change to the counters. Replaced the ambiguous permanent statement with snapshot/review-queue vs observed relationship semantics, in English Desktop and Spanish standalone. No counter arithmetic changes in this follow-up.
+- Mutuals already read Profile Counts but the visible list was oldest-first, and the regular Focus history score could swamp the small capped ratio bonus. One recommendation ordering now drives the visible list and normal/Smart Focus, with manual oldest-first choice and a high-imbalance filter. Uses saved same-account measurements only, shows Following, Followers, ratio, date, approximate and stale flags; a volume-aware signal (at least 100 Following and ratio at least 3, stale after 90 days) ranks eligible profiles, not automated decisions. Missing, invalid, failed, or future observations do not become negative evidence. Protected, paused and handled profiles remain excluded from Focus. Explicitly prepared batches remain frozen.
+- Local synthetic JS contract checked ranking/guards; remote package/CI pending at the new head. Android and standalone HTML lack the scoped Profile Counts worker/store; new mutual count ranking applies to Windows Desktop. No live Instagram actions, new release or physical acceptance claimed.
+
+## 2026-12-28 — Double Check availability and Review modal isolation (development)
+
+- Owner reported the legacy Review dialog appearing inside Automations and asked for an automatic availability check of remaining Double Check profiles; 635 “probably closed” was an age heuristic, not an Instagram observation.
+- Reuse observable Chrome Profile Counts with dedicated cohort and evidence, explicit unavailable vs inconclusive, no mutations, retained successful measurements, per-account isolation and explicit owner handle. Desktop Review/Automations summary and filter; standalone points to Windows. Legacy Review overlay defaults hidden and navigation dismisses the view, preserving recovery. Clarify old-review heuristic and all-Following resolved total.
+- Local regression includes 5 dedicated availability/modal contracts and existing Focus suites; package/CI and real Windows/Instagram acceptance remain outstanding until verified. No release authorization for a new version assumed. Issues #518 and #176 remain open pending acceptance; no claimed physical profile results.
+
 ## 2026-12-28 — v120.89 FINAL published
 
 - [Official stable v120.89](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.89), published 2026-12-29T02:58:40Z (December 28 Mexico City), exact tag source `b693243b16299e02ee260fb595eb416e5bd53e19`. [Publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52435718629) **4/4 SUCCESS**, 9 assets with SHA-256; Setup `6711d9782426687179dfb1ee0a113366f8a669621a1c5a0888f86d4be65dc515`.

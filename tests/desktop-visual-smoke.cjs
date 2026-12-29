@@ -93,6 +93,22 @@ const {chromium} = require("playwright");
       assert(unexpectedText.shellTop >= -2 && unexpectedText.shellTop <= 2,
         'App shell displaced by stray HTML text: ' + JSON.stringify(unexpectedText));
 
+      // A previously empty legacy Focus review was visible under Automations.
+      const modalLifecycle=await page.evaluate(()=>{
+        const modal=document.getElementById('extraFocusModal');
+        const initial=getComputedStyle(modal).display;
+        modal.classList.add('show');modal.style.display='flex';
+        const open=getComputedStyle(modal).display,position=getComputedStyle(modal).position;
+        closeExtraFocusModal();
+        const closed=getComputedStyle(modal).display;
+        showPage('list');
+        modal.classList.add('show');modal.style.display='flex';
+        showPage('automations');
+        const navigated=getComputedStyle(modal).display;
+        showPage('moduleDashboard');
+        return {initial,open,position,closed,navigated};
+      });
+      assert.deepEqual(modalLifecycle,{initial:'none',open:'flex',position:'fixed',closed:'none',navigated:'none'});
       const headerAbout=page.locator(".igc-commandbar > #aboutDeveloperBtn");
       assert(await headerAbout.isVisible(), "About must be visible in the permanent top header");
       const initialBounds=await headerAbout.boundingBox();

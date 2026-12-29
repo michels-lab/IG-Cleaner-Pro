@@ -80,6 +80,36 @@ class ProfileCountsBridgeTests(unittest.TestCase):
             response = self.request(endpoint)
             self.assertEqual((response["owner"], response["account"]), ("user-A", "ig-one"))
 
+    def test_double_check_availability_evidence_is_owner_scoped(self):
+        from profile_counts_bridge import availability_path, collection_cycle_path, AVAILABILITY_MODE
+        from profile_counts_robot import save_results
+        path = self.collector.result_path_for("owner-A", "ig-one")
+        row = {"username": "target", "followers": "", "following": "",
+               "checked_at": "2026-01-01T00:00:00+00:00", "source": "instagram_visible_profile_browser",
+               "status": "unavailable", "approximate": "false"}
+        save_results(availability_path(path), {"target": row})
+        endpoint = "/api/double-check/availability"
+        evidence = self.request(endpoint, body={"owner": "owner-A", "account": "ig-one"})
+        self.assertEqual(evidence["rows"], [row])
+        for owner, account in (("owner-A", "ig-two"), ("owner-B", "ig-one")):
+            self.assertEqual(self.request(endpoint, body={"owner": owner, "account": account})["rows"], [])
+        with self.assertRaises(HTTPError) as e:
+            self.request(endpoint, body={"owner": "owner-A", "account": "ig-one"}, token="incorrect")
+        self.assertEqual(e.exception.code, 403)
+        self.assertNotEqual(collection_cycle_path(path, AVAILABILITY_MODE, ["target"]),
+                            collection_cycle_path(path, "oldest_first", ["target"]))
+        self.assertNotEqual(collection_cycle_path(path, AVAILABILITY_MODE, ["target"]),
+                            collection_cycle_path(path, AVAILABILITY_MODE, ["other"]))
+
+    def test_double_check_rejects_unverified_owner_and_self(self):
+        body = {"owner": "owner-A", "account": "ig-one", "usernames": ["target"],
+                "audit_mode": "double_check_availability"}
+        for handle in ("", "target"):
+            with self.assertRaises(HTTPError) as e:
+                self.request("/api/auto", body={**body, "expected_handle": handle})
+            self.assertEqual(e.exception.code, 400)
+        self.assertEqual(self.request("/api/status")["status"], "idle")
+
     def test_load_saved_count_rows_without_starting_instagram(self):
         from profile_counts_robot import save_results
         self.collector.owner = "owner-A"

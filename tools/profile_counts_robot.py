@@ -253,7 +253,7 @@ def last_visit(results):
     return max((r.get("checked_at", "") for r in results.values()), default="")
 
 
-def collect_visible_counts(page, username: str):
+def collect_visible_counts(page, username: str, *, strict_availability=False):
     """Navigates an ordinary page and reads rendered labels, never web APIs."""
     try:
         page.goto(f"https://www.instagram.com/{username}/", wait_until="domcontentloaded", timeout=45000)
@@ -265,6 +265,10 @@ def collect_visible_counts(page, username: str):
         # Login forms are localized; do not depend on the English "log in" label.
         if page.locator('input[name="password"]').count():
             return "login_required", None
+        if strict_availability:
+            location = urlparse(page.url)
+            if location.hostname not in ('instagram.com', 'www.instagram.com') or location.path.strip('/').casefold() != username.casefold():
+                return "error", None
         if any(token in lowered for token in UNAVAILABLE_MARKERS):
             return "unavailable", None
         header = page.locator("header").first
@@ -274,7 +278,7 @@ def collect_visible_counts(page, username: str):
         counts = parse_profile_counts(header_text, meta_text)
         if counts:
             return "ok", counts
-        return "unavailable", None
+        return ("error" if strict_availability else "unavailable"), None
     except Exception:
         # Network errors and DOM shifts are explicitly not interpreted as zero.
         return "error", None

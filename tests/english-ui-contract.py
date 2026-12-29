@@ -112,3 +112,11 @@ for outdated in (
     assert outdated not in static_workspaces, f"Untranslated static workspace copy: {outdated}"
 
 print("English UI, cloud-delete guard and legacy review compatibility passed.")
+
+# The Review explanatory alert is runtime HTML and must match Desktop's English locale.
+assert "Reviewing or protecting a profile updates your review queue, not your Instagram relationship." in ui
+assert "Lógica: “no me siguen real” nunca cambia" not in ui
+
+review_summary=ui.split("function renderAlwaysAccountSummary(){",1)[1].split("function relationLabels(){",1)[0]
+for token in ("Alertas","Resumen fijo de limpieza","Avance sobre","posible re-follow","Lógica:"):
+    assert token not in review_summary, f"Spanish leaked into English Review summary: {token}"

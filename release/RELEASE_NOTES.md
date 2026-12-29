@@ -1,3 +1,10 @@
+## v120.90 — authorized FINAL candidate (not published)
+
+- Read-only Double Check availability audit with Review detail, filters, manual links, CSV export and explicit evidence freshness. No relationship or review changes.
+- Mutual manual priority uses saved scoped Profile Counts and review history; shows measured counts and dates.
+- Review modal isolated from other workspaces; dynamic Review alert copy now English.
+- Exact automated publisher gates required; physical owner acceptance pending.
+
 ## v120.89 — authorized FINAL candidate (not published)
 
 - Focus and Double Check are separate first/second review flows; removed visible Recheck and its reset, preserved history. Double Check selects confirmed prior Following reviews only, stale then oldest, with no fresh filler; Review counters visible on navigation and refresh.

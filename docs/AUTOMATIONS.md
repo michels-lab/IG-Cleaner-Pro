@@ -1,3 +1,17 @@
+## Double Check availability evidence (Windows)
+
+Review exposes a read-only detail list for the remaining confirmed Double Check cohort, with classification filter, safe manual profile links, and explicit CSV export. Unavailable is explicit evidence, not an inference from missing counts; errors remain inconclusive. Controller failure preserves cached evidence as stale and does not classify any new profiles. A running or paused ordinary Profile Counts job is not replaced by this audit. No review confirmations or Instagram relationship changes occur.
+
+## Mutual manual review recommendation (Windows)
+
+Mutuals uses the active workspace's saved Profile Counts observations: the default visible list, ordinary Focus and Recommended batches prioritize eligible profiles with at least 100 Following and a Following/Followers ratio of at least 3, then review history and age. Ranking also considers absolute Following volume, approximate measurements and observations older than 90 days. The count columns show the saved values and date; zero followers has no mathematical ratio. Missing/error/future counts do not penalize a profile. The filter selects high imbalance for manual review only; it is not a claim of fraud, and does not change relationships, reviews or protected state. Oldest-first remains available for display. A saved preview is preserved until the owner explicitly replaces it. The standalone and Android have no native Profile Counts store integration.
+
+## Double Check availability (read-only, Windows)
+
+Use **Automations → Profile Counts → Double Check availability**. The queue is exactly the current account's previously confirmed, non-followback Double Check remainder, never first reviews, protected/snoozed profiles, or the owner. A change of scope or cycle while staging aborts admission. The existing visible Chrome worker, pacing, authentication, pause and resume controls are reused. No follow/unfollow, cancellation, review confirmation or Double Check cycle advancement occurs.
+
+A separate owner/account availability CSV retains the latest observation per username; a cohort-specific resumable journal is isolated from ordinary Profile Counts re-audit. A successful visible measurement is Available; an explicit Instagram page-unavailable message is Unavailable (not proof of deletion, suspension or blocking); missing counts, redirects and errors are Inconclusive. Login/challenge/limits stop collection. Review and Automations display the same pending-cohort summary; results retain observed timestamps and can be filtered. Availability observations do not erase previous successful counts. The standalone HTML does not run the local Chrome controller; use the installed Windows application.
+
 ## 2026-10-19 — Developer real-login preservation: OTP, device registration and production write barriers
 
 Found a **real user login regression** caused by trying to perform production writes from an otherwise read-only Developer Edition. A valid native Android password or OTP login was followed by `touchDevice()` (Supabase device upsert) and thus could appear failed despite authentication. Both normal-user auth and production safety are now separate:

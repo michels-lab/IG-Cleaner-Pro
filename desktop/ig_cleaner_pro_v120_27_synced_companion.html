@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <link rel="icon" type="image/png" href="assets/ig-cleaner-pro/official-app-icon.png"/>
-<title>Instagram Cleaner Pro v120.89</title>
+<title>Instagram Cleaner Pro v120.90</title>
 <style>
 :root{
   --bg:#08090d;--surface:#0f1117;--surface2:#151820;--surface3:#1c2030;--border:#242a3d;
@@ -2476,6 +2476,9 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
 #page-list.active{padding-right:26px!important}.page-section-live .focuslab-grid{padding-right:16px!important}.section-live-panel .title,.live-sidepanel .title{position:static!important;background:none!important;color:#7f93ac!important}
 .live-mini,.session-card,.always-kpi,.tab-session-card,.goal-kpi,.pace-kpi,.safety-kpi{background:#101b29!important;border-color:var(--igc-line)!important;border-radius:13px!important}
 /* Focus becomes a review session workspace */
+#extraFocusModal{position:fixed!important;inset:0!important;z-index:2147483000!important;align-items:center;justify-content:center}
+#extraFocusModal:not(.show){display:none!important}
+#extraFocusModal.show{display:flex!important}
 .safe-focus-popup,.modal#extraFocusModal{background:rgba(3,6,10,.84)!important;backdrop-filter:blur(16px)!important;padding:28px!important}
 .safe-focus-box,#extraFocusModal .modalbox{width:min(1120px,96vw)!important;max-width:none!important;height:min(760px,90vh)!important;max-height:90vh!important;overflow:hidden!important;padding:0!important;border-radius:28px!important;border:1px solid rgba(115,181,255,.24)!important;background:linear-gradient(145deg,#0f1a29,#09111c)!important;box-shadow:0 40px 120px rgba(0,0,0,.64)!important;display:grid!important;grid-template-rows:auto minmax(0,1fr)!important}
 .safe-focus-head,#extraFocusModal>.modalbox>h3,#extraFocusModal>.modalbox>p{padding-left:22px!important;padding-right:22px!important}.safe-focus-head{padding-top:18px!important;padding-bottom:15px!important;border-bottom:1px solid var(--igc-line)!important;background:rgba(255,255,255,.014)!important}.safe-focus-head h3,#extraFocusModal h3{font-size:22px!important;letter-spacing:-.03em!important}.safe-focus-head p,#extraFocusModal p{font-size:10px!important}.safe-focus-close,#extraFocusModal .x{background:#111d2b!important;border:1px solid var(--igc-line)!important;color:#dce9f7!important}
@@ -2939,7 +2942,7 @@ window.IGC_INSTAGRAM_PROFILES={
 document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.render());
 </script>
 
-<div class="igc-shell" id="igcAppShell"><aside class="igc-rail"><div class="igc-brand"><div class="igc-brand-mark" aria-label="Instagram Cleaner Pro logo"><img alt="" src="assets/ig-cleaner-pro/official-app-icon.png"/></div><div class="igc-brand-copy"><b>Instagram Cleaner Pro</b><span>Michel's Lab</span></div></div><div class="igc-instagram-rail"><label for="igcInstagramIdentity">INSTAGRAM</label><div class="igc-profile-current"><span class="igc-profile-current-caption">ACTIVE PROFILE</span><strong id="igcInstagramActiveFullName" aria-live="polite">Previous data</strong></div><div class="igc-profile-select-row"><select id="igcInstagramIdentity" aria-label="Switch Instagram account" onchange="IGC_INSTAGRAM_PROFILES.switch(this.value)"><option value="legacy">Previous data</option></select></div><div class="igc-profile-actions"><button type="button" title="Add Instagram profile" onclick="igcAddInstagramProfile()">＋ Add</button><button type="button" title="Edit selected Instagram @username" aria-label="Edit @username" onclick="igcEditInstagramProfile()">✎ Editar</button><button type="button" title="Export selected Instagram backup" aria-label="Instagram backup" onclick="igcExportSelectedInstagramProfile()">↓ Respaldo</button><button type="button" id="igcDeleteInstagramButton" title="Delete selected Instagram account" aria-label="Delete selected Instagram account" onclick="igcDeleteInstagramProfile()" disabled>× Eliminar</button><button type="button" id="igcRefreshInstagramButton" title="Refresh your cloud account profiles" onclick="igcRefreshInstagramProfiles()">⟳ Refresh profiles</button></div><div id="igcInstagramIdentitySummary" aria-live="polite"></div><div id="igcInstagramCloudStatus" role="status" aria-live="polite">To see all profiles, connect your account in Account.</div></div><button class="navbtn active" id="tab-moduleDashboard" onclick="showPage('moduleDashboard')" title="Home"><span class="igc-nav-icon">⌘</span><span class="igc-nav-label">Home</span></button><div class="igc-nav-group"><div class="igc-nav-cap">WORK</div><button class="navbtn" id="tab-list" onclick="showPage('list')" title="Review"><span class="igc-nav-icon">◎</span><span class="igc-nav-label">Review</span></button><button class="navbtn" id="tab-followersMutual" onclick="showPage('followersMutual')" title="Mutuals"><span class="igc-nav-icon">◉</span><span class="igc-nav-label">Mutuals</span></button><button class="navbtn" id="tab-followersFans" onclick="showPage('followersFans')" title="Followers que no sigo"><span class="igc-nav-icon">○</span><span class="igc-nav-label">Followers</span></button><button class="navbtn" id="tab-pendingRequests" onclick="showPage('pendingRequests')" title="Pending"><span class="igc-nav-icon">◌</span><span class="igc-nav-label">Pending</span></button><button class="navbtn" id="tab-automations" onclick="showPage('automations')" title="Automations"><span class="igc-nav-icon">⚙</span><span class="igc-nav-label">Automations</span></button></div><div class="igc-nav-group"><div class="igc-nav-cap">DATA</div><button class="navbtn" id="tab-upload" onclick="showPage('upload')" title="Import"><span class="igc-nav-icon">⇩</span><span class="igc-nav-label">Import</span></button><button class="navbtn" id="tab-profileStats" onclick="showPage('profileStats')" title="Insights"><span class="igc-nav-icon">◫</span><span class="igc-nav-label">Insights</span></button><button class="navbtn" id="tab-compare" onclick="showPage('compare')" title="Changes"><span class="igc-nav-icon">↔</span><span class="igc-nav-label">Changes</span></button></div><div class="igc-nav-group"><div class="igc-nav-cap">SYSTEM</div><button class="navbtn" id="tab-backup" onclick="showPage('backup')" title="Vault"><span class="igc-nav-icon">◇</span><span class="igc-nav-label">Vault</span></button><button class="navbtn" id="tab-diag" onclick="showPage('diag')" title="Health"><span class="igc-nav-icon">◈</span><span class="igc-nav-label">Health</span></button></div><div class="igc-rail-bottom"><div class="igc-engine-badge">Engine v119 · UI v120.89</div></div></aside><div class="igc-stage"><header class="igc-commandbar"><div class="igc-context"><div class="igc-context-eyebrow">RELATIONSHIP WORKSPACE</div><h1 id="igcWorkspaceTitle">Command Center</h1><p id="igcWorkspaceSubtitle">Choose what to review, open a batch, then return to confirm.</p></div><button class="igc-command-btn" id="igcWindowsUpdatesButton" type="button" style="display:none" title="Windows Updates" aria-haspopup="dialog" aria-controls="igcWindowsUpdatesDialog">↻ Updates</button><button class="igc-command-btn igc-header-about" id="aboutDeveloperBtn" title="About" type="button" aria-haspopup="dialog">ⓘ About</button><div class="igc-command-actions" id="igcContextActions"><button class="igc-command-btn quiet" onclick="showPage('upload')" type="button">Import</button></div></header><main class="igc-workspace"><div class="page active" id="page-moduleDashboard"><div class="igc-page-flow"><div class="igc-page-head"><div class="igc-page-eyebrow">IG CLEANER PRO</div><h2>Command Center</h2><p>A quick overview of your three main workflows before starting a batch.</p></div><section class="igc-launch-deck"><div class="igc-launch-intro"><h3>What would you like to do next?</h3><p>Start a review session or jump straight to the module you need.</p></div><div class="igc-launch-grid"><button class="igc-launch-card gold" onclick="focusMode30()" type="button"><span class="igc-launch-tag">FOCUS</span><b>Following · Focus 30</b><small>Open a Review batch for accounts you follow.</small><span class="igc-launch-arrow">→</span></button><button class="igc-launch-card blue" onclick="showPage('list')" type="button"><span class="igc-launch-tag">REVIEW</span><b>Clean up Following</b><small>Review accounts you follow using filters and status.</small><span class="igc-launch-arrow">→</span></button><button class="igc-launch-card cyan" onclick="showPage('followersMutual')" type="button"><span class="igc-launch-tag">MUTUALS</span><b>Mutuals</b><small>People who follow you and whom you follow back, with separate Focus, history and sessions.</small><span class="igc-launch-arrow">→</span></button><button class="igc-launch-card blue" onclick="showPage('followersFans')" type="button"><span class="igc-launch-tag">FOLLOWERS</span><b>Followers you don't follow</b><small>People who follow you but whom you do not follow, in a separate workspace.</small><span class="igc-launch-arrow">→</span></button><button class="igc-launch-card violet" onclick="showPage('pendingRequests')" type="button"><span class="igc-launch-tag">PENDING</span><b>Pending requests</b><small>Review unresolved follow requests.</small><span class="igc-launch-arrow">→</span></button><button class="igc-launch-card cyan" onclick="showPage('compare')" type="button"><span class="igc-launch-tag">CHANGES</span><b>New changes only</b><small>Open relationships that changed since the previous ZIP or your last review.</small><span class="igc-launch-arrow">→</span></button></div></section><div class="panel">
+<div class="igc-shell" id="igcAppShell"><aside class="igc-rail"><div class="igc-brand"><div class="igc-brand-mark" aria-label="Instagram Cleaner Pro logo"><img alt="" src="assets/ig-cleaner-pro/official-app-icon.png"/></div><div class="igc-brand-copy"><b>Instagram Cleaner Pro</b><span>Michel's Lab</span></div></div><div class="igc-instagram-rail"><label for="igcInstagramIdentity">INSTAGRAM</label><div class="igc-profile-current"><span class="igc-profile-current-caption">ACTIVE PROFILE</span><strong id="igcInstagramActiveFullName" aria-live="polite">Previous data</strong></div><div class="igc-profile-select-row"><select id="igcInstagramIdentity" aria-label="Switch Instagram account" onchange="IGC_INSTAGRAM_PROFILES.switch(this.value)"><option value="legacy">Previous data</option></select></div><div class="igc-profile-actions"><button type="button" title="Add Instagram profile" onclick="igcAddInstagramProfile()">＋ Add</button><button type="button" title="Edit selected Instagram @username" aria-label="Edit @username" onclick="igcEditInstagramProfile()">✎ Editar</button><button type="button" title="Export selected Instagram backup" aria-label="Instagram backup" onclick="igcExportSelectedInstagramProfile()">↓ Respaldo</button><button type="button" id="igcDeleteInstagramButton" title="Delete selected Instagram account" aria-label="Delete selected Instagram account" onclick="igcDeleteInstagramProfile()" disabled>× Eliminar</button><button type="button" id="igcRefreshInstagramButton" title="Refresh your cloud account profiles" onclick="igcRefreshInstagramProfiles()">⟳ Refresh profiles</button></div><div id="igcInstagramIdentitySummary" aria-live="polite"></div><div id="igcInstagramCloudStatus" role="status" aria-live="polite">To see all profiles, connect your account in Account.</div></div><button class="navbtn active" id="tab-moduleDashboard" onclick="showPage('moduleDashboard')" title="Home"><span class="igc-nav-icon">⌘</span><span class="igc-nav-label">Home</span></button><div class="igc-nav-group"><div class="igc-nav-cap">WORK</div><button class="navbtn" id="tab-list" onclick="showPage('list')" title="Review"><span class="igc-nav-icon">◎</span><span class="igc-nav-label">Review</span></button><button class="navbtn" id="tab-followersMutual" onclick="showPage('followersMutual')" title="Mutuals"><span class="igc-nav-icon">◉</span><span class="igc-nav-label">Mutuals</span></button><button class="navbtn" id="tab-followersFans" onclick="showPage('followersFans')" title="Followers que no sigo"><span class="igc-nav-icon">○</span><span class="igc-nav-label">Followers</span></button><button class="navbtn" id="tab-pendingRequests" onclick="showPage('pendingRequests')" title="Pending"><span class="igc-nav-icon">◌</span><span class="igc-nav-label">Pending</span></button><button class="navbtn" id="tab-automations" onclick="showPage('automations')" title="Automations"><span class="igc-nav-icon">⚙</span><span class="igc-nav-label">Automations</span></button></div><div class="igc-nav-group"><div class="igc-nav-cap">DATA</div><button class="navbtn" id="tab-upload" onclick="showPage('upload')" title="Import"><span class="igc-nav-icon">⇩</span><span class="igc-nav-label">Import</span></button><button class="navbtn" id="tab-profileStats" onclick="showPage('profileStats')" title="Insights"><span class="igc-nav-icon">◫</span><span class="igc-nav-label">Insights</span></button><button class="navbtn" id="tab-compare" onclick="showPage('compare')" title="Changes"><span class="igc-nav-icon">↔</span><span class="igc-nav-label">Changes</span></button></div><div class="igc-nav-group"><div class="igc-nav-cap">SYSTEM</div><button class="navbtn" id="tab-backup" onclick="showPage('backup')" title="Vault"><span class="igc-nav-icon">◇</span><span class="igc-nav-label">Vault</span></button><button class="navbtn" id="tab-diag" onclick="showPage('diag')" title="Health"><span class="igc-nav-icon">◈</span><span class="igc-nav-label">Health</span></button></div><div class="igc-rail-bottom"><div class="igc-engine-badge">Engine v119 · UI v120.90</div></div></aside><div class="igc-stage"><header class="igc-commandbar"><div class="igc-context"><div class="igc-context-eyebrow">RELATIONSHIP WORKSPACE</div><h1 id="igcWorkspaceTitle">Command Center</h1><p id="igcWorkspaceSubtitle">Choose what to review, open a batch, then return to confirm.</p></div><button class="igc-command-btn" id="igcWindowsUpdatesButton" type="button" style="display:none" title="Windows Updates" aria-haspopup="dialog" aria-controls="igcWindowsUpdatesDialog">↻ Updates</button><button class="igc-command-btn igc-header-about" id="aboutDeveloperBtn" title="About" type="button" aria-haspopup="dialog">ⓘ About</button><div class="igc-command-actions" id="igcContextActions"><button class="igc-command-btn quiet" onclick="showPage('upload')" type="button">Import</button></div></header><main class="igc-workspace"><div class="page active" id="page-moduleDashboard"><div class="igc-page-flow"><div class="igc-page-head"><div class="igc-page-eyebrow">IG CLEANER PRO</div><h2>Command Center</h2><p>A quick overview of your three main workflows before starting a batch.</p></div><section class="igc-launch-deck"><div class="igc-launch-intro"><h3>What would you like to do next?</h3><p>Start a review session or jump straight to the module you need.</p></div><div class="igc-launch-grid"><button class="igc-launch-card gold" onclick="focusMode30()" type="button"><span class="igc-launch-tag">FOCUS</span><b>Following · Focus 30</b><small>Open a Review batch for accounts you follow.</small><span class="igc-launch-arrow">→</span></button><button class="igc-launch-card blue" onclick="showPage('list')" type="button"><span class="igc-launch-tag">REVIEW</span><b>Clean up Following</b><small>Review accounts you follow using filters and status.</small><span class="igc-launch-arrow">→</span></button><button class="igc-launch-card cyan" onclick="showPage('followersMutual')" type="button"><span class="igc-launch-tag">MUTUALS</span><b>Mutuals</b><small>People who follow you and whom you follow back, with separate Focus, history and sessions.</small><span class="igc-launch-arrow">→</span></button><button class="igc-launch-card blue" onclick="showPage('followersFans')" type="button"><span class="igc-launch-tag">FOLLOWERS</span><b>Followers you don't follow</b><small>People who follow you but whom you do not follow, in a separate workspace.</small><span class="igc-launch-arrow">→</span></button><button class="igc-launch-card violet" onclick="showPage('pendingRequests')" type="button"><span class="igc-launch-tag">PENDING</span><b>Pending requests</b><small>Review unresolved follow requests.</small><span class="igc-launch-arrow">→</span></button><button class="igc-launch-card cyan" onclick="showPage('compare')" type="button"><span class="igc-launch-tag">CHANGES</span><b>New changes only</b><small>Open relationships that changed since the previous ZIP or your last review.</small><span class="igc-launch-arrow">→</span></button></div></section><div class="panel">
 <div class="title">🧭 Module dashboard</div>
 <div class="note">
       A separate quick view for Following cleanup, pending requests and mutual followers. No manual notes: use quick decisions, statuses, progress and recommended next steps.
@@ -3015,6 +3018,13 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 </button>
 </div>
 <div class="focuslab-kpi-row" id="doubleCheckStats" style="margin-top:12px"></div>
+<div class="note" id="igcDoubleAvailabilityReview" aria-live="polite">Availability audit: open Automations to check the remaining Double Check profiles.</div>
+<div class="btnrow"><button class="btn" onclick="showPage('automations');document.getElementById('igcDoubleAvailabilityPanel')?.scrollIntoView({block:'start'})">Double Check availability audit</button><button class="btn" onclick="igcExportDoubleAvailability()">Export availability evidence</button></div>
+<details id="igcDoubleAvailabilityReviewDetails" ontoggle="if(this.open)igcRenderDoubleAvailability()">
+<summary>Inspect Double Check availability evidence</summary>
+<label>Show <select id="igcDoubleAvailabilityReviewFilter" onchange="igcRenderDoubleAvailability()"><option value="all">All remaining</option><option value="ok">Available · visible counts</option><option value="unavailable">Unavailable · explicit message</option><option value="error">Inconclusive</option><option value="pending">Not checked</option></select></label>
+<div id="igcDoubleAvailabilityReviewRows" style="max-height:320px;overflow:auto"></div>
+</details>
 <div class="btnrow" style="margin-top:10px">
 <button class="btn" onclick="resetDoubleCheckCycle()">Reset Double Check cycle</button>
 <button class="btn red" onclick="igcCancelCurrentFocusBatch()">Cancel active batch</button>
@@ -3064,7 +3074,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <option value="reviewed_bad_not_closed">Reviewed non-followbacks · active</option>
 <option value="pending">Pending</option>
 <option value="changed_reviewed">Reviewed but relationship changed</option>
-<option value="probably_closed">Likely inactive</option>
+<option value="probably_closed">Old reviewed (unverified)</option>
 <option value="possible_refollow">Posible re-follow accidental</option>
 <option value="snoozed">Pausadas temporalmente</option>
 <option value="priority_critical">Critical priority</option>
@@ -3085,7 +3095,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <option value="long_username">Username largo</option>
 <option value="missing_date">No date</option>
 <option value="no_followback">Doesn't follow back</option>
-<option value="probably_closed">Likely inactive</option>
+<option value="probably_closed">Old reviewed (unverified)</option>
 <option value="possible_refollow">Posible re-follow</option>
 </select>
 </div>
@@ -3119,7 +3129,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <label class="btn"><input id="hideProtected" onchange="applyFilters()" type="checkbox"/> Hide protected</label>
 <label class="btn"><input checked="" id="hideDone" onchange="applyFilters()" type="checkbox"/> Hide verified</label>
 <label class="btn"><input checked="" id="hideLatestDay" onchange="applyFilters()" type="checkbox"/> Hide newest date/today</label>
-<label class="btn"><input checked="" id="markOldReviewedClosed" onchange="applyFilters()" type="checkbox"/> Mark older reviewed profiles as likely inactive</label>
+<label class="btn"><input checked="" id="markOldReviewedClosed" onchange="applyFilters()" type="checkbox"/> Mark older reviewed profiles as old reviewed (unverified)</label>
 <button class="btn" onclick="showVerifiedRows()">Show verified</button>
 <button class="btn" onclick="showLatestDayRows()">Show newest date/today</button>
 <button class="btn" onclick="applyDefaultListView()">Vista default</button>
@@ -3143,7 +3153,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <button class="btn purple" onclick="protectCurrentRange()">💾 Protect displayed range</button>
 <button class="btn red" onclick="clearDateRange()">✕ Quitar fecha</button>
 <div class="control">
-<label>Age threshold for likely inactive accounts</label>
+<label>Age threshold for old reviewed (unverified) accounts</label>
 <select id="closedMonthsThreshold" onchange="applyFilters()">
 <option selected="" value="5">5+ meses</option>
 <option value="6">6+ meses</option>
@@ -3155,7 +3165,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <option value="60">5+ years</option>
 </select>
 </div>
-<button class="btn" onclick="showProbablyClosed()">🪦 View likely inactive</button>
+<button class="btn" onclick="showProbablyClosed()">🪦 View old reviewed (unverified)</button>
 <button class="btn orange" onclick="showPossibleRefollow()">🔁 View possible re-follows</button>
 <span class="date" id="dateHint">—</span>
 </div>
@@ -3292,7 +3302,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <button class="btn orange" onclick="nextRecommendedBlock40()">🎯 Recomendado 40</button>
 <button class="btn" onclick="showAllUsersDirect()">👥 View all users</button>
 <button class="btn red" onclick="showPendingBadDirect()">🔥 View high-risk pending</button>
-<button class="btn" onclick="showProbablyClosed()">🪦 View likely inactive</button>
+<button class="btn" onclick="showProbablyClosed()">🪦 View old reviewed (unverified)</button>
 <button class="btn orange" onclick="showPossibleRefollow()">🔁 View possible re-follow</button>
 <button class="btn" onclick="undoLastVerificationBatch()">↩ Undo last verification</button>
 <button class="btn primary" onclick="openSelectedPendingTabs()">🔗 Open selected unreviewed</button>
@@ -3491,11 +3501,11 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <div class="workflow-grid">
 <button class="workflow-card recommended" data-focus-card="mutualRecommended" onclick="followersMutualSmartBatch(30)">
 <b>🧠 Recommended batch of 30</b>
-<span>Open a balanced batch with automatic priority in this tab.</span>
+<span>Prioritize mutuals with many Following and few Followers, using saved Profile Counts and review history.</span>
 </button>
 <button class="workflow-card focus" data-focus-card="mutualFocus30" onclick="followersMutualFocusN(30)">
 <b>💡 Focus 30</b>
-<span>Open 30 older available mutual profiles. Replace unavailable ones to fill the batch.</span>
+<span>Open up to 30 available mutual profiles in the same recommended order.</span>
 </button>
 <button class="workflow-card warning" data-focus-card="mutualRisk30" onclick="followersMutualRiskN(30)">
 <b>⚠ Risk 30</b>
@@ -3519,6 +3529,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <button class="quick-chip blue" onclick="quickMutualView('active')">Active unreviewed</button>
 <button class="quick-chip green" onclick="quickMutualView('reviewed')">Reviewed</button>
 <button class="quick-chip green" onclick="quickMutualView('protected')">Keep / protected</button>
+<button class="quick-chip blue" onclick="quickMutualView('count_imbalance')">High following-to-follower ratio</button>
 <button class="quick-chip red" onclick="quickMutualView('risk_high')">High risk</button>
 <button class="quick-chip orange" onclick="quickMutualView('risk')">Medium/high risk</button>
 <button class="quick-chip purple" onclick="quickMutualView('snoozed')">Paused</button>
@@ -3528,8 +3539,9 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 </div>
 </div>
 <div class="focus-filterbar">
-<div><label>Filter</label><select id="mutualInternalFilter" onchange="renderFollowersMutualTab()"><option value="active">Active unreviewed</option><option value="available_focus">Eligible for Focus</option><option value="blocked_focus">Blocked from Focus</option><option value="all">All</option><option value="unreviewed">Unreviewed</option><option value="reviewed">Reviewed</option><option value="protected">Protected</option><option value="snoozed">Paused</option><option value="risk">Medium/high risk</option><option value="risk_high">High risk</option><option value="closed">Likely inactive</option><option value="expired_snooze">Pausas vencidas</option><option value="needs_attention">Needs attention</option></select></div>
+<div><label>Filter</label><select id="mutualInternalFilter" onchange="renderFollowersMutualTab()"><option value="active">Active unreviewed</option><option value="available_focus">Eligible for Focus</option><option value="blocked_focus">Blocked from Focus</option><option value="all">All</option><option value="unreviewed">Unreviewed</option><option value="reviewed">Reviewed</option><option value="protected">Protected</option><option value="snoozed">Paused</option><option value="risk">Medium/high risk</option><option value="risk_high">High risk</option><option value="closed">Old reviewed (unverified)</option><option value="expired_snooze">Pausas vencidas</option><option value="needs_attention">Needs attention</option><option value="count_imbalance">High following-to-follower ratio</option></select></div>
 <div><label>Minimal risk</label><select id="mutualRiskFilter" onchange="renderFollowersMutualTab()"><option value="all">All</option><option value="medio">Medium/high</option><option value="alto">High</option></select></div>
+<div><label>Sort by</label><select id="mutualOrder" onchange="renderFollowersMutualTab()"><option value="recommended">Recommended (saved Profile Counts)</option><option value="oldest">Oldest first</option></select></div>
 <div><label>Age</label><select id="mutualAgeFilter" onchange="renderFollowersMutualTab()"><option value="0">Any date</option><option value="30">+30 days</option><option value="90">+90 days</option><option value="180">+180 days</option><option value="365">+1 year</option></select></div>
 <div><label>Search username</label><input id="mutualSearchBox" oninput="renderFollowersMutualTab()" placeholder="@username"/></div>
 </div>
@@ -3540,7 +3552,8 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <button class="btn" onclick="exportFollowersMutualCSV()">⬇ Export analysis</button>
 <button class="btn" onclick="exportMutualDecisionsCSV()">⬇ Export decisions</button>
 </div>
-<div class="focuslab-mini-table"><table><thead><tr><th>Username</th><th>Profile</th><th>Relationship</th><th>Followed you on</th><th>Reviewed</th><th>Decision</th><th>Review date</th><th>History</th><th>Risk</th><th>Reasons</th><th>Status</th></tr></thead><tbody id="followersMutualTableBody"><tr><td colspan="11" style="text-align:center;color:var(--muted);padding:26px">Import your Followers and Following to use this tab.</td></tr></tbody></table></div>
+<p class="note" id="mutualCountsSummary">Saved observations guide manual review only. Missing counts are not a negative signal.</p>
+<div class="focuslab-mini-table"><table><thead><tr><th>Username</th><th>Profile</th><th>Relationship</th><th>Followed you on</th><th>Reviewed</th><th>Decision</th><th>Review date</th><th>History</th><th>Username risk</th><th>Reasons</th><th>Saved Profile Counts</th><th>Status</th></tr></thead><tbody id="followersMutualTableBody"><tr><td colspan="12" style="text-align:center;color:var(--muted);padding:26px">Import your Followers and Following to use this tab.</td></tr></tbody></table></div>
 </div>
 </div>
 </div>
@@ -3959,6 +3972,14 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <p class="note">Every part of Profile Counts is here: collect, pace, monitor, inspect individual Followers / Following values and export the results. Insights is for account-wide analyses only. No new Following export is required.</p>
 <div id="igcCountsRobotBridge" class="igc-counts-robot" style="padding:12px;border:1px solid var(--border);border-radius:12px;margin:12px 0;background:var(--surface2)">
 <strong>Automatic Instagram profile collection</strong>
+<div id="igcDoubleAvailabilityPanel" class="note" style="margin:12px 0">
+<strong>Double Check availability · read-only</strong>
+<p>Checks only profiles remaining in Double Check. Does not mark reviews, unfollow, or cancel requests. Unavailable means Instagram displayed an explicit page-unavailable message; errors and hidden counts are inconclusive.</p>
+<div class="btnrow"><button class="btn primary" onclick="igcStartDoubleAvailability()">Audit remaining Double Check profiles</button><button class="btn" onclick="igcRefreshDoubleAvailability()">Refresh evidence</button><button class="btn" onclick="igcExportDoubleAvailability()">Export availability evidence</button></div>
+<div id="igcDoubleAvailabilitySummary" aria-live="polite">Waiting for account evidence.</div>
+<label>Show <select id="igcDoubleAvailabilityFilter" onchange="igcRenderDoubleAvailability()"><option value="all">All pending</option><option value="ok">Available · visible counts</option><option value="unavailable">Unavailable · explicit message</option><option value="error">Inconclusive</option><option value="pending">Not checked</option></select></label>
+<div id="igcDoubleAvailabilityRows" style="max-height:320px;overflow:auto"></div>
+</div>
 <p id="igcCountsRobotStatus" class="note" aria-live="polite">Uses your imported Following profiles to read visible Instagram counts. Optional browser discovery is separate. Starting a robot opens a separate Chrome profile and may require its own Instagram verification.</p>
 <div class="btnrow" id="igcCountsRobotConnect" style="margin:8px 0">
 <button class="btn primary" type="button" onclick="igcCountsRobotConnect()">▶ Start Profile Counts in separate Chrome</button>
@@ -5587,6 +5608,8 @@ function cancelGuidedSession100(){
 
 
 function showPage(id){
+  const previous=document.querySelector?.('.page.active');
+  if(previous&&previous.id!=='page-'+id){closeExtraFocusModal();closeSafeFocusPopup();}
   cleanupResolvedActiveBatch('showPage');
   if(id==='list' && currentMode!=='following')setMode('following');
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -6979,7 +7002,7 @@ function renderTable(){
     const pr=calcPriority(r);
     const closed=isProbablyClosed(r);
     const refollow=isPossibleRefollow(r);
-    const closedBadge=closed?'<span class="closed-badge" title="Previously reviewed with an older date. If the link cannot be opened, the account may have closed or changed its username.">🪦 Probablemente cerrada</span>':'';
+    const closedBadge=closed?'<span class="closed-badge" title="Previously reviewed with an older date. If the link cannot be opened, the account may have closed or changed its username.">🪦 Revisada antigua (sin prueba de cierre)</span>':'';
     const refollowBadge=refollow?'<span class="refollow-badge" title="Previously reviewed, but the current follow date appears later than the review.">🔁 Posible re-follow</span>':'';
     const extraReasons=[];
     if(refollow)extraReasons.push(possibleRefollowReason(r));
@@ -7104,7 +7127,7 @@ function isProbablyClosed(row){
 }
 function probablyClosedReason(row){
   if(!isProbablyClosed(row))return '';
-  return `probablemente cerrada: revisada + antigüedad suficiente (${formatDateFromTs(row.dateMain) || 'sin fecha'})`;
+  return `revisada antigua: antigüedad, no prueba de cierre (${formatDateFromTs(row.dateMain) || 'sin fecha'})`;
 }
 function isPossibleRefollow(row){
   if(!row || !doneSet.has(row.username))return false;
@@ -7123,7 +7146,7 @@ function showProbablyClosed(){
   const er=document.getElementById('excelReviewed'); if(er)er.value='reviewed';
   applyFilters();
   showPage('list');
-  msg(`Mostrando ${filteredRows.length} cuentas probablemente cerradas.`, 'i');
+  msg(`Mostrando ${filteredRows.length} cuentas revisadas antiguas (sin prueba de cierre).`, 'i');
 }
 function showPossibleRefollow(){
   const hd=document.getElementById('hideDone'); if(hd)hd.checked=false;
@@ -7181,14 +7204,14 @@ function renderAlwaysAccountSummary(){
   const progressWidth=Math.max(0,Math.min(100,s.cleanupPct));
   el.classList.add('good-glow');
   el.innerHTML=`
-    <div class="always-summary-title">Resumen fijo de limpieza</div>
+    <div class="always-summary-title">Cleanup summary</div>
 
     <div class="always-section">
-      <div class="always-section-title">Totales reales</div>
+      <div class="always-section-title">Imported relationship totals</div>
       <div class="always-grid">
-        <div class="always-kpi neutral"><b>${s.followingCount}</b><span>yo sigo</span></div>
-        <div class="always-kpi ok"><b>${s.followersCount}</b><span>follow me</span></div>
-        <div class="always-kpi neutral"><b>${s.mutual}</b><span>mutuos reales</span></div>
+        <div class="always-kpi neutral"><b>${s.followingCount}</b><span>Following</span></div>
+        <div class="always-kpi ok"><b>${s.followersCount}</b><span>Followers</span></div>
+        <div class="always-kpi neutral"><b>${s.mutual}</b><span>Mutuals in export</span></div>
         <div class="always-kpi hot"><b>${s.rawNotFollowingBack}</b><span>exported non-followbacks</span></div>
       </div>
     </div>
@@ -7198,28 +7221,27 @@ function renderAlwaysAccountSummary(){
       <div class="always-grid">
         <div class="always-kpi warn"><b>${s.unresolvedBad}</b><span>Unreviewed non-followbacks</span></div>
         <div class="always-kpi ok"><b>${s.resolvedBad}</b><span>resolved non-followbacks</span></div>
-        <div class="always-kpi ok"><b>${s.wouldLookGood}</b><span>buenas/resueltas</span></div>
+        <div class="always-kpi ok"><b>${s.wouldLookGood}</b><span>Following retained or resolved</span></div>
         <div class="always-kpi neutral"><b>${s.reviewed}</b><span>Reviewed Following</span></div>
       </div>
       <div class="always-progress"><div class="always-progress-fill" style="width:${progressWidth}%"></div></div>
       <div class="always-progress-label">
-        Avance sobre “no me siguen”: <b>${s.cleanupPct}%</b> resuelto · quedan <b>${s.pendingPct}%</b> pendientes.
-        <span class="delta-badge">-${s.cleanupDone} ya no pesan como malos</span>
+        Non-followback queue: <b>${s.cleanupPct}%</b> resolved · <b>${s.pendingPct}%</b> pending.
+        <span class="delta-badge">-${s.cleanupDone} no longer pending</span>
       </div>
     </div>
 
     <div class="always-section">
-      <div class="always-section-title">Alertas</div>
+      <div class="always-section-title">Alerts</div>
       <div class="always-grid">
-        <div class="always-kpi neutral"><b style="color:#cbd5e1">${s.probablyClosed}</b><span>prob. cerradas</span></div>
-        <div class="always-kpi warn"><b>${s.possibleRefollow}</b><span>posible re-follow</span></div>
-        <div class="always-kpi neutral"><b>${s.protectedCount}</b><span>protected</span></div>
-        <div class="always-kpi ok"><b>${s.resolved}</b><span>resueltas total</span></div>
+        <div class="always-kpi neutral"><b style="color:#cbd5e1">${s.probablyClosed}</b><span>Old reviews · unverified</span></div>
+        <div class="always-kpi warn"><b>${s.possibleRefollow}</b><span>Possible re-follow</span></div>
+        <div class="always-kpi neutral"><b>${s.protectedCount}</b><span>Protected</span></div>
+        <div class="always-kpi ok"><b>${s.resolved}</b><span>Resolved · all Following</span></div>
       </div>
     </div>
 
-    <div class="closed-note">
-      Lógica: “no me siguen real” nunca cambia porque es el dato bruto del export. “No me siguen pendientes” sí baja cuando verificas/proteges, porque esas cuentas ya quedan resueltas.
+    <div class="closed-note">The latest import is a snapshot. Reviewing or protecting a profile updates your review queue, not your Instagram relationship. Import a new export or use a verified relationship check to refresh relationship evidence. Old reviewed profiles are not confirmed closed.
     </div>
   `;
 }
@@ -7333,7 +7355,7 @@ function updateSessionPanel(){
     <div class="session-card"><b>${p.visibleReviewed}</b><span>visible verified</span></div>
     <div class="session-card"><b style="color:var(--orange)">${p.visiblePending}</b><span>Visible pending</span></div>
     <div class="session-card"><b style="color:var(--orange)">${p.changed}</b><span>relationship changed</span></div>
-    <div class="session-card"><b style="color:#cbd5e1">${probClosedTotal}</b><span>likely inactive</span></div>
+    <div class="session-card"><b style="color:#cbd5e1">${probClosedTotal}</b><span>old reviewed (unverified)</span></div>
     <div class="session-card"><b style="color:var(--orange)">${refollowTotal}</b><span>possible re-follow</span></div>
     <div class="session-card"><b style="color:var(--yellow)">${p.hiddenSelected}</b><span>selected outside view</span></div>
   `;
@@ -7369,7 +7391,7 @@ function updateSessionPanel(){
       <div class="live-mini"><b style="color:var(--purple)">${sessionStats.protected}</b><span>protected this session</span></div>
       <div class="live-mini"><b>${p.selectedTotal}</b><span>visible selected</span></div>
       <div class="live-mini"><b style="color:var(--orange)">${p.selectedPending}</b><span>Visible pending</span></div>
-      <div class="live-mini"><b style="color:#cbd5e1">${probClosedTotal}</b><span>likely inactive</span></div>
+      <div class="live-mini"><b style="color:#cbd5e1">${probClosedTotal}</b><span>old reviewed (unverified)</span></div>
       <div class="live-mini"><b style="color:var(--orange)">${refollowTotal}</b><span>re-follow</span></div>
     `;
   }
@@ -8544,6 +8566,7 @@ function renderDoubleCheckStats(){
   const el=document.getElementById('doubleCheckStats');
   if(!el)return;
   const s=doubleCheckStats();
+  window.igcRenderDoubleAvailability?.();
   el.innerHTML=`
     <div class="focuslab-kpi"><b>${s.total}</b><span>eligible non-followbacks</span></div>
     <div class="focuslab-kpi"><b>${s.pending}</b><span>Double Check remaining</span></div>
@@ -9985,8 +10008,8 @@ function renderEstimatedProgress(followingRows,followerRows){
       <div class="progress-kpi"><b style="color:var(--orange)">${followersPending}</b><span>Followers pending review</span></div>
       <div class="progress-kpi"><b style="color:var(--red)">${followersHighRiskPending}</b><span>high-risk pending followers</span></div>
       <div class="progress-kpi"><b>${followersPct}%</b><span>avance followers</span></div>
-      <div class="progress-kpi"><b style="color:#cbd5e1">${followingProbClosed}</b><span>following prob. cerradas</span></div>
-      <div class="progress-kpi"><b style="color:#cbd5e1">${followersProbClosed}</b><span>followers prob. cerradas</span></div>
+      <div class="progress-kpi"><b style="color:#cbd5e1">${followingProbClosed}</b><span>following old reviewed · unverified</span></div>
+      <div class="progress-kpi"><b style="color:#cbd5e1">${followersProbClosed}</b><span>followers old reviewed · unverified</span></div>
       <div class="progress-kpi"><b style="color:var(--orange)">${followingRefollow}</b><span>posible re-follow</span></div>
     </div>
 
@@ -9997,7 +10020,7 @@ function renderEstimatedProgress(followingRows,followerRows){
       <br>
       Lectura rápida: si estás limpiando following, el dato más importante es “pendientes no me siguen” (${followingPendingBad}); ahí está el mayor potencial de reducción sin perder reciprocidad.
       <br>
-      Cuentas probablemente cerradas: ${followingProbClosed} en following y ${followersProbClosed} en followers. Posible re-follow accidental: ${followingRefollow}.
+      Cuentas revisadas antiguas (sin prueba de cierre): ${followingProbClosed} en following y ${followersProbClosed} en followers. Posible re-follow accidental: ${followingRefollow}.
     </div>
   `;
 }
@@ -12007,9 +12030,7 @@ function pendingAnyFocusCandidates(){
 }
 
 function followersMutualAnyFocusCandidates(){
-  return followersMutualRows()
-    .filter(isMutualOpenableForFocus)
-    .sort(igcMutualFocusSort);
+  return igcMutualReviewOrder(followersMutualRows().filter(isMutualOpenableForFocus));
 }
 
 function pendingFocusN(n){const prepared=igcTryOpenPreparedFocus('pending',n);if(prepared!=='none'){renderPendingRequests();return prepared==='opened'}const rows=focusBatchFill(pendingCandidateRows(),pendingAnyFocusCandidates(),n,'pending');if(!rows.length){offerAlternativeFocus('pending',n,`pending foco ${n}`);renderPendingRequests();return;}openConfirmedFocusRows(rows,`pending foco ${n}`,'pending',n);renderPendingRequests()}
@@ -12122,6 +12143,7 @@ function quickMutualView(filter){
   if(age)age.value='0';
   const risk=document.getElementById('mutualRiskFilter');
   if(risk)risk.value='all';
+  const order=document.getElementById('mutualOrder');if(order)order.value='recommended';
   const q=document.getElementById('mutualSearchBox');
   if(q)q.value='';
   showPage('followersMutual');
@@ -12153,47 +12175,51 @@ function followersMutualFilteredRows(){
     if(filter==='snoozed')return snoozed;
     if(filter==='risk')return ['medio','alto'].includes(r.riskLevel)&&!r.done&&!r.protected&&!snoozed;
     if(filter==='risk_high')return r.riskLevel==='alto'&&!r.done&&!r.protected&&!snoozed;
+    if(filter==='count_imbalance')return isMutualOpenableForFocus(r)&&!!igcMutualRatioInfo(r)?.recommended;
     if(filter==='closed')return isProbablyClosed(r);
     if(filter==='expired_snooze')return isExpiredSnooze(r);
     if(filter==='needs_attention')return mutualNeedsAttention(r);
     return true;
   });
 
-  return rows.sort(followerOldestFirstSort);
+  return igcMutualReviewOrder(rows,document.getElementById('mutualOrder')?.value==='oldest');
 }
-// Mutuals uses Profile Counts strictly to PRIORITIZE human Focus review.
-// A high Following/Followers ratio is not evidence of bot/fraud or permission to unfollow.
-function igcMutualRatioInfo(row){
+// Saved, same-workspace Profile Counts guides human review; it never changes
+// relationship state or implies a fake account. Missing and invalid data is neutral.
+function igcMutualRatioInfo(row,now=Date.now()){
   const value=window.igcCountsGetRecord?.(row?.username);
   if(!value||value.status!=='ok')return null;
+  const valid=n=>typeof n==='number'?Number.isSafeInteger(n)&&n>=0:typeof n==='string'&&/^\d+$/.test(n)&&Number.isSafeInteger(Number(n));
+  if(!valid(value.followers)||!valid(value.following))return null;
+  const checked=Date.parse(value.checked_at||'');
+  if(!Number.isFinite(checked)||checked>now+60000)return null;
   const followers=Number(value.followers),following=Number(value.following);
-  if(!Number.isFinite(followers)||!Number.isFinite(following)||followers<0||following<0||
-     value.followers===''||value.following==='')return null;
-  return {ratio:following/Math.max(1,followers),followers,following,approximate:!!value.approximate};
+  const approximate=value.approximate===true||value.approximate==='true';
+  const stale=now-checked>90*86400000;
+  // A tiny account following 8 people with 1 follower should not dominate
+  // an account following thousands. Score is uncapped and volume-aware.
+  const ratio=following/Math.max(1,followers);
+  const recommended=following>=100&&ratio>=3;
+  const score=recommended?Math.log2(ratio)*Math.log10(following+1)*(approximate?.75:1)*(stale?.5:1):0;
+  return {ratio,followers,following,approximate,stale,recommended,score,checked};
 }
-function igcMutualRatioBonus(row){
-  const v=igcMutualRatioInfo(row);if(!v)return 0;
-  return Math.min(45,Math.max(0,Math.log2(Math.max(1,v.ratio))*9))*(v.approximate?.75:1);
+function igcMutualRatioBonus(row){return igcMutualRatioInfo(row)?.score||0;}
+function igcMutualReviewOrder(rows,oldest=false){
+  if(oldest)return [...rows].sort(followerOldestFirstSort);
+  const now=Date.now();
+  // Read counts and history once per row; avoid repeated scoped storage access
+  // on every comparator call across large Following lists.
+  return rows.map(row=>({row,eligible:isMutualOpenableForFocus(row),score:igcMutualRatioInfo(row,now)?.score||0,
+    history:historyFocusScore(row,'mutual')}))
+    .sort((a,b)=>Number(b.eligible)-Number(a.eligible)||b.score-a.score||b.history-a.history||followerOldestFirstSort(a.row,b.row))
+    .map(x=>x.row);
 }
 function igcMutualFocusSort(a,b){
-  const score=r=>historyFocusScore(r,'mutual')+igcMutualRatioBonus(r);
-  const diff=score(b)-score(a);
-  return diff||followerOldestFirstSort(a,b);
+  return Number(isMutualOpenableForFocus(b))-Number(isMutualOpenableForFocus(a))||igcMutualRatioBonus(b)-igcMutualRatioBonus(a)||historyFocusScore(b,'mutual')-historyFocusScore(a,'mutual')||followerOldestFirstSort(a,b);
 }
 function followersMutualSmartCandidates(){
-  return followersMutualRows()
-    .filter(r=>isMutualOpenableForFocus(r)&&!recentlyFailedHistory(r,3))
-    .sort((a,b)=>{
-      const ratioPriority=igcMutualRatioBonus(b)-igcMutualRatioBonus(a);
-      if(ratioPriority!==0)return ratioPriority;
-      const hist=historyFocusScore(b,'mutual')-historyFocusScore(a,'mutual');
-      if(hist!==0)return hist;
-      const ageA=followerAgeDays(a), ageB=followerAgeDays(b);
-      const bucketA=(ageA>=365?3:ageA>=180?2:ageA>=90?1:0)+(a.riskLevel==='alto'?3:a.riskLevel==='medio'?1:0);
-      const bucketB=(ageB>=365?3:ageB>=180?2:ageB>=90?1:0)+(b.riskLevel==='alto'?3:b.riskLevel==='medio'?1:0);
-      if(bucketA!==bucketB)return bucketB-bucketA;
-      return followerOldestFirstSort(a,b);
-    });
+  return igcMutualReviewOrder(followersMutualRows()
+    .filter(r=>isMutualOpenableForFocus(r)&&!recentlyFailedHistory(r,3)));
 }
 function followersMutualSmartBatch(n){
   const rows=focusBatchFill(followersMutualSmartCandidates(),followersMutualAnyFocusCandidates(),n,'mutual');
@@ -12206,9 +12232,7 @@ function followersMutualRows(){
   return followersAnalysisRows().filter(r=>r.iFollow).sort(followerOldestFirstSort);
 }
 function followersMutualCandidates(){
-  return followersMutualRows()
-    .filter(isMutualOpenableForFocus)
-    .sort(igcMutualFocusSort);
+  return igcMutualReviewOrder(followersMutualRows().filter(isMutualOpenableForFocus));
 }
 function followersMutualFocusN(n){
   const prepared=igcTryOpenPreparedFocus('mutual',n);
@@ -12219,9 +12243,8 @@ function followersMutualFocusN(n){
   renderFollowersMutualTab();
 }
 function followersMutualRiskN(n){
-  const primary=followersMutualRows()
-    .filter(r=>isMutualOpenableForFocus(r)&&['alto','medio'].includes(r.riskLevel))
-    .sort(igcMutualFocusSort);
+  const primary=igcMutualReviewOrder(followersMutualRows()
+    .filter(r=>isMutualOpenableForFocus(r)&&['alto','medio'].includes(r.riskLevel)));
   const rows=focusBatchFill(primary,followersMutualAnyFocusCandidates(),n,'mutual');
   if(!rows.length){offerAlternativeFocus('mutual',n,`seguidores mutuos riesgo ${n}`);renderFollowersMutualTab();return;}
   openConfirmedFocusRows(rows,`seguidores mutuos riesgo ${n}`,'mutual',n);
@@ -12237,17 +12260,24 @@ function renderFollowersMutualTab(){
   const total=allRows.length, high=allRows.filter(r=>r.riskLevel==='alto').length, med=allRows.filter(r=>r.riskLevel==='medio').length, reviewed=allRows.filter(r=>r.done).length, pending=allRows.filter(r=>!r.done&&!r.protected&&!isSnoozed(r)).length, shown=rows.length;
   const stats=document.getElementById('followersMutualStats');
   if(stats)stats.innerHTML=`<div class="focuslab-kpi"><b>${total}</b><span>mutuos</span></div><div class="focuslab-kpi"><b>${high}</b><span>high risk</span></div><div class="focuslab-kpi"><b>${shown}</b><span>mostrados</span></div><div class="focuslab-kpi"><b>${reviewed}</b><span>reviewed</span></div><div class="focuslab-kpi"><b>${pending}</b><span>pending</span></div>`;
+  const evidence=document.getElementById('mutualCountsSummary');
+  if(evidence){
+    const candidates=allRows.filter(isMutualOpenableForFocus).map(r=>igcMutualRatioInfo(r));
+    evidence.textContent=candidates.filter(Boolean).length+' / '+candidates.length+' eligible mutuals with saved counts · '+candidates.filter(v=>v?.recommended).length+' recommended by imbalance. Counts are dated observations, not proof of fraud.';
+  }
   const body=document.getElementById('followersMutualTableBody');
   if(!body)return;
-  if(!rows.length){body.innerHTML='<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:26px">No results match this filter. Try All or Active unreviewed.</td></tr>';return;}
+  if(!rows.length){body.innerHTML='<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:26px">No results match this filter. Try All or Active unreviewed.</td></tr>';return;}
   const tableRows=rows.slice(0,300);
   body.innerHTML=tableRows.map(r=>{
     const cls=r.riskLevel==='alto'?'bred':r.riskLevel==='medio'?'borange':'bblue';
     const blockReason=mutualNoOpenReason(r);
-    const ratio=igcMutualRatioInfo(r),ratioLabel=ratio?(' · '+ratio.ratio.toFixed(1)+'× siguiendo/seguidores'+(ratio.approximate?' ≈':'') ):'';
+    const ratio=igcMutualRatioInfo(r);
+    const countsLabel=ratio?('Following '+ratio.following.toLocaleString()+' · Followers '+ratio.followers.toLocaleString()+' · '+(ratio.followers===0?'Ratio undefined (zero followers)':ratio.ratio.toFixed(1)+'×')+(ratio.approximate?' approx.':'')+(ratio.stale?' · older reading':'')+' · '+new Date(ratio.checked).toLocaleDateString()):'No verified counts';
+    const recommendation=ratio?.recommended&&isMutualOpenableForFocus(r)?'<span class="badge borange">Prioritize manually</span> ':'';
     const status=r.done?'revisado':(r.protected?'protegido':'pending');
-    const reviewedText=mutualReviewStatusLabel(r);const decisionText=mutualReviewDecisionLabel(r);const reviewedDate=mutualReviewDateLabel(r);const reviewedBadge=r.done?'<span class="badge bgreen">Sí, revisado</span>':'<span class="badge bblue">No revisado</span>';const decisionBadge=r.done?`<span class="badge bpurple">${esc(decisionText)}</span>`:'<span class="muted">—</span>';return `<tr class="${r.done?'done':''}"><td><div class="username">@${esc(r.username)}</div></td><td><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></td><td><span class="badge bgreen">${esc(r.relation)}</span></td><td><span class="date">${esc(formatDateFromTs(r.dateMain)||'sin fecha')}</span></td><td>${reviewedBadge}</td><td>${decisionBadge}</td><td><span class="date">${esc(reviewedDate)}</span></td><td><div class="reason">${esc(historyFocusLabel(r))}</div></td><td><span class="badge ${cls}">${r.riskLevel} · ${r.riskScore}</span></td><td><div class="reason">${esc(r.riskReasons.join(' · ')+ratioLabel)}</div></td><td><span class="focuslab-status ${status==='pending'?'pending':'opened'}">${esc(status)}</span></td></tr>`
-  }).join('') || '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:26px">No mutual followers match this filter.</td></tr>';
+    const reviewedText=mutualReviewStatusLabel(r);const decisionText=mutualReviewDecisionLabel(r);const reviewedDate=mutualReviewDateLabel(r);const reviewedBadge=r.done?'<span class="badge bgreen">Sí, revisado</span>':'<span class="badge bblue">No revisado</span>';const decisionBadge=r.done?`<span class="badge bpurple">${esc(decisionText)}</span>`:'<span class="muted">—</span>';return `<tr class="${r.done?'done':''}"><td><div class="username">@${esc(r.username)}</div></td><td><a class="link" href="${esc(r.href)}" target="_blank" rel="noopener">Abrir</a></td><td><span class="badge bgreen">${esc(r.relation)}</span></td><td><span class="date">${esc(formatDateFromTs(r.dateMain)||'sin fecha')}</span></td><td>${reviewedBadge}</td><td>${decisionBadge}</td><td><span class="date">${esc(reviewedDate)}</span></td><td><div class="reason">${esc(historyFocusLabel(r))}</div></td><td><span class="badge ${cls}">${r.riskLevel} · ${r.riskScore}</span></td><td><div class="reason">${esc(r.riskReasons.join(' · '))}</div></td><td>${recommendation}<div class="reason">${esc(countsLabel)}</div></td><td><span class="focuslab-status ${status==='pending'?'pending':'opened'}">${esc(status)}</span></td></tr>`
+  }).join('') || '<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:26px">No mutual followers match this filter.</td></tr>';
 }
 function exportFollowersMutualCSV(){
   const rows=followersMutualRows();
@@ -12514,7 +12544,7 @@ window.igcRenderPrecisionAudit=igcRenderPrecisionAudit;
 function focusContextText(row,kind='main'){
   if(!row)return '';const parts=[];
   if(kind==='pending'){const request=igcContextSince('Solicitud desde',row.timestamp||row.dateMain);if(request)parts.push(request);if(row.name)parts.push(row.name);const review=igcReviewChangeInfo(row,'pending');if(review.text)parts.push(review.text);return parts.filter(Boolean).join(' · ')||'Pending request'}
-  if(kind==='mutual'){const following=igcContextSince('Lo sigues desde',row.dateOther),follower=igcContextSince('Te sigue desde',row.dateMain);if(following)parts.push(following);if(follower)parts.push(follower);else if(row.isFollower)parts.push('Te sigue');const ratio=igcMutualRatioInfo(row);if(ratio)parts.push('Siguiendo / seguidores: '+ratio.ratio.toFixed(1)+'×'+(ratio.approximate?' (aprox.)':''))}
+  if(kind==='mutual'){const following=igcContextSince('Lo sigues desde',row.dateOther),follower=igcContextSince('Te sigue desde',row.dateMain);if(following)parts.push(following);if(follower)parts.push(follower);else if(row.isFollower)parts.push('Te sigue');const ratio=igcMutualRatioInfo(row);if(ratio)parts.push('Following '+ratio.following.toLocaleString()+' / Followers '+ratio.followers.toLocaleString()+' · '+(ratio.followers===0?'Ratio undefined (zero followers)':ratio.ratio.toFixed(1)+'×')+(ratio.approximate?' (approx.)':'')+(ratio.stale?' · older reading':''))}
   else if(kind==='followers'){const follower=igcContextSince('Te sigue desde',row.dateMain),following=igcContextSince('Lo sigues desde',row.dateOther);if(follower)parts.push(follower);else parts.push('Te sigue');if(row.iFollow){if(following)parts.push(following);else parts.push('También lo sigues')}else parts.push('Tú no lo sigues')}
   else{const following=igcContextSince('Lo sigues desde',row.dateMain),follower=igcContextSince('Te sigue desde',row.dateOther);if(following)parts.push(following);if(row.followsBack||row.isFollower||row.relationGood){if(follower)parts.push(follower);else if(row.htmlUnknown)parts.push('Si te sigue actualmente: no verificable con este HTML');else parts.push('Te sigue')}else parts.push('No te sigue')}
   const order=igcRelationshipOrderText(row,kind);if(order)parts.push(order);const change=igcZipChangeInfo(row,kind);if(change.text)parts.push(change.text);const review=igcReviewChangeInfo(row,kind);if(review.text)parts.push(review.text);const stable=igcStableRelationInfo(row,kind);if(stable.stable)parts.push(stable.text);
@@ -12567,7 +12597,7 @@ function igcCaptureZipRelationshipHistory(zipName='',observed){
   return zipRelationDelta;
 }
 window.igcCaptureZipRelationshipHistory=igcCaptureZipRelationshipHistory;
-function closeExtraFocusModal(){const modal=document.getElementById('extraFocusModal');if(modal){modal.classList.remove('show');modal.style.display=''}}
+function closeExtraFocusModal(){const modal=document.getElementById('extraFocusModal');if(modal){modal.classList.remove('show');modal.style.display='none'}}
 function showExtraFocusModal(kind,rows,label){if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   
   // Legacy accepted-request review must use the same saved cohort as Safe Focus.
@@ -13182,6 +13212,7 @@ function renderDoubleCheckStats(){
   const el=document.getElementById('doubleCheckStats');
   if(!el)return;
   const double=igcReviewCycleView('double');
+  window.igcRenderDoubleAvailability?.();
   let first='—';
   try{first=allMainFocusOpenableRows().length}catch{}
   el.innerHTML=`
@@ -13326,9 +13357,7 @@ function resetDoubleCheckCycle(show=true){return igcResetRecheckCycle('double',s
 </script>
 <div class="modal" id="extraFocusModal">
 <div class="modalbox">
-<button class="x" onclick="closeExtraFocusModal()">×</button>
-<h3 id="extraFocusTitle">Focus review</h3>
-<p class="muted" id="extraFocusText"></p>
+<div class="safe-focus-head"><div><h3 id="extraFocusTitle">Focus review</h3><p class="muted" id="extraFocusText"></p></div><button class="safe-focus-close" onclick="closeExtraFocusModal()" aria-label="Close review">×</button></div>
 
 
 
@@ -15158,7 +15187,7 @@ tr.v119-html-unknown td{background:rgba(145,160,255,.035)}
     <div class="aboutRole">ABOUT THE DEVELOPER · INDEPENDENT SOFTWARE DEVELOPER</div>
     <h2 id="aboutDeveloperTitle" class="aboutName">Michel Armando Duarte Flores</h2>
     <div class="aboutBio">Materials Engineer · Metallurgical Engineering Research</div>
-    <div class="aboutVersion">Instagram Cleaner Pro · UI v120.89</div>
+    <div class="aboutVersion">Instagram Cleaner Pro · UI v120.90</div>
   </div>
   <div class="aboutProfileRow">
     <div aria-label="Michel Duarte developer portrait" class="aboutAvatar" id="aboutAvatarFrame">
@@ -15215,10 +15244,10 @@ You can export all of your account's currently synchronized cloud data to JSON o
 </div>
 <div aria-hidden="true" class="versionOverlay" id="versionOverlay">
 <section aria-labelledby="versionTitle" aria-modal="true" class="versionDialog" role="dialog">
-<h3 id="versionTitle">Instagram Cleaner Pro · UI v120.89</h3>
+<h3 id="versionTitle">Instagram Cleaner Pro · UI v120.90</h3>
 <div class="versionGrid">
 <div class="detailBlock"><span>Producto</span><b>IG Cleaner Pro</b><div>Local analysis and cleanup tool for Instagram exports.</div></div>
-<div class="detailBlock"><span>Version</span><b>Engine v119 · UI v120.89</b><div>ZIP primary · JSON/HTML autodetect · precise dates · follow-order · evidence · ZIP changes · focus intelligence · portable HTML report · snapshot timeline · editable Focus · profile dossier · cross-device audit log · state audit · performance cache · import delta · JSON intact</div></div>
+<div class="detailBlock"><span>Version</span><b>Engine v119 · UI v120.90</b><div>ZIP primary · JSON/HTML autodetect · precise dates · follow-order · evidence · ZIP changes · focus intelligence · portable HTML report · snapshot timeline · editable Focus · profile dossier · cross-device audit log · state audit · performance cache · import delta · JSON intact</div></div>
 <div class="detailBlock"><span>Runtime</span><b>Web / HTML local</b><div>Browser-based processing; Instagram sign-in is not needed for local import.</div></div>
 <div class="detailBlock"><span>Author</span><b>Michel Armando Duarte Flores</b><div>Michel's Lab</div></div>
 </div>
@@ -18736,7 +18765,11 @@ function countsIngest(s,work){
  const result=countsIngestTail.then(()=>{countsScopeCheck(s);return work(s)});
  countsIngestTail=result.catch(()=>{});return result;
 }
-function countsCommitHint(s){countsScopeCheck(s);try{window.igcScheduleWindowsRecovery?.()}catch{}}
+function refreshMutualCountsView(s){
+ if(!countsScopeCurrent(s))return;
+ if(document.getElementById('page-followersMutual')?.classList?.contains('active'))try{window.renderFollowersMutualTab?.()}catch(e){console.warn('Mutual count view refresh failed',e)}
+}
+function countsCommitHint(s){countsScopeCheck(s);try{window.igcScheduleWindowsRecovery?.()}catch{}refreshMutualCountsView(s)}
 function normalize(u){const v=String(u||'').trim().replace(/^@/,'').toLowerCase();return USER.test(v)?v:''}
 function discoveredKey(){return 'igc_profile_discovered_v1__'+encodeURIComponent(context().owner)+'__'+encodeURIComponent(context().account)}
 function discovered(){try{const v=JSON.parse(window.localStorage.getItem(discoveredKey())||'null');return v?.schema==='igc-browser-following-v1'&&Array.isArray(v.usernames)?v.usernames.map(normalize).filter(Boolean):[]}catch{return []}}
@@ -19372,7 +19405,7 @@ window.igcCountsRobotPoll=async function(){
   const good=Number(state.successful??state.progress??0),total=Number(state.total||0);
   const analyzed=Number(state.analyzed??good),errors=Number(state.errors||0);
   const unavailable=Number(state.unavailable||0),pending=Number(state.pending??Math.max(0,total-analyzed));
-  const isReaudit=state.audit_mode==='oldest_first',
+  const isReaudit=['oldest_first','double_check_availability'].includes(state.audit_mode),
    auditDone=Number(state.audit_completed||0),
    effectiveDone=isReaudit?auditDone:analyzed;
   const percentage=total?Math.round(Math.min(total,effectiveDone)/total*100):0;
@@ -19389,7 +19422,7 @@ window.igcCountsRobotPoll=async function(){
   const percent=document.getElementById('igcCountsRobotPercent');if(percent)percent.textContent=percentage+(isReaudit?'% re-audited':'% analyzed')+
    (!state.discovery_complete&&state.queue_source==='instagram'?' · Following provisional':'');
   const current=document.getElementById('igcCountsRobotCurrent');
-  if(current)current.textContent=(isReaudit?'Oldest-first cycle '+auditDone+'/'+(state.audit_total||total)+' · ':'')+
+  if(current)current.textContent=(isReaudit?(state.audit_mode==='double_check_availability'?'Double Check availability ':'Oldest-first cycle ')+auditDone+'/'+(state.audit_total||total)+' · ':'')+
    (state.current_profile?'Checking @'+state.current_profile+' · ':'')+
    (state.wait_seconds?'Next visit in '+state.wait_seconds+' s · ':'')+
    'Status: '+state.status+(state.detected_handle?' · @'+state.detected_handle:'');
@@ -19575,7 +19608,87 @@ window.igcCountsRobotSaveConfig=async function(){
  }catch(e){scopedCountsFailure(ctx,'Timing saved locally; active collection not updated: '+e.message)}
 };
 let igcRobotAutoIdentity='';
-window.igcCountsRobotAuto=async function(force=false,discoverFollowing=false,reaudit=false){
+let doubleAvailabilityCache=null,doubleAvailabilitySequence=0;
+function doubleAvailabilityTargets(){
+ const observed=igcReadRecheckCycle('double');
+ return {observed,usernames:v96NoMeSigueRowsForRecheck('double',false,observed).map(r=>r.username)};
+}
+function assertDoubleAvailabilityTargets(frozen){
+ const current=doubleAvailabilityTargets();
+ if(current.observed.scope!==frozen.observed.scope||current.observed.raw!==frozen.observed.raw||
+    current.observed.epochRaw!==frozen.observed.epochRaw||
+    JSON.stringify(current.usernames)!==JSON.stringify(frozen.usernames))throw Error('Double Check changed during preparation. Start the audit again.');
+}
+function doubleAvailabilityProjection(users,records){
+ const counts={ok:0,unavailable:0,error:0,pending:0};
+ const entries=users.map(u=>{
+  const row=records.get(u);
+  const status=row&&['ok','unavailable','error'].includes(row.status)?row.status:'pending';
+  counts[status]++;return {u,r:status==='pending'?null:row,status};
+ });
+ return {counts,entries};
+}
+const doubleAvailabilityLabels={ok:'Available (visible counts)',unavailable:'Unavailable (explicit message)',error:'Inconclusive',pending:'Not checked'};
+window.igcRenderDoubleAvailability=function(){
+ const summary=document.getElementById('igcDoubleAvailabilitySummary'),review=document.getElementById('igcDoubleAvailabilityReview'),body=document.getElementById('igcDoubleAvailabilityRows'),reviewBody=document.getElementById('igcDoubleAvailabilityReviewRows');
+ if(!summary||!review||!body||!reviewBody)return;
+ let ctx,users;
+ const clear=message=>{summary.textContent=review.textContent=message;body.replaceChildren();reviewBody.replaceChildren();};
+ try{ctx=captureCountsScope();users=doubleAvailabilityTargets().usernames}catch{clear('Double Check scope unavailable.');return}
+ if(!robot||doubleAvailabilityCache?.identity!==ctx.identity||!doubleAvailabilityCache.records){
+  clear(!robot?'Use the installed Windows app to audit profile availability.':doubleAvailabilityCache?.identity===ctx.identity&&doubleAvailabilityCache.error?'Availability evidence could not be loaded. Check the local Windows controller and refresh; no profiles classified.':'Waiting for verified availability evidence.');return;
+ }
+ const {counts,entries}=doubleAvailabilityProjection(users,doubleAvailabilityCache.records);
+ const label=users.length+' pending Double Check · '+counts.ok+' available · '+counts.unavailable+' unavailable · '+counts.error+' inconclusive · '+counts.pending+' not checked';
+ summary.textContent=review.textContent=label+(doubleAvailabilityCache.error?' · Last refresh failed; saved observations only.':' · Latest saved audit observations.');
+ for(const [target,filter,visible] of [[body,'igcDoubleAvailabilityFilter',document.getElementById('page-automations')?.classList.contains('active')],[reviewBody,'igcDoubleAvailabilityReviewFilter',document.getElementById('page-list')?.classList.contains('active')&&document.getElementById('igcDoubleAvailabilityReviewDetails')?.open]]){
+  if(!visible)continue;
+  const selected=document.getElementById(filter)?.value||'all',fragment=document.createDocumentFragment();
+  for(const {u,r,status} of entries){
+   if(selected!=='all'&&selected!==status)continue;
+   const line=document.createElement('div');line.style.padding='6px 0';
+   const link=document.createElement('a');link.href='https://www.instagram.com/'+encodeURIComponent(u)+'/';link.target='_blank';link.rel='noopener noreferrer';link.textContent='@'+u;
+   line.append(link,document.createTextNode(' · '+doubleAvailabilityLabels[status]+(r?' · '+new Date(r.checked_at).toLocaleString():'')));
+   fragment.appendChild(line);
+  }
+  if(!fragment.childNodes.length){const empty=document.createElement('div');empty.textContent='No remaining profiles match this evidence filter.';fragment.appendChild(empty)}
+  target.replaceChildren(fragment);
+ }
+};
+window.igcExportDoubleAvailability=function(){
+ try{
+  const ctx=captureCountsScope();
+  if(doubleAvailabilityCache?.identity!==ctx.identity||!doubleAvailabilityCache.records)throw Error('Load verified availability evidence for this workspace before exporting.');
+  const {entries}=doubleAvailabilityProjection(doubleAvailabilityTargets().usernames,doubleAvailabilityCache.records);
+  countsScopeCheck(ctx);
+  download(filename('double-check-availability'),[['username','availability','observed_at','followers','following','source','refresh_failed'],...entries.map(({u,r,status})=>[u,status,r?.checked_at||'',r?.followers??'',r?.following??'',r?.source||'',doubleAvailabilityCache.error?'yes':'no'])]);
+ }catch(e){msg(e.message,'w')}
+};
+window.igcRefreshDoubleAvailability=async function(){
+ if(!robot){window.igcRenderDoubleAvailability();return;}
+ let ctx;const sequence=++doubleAvailabilitySequence;
+ try{
+  ctx=captureCountsScope();
+  const result=await scopedCountsBridge(ctx,'double-check/availability',{owner:ctx.owner,account:ctx.account});
+  countsEvidenceScope(ctx,result);
+  if(!Array.isArray(result.rows))throw Error('Invalid availability evidence');
+  const records=new Map();
+  for(const r of result.rows)if(r?.source==='instagram_visible_profile_browser'&&countsRecordValid(r))records.set(r.username,r);
+  countsScopeCheck(ctx);if(sequence!==doubleAvailabilitySequence)return;doubleAvailabilityCache={identity:ctx.identity,records,error:false};
+  window.igcRenderDoubleAvailability();
+ }catch(e){if(sequence===doubleAvailabilitySequence&&ctx&&countsScopeCurrent(ctx)){if(doubleAvailabilityCache?.identity===ctx.identity)doubleAvailabilityCache.error=true;else doubleAvailabilityCache={identity:ctx.identity,records:null,error:true};window.igcRenderDoubleAvailability();}}
+};
+window.igcStartDoubleAvailability=async function(){
+ try{
+  if(!robot)throw Error('Open the installed Windows app.');
+  const frozen=doubleAvailabilityTargets();
+  if(!frozen.usernames.length)throw Error('No profiles remain in Double Check.');
+  if(!confirm('Audit availability of '+frozen.usernames.length+' previously reviewed profiles? No relationships or review decisions will change.'))return;
+  assertDoubleAvailabilityTargets(frozen);
+  await window.igcCountsRobotAuto(true,false,true,frozen);
+ }catch(e){robotStatus(e.message,true);}
+};
+window.igcCountsRobotAuto=async function(force=false,discoverFollowing=false,reaudit=false,availability=null){
  if(!robot)return;
  let ctx;
  try{
@@ -19590,6 +19703,7 @@ window.igcCountsRobotAuto=async function(force=false,discoverFollowing=false,rea
    }
    rememberCountsControl(ctx,state);
    igcRobotAutoIdentity=id;
+   if(availability&&state.audit_mode!=='double_check_availability'){robotStatus('Profile Counts is already running. Finish that collection before starting the Double Check availability audit; no new audit started.',true);return;}
    robotStatus('Chrome already connected: '+(state.message||state.status));
    return;
   }
@@ -19598,6 +19712,7 @@ window.igcCountsRobotAuto=async function(force=false,discoverFollowing=false,rea
     robotStatus('A paused collection belongs to a different Instagram workspace.',true);return;
    }
    rememberCountsControl(ctx,state);
+   if(availability&&state.audit_mode!=='double_check_availability'){robotStatus('A different Profile Counts collection is paused. Resume and finish it before starting Double Check availability; the paused evidence is preserved.',true);return;}
    robotStatus('Collection paused. Press Resume to continue.');
    return;
   }
@@ -19607,7 +19722,8 @@ window.igcCountsRobotAuto=async function(force=false,discoverFollowing=false,rea
   try{cached_handle=normalize(JSON.parse(window.localStorage.getItem(discoveredKey())||'null')?.handle||'')}catch(e){}
   const expected_handle=normalize(profile?.username||cached_handle||'');
   const pacing=robotConfig();
-  const usernames=discoverFollowing?[]:members();
+  if(availability){assertDoubleAvailabilityTargets(availability);if(!expected_handle)throw Error('Select a registered Instagram username before this audit.');}
+  const usernames=availability?availability.usernames:discoverFollowing?[]:members();
   if(!discoverFollowing&&!usernames.length){
    robotStatus('Import your Following list first, or choose the optional Instagram discovery button.',true);
    return;
@@ -19631,15 +19747,17 @@ window.igcCountsRobotAuto=async function(force=false,discoverFollowing=false,rea
    }
    upload={use_staged_import:true,transfer:staged.transfer};
   }
+  if(availability)assertDoubleAvailabilityTargets(availability);
   const admitted=await scopedCountsBridge(ctx,'auto',{
    owner:ctx.owner,account:ctx.account,expected_handle,
    usernames:[],discover_following:discoverFollowing,
-   audit_mode:reaudit?'oldest_first':'first_pass',...upload,...pacing
+   audit_mode:availability?'double_check_availability':reaudit?'oldest_first':'first_pass',...upload,...pacing
   });
   rememberCountsControl(ctx,admitted);
   igcRobotAutoIdentity=id;
   robotStatus(discoverFollowing
    ?'Opening Instagram to refresh Following; your existing records remain saved.'
+   :availability?'Starting Double Check availability audit of '+usernames.length+' previously reviewed profiles. No review decisions will change.'
    :reaudit?'Starting oldest-first re-audit of '+usernames.length+' imported profiles. Unmeasured profiles go first.'
    :'Opening Instagram to verify your session and scan '+usernames.length+
      ' imported profiles without reopening Following.');
@@ -19654,15 +19772,16 @@ if(robot&&robot.port>0&&robot.port<=65535){
  const manuals=document.getElementById('igcCountsManualCSV');if(manuals)manuals.style.display='flex';
  const manualHelp=document.getElementById('igcCountsManualHelp');if(manualHelp)manualHelp.style.display='block';
  window.igcCountsRobotPreview();
- setInterval(()=>{if(!document.hidden)window.igcCountsRobotPoll()},5000);
+ setInterval(()=>{if(!document.hidden){window.igcCountsRobotPoll();if(document.getElementById('page-list')?.classList.contains('active')||document.getElementById('page-automations')?.classList.contains('active'))window.igcRefreshDoubleAvailability()}},5000);
+ setTimeout(()=>window.igcRefreshDoubleAvailability(),1000);
  setTimeout(()=>window.igcCountsRobotPoll(),1000);
 }
 window.igcCountsRobotRestoreConfig();
 window.igcCountsRobotPreview();
-const orig=window.showPage;if(typeof orig==='function')window.showPage=function(id){const result=orig.apply(this,arguments);if(id==='automations'){window.igcCountsRobotRestoreConfig();window.igcCountsRobotPreview();window.igcCountsRender()}return result};
+const orig=window.showPage;if(typeof orig==='function')window.showPage=function(id){const result=orig.apply(this,arguments);if(id==='automations'){window.igcCountsRobotRestoreConfig();window.igcCountsRobotPreview();window.igcCountsRender()}if(id==='automations'||id==='list'){window.igcRenderDoubleAvailability();void window.igcRefreshDoubleAvailability()}if(id==='followersMutual'){try{const scope=captureCountsScope();countsHydrate(scope).then(()=>refreshMutualCountsView(scope)).catch(e=>countsStorageError(e,scope))}catch{}}return result};
 function initializeCounts(){
  window.igcCountsRender();let s;
- try{s=captureCountsScope();countsHydrate(s).then(()=>{if(countsScopeCurrent(s))window.igcCountsRender()}).catch(e=>countsStorageError(e,s))}
+ try{s=captureCountsScope();countsHydrate(s).then(()=>{if(countsScopeCurrent(s)){window.igcCountsRender();refreshMutualCountsView(s)}}).catch(e=>countsStorageError(e,s))}
  catch(e){countsStorageError(e,s)}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initializeCounts);else initializeCounts();
