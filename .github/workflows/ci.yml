@@ -176,6 +176,8 @@ jobs:
           node tests/focus-eligibility-parity.test.cjs
           node tests/focus-dictionary-quota-recovery.test.cjs
           node tests/focus-corrupt-cohort-guard.test.cjs
+          node tests/focus-unreadable-next-batch.test.cjs
+          node tests/automation-active-review-queue.test.cjs
           node tests/focus-history-compaction.test.cjs
           node tests/focus-history-v3-parity.test.cjs
           node tests/focus-standalone-cohort-recovery.test.cjs

@@ -1,3 +1,8 @@
+## 2026-12-29 — v120.91 official release and pending source integration
+
+- [v120.91 official stable](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.91), exact source `5622a61c91780df48f3ae98d44f384340c0d1e10`, publisher [52500802638](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52500802638) 4/4 SUCCESS, 9 assets; published 2026-12-29T10:37:59Z. Exact authorization consumed; v120.92 reserved, not authorized.
+- PR #522: readable storage baseline and explicit owner confirmation required to replace only unreadable Focus cohort; ordinary saves/deletion remain guarded, denied read and concurrent scope fail closed. PR #521: isolated active-profile review, Following ledger provenance, shared root/Desktop parity, stale evidence blocked. Combined source validation pending. No live account or physical acceptance. P0 remains 7/12 (58%).
+
 ## 2026-12-29 — Root-cause repair: Mutuals Automations priority (v120.91)
 
 - Reproduced the mismatch in the published v120.90 standalone Desktop artifact and canonical Desktop source: `igcMutualRatioInfo` required Following >= 100 and a 3:1 ratio, so valid Following > Followers accounts such as 2,100/2,000 were not in the first tier. A small capped score also allowed review history to swamp the intended imbalance signal.
