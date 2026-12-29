@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 578,
-  "classified_files_total": 574,
+  "tracked_files_total": 581,
+  "classified_files_total": 577,
   "docs_content_inspected": 204,
   "large_docs_skipped": 4,
   "excluded_reports": 4,
@@ -17,7 +17,7 @@
     "document": 201,
     "index": 6,
     "source": 59,
-    "test": 169,
+    "test": 172,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 12
@@ -26,7 +26,7 @@
     "BROKEN_RELATIVE_LINK": 5
   },
   "finding_total": 5,
-  "inventory_fingerprint": "71cf439bfd54aea8a0efbe572bbc64e5e66b6625c9c89e5f16285833d9121824",
+  "inventory_fingerprint": "a3b34891a1b6f0a204c6e21181e74d9d2cadd2032ab5b24fb3f0528446600bd7",
   "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
@@ -97,7 +97,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "16119940871895ebc40e2c76c94037d47a2e1488"
+      "blob": "eba5f611daf7011411c28c9411c77747d39873c3"
     },
     {
       "path": ".github/workflows/desktop-rendered-ui.yml",
@@ -209,7 +209,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "ae28586acc78357a36eaa8eefe7981966c5059b3"
+      "blob": "f8096641c205e325ee49343334ae536a148ce59d"
     },
     {
       "path": ".michelslab/project.yml",
@@ -223,7 +223,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "6520e2d9805db5c9a684394e24c688e85aa17797"
+      "blob": "cdfc4ce01c5a14b5a26ac81f50e8e89e9c81f5d4"
     },
     {
       "path": "AGENTS.md",
@@ -251,7 +251,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "923611e59cde2eeccbb11bc454925df1cbf2d1c8"
+      "blob": "284512ee01deacc04ca292c8490dc668a8131c2a"
     },
     {
       "path": "README.md",
@@ -265,14 +265,14 @@
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "e8d944061083cf8efe8d5d9544e2c9e52c64dd3e"
+      "blob": "3d7caa56e567d16c24e02ec797c1a3667a5e1727"
     },
     {
       "path": "android/app/build.gradle.kts",
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "ac66d9c1fc26ad707ac90ba47a0a75d52dd1743d"
+      "blob": "879d4faa437f1abdca837be02ff84ed13791d9fc"
     },
     {
       "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java",
@@ -881,7 +881,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "7999803fc87ef01ea07ec9901e92012165158778"
+      "blob": "81eeffd33d6acde285df5dd4d4afc2a41e380296"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -902,14 +902,14 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "f2b34d2e7d2647aad9c4c55d0099896df61a050d"
+      "blob": "61ab5d2ba71dbaa155aa23fc362ad96cea57f85e"
     },
     {
       "path": "docs/CURRENT_HANDOFF.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "b129717086866db3df3f287130b027b88aee5b54"
+      "blob": "c0ede6906fad671399562f6751165c1b0a658572"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1588,7 +1588,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "b1ee2cf63b5f8f504d526ad3039f890b34ac9471"
+      "blob": "cc94cf0216fd395a1e889a7de63e981df972e8f4"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1637,7 +1637,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "05b094f9ebf453c8e912281bde79967eeaa377da"
+      "blob": "142b3fc41c3943bcc836f020dfcbde457e02a26e"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2302,7 +2302,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "c8552d07ee5f0a4dd80ad0b678a9d73bd58568fd"
+      "blob": "394d9dd0e39f3605b1f6a88580f4b126e1a55abb"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2372,28 +2372,28 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "5fb0269a0c7ae1fd58400e43de9d321f1bebc768"
+      "blob": "ed47134bbfddff8c6c2bb7ab937238f0a171b9da"
     },
     {
       "path": "release/android-signing.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "77314524339b92dcaa3ee3d9b895c871fcf99aa2"
+      "blob": "a68c699f38cd7fffbe2c1abbdcece0d5eb783a74"
     },
     {
       "path": "release/distribution-manifest.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "d2957293360f500be9c03ceef64bd7a4e2269b81"
+      "blob": "988dd6cd1e6ba866dbdf458ea3318a77ed53f838"
     },
     {
       "path": "release/release-readiness.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "4cde1f2fb9d348eafffc9e34e5fb317519b73d4b"
+      "blob": "23a2cc8c78cdb7bfd0b7ba1705b89312b362f27a"
     },
     {
       "path": "supabase/email-templates/confirmation.html",
@@ -2701,7 +2701,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "fa158aa6421d468ec2d2043167945a0331582a69"
+      "blob": "c5f2ef7e3e0ad3df84a93bf55e2e854439b4439f"
     },
     {
       "path": "tests/developer-annotations-contract.test.cjs",
@@ -2716,6 +2716,13 @@
       "purpose": "code/test implementation",
       "certainty": "rule",
       "blob": "706519efc4c91411d9fca7613ba6df3e4e16aa1c"
+    },
+    {
+      "path": "tests/double-check-availability-ui.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "639c708866cdce4c57e0ee558dcf1637afb301a2"
     },
     {
       "path": "tests/dual-workspace-sidebar-browser.test.cjs",
@@ -2736,7 +2743,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c325f6499072014707d72e224dae3f24d664243a"
+      "blob": "ce5ec50589fdbb2423f2199e5870be40242e1f5a"
     },
     {
       "path": "tests/fixture-contract.py",
@@ -3033,11 +3040,18 @@
       "blob": "9c339b98d0f69f6cc96ec84f2188f8e9138a78f7"
     },
     {
+      "path": "tests/mutual-counts-priority.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "e298cf2cfc0324d567d18024c1e9439f39649cc0"
+    },
+    {
       "path": "tests/mutual-focus-ratio.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "ed669b92f886dd0de8c15acdcfc169cec9fff881"
+      "blob": "6c93fab6de48e9d899b87bbc384f6a594e2c74a9"
     },
     {
       "path": "tests/native-webview-device-sync.test.cjs",
@@ -3355,6 +3369,13 @@
       "blob": "56b0927b4a33f58c340734a833c1c84e83066655"
     },
     {
+      "path": "tests/test_double_check_availability.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "dd1e50683581165a3ebe3dca8d8c8fa81fab8504"
+    },
+    {
       "path": "tests/test_dual_account_cancel_batch.py",
       "role": "test",
       "purpose": "code/test implementation",
@@ -3569,7 +3590,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "9015dee4ce49edda6b6488c58fdf70caf0c3ecbf"
+      "blob": "095a17b33bf2a2feb7350d7526d1e59ce2bb79a0"
     },
     {
       "path": "tests/test_profile_counts_home_identity.py",
@@ -3618,7 +3639,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "76dede23f1e904591f4cb79be57d97dd3df1bd9a"
+      "blob": "538754621cedfb457dcb8f332cc0a976454f3474"
     },
     {
       "path": "tests/test_robot_interlock.py",
@@ -3898,7 +3919,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "eca9c88e5856b8d91b9decc779aa3ee12473cd69"
+      "blob": "35fbe0f81bd528d26b8321c5cc2d3bb6abea464c"
     },
     {
       "path": "tools/profile_counts_instagram.py",
@@ -3919,7 +3940,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "7bf0710973e9cb4dfc24fb3d7496cfa68eb61b00"
+      "blob": "deafc4587b972e3ced7cd802789be52e720ccb34"
     },
     {
       "path": "tools/profile_lists_live.py",
@@ -3933,7 +3954,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f40c663a518091fe034b288bcc0d77297dd20687"
+      "blob": "c6a9d149eced55ea95345d304c70fc45ad765d6c"
     },
     {
       "path": "tools/repository_file_auditor.py",
