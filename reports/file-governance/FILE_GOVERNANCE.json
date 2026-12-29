@@ -26,7 +26,7 @@
     "BROKEN_RELATIVE_LINK": 5
   },
   "finding_total": 5,
-  "inventory_fingerprint": "46f8fa4f997e52e84fb3b199a0c96d749325413d60a69752bc19982b6777e093",
+  "inventory_fingerprint": "dbe74e9f0c9bf6fbc54ec25028dcb5f4e130df501ff86a58220851476e9985d1",
   "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
@@ -209,7 +209,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "7be8e16048d180cbf9ada87d47894ab4390aad39"
+      "blob": "a3790996a63fb425f8cd7f0873d181a4f2151104"
     },
     {
       "path": ".michelslab/project.yml",
@@ -223,7 +223,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "5bb8796685dd764fe73386f452a1962a07ac1ed7"
+      "blob": "6d5d48e34a21e2741424da83520f6fa81c08aeb9"
     },
     {
       "path": "AGENTS.md",
@@ -251,21 +251,21 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "865fc449434900d9199a1472447f16535e36a6c1"
+      "blob": "c42ac2f7ba4f11ba40e24c7dfb8b1d06c59e3189"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "c163bfe86ee7fcc9d9bb74a0462cdb3f9f1dddf5"
+      "blob": "65bea1a5d25bf243cd773b1b2afaac2c6e9bc124"
     },
     {
       "path": "README_SYNC.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "638ac8210ab5b9d13f9a65702adbaca8016763e3"
+      "blob": "ca85413dff370fcc93b355915b63462bd4d7fd9c"
     },
     {
       "path": "android/app/build.gradle.kts",
@@ -909,7 +909,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "7c6f75352c3fd866fdcb5add91ef5696887d3285"
+      "blob": "ba81a68b17452bb17b3511d0ba293f0cfbe12e6a"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1588,7 +1588,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "ded46675938dc224a8e1d751b2fb90d55a59cd4e"
+      "blob": "fc1d8eca78f20efaac453d95e578802728b4aa43"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1637,14 +1637,14 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "df91833581a26b3d1610cca42a0704ad745a9ab4"
+      "blob": "fcf686ed9943283ce1dddad8548507872595e436"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "c44965442ccd7fdb46a08bd15f174ca29f360d68"
+      "blob": "836c4a9e9475db820e9f65d117687d38f7afb4a5"
     },
     {
       "path": "docs/audits/2026-11-17-automation-history-casefold-reconciliation.md",
@@ -2386,14 +2386,14 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "2067102f1300f03b10639c8cf26a566d3e731b52"
+      "blob": "018823600966a793d6eb3595bfed9aa54a1b57eb"
     },
     {
       "path": "release/release-readiness.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "927ca58c103b02108a1f9aca0becf06f247d759e"
+      "blob": "2fd276cfa253d789d1d395adc2e7c4edeb675fd9"
     },
     {
       "path": "supabase/email-templates/confirmation.html",
