@@ -1,3 +1,5 @@
+**v120.93 — official stable GitHub release, published December 29, 2026 (UTC).** [Download 9 verified assets](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.93) · [governed publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52627740364). Physical owner acceptance pending.
+
 ## 2026-12-29 — v120.93 FINAL preparation (not published)
 
 The owner standing authorization now applies without a fresh confirmation. Mutuals exhausts valid Following > Followers, then all other valid counts, then profiles without counts. Exact packaged/installed gates remain mandatory; v120.92 remains the latest published stable until verified publication. No physical account acceptance claimed.
@@ -12,7 +14,7 @@ This published release corrects the ranking contract: every valid same-account A
 
 ## Estado actual — 22-dic-2026
 
-**Última estable publicada: [v120.92](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.92)** · [auditoría](docs/INFRASTRUCTURE_AUDIT.md).
+**Última estable publicada: [v120.93](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.93)** · [auditoría](docs/INFRASTRUCTURE_AUDIT.md).
 
 ## 2026-12-17 — Granada de convergencia y candidato FINAL v120.84
 
@@ -531,7 +533,7 @@ Local-first Instagram export analyzer by **Michel's Lab**. Review Following/Foll
 
 **New in v120.71:** Windows/Desktop has **two independently pinned InstaCleaner account tabs/windows** (open in tab / detach to window) and can request **two isolated persistent Chrome windows** for manual login to different Instagram accounts. Each owner/account Chrome login uses a different user-data folder, separate from exported robot data. The read-only Followers/Following bulk scanner offers owner-bound Recomendado/Más pausado/Personalizado safety controls and mandatory cooldown. **This is NOT two concurrent automated Unfollow/Cancel robots**: relationship-changing workers remain serial, and complete results with the owner's actual Instagram logins still need physical acceptance.
 
-**Current published stable: v120.92. Next reserved version: v120.93, not published.**
+**Current published stable: v120.93. Next reserved version: v120.94, not published.**
 
 v120.92 is published and one-time owner authorization is consumed; v120.93 is authorized under the standing owner mandate, gated by all automated checks. Physical acceptance remains pending.
 
