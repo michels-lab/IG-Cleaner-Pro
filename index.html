@@ -3983,7 +3983,9 @@ function igcWriteVerifiedFocusCohort(payload,scope=igcFocusStorageScope()){
 }
 function igcFocusStorageReady(){
   try{
-    if(globalThis.igcFocusUnreadableBatch)throw Error('Unreadable saved Focus cohort');
+    // An unreadable cohort is orphaned, not a lock on Review. Keep its exact
+    // storage baseline until the owner starts a replacement batch; ordinary
+    // account/scope and concurrent-window checks still apply.
     igcAssertFocusStorageCurrent();
     return true;
   }catch(error){
@@ -3994,12 +3996,14 @@ function igcFocusStorageReady(){
 function saveActiveFocusBatch(){
   const batch=arguments.length?arguments[0]:activeFocusBatch;
   if(typeof window!=='undefined')window.igcFocusWriteAttempt=null;
-  // An unreadable persisted batch is NOT an empty queue: never overwrite it
-  // during a new Focus attempt, a backup import or an implicit cleanup.
+  // A malformed cohort must never lock Review. Its rows were never opened
+  // or reviewed when recovery was raised; the source dataset and review ledgers
+  // remain authoritative. On the next explicit batch start, rebuild from those
+  // sources and replace only this unreadable snapshot after checking its exact
+  // observed bytes and account scope.
   if(globalThis.igcFocusUnreadableBatch){
-    const error=new Error('Hay una tanda guardada ilegible. Exporta respaldo y decide su recuperación explícitamente antes de abrir otra tanda.');
-    error.name='FocusRecoveryRequired';error.focusReason='unreadable_saved_cohort';
-    throw error;
+    igcAssertFocusStorageCurrent();
+    globalThis.igcFocusUnreadableBatch=false;
   }
   igcAssertFocusStorageCurrent();
   if(!batch){igcWriteVerifiedFocusCohort(null);return}
