@@ -1,7 +1,7 @@
 {
   "schema": "ig-cleaner-release-readiness-v1",
-  "release_hold": true,
-  "reason": "v120.88 FINAL published; exact owner authorization consumed. v120.89 not authorized.",
+  "release_hold": false,
+  "reason": "Exact owner authorization for v120.89 FINAL after all applicable automated gates; no physical acceptance asserted.",
   "owner_final_acceptance": {
     "approved": false,
     "release_tag": null,
@@ -32,19 +32,16 @@
     176
   ],
   "next_version": "v120.89",
-  "notes": "Exact candidate 7/7 and official publisher 4/4 success; nine verified SHA-256 assets. Physical owner acceptance remains pending.",
+  "notes": "Combined owner Review and Focus recovery candidate; hosted exact-source and publisher gates mandatory.",
   "owner_device_review_release_override": {
-    "authorized": false,
-    "release_tag": "v120.88",
-    "source": "explicit-owner-chat-instruction-2026-12-23",
-    "owner_direct_quote": "Sí, publicar v120.88 cuando pasen todos los gates.",
+    "authorized": true,
+    "release_tag": "v120.89",
+    "source": "explicit-owner-chat-instruction-2026-12-28",
+    "owner_direct_quote": "soluciona los problemas desde el origen y da release",
     "physical_tests_deferred": true,
     "automated_publisher_gates_required": true,
-    "previous_published_release": "v120.87",
-    "disclosure": "Consumed by v120.88 FINAL; no future release authorization or physical acceptance.",
-    "consumed_by_release": "v120.88",
-    "consumed_run": 51632224084,
-    "consumed_at": "2026-12-24T17:25:27Z"
+    "previous_published_release": "v120.88",
+    "disclosure": "Exact v120.89 FINAL only after automated gates. No physical acceptance asserted. Cannot authorize any future release."
   },
   "owner_device_review_release_override_history": [
     {
@@ -194,6 +191,19 @@
       "consumed_by_release": "v120.87",
       "consumed_run": 51229029817,
       "consumed_at": "2026-12-23T02:43:20Z"
+    },
+    {
+      "authorized": false,
+      "release_tag": "v120.88",
+      "source": "explicit-owner-chat-instruction-2026-12-23",
+      "owner_direct_quote": "Sí, publicar v120.88 cuando pasen todos los gates.",
+      "physical_tests_deferred": true,
+      "automated_publisher_gates_required": true,
+      "previous_published_release": "v120.87",
+      "disclosure": "Consumed by v120.88 FINAL; no future release authorization or physical acceptance.",
+      "consumed_by_release": "v120.88",
+      "consumed_run": 51632224084,
+      "consumed_at": "2026-12-24T17:25:27Z"
     }
   ]
 }

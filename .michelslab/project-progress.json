@@ -9,10 +9,10 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.88 FINAL published; owner feedback unified Double Check and visible Review counters candidate, exact CI pending.",
+  "phase": "v120.89 exact owner-authorized FINAL candidate; unified Double Check, native parity and Focus recovery; hosted QA pending.",
   "last_source_merge": "b0512fa7f1b9359edcaeb3497f496f18976662b6",
   "latest_verified_stable": "v120.88",
-  "release_hold": true,
+  "release_hold": false,
   "owner_physical_acceptance": false,
   "milestones": [
     {
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Exact hosted QA for unified Double Check; separately diagnose FocusRecoveryRequired pre-write storage fence, physical acceptance and Android native parity.",
+  "next_step": "Exact combined hosted QA then official governed publisher, after verification; owner physical acceptance pending.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6711,6 +6711,17 @@
     ],
     "hosted_ci": "pending",
     "storage_diagnostic": "FocusRecoveryRequired; attempted unknown; not proven quota",
+    "physical_acceptance": false
+  },
+  "granada_20261228_v12089": {
+    "base": "c69ab00dfd044c3811fda268f00b684ba6a5a4af",
+    "previous_pr_head": "f25a7f28517215d14cf2ba86c7d18773ac73c031",
+    "pr": 516,
+    "local_node_files": 23,
+    "local_release_readiness_tests": 9,
+    "hosted_ci": "pending",
+    "owner_authorization": "soluciona los problemas desde el origen y da release",
+    "stable": "v120.88",
     "physical_acceptance": false
   }
 }

@@ -2360,7 +2360,7 @@ public final class MainActivity extends AppCompatActivity {
         inner.addView(body);
         inner.addView(create);
         MaterialButton doubleCheck = new MaterialButton(this);
-        doubleCheck.setText("Double Check 30 · No te siguen");
+        doubleCheck.setText("Double Check 30 · Previously reviewed");
         doubleCheck.setAllCaps(false);
         doubleCheck.setCornerRadius(dp(14));
         LinearLayout.LayoutParams doubleLp = new LinearLayout.LayoutParams(
@@ -2382,24 +2382,33 @@ public final class MainActivity extends AppCompatActivity {
         return card;
     }
 
+    private String doubleCheckOwnHandle() {
+        String label = api.getInstagramProfileLabel();
+        if (label == null || !label.matches("@[A-Za-z0-9._]{1,30}")) return "";
+        return label.substring(1).toLowerCase(Locale.ROOT);
+    }
+
     private void renderDoubleCheckStats(JSONObject cycle) {
         if (doubleCheckCycleStats == null) return;
-        Set<String> seen = jsonStringSet(cycle == null ? null : cycle.optJSONArray("seen"));
+        JSONObject evidence = syncedWorkspaceState.optJSONObject("followersEvidence");
+        if (!syncedReviewStateAvailable || cycle == null || (evidence != null && evidence.optBoolean("partial", false))) {
+            doubleCheckCycleStats.setText("Double Check remaining: unavailable until verified lists and reviews sync.");
+            return;
+        }
+        Set<String> seen = jsonStringSet(cycle.optJSONArray("seen"));
         Map<String, JSONObject> following = jsonArrayByUsername(syncedFollowing);
         Map<String, JSONObject> followers = jsonArrayByUsername(syncedFollowers);
         Set<String> protectedUsers = jsonStringSet(syncedWorkspaceState.optJSONArray("protected"));
-        JSONObject snoozed = syncedWorkspaceState.optJSONObject("snooze");
+        String own = doubleCheckOwnHandle();
+        long now = System.currentTimeMillis();
         int total = 0, visited = 0;
         for (String username : following.keySet()) {
-            if (followers.containsKey(username) || protectedUsers.contains(username)) continue;
-            if (snoozed != null && snoozed.optLong(username, 0L) > System.currentTimeMillis()) continue;
+            if (!FocusInsights.doubleCheckEligible(syncedWorkspaceState, username, own, followers, protectedUsers, now)) continue;
             total++;
             if (seen.contains(username)) visited++;
         }
-        // A frozen/created batch counts in the rotation; it is NOT proof that
-        // its profiles were actually opened or that review was confirmed.
-        doubleCheckCycleStats.setText("Synced cycle: " + visited + " / " + total +
-                " incluidos en tandas · " + Math.max(0, total - visited) + " sin incluir");
+        doubleCheckCycleStats.setText("Double Check remaining: " + Math.max(0, total - visited) +
+                " · " + visited + " included in batches / " + total + " previously reviewed eligible");
     }
 
     private void showCreateFocusDialog() {
@@ -2546,29 +2555,27 @@ public final class MainActivity extends AppCompatActivity {
             Map<String, JSONObject> followers = jsonArrayByUsername(syncedFollowers);
             Set<String> protectedUsers = jsonStringSet(syncedWorkspaceState.optJSONArray("protected"));
             JSONObject snoozed = syncedWorkspaceState.optJSONObject("snooze");
+            Set<String> done = jsonStringSet(syncedWorkspaceState.optJSONArray("done"));
             Set<String> inActiveBatch = activeFocusUsernames();
             List<JSONObject> eligible = new ArrayList<>();
             long nowMs = System.currentTimeMillis();
+            String own = doubleCheckOwnHandle();
             for (Map.Entry<String, JSONObject> entry : following.entrySet()) {
                 String user = entry.getKey();
-                if (followers.containsKey(user) || protectedUsers.contains(user)
+                if (!FocusInsights.doubleCheckEligible(syncedWorkspaceState, user, own, followers, protectedUsers, nowMs)
                         || inActiveBatch.contains(user)) continue;
-                if (snoozed != null && snoozed.optLong(user, 0L) > nowMs) continue;
                 eligible.add(nativeFocusCandidate(user, entry.getValue(), "main",
-                        "Double Check · not present in synced followers", false, true, following, followers));
+                        "Double Check · previously reviewed non-followback", false, true, following, followers));
             }
-            // Like the Desktop Double Check cycle, older unfollowed-back accounts
-            // and accounts without a current confirmed review are revisited.
             JSONObject reviewedMeta = syncedWorkspaceState.optJSONObject("reviewedMeta");
             eligible.sort((a, b) -> {
-                String au = a.optString("username", "");
-                String bu = b.optString("username", "");
-                JSONObject am = reviewedMeta == null ? null : reviewedMeta.optJSONObject(au);
-                JSONObject bm = reviewedMeta == null ? null : reviewedMeta.optJSONObject(bu);
-                boolean aDone = am != null && am.optLong("reviewedAt", 0L) > 0L;
-                boolean bDone = bm != null && bm.optLong("reviewedAt", 0L) > 0L;
-                if (aDone != bDone) return aDone ? 1 : -1;
-                return compareFocusTimestamp(a.optJSONObject("source"), b.optJSONObject("source"), au, bu);
+                String au = a.optString("username", ""), bu = b.optString("username", "");
+                JSONObject as = a.optJSONObject("source"), bs = b.optJSONObject("source");
+                boolean ac = isNativeFollowingResolved(au, as, done, protectedUsers, snoozed, reviewedMeta);
+                boolean bc = isNativeFollowingResolved(bu, bs, done, protectedUsers, snoozed, reviewedMeta);
+                int order = FocusInsights.compareDoubleCheck(ac, FocusInsights.priorFollowingReviewAt(syncedWorkspaceState, au),
+                        bc, FocusInsights.priorFollowingReviewAt(syncedWorkspaceState, bu));
+                return order != 0 ? order : compareFocusTimestamp(as, bs, au, bu);
             });
             List<JSONObject> candidates = new ArrayList<>();
             for (JSONObject candidate : eligible) {
@@ -2733,7 +2740,8 @@ public final class MainActivity extends AppCompatActivity {
             for (Map.Entry<String, JSONObject> entry : following.entrySet()) {
                 String username = entry.getKey();
                 JSONObject source = entry.getValue();
-                if (followers.containsKey(username) || excluded.contains(username)) continue;
+                if (followers.containsKey(username) || excluded.contains(username) || username.equals(doubleCheckOwnHandle())) continue;
+                if (FocusInsights.priorFollowingReviewAt(syncedWorkspaceState, username) >= 0L) continue;
                 if (isNativeFollowingResolved(username, source, done, protectedUsers, snooze, reviewedMeta)) continue;
                 out.add(nativeFocusCandidate(username, source, module,
                         "Doesn't follow you back", false, true, following, followers));

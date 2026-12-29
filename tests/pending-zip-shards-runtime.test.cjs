@@ -235,7 +235,8 @@ for(const rel of ['../desktop/ig_cleaner_pro_v120_27_synced_companion.html','../
  cancelCtx.activeFocusBatch={kind:'main',rows:[{}]};
  assert.equal(cancelCtx.igcCancelCurrentFocusBatch(),true);
  assert.equal(cancelCtx.calls,1);
- const reset=source.indexOf('onclick="resetRecheckCycle()"');
+ const reset=source.indexOf('onclick="resetDoubleCheckCycle()"');
+ assert(!source.includes('onclick="resetRecheckCycle()"'));
  assert(reset>=0&&source.slice(reset,reset+500).includes('onclick="igcCancelCurrentFocusBatch()"'));
 }
 

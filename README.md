@@ -523,7 +523,7 @@ Local-first Instagram export analyzer by **Michel's Lab**. Review Following/Foll
 
 **Current published stable: v120.88. Next reserved version: v120.89, not published.**
 
-v120.88 is published and one-time owner authorization is consumed; v120.89 is not authorized. Physical acceptance remains pending.
+v120.88 is published and one-time owner authorization is consumed; v120.89 has exact owner authorization conditional on all automated gates. Physical acceptance remains pending.
 
 v120.86 is published and its one-time owner authorization is consumed. A successor requires governed final publication after exact-source gates pass. Real Instagram acceptance remains open; no RC, beta or Developer editions.
 

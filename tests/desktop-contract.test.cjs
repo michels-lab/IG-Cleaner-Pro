@@ -42,7 +42,6 @@ for (const token of [
 ]) requireToken(token, 'Persistent-state compatibility token missing');
 
 for (const token of [
-  '🔁 Recheck 30',
   'Double Check 30',
   '👁 View reviewed non-followback accounts',
   'Followers',
@@ -53,6 +52,9 @@ for (const token of [
   'function loadActiveFocusBatch()',
   'function renderRecentActivity()'
 ]) requireToken(token, 'Required product workflow missing');
+
+assert(!html.includes('data-focus-card="recheck"'), 'Legacy Recheck must not be a separate visible action');
+assert(!html.includes('onclick="resetRecheckCycle()"'), 'Legacy Recheck reset must not be visible');
 
 for (const token of [
   'async function pullDoubleCheckCycle()',

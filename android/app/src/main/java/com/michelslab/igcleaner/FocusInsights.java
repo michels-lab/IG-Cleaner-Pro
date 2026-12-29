@@ -19,6 +19,45 @@ import java.util.Map;
 final class FocusInsights {
     private FocusInsights() {}
 
+    // -1 means no scoped confirmed review. 0 means confirmed, date unknown.
+    // Opening or a review in Followers/Mutuals is not Following evidence.
+    static long priorFollowingReviewAt(JSONObject state, String username) {
+        if (state == null || username == null) return -1L;
+        JSONObject rows = state.optJSONObject("reviewedMeta");
+        JSONObject meta = rows == null ? null : rows.optJSONObject(username);
+        long at = meta != null && "following".equals(meta.optString("mode"))
+                && meta.optLong("reviewedAt", 0L) > 0L ? meta.optLong("reviewedAt") : -1L;
+        JSONObject history = state.optJSONObject("profileHistory");
+        JSONObject profile = history == null ? null : history.optJSONObject(username);
+        org.json.JSONArray events = profile == null ? null : profile.optJSONArray("events");
+        for (int i = 0; events != null && i < events.length(); i++) {
+            JSONObject e = events.optJSONObject(i);
+            if (e == null || !"review".equals(e.optString("event"))) continue;
+            JSONObject details = e.optJSONObject("details");
+            String kind = details == null ? "" : details.optString("kind", details.optString("section", ""));
+            if ("main".equals(kind) || "following".equals(kind) || "manual".equals(kind))
+                at = Math.max(at, Math.max(0L, e.optLong("ts", 0L)));
+        }
+        return at;
+    }
+
+    static boolean doubleCheckEligible(JSONObject state, String username, String own,
+                                       Map<String, JSONObject> followers, java.util.Set<String> protectedUsers,
+                                       long now) {
+        if (username == null || !username.matches("[a-z0-9._]{1,30}") || username.equals(own)
+                || followers.containsKey(username) || protectedUsers.contains(username)) return false;
+        JSONObject evidence = state == null ? null : state.optJSONObject("followersEvidence");
+        if (evidence != null && evidence.optBoolean("partial", false)) return false;
+        JSONObject snooze = state == null ? null : state.optJSONObject("snooze");
+        if (snooze != null && snooze.optLong(username, 0L) > now) return false;
+        return priorFollowingReviewAt(state, username) >= 0L;
+    }
+
+    static int compareDoubleCheck(boolean aCurrent, long aAt, boolean bCurrent, long bAt) {
+        if (aCurrent != bCurrent) return aCurrent ? 1 : -1;
+        return Long.compare(aAt > 0 ? aAt : Long.MAX_VALUE, bAt > 0 ? bAt : Long.MAX_VALUE);
+    }
+
     static long timestamp(JSONObject value) {
         return value == null ? 0L : validSeconds(value.optLong("timestamp", 0L));
     }

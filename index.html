@@ -3956,10 +3956,10 @@ function igcObserveFocusStorage(raw){
 function igcAssertFocusStorageCurrent(){
   const observed=globalThis.igcFocusStorageBaseline;
   if(!observed)return;
-  if(observed.scope!==igcFocusStorageScope()||
-     localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)!==observed.raw){
+  const scopeChanged=observed.scope!==igcFocusStorageScope();
+  if(scopeChanged||localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)!==observed.raw){
     const error=new Error('Saved Focus cohort changed in another window or account. Reload this workspace before continuing.');
-    error.name='FocusRecoveryRequired';
+    error.name='FocusRecoveryRequired';error.focusReason=scopeChanged?'scope_changed':'cohort_changed';
     throw error;
   }
 }
@@ -3967,7 +3967,7 @@ function igcAssertFocusStorageCurrent(){
 function igcWriteVerifiedFocusCohort(payload,scope=igcFocusStorageScope()){
   const reject=()=>{
     const error=new Error('Saved Focus cohort changed in another window or account, or storage readback differs. Reload this workspace before continuing.');
-    error.name='FocusRecoveryRequired';throw error;
+    error.name='FocusRecoveryRequired';error.focusReason='write_readback_mismatch';throw error;
   };
   if(igcFocusStorageScope()!==scope)reject();
   if(payload===null)localStorage.removeItem(LS_ACTIVE_FOCUS_BATCH);
@@ -3994,7 +3994,7 @@ function saveActiveFocusBatch(){
   // during a new Focus attempt, a backup import or an implicit cleanup.
   if(globalThis.igcFocusUnreadableBatch){
     const error=new Error('Hay una tanda guardada ilegible. Exporta respaldo y decide su recuperación explícitamente antes de abrir otra tanda.');
-    error.name='FocusRecoveryRequired';
+    error.name='FocusRecoveryRequired';error.focusReason='unreadable_saved_cohort';
     throw error;
   }
   igcAssertFocusStorageCurrent();
@@ -4105,6 +4105,8 @@ function igcFocusStorageDiagnostic(error,batch){
   const allowedErrors=['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED','SecurityError','FocusRecoveryRequired','InvalidStateError','NotSupportedError','StorageError','Error'];
   const code=allowedErrors.includes(error?.name)?error.name:'StorageError';
   const attempt=typeof window!=='undefined'?window.igcFocusWriteAttempt:null;
+  const reasons=['scope_changed','cohort_changed','write_readback_mismatch','unreadable_saved_cohort'];
+  const reason=reasons.includes(error?.focusReason)?error.focusReason:null;
   const key='activeFocusBatch';
   const format=attempt?.format==='v4'?'v4':(attempt?.format==='v3'?'v3':'v2');
   const attempted=Number.isSafeInteger(attempt?.bytes)&&attempt.bytes>=0
@@ -4123,7 +4125,7 @@ function igcFocusStorageDiagnostic(error,batch){
   }catch{}
   // No error.message or localStorage VALUES enter the report: those can contain usernames.
   return code+' · key '+key+' · format '+format+' · attempted '+attempted+
-    ' · batch size '+batchKiB+' · storage used '+totalMiB+' (estimated)';
+    ' · batch size '+batchKiB+' · storage used '+totalMiB+' (estimated)'+(reason?' · recovery '+reason:'');
 }
 function setActiveFocusBatch(kind,rows,label){
   // Preserve the original public 3-argument signature for Desktop contracts.
@@ -12707,7 +12709,7 @@ function igcSetFocusRecoveryUI(failed){
   const confirm=document.getElementById('safeFocusConfirmBtn');
   if(confirm)confirm.disabled=!!failed;
   const retry=document.getElementById('safeFocusRetryStorageBtn');
-  if(retry){retry.style.display=failed?'block':'none';retry.disabled=!failed;}
+  if(retry){retry.style.display=failed?'block':'none';retry.disabled=!failed;retry.textContent=String(igcFailedFocusBatch?.diagnostic||'').includes('FocusRecoveryRequired')?'Reload and recover saved state':'Retry save and open';}
   const diagnostic=document.getElementById('safeFocusDiagnosticBtn');
   if(diagnostic){const available=!!failed&&!!igcFailedFocusBatch?.diagnostic;diagnostic.style.display=available?'block':'none';diagnostic.disabled=!available;}
 }
@@ -12737,6 +12739,27 @@ function igcRetryFailedFocus(){
   if(!igcFailedFocusScopeMatches(failed)){
     msg('The account, session or workspace changed. Start a new Focus batch to avoid mixing profiles.','w');
     return false;
+  }
+  // A pre-write recovery fence is not a quota problem. A stale selection may
+  // depend on reviews or lists updated by another window. Reload all scoped
+  // state, not just the cohort key, and NEVER automatically open the old rows.
+  if(String(failed.diagnostic||'').includes('FocusRecoveryRequired')){
+    let raw,scope;
+    try{
+      scope=igcFocusStorageScope();
+      const observed=globalThis.igcFocusStorageBaseline;
+      if(observed&&observed.scope!==scope)throw Error('Workspace changed');
+      raw=localStorage.getItem(LS_ACTIVE_FOCUS_BATCH);
+      if(raw!==null)igcValidateFocusCohort(igcDecodeActiveFocusBatch(JSON.parse(raw)));
+      if(!igcFailedFocusScopeMatches(failed)||scope!==igcFocusStorageScope()||localStorage.getItem(LS_ACTIVE_FOCUS_BATCH)!==raw)
+        throw Error('Saved cohort changed during recovery');
+    }catch{
+      msg('Saved Focus data is unreadable or changed again. Nothing was deleted or opened. Export a backup and keep the saved batch.','w');return false;
+    }
+    // A full reload is the existing authoritative hydration path for review,
+    // list, protection and cohort state. Do not overwrite any saved bytes.
+    msg('Reloading the current workspace to recover the saved state. No profiles will open automatically.','i');
+    location.reload();return false;
   }
   if(activeFocusBatch?.rows?.length){
     msg('Ya existe una tanda recuperable. Resuélvela antes de intentar otra.','w');
@@ -12790,14 +12813,15 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     if(popup){popup.style.display='flex';popup.classList.add('show');}
     const title=document.getElementById('safeFocusTitle');
     if(title)title.textContent='Focus paused · storage';
+    const recoveryFence=String(window.igcLastFocusStorageError||'').includes('FocusRecoveryRequired');
     const details=document.getElementById('safeFocusText');
-    if(details)details.textContent='No se guardó la tanda; NO se abrieron perfiles ni se marcaron revisiones. Exporta respaldo, libera espacio sin borrar los datos de InstaCleaner y pulsa Retry save and open.'+
-      (window.igcLastFocusStorageError?' Diagnóstico: '+window.igcLastFocusStorageError:'');
+    if(details)details.textContent=(recoveryFence?'Saved Focus state needs recovery. No profiles opened or reviews changed. Reload and recover saved state; keep all IG Cleaner data.':'Browser storage rejected the batch. No profiles opened or reviews changed. Export a backup, then use Retry save and open. Do not delete IG Cleaner data.')+
+      (window.igcLastFocusStorageError?' Diagnostic: '+window.igcLastFocusStorageError:'');
     const preview=document.getElementById('safeConfirmPreview');
-    if(preview)preview.textContent='Tanda sin guardar: no marques perfiles como revisados. El reintento guarda antes de abrir.';
+    if(preview)preview.textContent=recoveryFence?'Retry reloads the current workspace without opening stale selections.':'Batch not saved. Retry saves before opening. Do not mark profiles reviewed.';
     const list=document.getElementById('safeFocusList');
     if(list)list.innerHTML=rows.map(row=>'<div class="safe-focus-row"><b>@'+esc(row.username)+'</b><span>Not opened · save failed</span></div>').join('');
-    msg('Focus pausado por almacenamiento; ninguna pestaña solicitada ni revisión alterada. Usa Retry save and open.','e');
+    msg(recoveryFence?'Focus state needs recovery. No tabs requested or reviews changed.':'Focus paused by storage; no tabs requested or reviews changed.','e');
     return false;
   }
   const saved=activeFocusBatch,openedAt=saved?.openedAt;

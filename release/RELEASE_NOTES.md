@@ -1,3 +1,10 @@
+## v120.89 — authorized FINAL candidate (not published)
+
+- Focus and Double Check are separate first/second review flows; removed visible Recheck and its reset, preserved history. Double Check selects confirmed prior Following reviews only, stale then oldest, with no fresh filler; Review counters visible on navigation and refresh.
+- Android native uses the same previous-review eligibility and ordering. Focus rejects known prior reviewed accounts.
+- Focus storage fence failures distinguished from quota; explicit retry reloads current workspace safely without opening stale rows or deleting data. Corrupt bytes are retained; exact physical owner diagnostic branch remains unconfirmed.
+- Release only after all exact automated gates; owner physical acceptance pending.
+
 ## v120.88 — authorized FINAL candidate (not published)
 
 - Normal desktop launcher and smoke use the same authenticated Chrome heartbeat preparation; ZIP history preserves verified Pending observation through dashboard refresh.
