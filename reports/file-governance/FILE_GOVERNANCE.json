@@ -23,11 +23,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "dbe74e9f0c9bf6fbc54ec25028dcb5f4e130df501ff86a58220851476e9985d1",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "096e3b08d61ee01b190547caca5c731f4762de208b2a6140a05226b28aa59ae5",
+  "evidence_fingerprint": "9baaacc7a17e94f1a44d533d8b146f26dcd8a2a527b8f1b3b4d876503ff759c1",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -209,7 +210,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "a3790996a63fb425f8cd7f0873d181a4f2151104"
+      "blob": "a8173c74432788009aae82c84063d41b04a4c112"
     },
     {
       "path": ".michelslab/project.yml",
@@ -223,7 +224,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "6d5d48e34a21e2741424da83520f6fa81c08aeb9"
+      "blob": "af94371c91170d5c004484436dd1b3c8f39d91ea"
     },
     {
       "path": "AGENTS.md",
@@ -251,28 +252,28 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "c42ac2f7ba4f11ba40e24c7dfb8b1d06c59e3189"
+      "blob": "85bfc60d309dd893767b9cff9c85d52b74a522fd"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "65bea1a5d25bf243cd773b1b2afaac2c6e9bc124"
+      "blob": "9c3c37ab921ba7bfe4d2d16c81027e4e2354ea97"
     },
     {
       "path": "README_SYNC.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "ca85413dff370fcc93b355915b63462bd4d7fd9c"
+      "blob": "a6a02aeb2f84ee3d688f7d2208096156bf30fa27"
     },
     {
       "path": "android/app/build.gradle.kts",
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "df279dda89b3e79a914ae75a73b5faa38cc2fb6d"
+      "blob": "ac66d9c1fc26ad707ac90ba47a0a75d52dd1743d"
     },
     {
       "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java",
@@ -293,7 +294,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "02a02421cbd6791049948912ec0cbdfb6325eed7"
+      "blob": "7125fa7fcc68259870f9db44243e4008af8e64ed"
     },
     {
       "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/InstagramAccountScopeTest.java",
@@ -356,14 +357,14 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "fbefe753b9318f10e4271573228d0155c47e2ecd"
+      "blob": "68bd5bdc8233f31449d1d822415c975426167367"
     },
     {
       "path": "android/app/src/main/java/com/michelslab/igcleaner/MainActivity.java",
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "63d35d7da62d9e3679441e9e3de65e21ac0ce7e9"
+      "blob": "198c81ac37a8915f3cd48071869c02e9c5fed3e8"
     },
     {
       "path": "android/app/src/main/java/com/michelslab/igcleaner/NativeAccountScope.java",
@@ -881,7 +882,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "8313661fa5a55e8ca082457b79d725e1891e1056"
+      "blob": "7999803fc87ef01ea07ec9901e92012165158778"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -909,7 +910,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "ba81a68b17452bb17b3511d0ba293f0cfbe12e6a"
+      "blob": "3a891c9406de21449e5f05f6fa643777edc8b47f"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1588,7 +1589,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "fc1d8eca78f20efaac453d95e578802728b4aa43"
+      "blob": "42d79bacd023788477152483fec847edde61eb68"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1637,7 +1638,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "fcf686ed9943283ce1dddad8548507872595e436"
+      "blob": "f2edbc3c44e6ac62d78f9e908dc46b7a857fa6cf"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2302,7 +2303,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "d064a66063de22c5b945a9b8e74060b0d37b490a"
+      "blob": "c8552d07ee5f0a4dd80ad0b678a9d73bd58568fd"
     },
     {
       "path": "packaging/chrome-extension/README.md",
@@ -2372,28 +2373,28 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "f0feed00ef6023f756de61e905eb254d9169e166"
+      "blob": "5fb0269a0c7ae1fd58400e43de9d321f1bebc768"
     },
     {
       "path": "release/android-signing.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "a22eebc84303ea8cd8086f9343d9be1be8635f38"
+      "blob": "77314524339b92dcaa3ee3d9b895c871fcf99aa2"
     },
     {
       "path": "release/distribution-manifest.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "018823600966a793d6eb3595bfed9aa54a1b57eb"
+      "blob": "d9797f7b3e795e687b8ee3c66a361fed019c0eca"
     },
     {
       "path": "release/release-readiness.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "2fd276cfa253d789d1d395adc2e7c4edeb675fd9"
+      "blob": "ef777feea3608403c684578afa5b1191d40cae8b"
     },
     {
       "path": "supabase/email-templates/confirmation.html",
@@ -2477,7 +2478,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "64b42a3bbb1bdbd9181e645d26c9f4719d79d732"
+      "blob": "cb7e6e51a030e6cdd23a3dcc93cadcc8ab201c12"
     },
     {
       "path": "tests/android-native-english-contract.py",
@@ -2687,7 +2688,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "2d1901bc72ac041033fcc592929619b94bcffdfb"
+      "blob": "a91bdb0761a0d141117bef1ae1d084c9773d0d50"
     },
     {
       "path": "tests/desktop-standalone-smoke.cjs",
@@ -2736,7 +2737,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3c3156c43445716abb7e2c06068b4cc79a8c79ef"
+      "blob": "c325f6499072014707d72e224dae3f24d664243a"
     },
     {
       "path": "tests/fixture-contract.py",
@@ -2848,7 +2849,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6b0bd939bb4de7f54dd3f630f26c3049604b1dde"
+      "blob": "0be2353958e4a4ab19822daf5c8b9cc091264160"
     },
     {
       "path": "tests/focus-batch-priority.test.cjs",
@@ -2890,7 +2891,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "16b4b5f32cca9789d34d4334a14d829bfdf11472"
+      "blob": "3fde3f636d784b230b571493b4a681c67aac9320"
     },
     {
       "path": "tests/focus-default-reviewed.test.cjs",
@@ -2960,14 +2961,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "be8f55b6845f2251398dae18c25626b569d869c3"
+      "blob": "ab806f27b91e1a4ba891ad7e548de5047f1d4830"
     },
     {
       "path": "tests/focus-storage-diagnostic.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "955711a5b3654387c4eff5e8ae25382dc5c6bd3a"
+      "blob": "e5c7f46f0e60bd42fa6371fb42105202c6ec33aa"
     },
     {
       "path": "tests/focus-unconfirmed-keeps-prior-reviews.test.cjs",
@@ -3093,7 +3094,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "274646cbcd31817b2332066735135b38d2756408"
+      "blob": "4072810954826e0f422db2226d300a8981a48677"
     },
     {
       "path": "tests/premium-visual-contract.py",
@@ -3296,7 +3297,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0a11b14fc5d5f1f6740679c2e05a6c6781d2948c"
+      "blob": "80ebb23bba32431c40d6381aaf1b99890b2c6b98"
     },
     {
       "path": "tests/test_android_workspace_sync_races.py",
@@ -3618,7 +3619,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3742a96d00964f8bde4b5c79aff09f896d582d8d"
+      "blob": "76dede23f1e904591f4cb79be57d97dd3df1bd9a"
     },
     {
       "path": "tests/test_robot_interlock.py",
@@ -3933,7 +3934,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3ea0d5cfa74e58db11725054bc7c9ce975965d62"
+      "blob": "f40c663a518091fe034b288bcc0d77297dd20687"
     },
     {
       "path": "tools/repository_file_auditor.py",
@@ -3961,7 +3962,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "445934f0badb3a0a1ee96fab9b84a0c6274fe4c5"
+      "blob": "b1c929e7a0bd5ea7ec311800f0dde7978d8e53f4"
     },
     {
       "path": "tools/run_android_developer_ui.sh",
@@ -4092,6 +4093,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "96a6657fc59249c8",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "7 implementation/config paths changed since this log's last commit; examples: android/app/src/main/java/com/michelslab/igcleaner/MainActivity.java, desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/android-contract.py, tests/english-ui-contract.py, tests/test_android_visual_transfer.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
