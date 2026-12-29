@@ -29,5 +29,5 @@ function runSuite(html,label){
  assert.equal(ctx.igcMutualReviewOrder(rows,true)[0].username,'high');
  assert(html.includes("filter==='count_imbalance'"));assert(html.includes('id="mutualCountsSummary"'));assert(html.includes('Saved Profile Counts</th>'));
  assert(html.includes('Reviewing or protecting a profile updates your review queue, not your Instagram relationship.'));
-}}
+}
 console.log('PASS: source + built standalone enforce every Following>Followers profile first; safe evidence and exclusions');
