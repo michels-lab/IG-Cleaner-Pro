@@ -1,3 +1,7 @@
+## 2026-12-29 — Owner standing FINAL publication authorization
+
+Michel's permanent Main Repo mandate authorizes final stable publication of the app in scope once every mandatory exact-artifact automated gate passes. Do not ask for per-version approval or hold solely for its absence. Explicit objective holds, data protection, security, signing, installation, rendered QA, integrity and post-release physical review remain binding. Generate an exact, non-reusable technical release request and verify official assets. Supersedes older one-time/per-app/Granada-only authorization language.
+
 ## Obligación permanente — progreso global por Granada (propietario 2026-11-19)
 
 Cada asistente/agente que trabaje en este repositorio **DEBE** leer [la métrica local](docs/PROJECT_PROGRESS.md), la bitácora y el [tablero maestro](https://github.com/michels-lab/Michel-Software-Standards/blob/main/reports/PROJECT_PROGRESS.md) al iniciar. En la primera respuesta y antes del cierre de cada Operación Granada: informar **% estimado de la ruta global, hito actual, qué cambió, cuánto falta, evidencias de CI/merge/release/usuario y bloqueos**. Actualizar `.michelslab/project-progress.json`, `docs/PROJECT_PROGRESS.md`, el log local y **registrar el cambio en el Main Repo**; jamás sustituir la sincronización por una promesa o mostrar 100% con QA humana pendiente. Si la escritura central no fue posible, declarar explícitamente `MASTER_SYNC_BLOCKED` con causa, SHA y reentrada; no decir "actualizado". Contrato canónico: [PROJECT_PROGRESS_STANDARD](https://github.com/michels-lab/Michel-Software-Standards/blob/main/standards/PROJECT_PROGRESS_STANDARD.md).
@@ -91,7 +95,7 @@ Michel tests InstaCleaner against his own Instagram account **only after an offi
 
 Update `PROJECT_LOG.md` with meaningful fixes, regressions, decisions and validation. Infrastructure changes also update `docs/INFRASTRUCTURE_AUDIT.md` when relevant.
 
-Do not bump versions or publish releases unless explicitly assigned.
+Version bumps and final releases are permitted under the standing 2026-12-29 mandate when in scope and all mandatory gates pass.
 
 
 ## Release/version authority — mandatory
@@ -107,7 +111,7 @@ Do not bump versions or publish releases unless explicitly assigned.
 - Once persistent Android signing is configured, every normal IG Cleaner Pro GitHub release must include the latest validated signed Android APK unless the user explicitly requests a desktop-only release.
 - As verified on 2026-10-15, official stable GitHub Release was **v120.46**, while **v120.47** was development-only. Always recheck GitHub Releases and `release/distribution-manifest.json` rather than treating this dated note as live release authority.
 - Use `.github/workflows/release.yml` as the generic governed publisher for v120.35+; do not create a new version-specific publisher unless a concrete compatibility exception requires it.
-- A merge/version bump never authorizes a release. The owner's v120.46 authorization was consumed by publication; v120.47 needs a separate explicit release instruction. No PR/Actions ZIP is an official owner installation.
+- A merge/version bump alone is not evidence of readiness; the standing owner mandate supplies publication authority, with exact per-version technical receipts. No PR/Actions ZIP is an official owner installation.
 
 ## Intelligent brand adoption
 
@@ -123,7 +127,7 @@ When the user asks to update/adopt the app logo, icon, splash, startup or About:
 - use the canonical Michel Duarte portrait and Michel's Lab mark in About;
 - preserve unrelated product behavior;
 - update this repository's project/audit log and validate current build/CI;
-- do not publish a release unless the user explicitly authorizes it.
+- publish only after the standing owner mandate's mandatory exact-artifact gates pass.
 
 A change that merely pastes the SVG/PNG into an arbitrary card or header is not a completed branding migration.
 

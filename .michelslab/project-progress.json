@@ -9,10 +9,10 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "Mutual cohorts corrected at source; candidate CI and integration pending; v120.92 stable",
-  "last_source_merge": "eb5491fef0d74ec8361aeeb35883cfdb380c708d",
+  "phase": "Mutuals source #529 integrated; v120.93 exact release QA pending; v120.92 stable",
+  "last_source_merge": "cba78cf02276b44412ca01c59feaa0935b049869",
   "latest_verified_stable": "v120.92",
-  "release_hold": true,
+  "release_hold": false,
   "owner_physical_acceptance": false,
   "milestones": [
     {
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Verify exact candidate CI and integration; master receipt; v120.93 only after authorization and release gates. Remaining P0 and owner acceptance unchanged.",
+  "next_step": "Complete #529 Windows installed gate and integrate; exact release branch mandatory CI, publisher, verified assets and receipt; physical owner acceptance pending.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-12-29",
@@ -6726,7 +6726,7 @@
   },
   "granada_20261229_mutual_exhaustive": {
     "date": "2026-12-29",
-    "state": "candidate",
+    "state": "source merged #529; 6/6 hosted workflows success; release candidate pending",
     "source_blob": "f6f988638deebf2f52c8178ad1a6b59be9b03535",
     "policy": [
       "following greater than followers",
@@ -6734,6 +6734,12 @@
       "unknown counts only after both known tiers exhausted"
     ],
     "local_regressions": "mutual-counts-priority, mutual-focus-ratio, Focus priority, storage/popup; desktop and root no-repeat portions",
-    "limitations": "CI, Android packaged checks and physical Instagram acceptance pending"
+    "limitations": "CI, Android packaged checks and physical Instagram acceptance pending",
+    "standing_owner_policy": {
+      "master_pr": 325,
+      "master_merge": "91fbe73e6ef1bcfc2fc5d9aa1f0b534e83dcf872",
+      "policy_ci": "3/3 SUCCESS",
+      "local_release_gate": "9/9 PASS"
+    }
   }
 }

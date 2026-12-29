@@ -1,3 +1,7 @@
+## 2026-12-29 — v120.93 FINAL preparation (not published)
+
+The owner standing authorization now applies without a fresh confirmation. Mutuals exhausts valid Following > Followers, then all other valid counts, then profiles without counts. Exact packaged/installed gates remain mandatory; v120.92 remains the latest published stable until verified publication. No physical account acceptance claimed.
+
 **v120.92 — official stable GitHub release, published December 29, 2026 (UTC).** [Download 9 verified assets](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.92) · [governed publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52530683988) · exact source `81686ee9eb4962201f5bc2454b482d8a98a2d6d2`. Physical owner acceptance pending.
 
 ## 2026-12-29 — Mutuals priority correction (v120.91 published)
@@ -529,7 +533,7 @@ Local-first Instagram export analyzer by **Michel's Lab**. Review Following/Foll
 
 **Current published stable: v120.92. Next reserved version: v120.93, not published.**
 
-v120.92 is published and one-time owner authorization is consumed; v120.93 is not authorized. Physical acceptance remains pending.
+v120.92 is published and one-time owner authorization is consumed; v120.93 is authorized under the standing owner mandate, gated by all automated checks. Physical acceptance remains pending.
 
 v120.86 is published and its one-time owner authorization is consumed. A successor requires governed final publication after exact-source gates pass. Real Instagram acceptance remains open; no RC, beta or Developer editions.
 

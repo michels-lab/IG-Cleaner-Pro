@@ -1,5 +1,10 @@
 ## 2026-12-29 — Granada: strict Mutuals cohorts integrated (#526)
 
+## 2026-12-29 — v120.93 FINAL preparation and permanent owner publication mandate
+
+Standing authorization recorded in Main Repo [#325](https://github.com/michels-lab/Michel-Software-Standards/pull/325), merged `91fbe73e6ef1bcfc2fc5d9aa1f0b534e83dcf872` (3/3 workflows successful); no future per-version approval questions. Exact versioned technical request, consumed history, mandatory QA, objective hold and owner physical review are retained. Local release-readiness suite 9/9 PASS. #529 source PR exact `f141dbd675f762de6de73bef77dc0bfad1b467a4`: 5/6 workflows successful, installed Windows still pending at preparation. Release is not yet published; v120.92 remains stable. No real Instagram account actions.
+
+
 ## 2026-12-29 — Granada: Mutuals exhaustive count-priority cohorts
 
 Owner correction: unknown counts must be deferred, never excluded. One eligible queue now partitions positive Following−Followers, other saved counts, then unavailable counts. Current tier only (no padding); same order for table, filters, cards, new-change/smart/priority and prepared cohorts. Revalidation before durable batch admission and storage retry prevents stale menus from bypassing priority. Scoped count refresh on entry/return/explicit refresh; no continuous polling. Local fixture regression, mutual ratio, Focus priority and storage/popup checks passed; full packaged and Android checks pending CI. No live account actions or physical acceptance. v120.92 remains stable (7/12 milestones, 58%); candidate not published.

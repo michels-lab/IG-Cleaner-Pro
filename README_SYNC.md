@@ -1,3 +1,7 @@
+## 2026-12-29 — v120.93 FINAL preparation (not published)
+
+The owner standing authorization now applies without a fresh confirmation. Mutuals exhausts valid Following > Followers, then all other valid counts, then profiles without counts. Exact packaged/installed gates remain mandatory; v120.92 remains the latest published stable until verified publication. No physical account acceptance claimed.
+
 ## 2026-12-18 — publicación v120.85 y candidato v120.86
 
 **58% → 58% (7/12 P0).** **v120.85 — official stable GitHub release, published December 18, 2026 (UTC).** [Download](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.85) · [Publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50259665938) · exact source `d266673d740349a74fb26b518a77699ba9722090`, nine published assets with GitHub SHA-256 digests. Physical acceptance remains pending.
@@ -30,7 +34,7 @@ Owner explicitly authorized official stable distribution for subsequent physical
 
 > **Auth email issue (2026-10-11):** Hosted Supabase Auth/Brevo email templates remain a separate unresolved infrastructure check; successful GitHub release does not certify OTP deliverability.
 
-Current published stable: **v120.92**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.92), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52530683988), 9 SHA-256 assets. The next reserved development version **v120.93 is not authorized**. Physical startup acceptance remains open.
+Current published stable: **v120.92**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.92), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52530683988), 9 SHA-256 assets. The next reserved development version **v120.93 is authorized for governed FINAL publication only after exact-source gates pass** under the permanent 2026-12-29 owner mandate. Physical startup acceptance remains open.
 
 ## v120.41 — Safe app-user switch and Desktop Instagram registry refresh
 

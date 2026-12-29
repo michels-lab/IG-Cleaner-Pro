@@ -44,12 +44,10 @@ def owner_device_review_override_active(readiness: dict, tag: str) -> bool:
         return False
     if (override.get("release_tag") != tag
             or readiness.get("next_version") != tag
-            # This exact owner request authorizes v120.92 only.
-            # Previous consumed approvals and future versions are ineligible.
-            or tag != "v120.92"
+            # Standing mandate authorizes preparation, not reuse of an old receipt.
             or readiness.get("release_hold") is not False
-            or override.get("source") != "explicit-owner-chat-instruction-2026-12-29-v12092-final"
-            or override.get("owner_direct_quote") != "Sí, publicar v120.92 FINAL si pasa todo"
+            or override.get("source") != "owner-standing-final-publication-2026-12-29"
+            or override.get("owner_direct_quote") != "No me vuelvas a preguntar si quiero publicar una app, si quiero y recuérdalo en el Main repo, nunca se debe bloquear una publicación por qué yo no autoricé"
             or override.get("consumed_by_release") is not None
             or override.get("consumed_run") is not None
             or any(isinstance(item, dict) and item.get("consumed_by_release") == tag

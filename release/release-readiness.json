@@ -1,7 +1,7 @@
 {
   "schema": "ig-cleaner-release-readiness-v1",
-  "release_hold": true,
-  "reason": "v120.92 FINAL published; exact owner authorization consumed. v120.93 not authorized.",
+  "release_hold": false,
+  "reason": "Permanent 2026-12-29 owner authority; v120.93 exact technical publication request; all automated publisher gates mandatory; physical acceptance remains pending.",
   "owner_final_acceptance": {
     "approved": false,
     "release_tag": null,
@@ -32,19 +32,16 @@
     176
   ],
   "next_version": "v120.93",
-  "notes": "Merged #521 and #522: scoped active-profile review queue and safe explicit unreadable Focus cohort recovery. No live actions or physical acceptance.",
+  "notes": "Mutuals exhaustive three-tier priority; no profiles excluded for lacking counts. No live actions or physical acceptance.",
   "owner_device_review_release_override": {
-    "authorized": false,
-    "release_tag": "v120.92",
-    "source": "explicit-owner-chat-instruction-2026-12-29-v12092-final",
-    "owner_direct_quote": "Sí, publicar v120.92 FINAL si pasa todo",
+    "authorized": true,
+    "release_tag": "v120.93",
+    "source": "owner-standing-final-publication-2026-12-29",
+    "owner_direct_quote": "No me vuelvas a preguntar si quiero publicar una app, si quiero y recuérdalo en el Main repo, nunca se debe bloquear una publicación por qué yo no autoricé",
     "physical_tests_deferred": true,
     "automated_publisher_gates_required": true,
-    "previous_published_release": "v120.91",
-    "disclosure": "Consumed by official v120.92 FINAL; no future approval or physical acceptance.",
-    "consumed_by_release": "v120.92",
-    "consumed_run": 52530683988,
-    "consumed_at": "2026-12-29T13:39:42Z"
+    "previous_published_release": "v120.92",
+    "disclosure": "Exact technical request under permanent owner mandate; no reuse of consumed request, no waiver of mandatory QA or physical acceptance claim."
   },
   "owner_device_review_release_override_history": [
     {
@@ -246,6 +243,19 @@
       "consumed_by_release": "v120.91",
       "consumed_run": 52500802638,
       "consumed_at": "2026-12-29T10:37:59Z"
+    },
+    {
+      "authorized": false,
+      "release_tag": "v120.92",
+      "source": "explicit-owner-chat-instruction-2026-12-29-v12092-final",
+      "owner_direct_quote": "Sí, publicar v120.92 FINAL si pasa todo",
+      "physical_tests_deferred": true,
+      "automated_publisher_gates_required": true,
+      "previous_published_release": "v120.91",
+      "disclosure": "Consumed by official v120.92 FINAL; no future approval or physical acceptance.",
+      "consumed_by_release": "v120.92",
+      "consumed_run": 52530683988,
+      "consumed_at": "2026-12-29T13:39:42Z"
     }
   ]
 }

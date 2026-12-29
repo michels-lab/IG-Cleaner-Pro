@@ -1,3 +1,8 @@
+## 2026-12-29 — v120.93 FINAL preparation (not yet published)
+
+- Mutuals queue exhausts eligible profiles with Following > Followers, then remaining reliable count observations, then unknown count profiles. Unknown profiles remain eligible, no cross-tier padding. Cards, filters, table and durable admission share the same policy; stale prepared cohorts and retries revalidate.
+- Standing owner authorization to publish FINAL after all mandatory automated gates; current stable remains v120.92 until actual verified publisher success. Account actions and physical acceptance not asserted.
+
 ## 2026-12-29 — v120.92 FINAL published
 
 - [Official stable v120.92](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.92), exact source `81686ee9eb4962201f5bc2454b482d8a98a2d6d2`, [publisher 52530683988](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52530683988) **4/4 SUCCESS**, published 2026-12-29T13:39:42Z; release ID 502445368, nine uploaded assets with SHA-256 digests from GitHub Releases API. Setup SHA-256 `0bbd84f359ed2b66e2ecfb72651301c15ceaff88e534af26dc07d515f99500e7`.

@@ -37,8 +37,8 @@ android {
     // Keep ordinary visual QA on debug; developer emulator QA opts into its
     // isolated package through -PigcAndroidTestBuildType=developer.
     testBuildType = providers.gradleProperty("igcAndroidTestBuildType").orNull ?: "debug"
-        versionCode = 12092
-        versionName = "120.92"
+        versionCode = 12093
+        versionName = "120.93"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
