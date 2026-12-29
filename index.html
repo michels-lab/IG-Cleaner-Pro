@@ -4001,10 +4001,8 @@ function saveActiveFocusBatch(){
   // remain authoritative. On the next explicit batch start, rebuild from those
   // sources and replace only this unreadable snapshot after checking its exact
   // observed bytes and account scope.
-  if(globalThis.igcFocusUnreadableBatch){
-    igcAssertFocusStorageCurrent();
-    globalThis.igcFocusUnreadableBatch=false;
-  }
+  const replacingUnreadable=!!globalThis.igcFocusUnreadableBatch;
+  if(replacingUnreadable)igcAssertFocusStorageCurrent();
   igcAssertFocusStorageCurrent();
   if(!batch){igcWriteVerifiedFocusCohort(null);return}
   igcValidateFocusCohort(batch);
@@ -4026,6 +4024,7 @@ function saveActiveFocusBatch(){
   const publish=payload=>{
     igcAssertFocusStorageCurrent();
     igcWriteVerifiedFocusCohort(payload);
+    if(replacingUnreadable)globalThis.igcFocusUnreadableBatch=false;
     clearAttempt();
   };
   try{publish(usual)}
