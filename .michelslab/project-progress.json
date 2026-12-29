@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.93 FINAL technical preparation under standing owner authorization; source #529 and exact candidate QA pending; v120.92 stable",
-  "last_source_merge": "eb5491fef0d74ec8361aeeb35883cfdb380c708d",
+  "phase": "Mutuals source #529 integrated; v120.93 exact release QA pending; v120.92 stable",
+  "last_source_merge": "cba78cf02276b44412ca01c59feaa0935b049869",
   "latest_verified_stable": "v120.92",
   "release_hold": false,
   "owner_physical_acceptance": false,
@@ -6726,7 +6726,7 @@
   },
   "granada_20261229_mutual_exhaustive": {
     "date": "2026-12-29",
-    "state": "candidate",
+    "state": "source merged #529; 6/6 hosted workflows success; release candidate pending",
     "source_blob": "f6f988638deebf2f52c8178ad1a6b59be9b03535",
     "policy": [
       "following greater than followers",
