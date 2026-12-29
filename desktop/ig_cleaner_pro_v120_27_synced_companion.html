@@ -5103,7 +5103,7 @@ function cancelActiveFocusBatch(){
   const kind=b.kind, count=b.rows.length;
   const pendingDouble=kind==='pending'&&activeFocusBatch.reviewMode==='double';
   if(!igcCommitFocusUnconfirmed(b,true,'cancelled'))return false;
-  renderActiveBatchDock();
+  try{if(typeof window!=='undefined')window.igcRenderAutomationActiveReview?.()}catch{}
   closeSafeFocusPopup?.();closeExtraFocusModal?.();
   renderPendingRequests?.();
   renderFollowersMutualTab?.();
@@ -13689,7 +13689,7 @@ function markSafeFocusNotReviewed(){
   }
   if(b!==activeFocusBatch){msg('La tanda visible ya no coincide con la guardada. Recupera la tanda vigente; no cambié revisiones.','w');return false;}
   if(!igcCommitFocusUnconfirmed(b,true))return false;
-  renderActiveBatchDock();
+  try{if(typeof window!=='undefined')window.igcRenderAutomationActiveReview?.()}catch{}
   if(b.kind==='pending')renderPendingRequests();
   else{buildRows();applyFilters();
     if(b.kind==='automation-active')window.igcRenderAutomationActiveReview?.();
