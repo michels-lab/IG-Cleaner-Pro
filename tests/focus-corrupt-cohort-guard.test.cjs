@@ -29,6 +29,10 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   };
   vm.createContext(ctx);
   vm.runInContext(part("function safeBatchRow(","function activeBatchUserSet("),ctx);
+  // Load the real production persistence/recovery functions into this VM.
+  // Without this segment, setActiveFocusBatch can accidentally exercise an
+  // incomplete harness rather than the verified storage implementation.
+  vm.runInContext(part("function igcWriteVerifiedFocusCohort(","function activeBatchUserSet("),ctx);
   vm.runInContext(part("function setActiveFocusBatch(","function clearActiveFocusBatch("),ctx);
   vm.runInContext(part("function clearActiveFocusBatch(","function activeBatchRowResolved("),ctx);
   vm.runInContext(part("function forceClearStuckFocusBatch(","function recoverActiveFocusBatch("),ctx);
