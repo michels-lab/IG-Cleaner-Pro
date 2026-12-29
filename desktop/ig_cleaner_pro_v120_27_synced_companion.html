@@ -5103,13 +5103,14 @@ function cancelActiveFocusBatch(){
   const kind=b.kind, count=b.rows.length;
   const pendingDouble=kind==='pending'&&activeFocusBatch.reviewMode==='double';
   if(!igcCommitFocusUnconfirmed(b,true,'cancelled'))return false;
+  renderActiveBatchDock();
   closeSafeFocusPopup?.();closeExtraFocusModal?.();
   renderPendingRequests?.();
   renderFollowersMutualTab?.();
   renderModuleDashboard?.();
   if(pendingDouble)msg('Pending Double Check cancelado: '+count+
     ' perfiles conservan sus revisiones; no volverán al mismo ciclo sin reiniciarlo.','i');
-  else msg(`Batch canceled: ${count} profiles from ${kind==='pending'?'Pending':'Mutual followers'} are available again.`,'w');
+  else msg(`Batch canceled: ${count} profiles from ${({pending:'Pending',mutual:'Mutual followers',followers:'Followers',main:'Review','automation-active':'Automations active profiles'})[kind]||'Review'} are available again.`,'w');
 }
 setInterval(renderActiveBatchDock,60000);
 
@@ -7879,8 +7880,6 @@ function igcCommitSnoozeRows(rows,kind,days,label='',finish=false){
   profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope);
   if(finish){igcObserveFocusStorage(null);activeFocusBatch=null;activeExtraReviewBatch=null;}
   igcNotifyLedgerCommit('snooze-history-committed');
-  // Reflect only the committed cohort/ledger; a failed write leaves the card untouched.
-  try{if(typeof window!=='undefined')window.igcRenderAutomationActiveReview?.()}catch{}
   return true;
 }
 // Restore an unconfirmed cohort and legacy Pending attempts together. A
@@ -13690,6 +13689,7 @@ function markSafeFocusNotReviewed(){
   }
   if(b!==activeFocusBatch){msg('La tanda visible ya no coincide con la guardada. Recupera la tanda vigente; no cambié revisiones.','w');return false;}
   if(!igcCommitFocusUnconfirmed(b,true))return false;
+  renderActiveBatchDock();
   if(b.kind==='pending')renderPendingRequests();
   else{buildRows();applyFilters();
     if(b.kind==='automation-active')window.igcRenderAutomationActiveReview?.();
@@ -13819,8 +13819,6 @@ function igcCommitFocusDecision(batch,decision,finish=false,singleUser=null){
     activeFocusBatch=nextBatch;activeExtraReviewBatch=nextBatch;igcObserveFocusStorage(nextRaw);
   }
   igcNotifyLedgerCommit(single?'single-focus-review':'focus-bulk-review-committed');
-  // Reflect only the committed cohort/ledger; a failed write leaves the card untouched.
-  try{if(typeof window!=='undefined')window.igcRenderAutomationActiveReview?.()}catch{}
   return true;
 }
 function igcCommitFocusUnconfirmed(batch,finish=false,reason='not_reviewed'){
@@ -13861,8 +13859,6 @@ function igcCommitFocusUnconfirmed(batch,finish=false,reason='not_reviewed'){
   profileHistory=history.next;igcObserveProfileHistory(history.entry.raw,scope);
   if(finish){activeFocusBatch=null;activeExtraReviewBatch=null;igcObserveFocusStorage(null);}
   igcNotifyLedgerCommit('focus-unconfirmed-committed');
-  // Reflect only the committed cohort/ledger; a failed write leaves the card untouched.
-  try{if(typeof window!=='undefined')window.igcRenderAutomationActiveReview?.()}catch{}
   return true;
 }
 

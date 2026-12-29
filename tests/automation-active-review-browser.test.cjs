@@ -73,6 +73,10 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
    await card.click();
    const last=await page.evaluate(()=>activeFocusBatch?.rows.map(r=>r.username));
    assert.deepEqual(new Set(last),new Set(other));assert(!last.includes(unavailable));
+   await page.evaluate(()=>cancelActiveFocusBatch());
+   assert(await card.isEnabled(),'Cancel must immediately re-enable remaining unconfirmed profiles');
+   assert.equal(await page.evaluate(()=>Object.values(reviewedMeta).filter(r=>r.automationActiveReviewedAt).length),35);
+   assert.equal(await page.evaluate(()=>activeFocusBatch),null);
    assert(dialogs.some(x=>x.includes('BATCH PREVIEW')));assert(dialogs.some(x=>x.includes('BULK CONFIRMATION')));
    await ctx.close();
   }
