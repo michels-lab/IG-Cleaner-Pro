@@ -4981,10 +4981,11 @@ function igcReopenSavedFocusBatch(batch){
       current?.reviewMode===reviewMode&&current?.openedAt===openedAt&&current?.reviewCycleEpoch===epoch&&
       !!remaining&&remaining.length===expected.length&&igcPendingReviewMatches(current,remaining,cycleRequired)&&
       (!(globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)||igcFocusStorageReady())&&
-      remaining.every((row,i)=>row.username===expected[i].username&&row.href===expected[i].href)&&igcSavedFocusTargetsEligible(kind,remaining);
+      remaining.every((row,i)=>row.username===expected[i].username&&row.href===expected[i].href)&&igcSavedFocusTargetsEligible(kind,remaining)&&
+      (kind!=='mutual'||igcMutualSavedCohortValid(current));
   };
   if(!authorized()){
-    msg('La tanda contiene una identidad, enlace o solicitud Pending que ya no es admisible. No abrí perfiles; conservé la tanda.','w');return false;
+    msg(kind==='mutual'?'The saved Mutuals batch no longer matches the current count priority or evidence. Refresh counts in Mutuals; recover or cancel the saved batch without losing reviews. No tabs were requested.':'La tanda contiene una identidad, enlace o solicitud Pending que ya no es admisible. No abrí perfiles; conservé la tanda.','w');return false;
   }
   if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs({kind:batch.kind,rows:unresolved,reviewMode:batch.reviewMode}))return false;
   cycleRequired=true;
@@ -12290,6 +12291,23 @@ function igcMutualQueue(rows,now=Date.now()){
   const current=tier==='none'?[]:tiers[tier].map(x=>({...x,history:historyFocusScore(x.row,'mutual')})).sort(igcMutualEntryCompare);
   return {tier,counts,rows:current.map(x=>x.row)};
 }
+// Old persisted Mutuals cohorts can predate the strict-priority rule.
+// A historical saved cohort is not authority to bypass current count tiers.
+// Include its still-unresolved members when finding the highest eligible tier,
+// because ordinary Focus intentionally excludes active cohort members.
+function igcMutualSavedCohortValid(batch){
+  if(batch?.kind!=='mutual')return false;
+  if(window.igcMutualCountsReady?.()===false)return false;
+  const current=followersMutualRows(),byUser=new Map(current.map(r=>[r.username,r]));
+  const outstanding=(batch.rows||[]).filter(r=>!activeBatchRowResolved(r,'mutual'));
+  if(!outstanding.length)return false;
+  const members=outstanding.map(r=>byUser.get(r.username));
+  if(members.some(r=>!r||!r.iFollow||r.done||r.protected||isSnoozed(r)||activeBatchRowResolved(r,'mutual')))return false;
+  const rank={imbalance:0,known:1,unknown:2,none:3},now=Date.now();
+  const tiers=members.map(r=>igcMutualTierOf(igcMutualRatioInfo(r,now)));
+  const best=Math.min(rank[igcMutualQueue(current,now).tier],...tiers.map(t=>rank[t]));
+  return tiers.every(t=>rank[t]===best);
+}
 function igcMutualCountsReason(row){
   const c=igcMutualRatioInfo(row);
   if(!c)return 'Counts unavailable · review after eligible profiles with saved counts';
@@ -13569,6 +13587,7 @@ function igcOpenReviewedFocusMember(batch,scope,frozen,index){
     if(!same()||!igcFocusStorageReady()||!Number.isInteger(index)||index<0||index>=frozen.rows.length)return false;
     const row=batch.rows[index],user=String(row.username).toLowerCase();
     if(activeBatchRowResolved(row,batch.kind)||!igcSavedFocusTargetsEligible(batch.kind,[row])||
+       (batch.kind==='mutual'&&!igcMutualSavedCohortValid(batch))||
        batch.rows.filter(r=>String(r.username).toLowerCase()===user).length!==1)return false;
     try{return igcReadCohortForMutation(batch)!==null&&same()}catch{return false}
   };
