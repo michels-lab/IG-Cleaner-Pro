@@ -1,3 +1,11 @@
+## 2026-12-29 — Granada: strict Mutuals count-based cohorts (#525)
+
+- Owner screenshot: 1,937 followers / 824 following opened by Mutuals. Actual cached count/batch origin not known. Root source admitted lower-tier and unknown-count fillers, let the generic opener pad the cohort, and omitted count evidence from prepared signatures.
+- Strict recommendation pool for normal, recommended, risk and prepared paths; ordinary review explicit, no silent padding, no new account actions. Count-based reasons, recommended vs other eligible profiles and dated evidence before opening. Existing confirmed cohorts/reviews remain recoverable.
+- Prepared cohorts bind current ordered scoped count evidence and require reconfirmation if stale; final opening boundary revalidates recommendations including retries. Refresh durable scoped counts on Mutuals entry/explicit refresh/return (bounded, no polling); block recommendations while loading or failed.
+- Local source fixtures passed (reported ratio, short/empty cohorts, ordinary separation, stale prepared selection, changed counts at confirmation, hydration gate), existing ratio + Focus priority passed, 23 inline scripts parsed. Desktop portions of storage/manual batch regressions passed; hosted exact source/standalone/installed gates pending. No new release authorization or physical acceptance. v120.92 remains official; P0 7/12 (58%).
+- Main Repo resource-efficiency mandate integrated [#321](https://github.com/michels-lab/Michel-Software-Standards/pull/321); final v120.92 receipt [#524](https://github.com/michels-lab/IG-Cleaner-Pro/pull/524) integrated after Windows rerun passed.
+
 ## 2026-12-29 — v120.92 FINAL published
 
 - [Official stable v120.92](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.92), exact source `81686ee9eb4962201f5bc2454b482d8a98a2d6d2`, [publisher 52530683988](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52530683988) **4/4 SUCCESS**, published 2026-12-29T13:39:42Z; release ID 502445368, nine uploaded assets with SHA-256 digests from GitHub Releases API. Setup SHA-256 `0bbd84f359ed2b66e2ecfb72651301c15ceaff88e534af26dc07d515f99500e7`.
