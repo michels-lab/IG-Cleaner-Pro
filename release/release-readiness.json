@@ -1,7 +1,7 @@
 {
   "schema": "ig-cleaner-release-readiness-v1",
-  "release_hold": false,
-  "reason": "Exact v120.92 FINAL owner authorization; all automated publisher gates mandatory; physical acceptance remains pending.",
+  "release_hold": true,
+  "reason": "v120.92 FINAL published; exact owner authorization consumed. v120.93 not authorized.",
   "owner_final_acceptance": {
     "approved": false,
     "release_tag": null,
@@ -31,17 +31,20 @@
     173,
     176
   ],
-  "next_version": "v120.92",
+  "next_version": "v120.93",
   "notes": "Merged #521 and #522: scoped active-profile review queue and safe explicit unreadable Focus cohort recovery. No live actions or physical acceptance.",
   "owner_device_review_release_override": {
-    "authorized": true,
+    "authorized": false,
     "release_tag": "v120.92",
     "source": "explicit-owner-chat-instruction-2026-12-29-v12092-final",
     "owner_direct_quote": "Sí, publicar v120.92 FINAL si pasa todo",
     "physical_tests_deferred": true,
     "automated_publisher_gates_required": true,
     "previous_published_release": "v120.91",
-    "disclosure": "One-use exact v120.92 FINAL after all automated publisher gates; no future release authorization or physical acceptance."
+    "disclosure": "Consumed by official v120.92 FINAL; no future approval or physical acceptance.",
+    "consumed_by_release": "v120.92",
+    "consumed_run": 52530683988,
+    "consumed_at": "2026-12-29T13:39:42Z"
   },
   "owner_device_review_release_override_history": [
     {

@@ -30,7 +30,7 @@ Owner explicitly authorized official stable distribution for subsequent physical
 
 > **Auth email issue (2026-10-11):** Hosted Supabase Auth/Brevo email templates remain a separate unresolved infrastructure check; successful GitHub release does not certify OTP deliverability.
 
-Current published stable: **v120.91**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.91), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52500802638), 9 SHA-256 assets. The next reserved development version **v120.92 is authorized for governed FINAL publication** only after exact-source gates pass. Physical startup acceptance remains open.
+Current published stable: **v120.92**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.92), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52530683988), 9 SHA-256 assets. The next reserved development version **v120.93 is not authorized**. Physical startup acceptance remains open.
 
 ## v120.41 — Safe app-user switch and Desktop Instagram registry refresh
 
@@ -127,7 +127,7 @@ Manual/device validation is still required before calling the Android stable art
 
 ## Release rule
 
-The next reserved release target is **v120.92**, not published. v120.91 published from `5622a61c91780df48f3ae98d44f384340c0d1e10`; one-use v120.91 authorization consumed. v120.92 is explicitly authorized only after exact-source gates pass. Physical acceptance remains pending.
+The next reserved release target is **v120.93**, not published. v120.92 published from `81686ee9eb4962201f5bc2454b482d8a98a2d6d2`; one-use authorization consumed. Physical acceptance remains pending.
 
 Authority: `release/distribution-manifest.json`.
 
