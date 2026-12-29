@@ -84,7 +84,7 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
         self.assertEqual(prior88[0]['consumed_by_release'], 'v120.88')
         self.assertEqual(prior88[0]['consumed_run'], 51632224084)
         self.assertTrue(override['automated_publisher_gates_required'])
-        self.assertEqual(override['previous_published_release'], 'v120.89')
+        self.assertEqual(override['previous_published_release'], 'v120.90')
         request = json.loads((ROOT/'.michelslab/release-request.json').read_text(encoding='utf-8'))
         active = request.get('authorized') is True and request.get('status') in ('requested', 'authorized')
         if active:
@@ -95,8 +95,6 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
             self.assertEqual(next_tag, 'v120.91')
             self.assertEqual(override['owner_direct_quote'], 'corrige el problema y despues da release')
             self.assertEqual(override['source'], 'explicit-owner-chat-instruction-2026-12-29-mutuals-fix')
-            self.assertEqual(override['owner_direct_quote'], 'soluciona los problemas desde el origen y da release')
-            self.assertEqual(override['source'], 'explicit-owner-chat-instruction-2026-12-29')
             check_readiness(self.current, next_tag, {})
             for key, wrong in (
                 ('release_tag', 'v120.77'), ('source', 'old authorization'),
