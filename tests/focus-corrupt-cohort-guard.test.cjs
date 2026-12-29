@@ -60,18 +60,15 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   storage.set("A::history",originalHistory);
   const damaged=storage.get("A::activeFocus");
   ctx.loadActiveFocusBatch();
-  assert.equal(ctx.igcFocusUnreadableBatch,true,entry+": corrupt cohort must be a blocker");
-  assert.equal(ctx.activeFocusBatch,null);
-  // A fresh, apparently valid cohort must never replace an unreadable previous one.
-  ctx.activeFocusBatch=cohort;
-  assert.throws(()=>ctx.saveActiveFocusBatch(),/Hay una tanda guardada ilegible/);
-  assert.equal(storage.get("A::activeFocus"),damaged);
+  assert.equal(ctx.igcFocusUnreadableBatch,true,entry+": corrupt cohort is detected");
   ctx.activeFocusBatch=null;
-  assert.equal(ctx.setActiveFocusBatch("main",cohort.rows,"new batch"),false,
-    entry+": Focus opening cannot claim a new saved batch over damaged data");
-  assert.equal(ctx.activeFocusBatch,null);
+  assert.equal(ctx.setActiveFocusBatch("main",cohort.rows,"new batch"),true,
+    entry+": unreadable cohort must not block the next batch");
+  assert.equal(ctx.activeFocusBatch.rows.length,30);
+  assert.equal(storage.get("A::activeFocus"),damaged,
+    "orphaned snapshot stays intact until a verified replacement is committed");
   assert.equal(seen.includes("history"),false);
-  assert.equal(storage.get("A::activeFocus"),damaged);
+  ctx.activeFocusBatch=null;
   assert.throws(()=>ctx.clearActiveFocusBatch(),/explicit owner recovery/);
   assert.equal(storage.get("A::activeFocus"),damaged);
   assert.equal(ctx.forceClearStuckFocusBatch(),false,"Deleting damaged evidence needs approval");
@@ -95,13 +92,11 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   current="A";ctx.loadActiveFocusBatch();
   assert.equal(ctx.igcFocusUnreadableBatch,true);
   assert.equal(ctx.activeFocusBatch,null);
-  // Only the explicit, owner-confirmed destructive cleanup may abandon A's
-  // damaged unconfirmed cohort; all earlier decisions/history are untouched.
-  approve=true;
-  assert.equal(ctx.forceClearStuckFocusBatch(),true);
-  assert.equal(storage.has("A::activeFocus"),false);
+  // The owner can replace the orphan with a newly built, verified cohort.
+  approve=false;current="A";ctx.loadActiveFocusBatch();
+  ctx.activeFocusBatch=cohort;assert.equal(ctx.saveActiveFocusBatch(),true);
   assert.equal(ctx.igcFocusUnreadableBatch,false);
-  assert.equal(ctx.activeFocusBatch,null);
+  assert.equal(ctx.activeFocusBatch.rows.length,30);
   assert.equal(storage.get("A::reviewed"),originalReviews);
   assert.equal(storage.get("A::pending"),"PENDING-ORIGINAL");
   assert.equal(storage.get("A::protected"),"PROTECTED-ORIGINAL");
