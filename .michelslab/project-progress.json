@@ -9,8 +9,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.92 official stable; #525 strict Mutuals count-based source candidate, exact hosted gates pending",
-  "last_source_merge": "81686ee9eb4962201f5bc2454b482d8a98a2d6d2",
+  "phase": "v120.92 official stable; strict Mutuals count-based cohorts integrated in main as eb5491f; exact PR-head CI 9/9 SUCCESS; post-merge main validation tracked separately",
+  "last_source_merge": "eb5491fef0d74ec8361aeeb35883cfdb380c708d",
   "latest_verified_stable": "v120.92",
   "release_hold": true,
   "owner_physical_acceptance": false,
@@ -121,108 +121,44 @@
       ]
     }
   ],
-  "next_step": "Validate strict Mutuals source candidate and installed Windows/standalone regression; reconcile and merge only after checks. Next release v120.93 not authorized; physical owner review pending.",
+  "next_step": "Continue remaining P0 storage/quota and owner acceptance gates (#371, #360, #377, #164, #172); keep v120.93 unauthorized; no real account actions.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
-    "date": "2026-11-24",
-    "scope": "GRANADA production source #409 global DELETE/export A-B-A, registry no automatic local data purge, per-workspace backup and Double Check delayed timer; no live account actions or new release",
+    "date": "2026-12-29",
+    "scope": "Strict Mutuals count-based cohorts #525/#526 integrated; no real account actions or new release",
     "progress_before": 58,
     "progress_after": 58,
     "verified_milestones": 7,
     "total_milestones": 12,
     "source_prs_merged": [
       {
-        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/400",
-        "merged_commit": "360c5745bccd658a7616f6141c6c30bf3b252aa7",
-        "exact_head_sha": "06fbeb9889f3e7adbc3a3985eb5bddba52153dc8",
-        "checks": "7/7 SUCCESS",
-        "effect": "External Chrome target tab close becomes durable Review and blocks replay"
-      },
-      {
-        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/401",
-        "merged_commit": "0343bea327585c98038e861e338cdd749b6aed91",
-        "exact_head_sha": "022657db04808908402ca41b0b628ea83eb7ac53",
-        "checks": "7/7 SUCCESS (Windows integrated succeeded on single-job retry)",
-        "effect": "Unfollow and Cancel require exact current click-intent WAL, live target tab and durable terminal commit before OK"
-      },
-      {
-        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/402",
-        "merged_commit": "5db379e9edc5913e6b34bc2a831027abd292aff1",
-        "exact_head_sha": "dcf80fc24a5927dfab3ad0e794db77de48b30369",
-        "checks": "10/10 SUCCESS",
-        "effect": "Focus quota recovery v4 lossless dictionary in Desktop + standalone and correct null/absent URL preservation"
-      },
-      {
-        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/403",
-        "merged_commit": "c39942be25b6528eb386c8dd3ca0f4e44735b654",
-        "exact_head_sha": "79555c88db0afd22622e3b54a984d2fa3ca422e8",
-        "checks": "10/10 SUCCESS",
-        "effect": "Focus unreadable persisted cohort never overwritten silently; explicit owner-confirmed durable deletion before RAM cleanup"
-      },
-      {
-        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/404",
-        "merged_commit": "c0fa2b61f56127d92fd60f57181b59ed8e301d88",
-        "exact_head_sha": "739b93c4f69abe116584d5091341453fa48713d0",
-        "checks": "10/10 SUCCESS",
-        "effect": "Reject late asynchronous A-B-A cloud review, list and Double Check responses before any local mutation"
-      },
-      {
-        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/405",
-        "merged_commit": "c6d3ec4144a5d682589af98f39f4ddc0badbbfc2",
-        "exact_head_sha": "32a78d9be624d79e0407726b285b30862841d456",
-        "checks": "7/7 SUCCESS",
-        "effect": "Native installed Windows History owner/account epoch fence; browser A-B-A regression and 7 required checks"
-      },
-      {
-        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/406",
-        "merged_commit": "57d596f1d9507e3de23ab31cf6cd6eead195b0a8",
-        "exact_head_sha": "be7c41a2c5ab02a087806cbd9c3f15dc52e85af2",
+        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/526",
+        "exact_head_sha": "e0cc2c1632f6c1409ba49fe56549318fa688c0d2",
+        "merged_commit": "eb5491fef0d74ec8361aeeb35883cfdb380c708d",
         "checks": "9/9 SUCCESS",
-        "effect": "Scoped REST before token refresh, multistage sync and chunk writes"
+        "effect": "Strict count-based Mutuals cohorts; no lower-tier/unknown padding; explicit ordinary review; prepared count evidence revalidated before opening."
       }
     ],
-    "current_pr": {
-      "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/407",
-      "head_sha": "9b0c434da95b820f74652cd1371ac557b98ae1da",
-      "checks": "10/10 exact-head SUCCESS",
-      "effect": "v120.81 final metadata/version and one-use owner approval; stable publisher and device proof gated",
-      "state": "merged",
-      "merged_commit": "fc1cd03a476dc4c5797e90e89e18d22733c34175"
+    "post_merge_main_runs": {
+      "ci": 52543216131,
+      "file_steward": 52543216042,
+      "windows_preview": 52543216003,
+      "desktop_ui": 52543215997,
+      "android_about": 52543215991,
+      "status": "queued_or_in_progress_at_documentation_checkpoint"
     },
-    "physical_owner_browser": "pending",
+    "latest_stable": "v120.92",
+    "next_release": "v120.93_unapproved",
+    "owner_live_qa": "pending",
+    "physical_owner_acceptance": false,
     "blocker_issues": [
-      "#360",
       "#371",
+      "#360",
       "#377",
       "#164",
-      "#172",
-      "#298"
+      "#172"
     ],
-    "release": {
-      "tag": "v120.81",
-      "state": "published_prior_to_new_source",
-      "next": "v120.82_unapproved",
-      "source_merge_unreleased": "61e18ef212815c0939cfcc720e78692c0d9acb2b",
-      "physical_owner_acceptance": "pending"
-    },
-    "note": "Do not add new milestone for source/code; 7/12=58% remains. Real owner issues #371, #377, #360, #164, #172 still OPEN.",
-    "new_source_pr": {
-      "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/409",
-      "state": "merged",
-      "head_sha": "12f519bb40bc8c8efe2a6e4d91418d9a4bd5e1c8",
-      "merge_sha": "61e18ef212815c0939cfcc720e78692c0d9acb2b",
-      "exact_checks": "9/9 SUCCESS",
-      "scope": "Whole-owner DELETE/export, per-profile backup/delete, monotonic remote registry refresh, orphaned local history preserved and scheduled Double Check A-B-A"
-    },
-    "regression": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/tests/cloud-owner-global-lifecycle-aba.test.cjs",
-    "audit": "https://github.com/michels-lab/IG-Cleaner-Pro/blob/main/docs/audits/2026-11-24-global-operations-account-aba-fence.md",
-    "new_source_pr_410": {
-      "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/410",
-      "state": "merged",
-      "merge_sha": "7e3dd5420362c9e235b9966da5e5bffc8955da5f",
-      "head_sha": "5e6e84f035974b02b920f39fa344b995b4295065",
-      "exact_checks": "8/8 SUCCESS"
-    }
+    "note": "No milestone added; source merge leaves fixed 7/12 acceptance route unchanged. No Instagram account actions."
   },
   "last_continuation": {
     "date": "2026-12-22",
