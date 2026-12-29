@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 583,
-  "classified_files_total": 579,
-  "docs_content_inspected": 204,
+  "tracked_files_total": 584,
+  "classified_files_total": 580,
+  "docs_content_inspected": 205,
   "large_docs_skipped": 4,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 201,
+    "document": 202,
     "index": 6,
     "source": 59,
     "test": 174,
@@ -23,11 +23,12 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "e1f5dcd393e9b8b30bfddc6d60988417752407203a8d84302b67f8e890a2ea7f",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "7a93c278de03909c8e6ea46dbd3e83f70f09bacc440b590b7a98f3d26ebbf154",
+  "evidence_fingerprint": "038536b88f2acdf9d353ff3553429f98e9dab4e055c522186b54bdb7b7db7208",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -881,7 +882,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "98f3071b53db39cfdf75b082f94f2fe8576954c6"
+      "blob": "a13c746c6ee5b190016de1f2400a7239daa1d9b8"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -902,7 +903,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "61ab5d2ba71dbaa155aa23fc362ad96cea57f85e"
+      "blob": "6f1e389ab6056cd5b0ba06e773b068b0dec83338"
     },
     {
       "path": "docs/CURRENT_HANDOFF.md",
@@ -1610,6 +1611,13 @@
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
       "blob": "c2888b4333f10591fafbc1e0254222efce51b931"
+    },
+    {
+      "path": "docs/MUTUALS_RECOVERY_PRIORITY_2026-12-29.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "71ec763b5b240e6eb1d9714c22ca362816aed85b"
     },
     {
       "path": "docs/PENDING_BLOCK_ROBOT_RECOVERY_DEVELOPER_TWIN_2026-10-19.md",
@@ -2547,7 +2555,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3efac7995b7bd3a84c98c7f29d3df697feb6b949"
+      "blob": "5e6a1eacc189d2aae68cd3405dfe3b9f12ceca8d"
     },
     {
       "path": "tests/automation-activity-aba-browser.test.cjs",
@@ -3058,7 +3066,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "2a9789c7fbdb7135c8a0a25ae83c92b2d9044a66"
+      "blob": "6f1874fc6b6cfee820ed03ad5eb2a58aa4a4b172"
     },
     {
       "path": "tests/mutual-focus-ratio.test.cjs",
@@ -3121,7 +3129,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4072810954826e0f422db2226d300a8981a48677"
+      "blob": "ec6edcc5d934acea6f082a2b834172689ffedf0c"
     },
     {
       "path": "tests/premium-visual-contract.py",
@@ -4127,6 +4135,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "cadddb2066e4c716",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "4 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/automation-active-review-queue.test.cjs, tests/mutual-counts-priority.test.cjs, tests/pending-zip-shards-runtime.test.cjs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
