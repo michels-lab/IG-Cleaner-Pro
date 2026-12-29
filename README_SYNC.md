@@ -1,3 +1,7 @@
+## 2026-12-29 — v120.93 FINAL preparation (not published)
+
+The owner standing authorization now applies without a fresh confirmation. Mutuals exhausts valid Following > Followers, then all other valid counts, then profiles without counts. Exact packaged/installed gates remain mandatory; v120.92 remains the latest published stable until verified publication. No physical account acceptance claimed.
+
 ## 2026-12-18 — publicación v120.85 y candidato v120.86
 
 **58% → 58% (7/12 P0).** **v120.85 — official stable GitHub release, published December 18, 2026 (UTC).** [Download](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.85) · [Publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/50259665938) · exact source `d266673d740349a74fb26b518a77699ba9722090`, nine published assets with GitHub SHA-256 digests. Physical acceptance remains pending.
