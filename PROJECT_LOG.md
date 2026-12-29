@@ -1,3 +1,9 @@
+## 2026-12-29 — v120.92 FINAL candidate: integrated Focus recovery and active-profile review
+
+- PR [#522](https://github.com/michels-lab/IG-Cleaner-Pro/pull/522), exact head `5bb0fa2043b0ae3f3635700983156f01060d88df`, 6/6 hosted workflows SUCCESS including installed Windows [52521795600](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52521795600); merged `42ed387192f8a876461108a38b2e63a1d7f30514`. Unreadable Focus batch may be replaced only after scoped explicit confirmation and exact readback; review/history preserved.
+- PR [#521](https://github.com/michels-lab/IG-Cleaner-Pro/pull/521), exact combined head `73d90c0f4668a5e4f08ad943241c057321ca0acd`, 7/7 hosted workflows SUCCESS including installed Windows [52522727650](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52522727650); merged `921b89ee55391921e8c765274bd0dc887972cc85`. Scoped current active-profile candidates, Following review ledger, durable confirmation, stale response rejection, same-account count priority. No real Instagram actions.
+- Owner explicitly authorized v120.92 FINAL only after all automated publisher gates. v120.91 remains latest published; v120.92 is a candidate, not public. P0 remains 7/12 (58%), five physical milestones pending. Full localization remains open.
+
 ## 2026-12-29 — v120.91 official release and pending source integration
 
 - [v120.91 official stable](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.91), exact source `5622a61c91780df48f3ae98d44f384340c0d1e10`, publisher [52500802638](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52500802638) 4/4 SUCCESS, 9 assets; published 2026-12-29T10:37:59Z. Exact authorization consumed; v120.92 reserved, not authorized.
