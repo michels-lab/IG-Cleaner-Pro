@@ -26,8 +26,14 @@ function runSuite(html,label){
  assert(sorted.indexOf('balanced')<sorted.indexOf('popular'),'imbalance outranks follower-heavy with history 900');
  assert(sorted.indexOf('tiny')<sorted.indexOf('historyOnly'),'any imbalance outranks history-only 10000');
  assert.equal(sorted.at(-1),'blocked');assert(!Array.from(ctx.followersMutualSmartCandidates(),r=>r.username).includes('blocked'));
+ const recommended=Array.from(ctx.igcMutualRecommendedFocusCandidates(rows),r=>r.username);
+ assert(recommended.includes('high')&&recommended.includes('balanced')&&recommended.includes('tiny'));
+ assert(!recommended.includes('popular')&&!recommended.includes('equal')&&!recommended.includes('missing')&&!recommended.includes('older'),
+   'follower-heavy, balanced, unknown and stale counts must never pad recommended Mutuals Focus');
+ assert.equal(Array.from(ctx.followersMutualCandidates(),r=>r.username).length,recommended.length);
+ assert.equal(Array.from(ctx.followersMutualAnyFocusCandidates(),r=>r.username).length,recommended.length);
  assert.equal(ctx.igcMutualReviewOrder(rows,true)[0].username,'high');
- assert(html.includes("filter==='count_imbalance'"));assert(html.includes('id="mutualCountsSummary"'));assert(html.includes('Saved Profile Counts</th>'));
+ assert(html.includes("filter==='count_imbalance'"));assert(html.includes("function igcMutualRecommendedFocusCandidates"));assert(html.includes("if(kind==='mutual')return dedupe(followersMutualRecommendedFocusCandidates?.()||[]);"));assert(html.includes('id="mutualCountsSummary"'));assert(html.includes('Saved Profile Counts</th>'));
  assert(html.includes('Reviewing or protecting a profile updates your review queue, not your Instagram relationship.'));
 }
 console.log('PASS: source + built standalone enforce every Following>Followers profile first; safe evidence and exclusions');
