@@ -65,9 +65,14 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   assert.equal(ctx.setActiveFocusBatch("main",cohort.rows,"new batch"),true,
     entry+": unreadable cohort must not block the next batch");
   assert.equal(ctx.activeFocusBatch.rows.length,30);
-  assert.equal(storage.get("A::activeFocus"),damaged,
-    "orphaned snapshot stays intact until a verified replacement is committed");
+  const rebuiltRaw=storage.get("A::activeFocus");
+  assert.notEqual(rebuiltRaw,damaged,"a successful explicit batch start commits its verified replacement");
+  assert.equal(JSON.parse(rebuiltRaw).rows.length,30);
+  assert.equal(ctx.igcFocusUnreadableBatch,false,"the unreadable flag clears only after verified replacement");
   assert.equal(seen.includes("history"),false);
+  // Recreate the orphan to verify that deletion still requires explicit owner recovery.
+  storage.set("A::activeFocus",damaged);
+  ctx.loadActiveFocusBatch();
   ctx.activeFocusBatch=null;
   assert.throws(()=>ctx.clearActiveFocusBatch(),/explicit owner recovery/);
   assert.equal(storage.get("A::activeFocus"),damaged);
