@@ -8,7 +8,7 @@ try {
  const version=JSON.parse(fs.readFileSync(path.join(__dirname,'../release/android-signing.json'),'utf8')).versionName;
  execFileSync('python3',[path.join(__dirname,'../tools/build_standalone_desktop_html.py'),'--source',path.join(__dirname,'../desktop/ig_cleaner_pro_v120_27_synced_companion.html'),'--assets-root',path.join(__dirname,'../desktop'),'--output',standalone,'--version',version],{stdio:'pipe'});
  const packaged=fs.readFileSync(standalone,'utf8');assert(packaged.length>source.length);
- for(const [label,html] of [['source',source],['packaged standalone',packaged]]){runSuite(html,label);runCohortSuite(html,label);}
+ for(const [label,html] of [['source',source],['packaged standalone',packaged]]){runSuite(html,label);runCohortSuite(html,label);runSavedCohortSuite(html,label);}
 } finally {fs.rmSync(temp,{recursive:true,force:true});}
 
 function runSuite(html,label){
@@ -108,3 +108,39 @@ function runCohortSuite(html,label){
  console.log('PASS '+label+': tier exhaustion, unknown after known, stale prepared counts, final boundary');
 }
 
+
+function runSavedCohortSuite(html,label){
+ const now=Date.now(),rec=(followers,following)=>({status:'ok',followers,following,checked_at:new Date(now).toISOString()});
+ const records={report:rec(5377,4160),priority:rec(100,2500),unknown:null};
+ const rows=['report','priority','unknown'].map((username,i)=>({username,href:'https://www.instagram.com/'+username+'/',dateMain:i,iFollow:true}));
+ let ready=true,active=null;
+ const messages=[],opened=[];
+ const ctx={Date,Math,Number,Set,Map,console,window:{IGC_INSTAGRAM_PROFILES:{owner:'scope',active:'a',generation:1},
+  igcCountsGetRecord:u=>records[u],igcMutualCountsReady:()=>ready,open:u=>opened.push(u)},
+  followersMutualRows:()=>rows.filter(r=>r.iFollow),isMutualOpenableForFocus:r=>!r.done&&!r.protected&&!active?.rows.some(x=>x.username===r.username),
+  activeBatchRowResolved:r=>!!r.done||!!r.protected,isSnoozed:()=>false,historyFocusScore:()=>0,followerOldestFirstSort:(a,b)=>a.dateMain-b.dateMain,
+  msg:x=>messages.push(x),igcLocalLedgerScope:()=> 'scope',igcFocusStorageReady:()=>true,igcPendingReviewMatches:()=>true,
+  igcReadCohortForMutation:()=>({}),protectedSet:new Set(),showSafeFocusPopup:()=>{throw Error('Stale batch reached modal')}};
+ Object.defineProperty(ctx,'activeFocusBatch',{get:()=>active,set:v=>{active=v}});
+ Object.defineProperty(ctx,'activeExtraReviewBatch',{get:()=>active,set:v=>{active=v}});
+ vm.createContext(ctx);
+ const begin=html.indexOf('function igcMutualRatioInfo('),end=html.indexOf('function followersMutualSmartCandidates(',begin);
+ vm.runInContext(html.slice(begin,end),ctx);
+ const reopen=html.indexOf('function igcReopenSavedFocusBatch('),guard=html.indexOf('function igcSavedFocusTargetsEligible(',reopen),guardEnd=html.indexOf('// Count a request only',guard);
+ vm.runInContext(html.slice(reopen,guardEnd),ctx);
+ const one=html.indexOf('function igcOpenReviewedFocusMember('),oneEnd=html.indexOf('function igcSetFocusRecoveryUI(',one);
+ vm.runInContext(html.slice(one,oneEnd),ctx);
+ const batch=(members)=>({kind:'mutual',label:'old Mutuals Focus',openedAt:now-1000,rows:members});
+ active=batch([rows[0]]);
+ assert.equal(ctx.igcMutualSavedCohortValid(active),false,label+': follower-heavy saved target cannot bypass new priority');
+ assert.equal(ctx.igcReopenSavedFocusBatch(active),false);
+ assert.equal(ctx.igcOpenReviewedFocusMember(active,'scope',{...active,rows:active.rows.map(r=>({...r}))},0),false);
+ assert.equal(opened.length,0);
+ active=batch([rows[0],rows[1]]);assert.equal(ctx.igcMutualSavedCohortValid(active),false,'mixed saved cohort blocked as a unit');
+ active=batch([rows[1]]);assert(ctx.igcMutualSavedCohortValid(active),'valid current priority remains recoverable');
+ ready=false;assert.equal(ctx.igcMutualSavedCohortValid(active),false);ready=true;
+ rows[1].done=true;active=batch([rows[0]]);assert(ctx.igcMutualSavedCohortValid(active),'other known counts enter only after priority tier');
+ rows[0].done=true;active=batch([rows[2]]);assert(ctx.igcMutualSavedCohortValid(active),'unknown counts are deferred, not discarded');
+ rows[2].iFollow=false;assert.equal(ctx.igcMutualSavedCohortValid(active),false,'relationship changed since save');
+ console.log('PASS '+label+': stale Mutuals recovery and individual open cannot bypass current tier');
+}

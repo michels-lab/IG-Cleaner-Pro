@@ -240,7 +240,8 @@ for(const rel of ['../desktop/ig_cleaner_pro_v120_27_synced_companion.html','../
  assert(reset>=0&&source.slice(reset,reset+500).includes('onclick="igcCancelCurrentFocusBatch()"'));
 }
 
- // Review shortcut must reset stale filters and use the same predicate as its count.
+ // Retained list shortcut must reset stale filters and preserve its predicate.
+ // Desktop's workflow card now opens the separate verified availability queue, not this heuristic list.
  for(const rel of ['../desktop/ig_cleaner_pro_v120_27_synced_companion.html','../index.html']){
   const source=fs.readFileSync(path.join(__dirname,rel),'utf8');
   const start=source.indexOf('function reviewedBadNotClosed(row){');
@@ -261,7 +262,11 @@ for(const rel of ['../desktop/ig_cleaner_pro_v120_27_synced_companion.html','../
   for(const id of ['searchInput','excelReasonText','dateFrom','dateTo','reviewedFrom','reviewedTo'])assert.equal(el(id).value,'');
   for(const id of ['reasonFilter','excelProtected','excelReviewed','excelRelation','excelPriority','excelRisk','reviewReasonFilter'])assert.equal(el(id).value,'all');
   assert.equal(ctx.dateFrom,null);assert.equal(ctx.dateTo,null);
-  assert(source.includes('c.following.filter(reviewedBadNotClosed).length'));
+  if(rel.includes('/desktop/')){
+   assert(source.includes('data-focus-card="automationActive30" id="igcAutomationActiveReviewStart" onclick="igcAutomationActiveReviewStart()"'));
+   assert(!source.includes('data-focus-card="reviewedBadNotClosed"'));
+   assert(source.includes("filter==='reviewed_bad_not_closed' && !reviewedBadNotClosed(r)"));
+  }else assert(source.includes('c.following.filter(reviewedBadNotClosed).length'));
   assert(source.includes("return safe(()=>v96NoMeSigueRowsForRecheck(kind,false),[])"));
   el('markOldReviewedClosed').checked=false;
   ctx.showReviewedBadNotClosed();

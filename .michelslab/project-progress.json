@@ -4,12 +4,12 @@
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
   "as_of": "2026-12-29",
-  "scope": "P0 12 milestones; v120.92 published; five physical gates pending",
+  "scope": "P0 12 milestones; v120.93 published; five physical gates pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.93 FINAL published, verified nine GitHub assets and approved 4/4 publisher jobs; physical acceptance pending",
+  "phase": "Granada independent Available review and saved Mutuals recovery convergence; v120.94 candidate exact QA pending; v120.93 stable",
   "last_source_merge": "9e0f6891ebd02c837ab0c87c20075a41bec67998",
   "latest_verified_stable": "v120.93",
   "release_hold": false,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Continue P0 physical acceptance and localization, no new owner release confirmation required under standing mandate; next technical request v120.94 not created.",
+  "next_step": "Complete combined exact-source and installed QA, merge and governed publisher if green; verify assets and receipt; physical owner review pending.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-12-29",
@@ -6757,5 +6757,21 @@
     "publisher_jobs": "4/4 SUCCESS",
     "owner_acceptance": false,
     "standing_policy_master_pr": 325
+  },
+  "granada_20261229_review_continuation": {
+    "source_prs": [
+      532,
+      533
+    ],
+    "source_heads": [
+      "bff223061c589c68f1d2b5cf51af6b0cd84e5b44",
+      "c426a18e49892ced6e5b014268abeb5ee2a848de"
+    ],
+    "receipt_pr": 531,
+    "receipt_merge": "70754a297942fc2f3c5cfa1f2ccaad0eb2c56de2",
+    "status": "candidate exact gates pending",
+    "stable": "v120.93",
+    "candidate": "v120.94",
+    "physical_acceptance": false
   }
 }

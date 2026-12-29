@@ -55,6 +55,8 @@ jobs:
         run: node tests/profile-counts-browser-e2e.cjs artifacts/desktop-visual/IG-Cleaner-Pro-standalone-tested.html
       - name: Verify GRANADA four-section Automations navigation in real Chromium
         run: node tests/automation-center-browser.test.cjs artifacts/desktop-visual/IG-Cleaner-Pro-standalone-tested.html
+      - name: Verify independent Active Profiles card and durable 30-profile batches in real Chromium
+        run: node tests/automation-active-review-browser.test.cjs artifacts/desktop-visual/IG-Cleaner-Pro-standalone-tested.html
       - name: Read-only LIVE Followers/Following snapshot in real browser
         run: node tests/live-relationships-browser.test.cjs artifacts/desktop-visual/IG-Cleaner-Pro-standalone-tested.html
       - name: Verify one Instagram account per workspace at compact and wide widths
