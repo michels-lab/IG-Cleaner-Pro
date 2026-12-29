@@ -23,12 +23,11 @@
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 5
   },
-  "finding_total": 6,
-  "inventory_fingerprint": "096e3b08d61ee01b190547caca5c731f4762de208b2a6140a05226b28aa59ae5",
-  "evidence_fingerprint": "9baaacc7a17e94f1a44d533d8b146f26dcd8a2a527b8f1b3b4d876503ff759c1",
+  "finding_total": 5,
+  "inventory_fingerprint": "71cf439bfd54aea8a0efbe572bbc64e5e66b6625c9c89e5f16285833d9121824",
+  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -210,7 +209,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "a8173c74432788009aae82c84063d41b04a4c112"
+      "blob": "ae28586acc78357a36eaa8eefe7981966c5059b3"
     },
     {
       "path": ".michelslab/project.yml",
@@ -224,7 +223,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "af94371c91170d5c004484436dd1b3c8f39d91ea"
+      "blob": "6520e2d9805db5c9a684394e24c688e85aa17797"
     },
     {
       "path": "AGENTS.md",
@@ -252,21 +251,21 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "85bfc60d309dd893767b9cff9c85d52b74a522fd"
+      "blob": "923611e59cde2eeccbb11bc454925df1cbf2d1c8"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "9c3c37ab921ba7bfe4d2d16c81027e4e2354ea97"
+      "blob": "98e765ebfd0bc56bf7cd1d368fbd1e560d0579d8"
     },
     {
       "path": "README_SYNC.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "a6a02aeb2f84ee3d688f7d2208096156bf30fa27"
+      "blob": "e8d944061083cf8efe8d5d9544e2c9e52c64dd3e"
     },
     {
       "path": "android/app/build.gradle.kts",
@@ -910,7 +909,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "3a891c9406de21449e5f05f6fa643777edc8b47f"
+      "blob": "b129717086866db3df3f287130b027b88aee5b54"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1589,7 +1588,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "42d79bacd023788477152483fec847edde61eb68"
+      "blob": "b1ee2cf63b5f8f504d526ad3039f890b34ac9471"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1638,14 +1637,14 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "f2edbc3c44e6ac62d78f9e908dc46b7a857fa6cf"
+      "blob": "05b094f9ebf453c8e912281bde79967eeaa377da"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "836c4a9e9475db820e9f65d117687d38f7afb4a5"
+      "blob": "8a712a6bd8569cb482b1a86b6abd9fa8e00bd4e6"
     },
     {
       "path": "docs/audits/2026-11-17-automation-history-casefold-reconciliation.md",
@@ -2387,14 +2386,14 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "d9797f7b3e795e687b8ee3c66a361fed019c0eca"
+      "blob": "d2957293360f500be9c03ceef64bd7a4e2269b81"
     },
     {
       "path": "release/release-readiness.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "ef777feea3608403c684578afa5b1191d40cae8b"
+      "blob": "4cde1f2fb9d348eafffc9e34e5fb317519b73d4b"
     },
     {
       "path": "supabase/email-templates/confirmation.html",
@@ -4093,15 +4092,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "96a6657fc59249c8",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "7 implementation/config paths changed since this log's last commit; examples: android/app/src/main/java/com/michelslab/igcleaner/MainActivity.java, desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/android-contract.py, tests/english-ui-contract.py, tests/test_android_visual_transfer.py",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
