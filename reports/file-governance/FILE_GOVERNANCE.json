@@ -26,7 +26,7 @@
     "BROKEN_RELATIVE_LINK": 5
   },
   "finding_total": 5,
-  "inventory_fingerprint": "d687545b04039d582a956caffd6becc08222f2c2275666709d1203b2de0da789",
+  "inventory_fingerprint": "2386e84e66ab46357d197a2dc29ceecf7bea675fee72a57f6074a64cd5d28ba7",
   "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
@@ -209,7 +209,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "393d54fc06adf842b68a2f5ff4ffcd8030dcf81b"
+      "blob": "9e12e1aa9609cb5b8e107c14d4d72b19a3d7254f"
     },
     {
       "path": ".michelslab/project.yml",
@@ -223,7 +223,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "ab9b1b0366a9bc781924c7234a0106cfed7d9792"
+      "blob": "42dfd12458c6ee8b9e26b8df3117b3be08a6156a"
     },
     {
       "path": "AGENTS.md",
@@ -251,28 +251,28 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "6ab3059c58b21a7d04d0d591a3e75d191e68ee6f"
+      "blob": "2231f28bd2dd2105e13aa4fa46f5541ef570df56"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "a364208ee17c07e3a1f7b33af3cce9768a15c4b0"
+      "blob": "b953c5009b987b08b5ced32e1b67169d883f736a"
     },
     {
       "path": "README_SYNC.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "62f3041a0971513e3d6b15af66bb5c7ccf100048"
+      "blob": "41a1042937dfd8595cd81103d547b72aa7654e3e"
     },
     {
       "path": "android/app/build.gradle.kts",
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "38288444b6d060fe5992aa59e9722ceae1a44e3e"
+      "blob": "6e3b956496a55d40b2d4af65541b45c4ef5bfa95"
     },
     {
       "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java",
@@ -881,7 +881,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "88757ed36a0ae0cfca23d505177994119419198d"
+      "blob": "b85b7431311229f9d059f9cd702635135c95649e"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -909,7 +909,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "e724d1d2f96415acf2d95355d6da80899852584b"
+      "blob": "6ea22ecc8c1336f5b0aba341e998fb861adfd6fa"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1588,7 +1588,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "3f4206a04ce3e29375ab7d6df3a81dcf13c00746"
+      "blob": "d4fc79d20241c11fe5a5c8f431fcbc91d650875c"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1637,7 +1637,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "f50633e5145dd7e316cb219d87a05249f773b4d8"
+      "blob": "4a9b72aa2ff39236025769329a162dc57662c95e"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2372,28 +2372,28 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "ba0bc13f4c1f38584657a5c1d3232f74a1dc35f7"
+      "blob": "f7367bdbc772fc38369e5f98ce8d2c7a1c02ef99"
     },
     {
       "path": "release/android-signing.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "f0a169a85d4876ded19f8d288dbf22e575ac6de0"
+      "blob": "493d6ec71bf4f76c2e837f50ec6250a6b884109e"
     },
     {
       "path": "release/distribution-manifest.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "ffc7c3c1773d8e96eb3117b6287e9afcaf3b73e1"
+      "blob": "a2c3e7ae4c03bd2ab89cdd0bd12d4de7517c3b95"
     },
     {
       "path": "release/release-readiness.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "6d907550bd0c501176139844f831bcceb68a2571"
+      "blob": "378becb39a195204472546d36f889f5802c5a0c3"
     },
     {
       "path": "supabase/email-templates/confirmation.html",
@@ -3653,7 +3653,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "80415f7092b0a6a18739f2f6aabe369a4fdefa00"
+      "blob": "22b4ccefb311c5991678f0987859b9ba6957cb55"
     },
     {
       "path": "tests/test_robot_interlock.py",
@@ -3968,7 +3968,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "7fe993085ff49f4a6a417711e67ee88abc71842a"
+      "blob": "47bd7cc5b59fd06965fc14d2e6ccc5fbb7981792"
     },
     {
       "path": "tools/repository_file_auditor.py",
