@@ -1,3 +1,10 @@
+## 2026-12-29 — Root-cause repair: Mutuals Automations priority (v120.91)
+
+- Reproduced the mismatch in the published v120.90 standalone Desktop artifact and canonical Desktop source: `igcMutualRatioInfo` required Following >= 100 and a 3:1 ratio, so valid Following > Followers accounts such as 2,100/2,000 were not in the first tier. A small capped score also allowed review history to swamp the intended imbalance signal.
+- Corrected the owning selector: every valid same-account Profile Counts record with Following > Followers is a strict first tier; Following surplus and volume sort within that tier. Balanced/follower-heavy accounts follow regardless of history score. Missing/invalid/future observations stay neutral; stale/approximate evidence is discounted only within the first tier. Explicit oldest-first remains a user-selected override; protected/paused/handled exclusions remain intact.
+- Added negative fixtures for 2,100/2,000, 101/100, equal counts, follower-heavy profiles with huge history, and tiny 8/1 accounts. The Node regression builds the exact standalone HTML via `build_standalone_desktop_html.py` and executes the same behavior checks against both source and packaged artifact.
+- v120.90 was verified as the actual published stable release (tag and 9 assets); v120.91 is the one-use authorized bugfix release. No live Instagram actions or physical owner acceptance claimed.
+
 ## 2026-12-29 — Granada v120.90 candidate
 
 - [PR #519](https://github.com/michels-lab/IG-Cleaner-Pro/pull/519): read-only Double Check availability using exact previously confirmed eligible cohort; native scoped evidence and no fabricated classification. Review drilldown, manual links, filters and CSV export; stale or failed controller responses shown explicitly and existing jobs respected.

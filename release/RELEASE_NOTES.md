@@ -1,3 +1,17 @@
+## v120.91 — Mutuals priority correction (authorized stable release)
+
+- Mutuals review order now strictly prioritizes every valid same-account Automations Profile Counts record where Following > Followers.
+- Removed the unintended 3:1 ratio and 100-Following thresholds. Imbalance magnitude and Following volume order profiles only inside the priority group; review history cannot move a balanced/follower-heavy profile ahead of an under-followed account.
+- Missing, invalid, failed or future-dated observations remain neutral; protected profiles remain excluded from Focus. Explicit oldest-first remains available as a manual override.
+- Regression tests execute against both canonical Desktop source and the built standalone HTML artifact. Mutuals remains manual-review/Focus-only; no Instagram relationship actions.
+- All exact-source CI, rendered UI, Windows installer, signed Android and checksum publisher gates required. Physical owner review pending.
+
+## v120.90 — official stable GitHub release (published 2026-12-29)
+
+- Read-only Double Check availability audit with Review detail, filters, manual links, CSV export and explicit evidence freshness. No relationship or review changes.
+- Mutual manual priority uses saved scoped Profile Counts and review history; shows measured counts and dates.
+- Review modal isolated from other workspaces; dynamic Review alert copy now English.
+
 ## v120.90 — authorized FINAL candidate (not published)
 
 - Read-only Double Check availability audit with Review detail, filters, manual links, CSV export and explicit evidence freshness. No relationship or review changes.
