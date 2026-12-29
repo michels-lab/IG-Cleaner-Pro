@@ -4830,7 +4830,8 @@ function activeBatchRowResolved(row,kind){
   if(kind==='automation-active'){
     const reviewed=isDoneValidForMode(row,'following'),reviewedAt=Number(reviewedMeta?.[u]?.reviewedAt||0);
     const protectedNow=!!(protectedSet&&protectedSet.has(u)),snoozed=!!(snoozeMap&&snoozeMap[u]&&snoozeMap[u]>Date.now());
-    return protectedNow||snoozed||(reviewed&&reviewedAt>Number(activeFocusBatch?.openedAt||0));
+    const cohort=activeFocusBatch?.kind==='automation-active'?activeFocusBatch:null;
+    return protectedNow||snoozed||!!(cohort&&reviewed&&reviewedAt>Number(cohort.openedAt||0));
   }
   if(kind==='main'){
     // Use VALID following-mode review, not raw doneSet.
@@ -5643,7 +5644,7 @@ function showPage(id){
   if(id==='followersMutual'){renderFollowersMutualTab();renderMutualRealtimePanel();renderLightGoalPanels?.();}
   if(id==='followersFans'){renderFollowersAllWorkspace();renderFollowersRealtimePanel();renderLightGoalPanels?.();}
   if(id==='pendingRequests'){renderPendingRequests();renderPendingRealtimePanel();renderLightGoalPanels?.();}
-  if(id==='list'){updateSessionPanel();renderDoubleCheckStats();renderActionLog();renderRecentActivity();renderAdvancedDashboard();window.igcRenderAutomationActiveReview?.();if(robot&&(!doubleAvailabilityCache||doubleAvailabilityCache.identity!==captureCountsScope().identity))window.igcRefreshDoubleAvailability?.();}
+  if(id==='list'){updateSessionPanel();renderDoubleCheckStats();renderActionLog();renderRecentActivity();renderAdvancedDashboard();window.igcRenderAutomationActiveReview?.();if(robot){try{const ctx=captureCountsScope();if(!doubleAvailabilityCache||doubleAvailabilityCache.identity!==ctx.identity)window.igcRefreshDoubleAvailability?.()}catch(e){}}}
   applyColumnVisibility();
   renderActiveBatchDock();
   // An initially-open <details> does not reliably fire its toggle event
@@ -19718,7 +19719,7 @@ function igcAutomationActiveReviewRows(){
   const user=String(username||'').toLowerCase(),evidence=doubleAvailabilityCache.records.get(user);
   if(!/^[a-z0-9._]{1,30}$/.test(user)||user===own||evidence?.status!=='ok')continue;
   const row=byUser.get(user);
-  if(!row||protectedSet?.has(row.username)||isSnoozed(row))continue;
+  if(!row||protectedSet?.has(row.username)||isSnoozed(row)||reviewedMeta?.[row.username]?.reviewSource==='automation_active_review')continue;
   rows.push(row);
  }
  const countInfo=row=>{
