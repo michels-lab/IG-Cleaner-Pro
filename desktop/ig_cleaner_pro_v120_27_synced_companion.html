@@ -13622,6 +13622,7 @@ function markSafeFocusNotReviewed(){
   if(!igcCommitFocusUnconfirmed(b,true))return false;
   if(b.kind==='pending')renderPendingRequests();
   else{buildRows();applyFilters();
+    if(b.kind==='automation-active')window.igcRenderAutomationActiveReview?.();
     if(b.kind==='followers')renderFollowersAllWorkspace?.();
     if(b.kind==='mutual')renderFollowersMutualTab?.();
   }
@@ -13829,7 +13830,7 @@ function snoozeSafeFocusBatch(days){
   if(!igcCommitSnoozeRows(b.rows,b.kind,days,b.label,true))return false;
   logAction('snooze','Tanda pausada '+days+' días: '+b.rows.length,{count:b.rows.length,source:b.kind,days});
   closeSafeFocusPopup();renderActiveBatchDock();renderModuleDashboard();
-  if(b.kind==='pending')renderPendingRequests();else{buildRows();applyFilters();renderFollowersAllWorkspace?.();renderFollowersMutualTab();}
+  if(b.kind==='pending')renderPendingRequests();else{buildRows();applyFilters();renderFollowersAllWorkspace?.();renderFollowersMutualTab();if(b.kind==='automation-active')window.igcRenderAutomationActiveReview?.();}
   msg('Tanda pausada '+days+' días.','s');return true;
 }
 
