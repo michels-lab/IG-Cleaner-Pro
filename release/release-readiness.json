@@ -1,7 +1,7 @@
 {
   "schema": "ig-cleaner-release-readiness-v1",
   "release_hold": false,
-  "reason": "Exact owner authorization for v120.90 FINAL only, automated gates required.",
+  "reason": "Exact owner authorization for v120.91 Mutuals priority correction only; all automated publisher gates required.",
   "owner_final_acceptance": {
     "approved": false,
     "release_tag": null,
@@ -31,17 +31,17 @@
     173,
     176
   ],
-  "next_version": "v120.90",
-  "notes": "Double Check availability, Mutuals prioritization, workspace modal isolation and English messages; physical acceptance pending.",
+  "next_version": "v120.91",
+  "notes": "Strict same-account Profile Counts priority for every Following > Followers Mutuals review candidate; source and packaged standalone HTML regressions. Physical owner review remains pending.",
   "owner_device_review_release_override": {
     "authorized": true,
-    "release_tag": "v120.90",
-    "source": "explicit-owner-chat-instruction-2026-12-29",
-    "owner_direct_quote": "soluciona los problemas desde el origen y da release",
+    "release_tag": "v120.91",
+    "source": "explicit-owner-chat-instruction-2026-12-29-mutuals-fix",
+    "owner_direct_quote": "corrige el problema y despues da release",
     "physical_tests_deferred": true,
     "automated_publisher_gates_required": true,
-    "previous_published_release": "v120.89",
-    "disclosure": "Exact v120.90 FINAL only after automated gates. No physical acceptance asserted or future authorization."
+    "previous_published_release": "v120.90",
+    "disclosure": "One-use authorization for v120.91 bugfix only after all automated publisher gates. Does not assert Instagram or physical acceptance."
   },
   "owner_device_review_release_override_history": [
     {
@@ -217,6 +217,19 @@
       "consumed_by_release": "v120.89",
       "consumed_run": 52435718629,
       "consumed_at": "2026-12-29T02:58:40Z"
+    },
+    {
+      "authorized": false,
+      "release_tag": "v120.90",
+      "source": "explicit-owner-chat-instruction-2026-12-29",
+      "owner_direct_quote": "soluciona los problemas desde el origen y da release",
+      "physical_tests_deferred": true,
+      "automated_publisher_gates_required": true,
+      "previous_published_release": "v120.89",
+      "disclosure": "Consumed by official stable v120.90 publication on 2026-12-29T07:32:11Z; not reusable for v120.91.",
+      "consumed_by_release": "v120.90",
+      "consumed_run": 52471889311,
+      "consumed_at": "2026-12-29T07:32:11Z"
     }
   ]
 }

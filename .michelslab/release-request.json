@@ -1,22 +1,22 @@
 {
-  "version": "120.90",
-  "tag": "v120.90",
+  "version": "120.91",
+  "tag": "v120.91",
   "authorized": true,
-  "authorization_source": "Explicit owner 2026-12-29: \"soluciona los problemas desde el origen y da release\". Exact v120.90 FINAL only after automated gates.",
+  "authorization_source": "Explicit owner 2026-12-29: \"corrige el problema y despues da release\". Exact v120.91 FINAL only after all automated gates.",
   "requested_channel": "stable",
   "github_prerelease": false,
   "android_stable_artifact": "signed-production-keystore",
   "status": "requested",
-  "previous_stable_release": "v120.89",
+  "previous_stable_release": "v120.90",
   "requested_at": "2026-12-29",
   "owner_acceptance_note": "PENDING POST-RELEASE OWNER REVIEW; no live Instagram or physical acceptance asserted.",
-  "release_note": "Read-only Double Check availability audit, Review drilldown and export, Mutuals saved-count priority, modal isolation and English Review alerts.",
+  "release_note": "Strict Mutuals review priority from same-account Automations Profile Counts: every valid Following > Followers profile first; volume orders only within that group. Source and standalone HTML regressions. No Instagram relationship actions.",
   "previous_publication": {
-    "tag": "v120.89",
-    "run": 52435718629,
-    "commit": "b693243b16299e02ee260fb595eb416e5bd53e19",
-    "published_at": "2026-12-29T02:58:40Z",
-    "release_url": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.89",
+    "tag": "v120.90",
+    "run": 52471889311,
+    "commit": "06f4a46daf59bba8d9d25278e5a29d5ed9126a83",
+    "published_at": "2026-12-29T07:32:11Z",
+    "release_url": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.90",
     "asset_count": 9
   }
 }
