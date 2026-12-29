@@ -3012,9 +3012,9 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <b>🏁 Sign out</b>
 <span>Export a progress summary when you finish.</span>
 </button>
-<button class="workflow-card focus" data-focus-card="reviewedBadNotClosed" onclick="showReviewedBadNotClosed()">
-<b>✅ Reviewed non-followbacks · active</b>
-<span>Direct filter for reviewed non-followback accounts that do not appear inactive.</span>
+<button class="workflow-card focus" data-focus-card="automationActive30" id="igcAutomationActiveReviewStart" onclick="igcAutomationActiveReviewStart()" disabled>
+<b>🟢 Open 30 active profiles</b>
+<span>Open the next verified Available profiles from Automations, by count priority. Confirm reviews afterward.</span>
 </button>
 </div>
 <div class="panel igc-automation-active-review" id="igcAutomationActiveReviewPanel">
@@ -3022,9 +3022,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <p class="igc-section-purpose">Only profiles explicitly marked Available by the Double Check availability audit appear here. This queue is separate from the regular Review and Mutuals queues.</p>
 <div class="focuslab-kpi-row" id="igcAutomationActiveReviewStats"></div>
 <div class="btnrow" style="align-items:center">
-<label for="igcAutomationActiveReviewBatchSize">Batch size</label>
-<select id="igcAutomationActiveReviewBatchSize"><option value="25">25 profiles</option><option value="50" selected>50 profiles</option><option value="100">100 profiles</option></select>
-<button class="btn primary" id="igcAutomationActiveReviewStart" onclick="igcAutomationActiveReviewStart()">Start active-profiles batch</button>
+<span class="muted">Batches of up to 30 · one priority group at a time</span>
 <button class="btn" onclick="igcRefreshDoubleAvailability().then(()=>igcRenderAutomationActiveReview())">Refresh availability</button>
 </div>
 <div class="note" id="igcAutomationActiveReviewStatus" aria-live="polite">Load saved availability evidence to prepare this independent queue.</div>
@@ -5034,7 +5032,7 @@ function igcReopenSavedFocusBatch(batch){
   return true;
 }
 function igcSavedFocusTargetsEligible(kind,rows){
-    return ['main','followers','mutual','pending','automation-active'].includes(kind)&&rows.every(igcFocusTargetFilter(kind));
+    return ['main','followers','mutual','pending','automation-active'].includes(kind)&&(kind!=='automation-active'||rows.length<=30)&&rows.every(igcFocusTargetFilter(kind));
 }
 function igcFocusTargetFilter(kind){
     const p=window.IGC_INSTAGRAM_PROFILES;
@@ -12233,8 +12231,7 @@ function followersMutualFilteredRows(){
 }
 // Saved, same-workspace Profile Counts guides human review; it never changes
 // relationship state or implies a fake account. Missing and invalid data is neutral.
-function igcMutualRatioInfo(row,now=Date.now()){
-  const value=window.igcCountsGetRecord?.(row?.username);
+function igcMutualRatioInfo(row,now=Date.now(),value=window.igcCountsGetRecord?.(row?.username)){
   if(!value||value.status!=='ok')return null;
   const valid=n=>typeof n==='number'?Number.isSafeInteger(n)&&n>=0:typeof n==='string'&&/^\d+$/.test(n)&&Number.isSafeInteger(Number(n));
   if(!valid(value.followers)||!valid(value.following))return null;
@@ -14268,7 +14265,12 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
     }
     if(kind==='mutualAll')return viewState('profiles',c.mutual.length,tag('action','view')+tag('mode','all'));
     if(kind==='reviewedNotFollowingView')return viewState('in view',c.noMeSigue.filter(r=>isDoneValidForMode(r,'following')).length,tag('action','filter')+tag('type','reviewed'));
-    if(kind==='reviewedBadNotClosed')return viewState('in view',c.following.filter(reviewedBadNotClosed).length,tag('action','filter')+tag('type','not inactive'));
+    if(kind==='automationActive30'){
+      const queue=window.igcAutomationActiveReviewState?.();
+      if(!queue)return state('Availability loading','—','—','warn',tag('status','refresh evidence'));
+      return state('eligible now',queue.rows.length,activeFocusBatch?.rows?.length?0:Math.min(30,queue.rows.length),queue.rows.length?'ok':'soft',
+        tag('priority',igcMutualTierLabel(queue.tier))+tag('deferred',queue.total-queue.rows.length));
+    }
     if(kind==='pendingBadFilter')return viewState('unresolved',c.pending.filter(r=>!r.reviewed&&!r.snoozed&&['alto','medio'].includes(r.riskLevel)).length,tag('action','filter')+tag('risk','medium/high','warn'));
     if(kind==='allUsersView')return viewState('profiles',c.following.length,tag('action','view')+tag('mode','all'));
     if(kind==='finishSession')return viewState('session','list',tag('action','export')+tag('type','finish'));
@@ -14291,6 +14293,10 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
       });
     }finally{V113.inRender=false}
   }
+  window.igcRefreshAutomationActiveCard=()=>{
+    const host=q('igcAutomationActiveReviewStart')?.querySelector('.v113-focus-host');
+    if(host)host.innerHTML=stateFor('automationActive30');
+  };
   function renderCritical(){
     const badge=q('v113CriticalBadge'), grid=q('v113CriticalGrid'), plan=q('v113CriticalPlan');
     if(!badge||!grid||!plan)return;
@@ -19785,56 +19791,61 @@ function igcAutomationActiveReviewRows(){
  const targets=doubleAvailabilityTargets().usernames;
  const sourceRows=withTempMode('following',()=>buildRowsForMode('following'));
  const byUser=new Map(sourceRows.map(row=>[String(row.username||'').toLowerCase(),row]));
- const own=String((Array.isArray(window.IGC_INSTAGRAM_PROFILES?.accounts)?window.IGC_INSTAGRAM_PROFILES.accounts.find(a=>a?.account_key===window.IGC_INSTAGRAM_PROFILES.active)?.username:'')||'').replace(/^@/,'').toLowerCase();
- const rows=[];
+ const own=String((Array.isArray(window.IGC_INSTAGRAM_PROFILES?.accounts)?window.IGC_INSTAGRAM_PROFILES.accounts.find(a=>a?.account_key===window.IGC_INSTAGRAM_PROFILES.active)?.username:'')||'').trim().replace(/^@/,'').toLowerCase();
+ const rows=[],seen=new Set();
  for(const username of targets){
   const user=String(username||'').toLowerCase(),evidence=doubleAvailabilityCache.records.get(user);
-  if(!/^[a-z0-9._]{1,30}$/.test(user)||user===own||evidence?.status!=='ok')continue;
+  if(!/^[a-z0-9._]{1,30}$/.test(user)||user===own||seen.has(user)||evidence?.status!=='ok')continue;
   const row=byUser.get(user);
   if(!row||protectedSet?.has(row.username)||isSnoozed(row)||(reviewedMeta?.[row.username]?.reviewSource==='automation_active_review'||Number(reviewedMeta?.[row.username]?.automationActiveReviewedAt||0)>0||(typeof profileHistoryOf==='function'&&(profileHistoryOf(row)?.events||[]).some(e=>e?.event==='review'&&e.details?.kind==='automation-active'))))continue;
-  rows.push(row);
+  seen.add(user);rows.push(row);
  }
- const countInfo=row=>igcMutualRatioInfo(row);
- return rows.map(row=>({row,counts:countInfo(row)})).sort((a,b)=>{
-  const tier=x=>!x.counts?3:x.counts.following>x.counts.followers?0:x.counts.following===x.counts.followers?1:2;
-  const ta=tier(a),tb=tier(b);if(ta!==tb)return ta-tb;
-  if(ta===0){
-   const da=a.counts.following-a.counts.followers,db=b.counts.following-b.counts.followers;
-   const sa=Math.log1p(da)*Math.log10(a.counts.following+1),sb=Math.log1p(db)*Math.log10(b.counts.following+1);
-   if(sb!==sa)return sb-sa;if(db!==da)return db-da;
-   if(b.counts.following!==a.counts.following)return b.counts.following-a.counts.following;
-  }else if(a.counts&&b.counts&&ta===1&&b.counts.following!==a.counts.following)return b.counts.following-a.counts.following;
+ // Availability evidence includes the visible counts from the audit itself.
+ // A missing Profile Counts cache must not turn valid audit counts into unknown,
+ // and an older count must not override a newer observation in this workspace.
+ const now=Date.now(),tierNames=['imbalance','known','unknown'],tiers={imbalance:[],known:[],unknown:[]};
+ for(const row of rows){
+  const audit=igcMutualRatioInfo(row,now,doubleAvailabilityCache.records.get(String(row.username).toLowerCase()));
+  const saved=igcMutualRatioInfo(row,now);
+  const counts=audit&&(!saved||audit.checked>=saved.checked)?audit:saved;
+  tiers[igcMutualTierOf(counts)].push({row,counts});
+ }
+ const tier=tierNames.find(k=>tiers[k].length)||'none';
+ const selected=tier==='none'?[]:tiers[tier].sort((a,b)=>{
+  if(tier==='imbalance')return b.counts.score-a.counts.score||b.counts.imbalance-a.counts.imbalance||b.counts.following-a.counts.following||followerOldestFirstSort(a.row,b.row);
+  if(tier==='known')return b.counts.ratio-a.counts.ratio||followerOldestFirstSort(a.row,b.row);
   return followerOldestFirstSort(a.row,b.row);
- }).map(x=>x.row);
+ });
+ return {tier,total:rows.length,rows:selected.map(x=>x.row),observations:new Map(selected.map(x=>[x.row.username,x.counts])),counts:Object.fromEntries(tierNames.map(k=>[k,tiers[k].length]))};
 }
-window.igcAutomationActiveReviewTargets=function(){try{return (igcAutomationActiveReviewRows()||[]).map(r=>String(r.username).toLowerCase())}catch{return []}};
+window.igcAutomationActiveReviewState=function(){try{return igcAutomationActiveReviewRows()}catch{return null}};
+window.igcAutomationActiveReviewTargets=function(){return (window.igcAutomationActiveReviewState()?.rows||[]).map(r=>String(r.username).toLowerCase())};
 window.igcRenderAutomationActiveReview=function(){
  const stats=document.getElementById('igcAutomationActiveReviewStats'),status=document.getElementById('igcAutomationActiveReviewStatus'),preview=document.getElementById('igcAutomationActiveReviewPreview'),start=document.getElementById('igcAutomationActiveReviewStart');
  if(!stats||!status||!preview)return;
- let rows=null;try{rows=igcAutomationActiveReviewRows()}catch(e){status.textContent='Could not verify the active-profile queue for this Instagram workspace.'}
- if(rows===null){stats.innerHTML='';preview.replaceChildren();status.textContent='Availability evidence is not loaded for the active Instagram workspace. Use Refresh availability.';if(start)start.disabled=true;return}
+ const queue=window.igcAutomationActiveReviewState();
+ if(!queue){stats.innerHTML='';preview.replaceChildren();status.textContent='Availability evidence is not loaded for the active Instagram workspace. Use Refresh availability.';if(start)start.disabled=true;window.igcRefreshAutomationActiveCard?.();return}
+ const rows=queue.rows;
  const active=activeFocusBatch?.kind==='automation-active'?activeBatchPendingRows(activeFocusBatch):[];
  const completed=activeFocusBatch?.kind==='automation-active'?Math.max(0,(activeFocusBatch.rows?.length||0)-active.length):0;
  const pending=rows.filter(row=>!activeBatchRowResolved(row,'automation-active'));
- stats.innerHTML='<div class="focuslab-kpi"><b>'+rows.length+'</b><span>confirmed available</span></div><div class="focuslab-kpi"><b>'+pending.length+'</b><span>eligible in queue</span></div><div class="focuslab-kpi"><b>'+active.length+'</b><span>in active batch</span></div><div class="focuslab-kpi"><b>'+completed+'</b><span>reviewed in active batch</span></div>';
- status.textContent=activeFocusBatch?.kind==='automation-active'?'Independent active-profiles batch: '+active.length+' remaining. Recover or finish this batch before starting another.':rows.length+' confirmed available profiles. This list is not merged into regular Review or Mutuals.';
- preview.replaceChildren();rows.slice(0,30).forEach(row=>{const line=document.createElement('div');line.style.padding='4px 0';line.textContent='@'+row.username;preview.append(line)});
+ stats.innerHTML='<div class="focuslab-kpi"><b>'+queue.total+'</b><span>confirmed available</span></div><div class="focuslab-kpi"><b>'+pending.length+'</b><span>eligible in current priority</span></div><div class="focuslab-kpi"><b>'+(queue.total-rows.length)+'</b><span>deferred</span></div><div class="focuslab-kpi"><b>'+active.length+'</b><span>in active batch</span></div><div class="focuslab-kpi"><b>'+completed+'</b><span>reviewed in active batch</span></div>';
+ status.textContent=activeFocusBatch?.kind==='automation-active'?'Independent active-profiles batch: '+active.length+' remaining. Recover or finish this batch before starting another.':igcMutualTierLabel(queue.tier)+' · '+rows.length+' eligible now; '+(queue.total-rows.length)+' deferred. Next batch opens up to 30 without mixing priority groups.';
+ preview.replaceChildren();rows.slice(0,30).forEach(row=>{const line=document.createElement('div');line.style.padding='4px 0';const c=queue.observations.get(row.username);line.textContent='@'+row.username+(c?' · Following '+c.following.toLocaleString()+' / Followers '+c.followers.toLocaleString()+' · '+new Date(c.checked).toLocaleDateString():' · Counts unavailable');preview.append(line)});
  if(rows.length>30){const more=document.createElement('small');more.textContent='Showing first 30 of '+rows.length+' profiles in priority order.';preview.append(more)}
  if(start)start.disabled=!pending.length||!!activeFocusBatch?.rows?.length;
+ window.igcRefreshAutomationActiveCard?.();
 };
-window.igcAutomationActiveReviewStart=async function(){
+window.igcAutomationActiveReviewStart=function(){
  try{
   const scope=captureCountsScope();
-  let rows=igcAutomationActiveReviewRows();
-  if(rows===null){await window.igcRefreshDoubleAvailability();countsScopeCheck(scope);rows=igcAutomationActiveReviewRows()}
+  const queue=igcAutomationActiveReviewRows();
   countsScopeCheck(scope);
-  if(!rows?.length){msg('No profiles have verified Available status in the current Double Check audit.','w');window.igcRenderAutomationActiveReview();return false}
+  if(!queue?.rows.length){msg('No eligible profiles with verified Available status. Refresh availability if needed, then click Open 30 again.','w');window.igcRenderAutomationActiveReview();return false}
   if(activeFocusBatch?.rows?.length){msg('Finish, recover, or cancel the current saved batch before starting the separate Automations batch. No profiles were mixed or replaced.','w');return false}
-  const size=Number(document.getElementById('igcAutomationActiveReviewBatchSize')?.value||50);
-  if(![25,50,100].includes(size))throw Error('Choose a batch size of 25, 50, or 100.');
-  const pending=rows.filter(row=>!activeBatchRowResolved(row,'automation-active')),selected=pending.slice(0,size);
+  const pending=queue.rows.filter(row=>!activeBatchRowResolved(row,'automation-active')),selected=pending.slice(0,30);
   if(!selected.length){msg('No unreviewed active profiles remain in this queue.','i');return false}
-  const label='Automations active profiles · '+selected.length+' / '+pending.length;
+  const label='Automations active profiles · '+selected.length+' / '+pending.length+' · '+igcMutualTierLabel(queue.tier);
   const opened=openConfirmedFocusRows(selected,label,'automation-active',selected.length,{exact:true});
   window.igcRenderAutomationActiveReview();return opened;
  }catch(e){msg(e.message||'Could not start the active-profiles batch.','w');return false}
