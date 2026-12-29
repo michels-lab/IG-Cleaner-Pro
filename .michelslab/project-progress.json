@@ -3,13 +3,13 @@
   "project": "IG Cleaner Pro",
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
-  "as_of": "2026-12-24",
+  "as_of": "2026-12-28",
   "scope": "P0 12 milestones; v120.88 published; five physical gates remain pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.88 FINAL published; exact 7/7 candidate and 4/4 publisher; nine verified assets.",
+  "phase": "v120.88 FINAL published; owner feedback unified Double Check and visible Review counters candidate, exact CI pending.",
   "last_source_merge": "b0512fa7f1b9359edcaeb3497f496f18976662b6",
   "latest_verified_stable": "v120.88",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Owner physical Windows upgrade, ZIP historical receipt and isolated account automation acceptance; localization and Android fallback parity remain open.",
+  "next_step": "Exact hosted QA for unified Double Check; separately diagnose FocusRecoveryRequired pre-write storage fence, physical acceptance and Android native parity.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
@@ -6700,5 +6700,17 @@
     "owner_physical_acceptance": false,
     "next_reserved": "v120.89",
     "release_hold": true
+  },
+  "review_feedback_20261228": {
+    "base": "cbcaa5430a7a33a421875de5c65241a2f056a978",
+    "stable": "v120.88",
+    "owner_request": "Single Double Check button instead of Recheck, only prior confirmed profiles and live Review counts",
+    "local_tests": [
+      "focus-counters-no-rebound.test.cjs",
+      "focus-aba-persistence-918.test.cjs"
+    ],
+    "hosted_ci": "pending",
+    "storage_diagnostic": "FocusRecoveryRequired; attempted unknown; not proven quota",
+    "physical_acceptance": false
   }
 }

@@ -74,29 +74,29 @@ function totals(){
 }
 const aRows=profiles(918);
 load(A,aRows);confirm(484);
-assert.deepEqual(totals(),{main:434,recheck:918,doubleCheck:918,reviewed:484});
+assert.deepEqual(totals(),{main:434,recheck:0,doubleCheck:484,reviewed:484});
 identity.switch(B);
 assert.equal(reloads,1);
 const bRows=profiles(120);
 load(B,bRows);confirm(60);
-assert.deepEqual(totals(),{main:60,recheck:120,doubleCheck:120,reviewed:60});
+assert.deepEqual(totals(),{main:60,recheck:0,doubleCheck:60,reviewed:60});
 identity.switch(A);assert.equal(reloads,2);
 load(A,aRows);
-assert.deepEqual(totals(),{main:434,recheck:918,doubleCheck:918,reviewed:484},
+assert.deepEqual(totals(),{main:434,recheck:0,doubleCheck:484,reviewed:484},
  "Returning to A must not restore B counts or reopen the 484 reviewed profiles");
 confirm(30);
-assert.deepEqual(totals(),{main:404,recheck:918,doubleCheck:918,reviewed:514},
- "A confirmed batch must immediately reduce Focus but not Recheck");
+assert.deepEqual(totals(),{main:404,recheck:0,doubleCheck:514,reviewed:514},
+ "A confirmed batch must immediately reduce Focus and enter the Double Check cohort");
 identity.switch(B);load(B,bRows);
-assert.deepEqual(totals(),{main:60,recheck:120,doubleCheck:120,reviewed:60},
+assert.deepEqual(totals(),{main:60,recheck:0,doubleCheck:60,reviewed:60},
  "A's newest thirty confirmations must not contaminate B");
 identity.switch(A);load(A,aRows);
-assert.deepEqual(totals(),{main:404,recheck:918,doubleCheck:918,reviewed:514});
+assert.deepEqual(totals(),{main:404,recheck:0,doubleCheck:514,reviewed:514});
 assert.equal(reloads,4);
 vm.runInContext("localStorage.setItem('ig_cleaner_v96_recheck_seen',JSON.stringify(['profile_0000']));localStorage.setItem('ig_cleaner_v96_double_check_seen',JSON.stringify(['profile_0001','profile_0002']))",ctx);
-assert.deepEqual(totals(),{main:404,recheck:917,doubleCheck:916,reviewed:514});
-identity.switch(B);load(B,bRows);assert.deepEqual(totals(),{main:60,recheck:120,doubleCheck:120,reviewed:60});
-identity.switch(A);load(A,aRows);assert.deepEqual(totals(),{main:404,recheck:917,doubleCheck:916,reviewed:514});
+assert.deepEqual(totals(),{main:404,recheck:0,doubleCheck:512,reviewed:514});
+identity.switch(B);load(B,bRows);assert.deepEqual(totals(),{main:60,recheck:0,doubleCheck:60,reviewed:60});
+identity.switch(A);load(A,aRows);assert.deepEqual(totals(),{main:404,recheck:0,doubleCheck:512,reviewed:514});
 assert.equal(identity.generation,6,
  "Each real A-B-A switch must increment the in-flight request invalidation generation");
 const aKey="igc_profile__"+ctx.IGC_INSTAGRAM_OWNER+"__"+A+"__ig_v13_done";

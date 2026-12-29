@@ -2983,19 +2983,15 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <div class="v113-critical-plan" id="v113CriticalPlan"></div>
 </div><div class="panel pro-quick-panel">
 <div class="title">⚡ Focus and second review</div>
-<div class="focuslab-note igc-second-review-note"><b>Review cycles:</b> Focus selects pending reviews; <b>Recheck</b> prioritizes reviewed profiles and <b>Double Check</b> prioritizes unverified profiles. Both use separate cycles and confirmation dialogs.</div>
+<div class="focuslab-note igc-second-review-note"><b>Review cycles:</b> Focus handles first reviews. <b>Double Check</b> revisits previously confirmed non-followbacks: changed relationships first, then oldest reviews. No first-time profiles and no repeats within the cycle.</div>
 <div class="workflow-grid">
 <button class="workflow-card focus" data-focus-card="main" onclick="focusMode30()">
 <b>💡 Focus 30</b>
 <span>Select and open ONLY accounts that do not follow you back. Never pad the batch with mutuals.</span>
 </button>
-<button class="workflow-card warning" data-focus-card="recheck" onclick="openRecheckNotFollowingN(30)">
-<b>🔁 Recheck 30</b>
-<span>Prioritize previously reviewed non-followbacks; up to 30 per independent cycle. Confirm the batch afterward.</span>
-</button>
 <button class="workflow-card focus" data-focus-card="double" onclick="openDoubleCheckNoMeSigueN(30)">
 <b>🧿 Double Check 30</b>
-<span>Prioritize unverified non-followbacks; up to 30 per independent cycle. Confirm the batch afterward.</span>
+<span>Second pass of previously confirmed reviews. Changed relationships first, then oldest reviews. Up to 30; confirm afterward.</span>
 </button>
 <button class="workflow-card info" data-focus-card="reviewedNotFollowingView" onclick="showReviewedNotFollowingForRecheck()">
 <b>👁 View reviewed non-followback accounts</b>
@@ -3021,7 +3017,6 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <div class="focuslab-kpi-row" id="doubleCheckStats" style="margin-top:12px"></div>
 <div class="btnrow" style="margin-top:10px">
 <button class="btn" onclick="resetDoubleCheckCycle()">Reset Double Check cycle</button>
-<button class="btn" onclick="resetRecheckCycle()">Reset Recheck cycle</button>
 <button class="btn red" onclick="igcCancelCurrentFocusBatch()">Cancel active batch</button>
 </div>
 </div><div class="panel">
@@ -5604,7 +5599,7 @@ function showPage(id){
   if(id==='followersMutual'){renderFollowersMutualTab();renderMutualRealtimePanel();renderLightGoalPanels?.();}
   if(id==='followersFans'){renderFollowersAllWorkspace();renderFollowersRealtimePanel();renderLightGoalPanels?.();}
   if(id==='pendingRequests'){renderPendingRequests();renderPendingRealtimePanel();renderLightGoalPanels?.();}
-  if(id==='list'){updateSessionPanel();renderActionLog();renderRecentActivity();renderAdvancedDashboard();}
+  if(id==='list'){updateSessionPanel();renderDoubleCheckStats();renderActionLog();renderRecentActivity();renderAdvancedDashboard();}
   applyColumnVisibility();
   renderActiveBatchDock();
   // An initially-open <details> does not reliably fire its toggle event
@@ -6919,6 +6914,7 @@ function renderAll(){
   renderTable();
   updateDateHint();
   updateSessionPanel();
+  renderDoubleCheckStats();
 }
 
 function renderStats(){
@@ -6936,7 +6932,7 @@ function renderStats(){
     <div class="stat"><b style="color:var(--blue)">${rawGood}</b><span>actually follow back</span></div>
     <div class="stat"><b style="color:var(--red)">${effectiveBadCount}</b><span>Pending non-followbacks</span></div>
     <div class="stat"><b>${done}</b><span>Currently reviewed</span></div>
-    <div class="stat"><b style="color:var(--orange)">${recheck}</b><span>eligible for recheck</span></div>
+    <div class="stat"><b style="color:var(--orange)">${recheck}</b><span>eligible for Double Check</span></div>
     <div class="stat"><b style="color:var(--purple)">${prot}</b><span>protected</span></div>
     <div class="stat"><b style="color:var(--red)">${critical}</b><span>critical priority</span></div>
   `;
@@ -8607,11 +8603,11 @@ function showReviewedNotFollowingForRecheck(){
   if(filter)filter.value='not_following_back';
   applyFilters();
   showPage('list');
-  msg('Showing non-followback accounts, including reviewed profiles. Use Recheck 30 to reopen them.', 'i');
+  msg('Showing non-followback accounts, including reviewed profiles. Use Double Check 30 to reopen previously reviewed profiles.', 'i');
 }
 
 function countRecheckNotFollowing(){
-  try{return mainRecheckNotFollowingRows().length;}catch(e){return 0}
+  try{return v96NoMeSigueRowsForRecheck('double',true).length;}catch(e){return 0}
 }
 
 function auditMainFocusLogic(){
@@ -12484,7 +12480,7 @@ function igcIsNewChange(row,kind='main'){
   return igcZipChangeInfo(row,kind).changed||(!row.htmlUnknown&&igcReviewChangeInfo(row,kind).changed);
 }
 function igcBatchQuality(rows,kind='main'){
-  const list=(rows||[]).filter(Boolean),unverifiable=list.filter(r=>r.htmlUnknown).length,historical=list.filter(r=>igcZipChangeInfo(r,kind).historical).length,stable=list.filter(r=>igcStableRelationInfo(r,kind).stable).length,changes=list.filter(r=>igcIsNewChange(r,kind)).length,neverReviewed=list.filter(r=>kind==='pending'?!pendingReviewedMeta?.[r.username]:!reviewedMeta?.[r.username]).length;
+  const list=(rows||[]).filter(Boolean),unverifiable=list.filter(r=>r.htmlUnknown).length,historical=list.filter(r=>igcZipChangeInfo(r,kind).historical).length,stable=list.filter(r=>igcStableRelationInfo(r,kind).stable).length,changes=list.filter(r=>igcIsNewChange(r,kind)).length,neverReviewed=list.filter(r=>{if(kind==='pending')return !pendingReviewedMeta?.[r.username];if(kind==='main'){const prior=igcPriorFollowingReview(r);return !prior.confirmed;}return !reviewedMeta?.[r.username]}).length;
   return {total:list.length,confirmed:list.length-unverifiable,unverifiable,historical,stable,changes,neverReviewed};
 }
 function igcConfirmBatchQuality(rows,kind='main',label=''){
@@ -13183,16 +13179,16 @@ function igcReviewCycleView(mode){
 function renderDoubleCheckStats(){
   const el=document.getElementById('doubleCheckStats');
   if(!el)return;
-  const double=igcReviewCycleView('double'),recheck=igcReviewCycleView('recheck');
-  const shared=double||recheck;
+  const double=igcReviewCycleView('double');
+  let first='—';
+  try{first=allMainFocusOpenableRows().length}catch{}
   el.innerHTML=`
-    <div class="focuslab-kpi"><b>${shared?.total??'—'}</b><span>eligible non-followbacks</span></div>
-    <div class="focuslab-kpi"><b>${double?.remaining??'—'}</b><span>Double Check remaining</span>${double?.awaiting?'<small>'+double.awaiting+' awaiting confirmation</small>':''}</div>
-    <div class="focuslab-kpi"><b>${recheck?.remaining??'—'}</b><span>Recheck remaining</span></div>
-    <div class="focuslab-kpi"><b>${shared?shared.total-shared.reviewed:'—'}</b><span>not currently reviewed</span></div>
+    <div class="focuslab-kpi"><b>${first}</b><span>first review available</span></div>
+    <div class="focuslab-kpi"><b>${double?.total??'—'}</b><span>previously reviewed eligible</span></div>
+    <div class="focuslab-kpi"><b>${double?.remaining??'—'}</b><span>Double Check remaining</span></div>
+    <div class="focuslab-kpi"><b>${double?.awaiting??'—'}</b><span>awaiting confirmation</span></div>
   `;
 }
-
 
 /* =========================
    V96 direct recheck/double-check fix
@@ -13222,41 +13218,46 @@ function igcEnsureRecheckCycleRows(batch,observed=null){
   }catch(error){msg('Ciclo de revisión ilegible o cambiado; conserva la tanda y recarga la cuenta.','w');return false;}
 }
 function v96NoMeSigueRowsForRecheck(mode='recheck',includeSeen=false,observed=null){
+  if(mode!=='double'&&mode!=='recheck')return [];
   let seen;
   try{seen=(observed||igcReadRecheckCycle(mode)).seen}catch{return [];}
   const registry=typeof window==='undefined'?null:window.IGC_INSTAGRAM_PROFILES;
   const own=String(registry?.accounts?.find(x=>x.account_key===registry.active)?.username||'').toLowerCase();
   const selected=new Set();
   const rows=withTempMode('following',()=>buildRowsForMode('following'));
-  return rows.filter(r=>{
-    if(!r||typeof r.username!=='string'||!/^[a-z0-9._]{1,30}$/.test(r.username)||r.username===own||selected.has(r.username))return false;
-    if(r.followsBack || r.relationGood || r.htmlUnknown)return false;       // actualmente NO ME SIGUE
-    if(protectedSet.has(r.username))return false;
-    if(isSnoozed(r))return false;
-    if(!includeSeen && seen.has(r.username))return false;
-    selected.add(r.username);return true;
-  }).sort((a,b)=>{
-    // "Revisar de nuevo" prioriza revisados vigentes; Double Check prioriza no verificados.
-    if(mode==='recheck'){
-      const ar=isDoneValidForMode(a,'following')?1:0;
-      const br=isDoneValidForMode(b,'following')?1:0;
-      if(br!==ar)return br-ar;
-    }else{
-      const au=isDoneValidForMode(a,'following')?0:1;
-      const bu=isDoneValidForMode(b,'following')?0:1;
-      if(bu!==au)return bu-au;
+  const ranked=[];
+  for(const r of rows){
+    if(!r||typeof r.username!=='string'||!/^[a-z0-9._]{1,30}$/.test(r.username)||r.username===own||selected.has(r.username))continue;
+    if(r.followsBack||r.relationGood||r.htmlUnknown||protectedSet.has(r.username)||isSnoozed(r))continue;
+    if(!includeSeen&&seen.has(r.username))continue;
+    const prior=igcPriorFollowingReview(r);
+    // Double Check includes only previously confirmed reviews, current or stale.
+    // Legacy Recheck remains recoverable, but no longer has a separate UI entry.
+    if(mode==='double'?!prior.confirmed:(prior.current||!prior.confirmed))continue;
+    selected.add(r.username);
+    ranked.push({r,at:prior.at,current:prior.current,priority:Number(calcPriority(r).score)||0});
+  }
+  return ranked.sort((a,b)=>
+    Number(a.current)-Number(b.current) ||
+    (mode==='recheck'?b.priority-a.priority:0) ||
+    // Unknown review dates rank after known dates, never invent a timestamp.
+    (a.at||Number.MAX_SAFE_INTEGER)-(b.at||Number.MAX_SAFE_INTEGER) || b.priority-a.priority ||
+    (a.r.dateMain||0)-(b.r.dateMain||0)||a.r.username.localeCompare(b.r.username)
+  ).map(x=>x.r);
+}
+function igcPriorFollowingReview(r){
+    if(isDoneValidForMode(r,'following'))return {current:true,confirmed:true,at:Number(typeof reviewedMeta!=='undefined'?reviewedMeta?.[r.username]?.reviewedAt:0)||0};
+    const meta=typeof reviewedMeta!=='undefined'?reviewedMeta?.[r.username]:null;
+    let at=meta?.mode==='following'&&Number(meta.reviewedAt)>0?Number(meta.reviewedAt):0;
+    let confirmed=at>0;
+    const history=typeof profileHistoryOf==='function'?profileHistoryOf(r.username):null;
+    for(const e of (Array.isArray(history?.events)?history.events:[])){
+      if(e?.event==='review'&&['main','following','manual'].includes(String(e.details?.kind||e.details?.section||''))){
+        confirmed=true;
+        at=Math.max(at,Number(e.ts||e.at||e.timestamp||0)||0);
+      }
     }
-
-    const ac=(doneSet.has(a.username)&&!isDoneValidForMode(a,'following'))?1:0;
-    const bc=(doneSet.has(b.username)&&!isDoneValidForMode(b,'following'))?1:0;
-    if(bc!==ac)return bc-ac;
-
-    const ap=calcPriority(a).score||0;
-    const bp=calcPriority(b).score||0;
-    if(bp!==ap)return bp-ap;
-
-    return (a.dateMain||0)-(b.dateMain||0)||a.username.localeCompare(b.username);
-  });
+    return {current:false,confirmed,at};
 }
 function v96OpenNoMeSigueRecheck(n=30,mode='recheck'){
   if(activeFocusBatch?.rows?.length){
@@ -13302,7 +13303,7 @@ function v96OpenNoMeSigueRecheck(n=30,mode='recheck'){
   return true;
 }
 
-function openRecheckNotFollowingN(n=30){return v96OpenNoMeSigueRecheck(n,'recheck');}
+function openRecheckNotFollowingN(n=30){return v96OpenNoMeSigueRecheck(n,'double');}
 function openDoubleCheckNoMeSigueN(n=30){return v96OpenNoMeSigueRecheck(n,'double');}
 function igcResetRecheckCycle(mode,show=true,observed=null){
   if(activeFocusBatch?.rows?.length){msg('Termina la tanda activa antes de reiniciar el ciclo.','w');return false;}
@@ -14073,7 +14074,7 @@ function openConfirmedFocusRows(rows,label,kind,requestedCount=null,opts={}){
       const cycle=igcReviewCycleView(kind);
       if(!cycle)return viewState('Cycle unavailable','—',tag('status','check saved cycle','warn'));
       return state(kind==='double'?'Double Check remaining':'Recheck remaining',cycle.remaining,Math.min(30,cycle.remaining),kind==='recheck'?'warn':(cycle.remaining?'ok':'bad'),[
-        tag('awaiting confirmation',cycle.awaiting),tag('reviewed',cycle.reviewed),tag('eligible',cycle.total),tag('popup',popupOk?'OK':'missing',popupOk?'ok':'bad')
+        tag('awaiting confirmation',cycle.awaiting),tag('eligible',cycle.total),tag('popup',popupOk?'OK':'missing',popupOk?'ok':'bad')
       ].join(' '));
     }
     if(kind==='main'){
