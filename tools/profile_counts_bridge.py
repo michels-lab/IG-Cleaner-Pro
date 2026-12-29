@@ -309,7 +309,7 @@ class Collector:
                     if resume_authorized or (previous and len(previous["done"]) < len(previous["targets"])):
                         cycle = previous
                     else:
-                        cycle = new_cycle(cycle_file, users, saved)
+                        cycle = new_cycle(cycle_file, users, {} if audit_mode == AVAILABILITY_MODE else saved)
                 else:
                     seed_latest_readings(dated_history_path(candidate_path), saved)
             except OSError as exc:
