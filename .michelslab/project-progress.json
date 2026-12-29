@@ -9,7 +9,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.92 official stable published; Focus recovery and scoped active-profile review integrated; owner physical review pending",
+  "phase": "v120.92 official stable; #525 strict Mutuals count-based source candidate, exact hosted gates pending",
   "last_source_merge": "81686ee9eb4962201f5bc2454b482d8a98a2d6d2",
   "latest_verified_stable": "v120.92",
   "release_hold": true,
@@ -121,7 +121,7 @@
       ]
     }
   ],
-  "next_step": "Validate combined PR #521/#522, physical owner review; v120.92 not authorized.",
+  "next_step": "Validate strict Mutuals source candidate and installed Windows/standalone regression; reconcile and merge only after checks. Next release v120.93 not authorized; physical owner review pending.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-11-24",
