@@ -12072,7 +12072,7 @@ function pendingAnyFocusCandidates(){
 }
 
 function followersMutualAnyFocusCandidates(){
-  return igcMutualReviewOrder(followersMutualRows().filter(isMutualOpenableForFocus));
+  return igcMutualRecommendedFocusCandidates();
 }
 
 function pendingFocusN(n){const prepared=igcTryOpenPreparedFocus('pending',n);if(prepared!=='none'){renderPendingRequests();return prepared==='opened'}const rows=focusBatchFill(pendingCandidateRows(),pendingAnyFocusCandidates(),n,'pending');if(!rows.length){offerAlternativeFocus('pending',n,`pending foco ${n}`);renderPendingRequests();return;}openConfirmedFocusRows(rows,`pending foco ${n}`,'pending',n);renderPendingRequests()}
@@ -12267,9 +12267,16 @@ function igcMutualFocusSort(a,b){
     (bc?.score||0)-(ac?.score||0)||
     historyFocusScore(b,'mutual')-historyFocusScore(a,'mutual')||followerOldestFirstSort(a,b);
 }
+// Recommended Mutuals batches are strict: only fresh, valid same-workspace
+// counts with Following > Followers qualify. Unknown, stale and follower-heavy
+// rows remain visible for ordinary manual review but never pad Focus batches.
+function igcMutualRecommendedFocusCandidates(rows=followersMutualRows()){
+  return igcMutualReviewOrder((rows||[]).filter(r=>
+    isMutualOpenableForFocus(r)&&igcMutualRatioInfo(r)?.recommended===true));
+}
 function followersMutualSmartCandidates(){
-  return igcMutualReviewOrder(followersMutualRows()
-    .filter(r=>isMutualOpenableForFocus(r)&&!recentlyFailedHistory(r,3)));
+  return igcMutualRecommendedFocusCandidates()
+    .filter(r=>!recentlyFailedHistory(r,3));
 }
 function followersMutualSmartBatch(n){
   const rows=focusBatchFill(followersMutualSmartCandidates(),followersMutualAnyFocusCandidates(),n,'mutual');
@@ -12282,7 +12289,7 @@ function followersMutualRows(){
   return followersAnalysisRows().filter(r=>r.iFollow).sort(followerOldestFirstSort);
 }
 function followersMutualCandidates(){
-  return igcMutualReviewOrder(followersMutualRows().filter(isMutualOpenableForFocus));
+  return igcMutualRecommendedFocusCandidates();
 }
 function followersMutualFocusN(n){
   const prepared=igcTryOpenPreparedFocus('mutual',n);
@@ -12293,8 +12300,8 @@ function followersMutualFocusN(n){
   renderFollowersMutualTab();
 }
 function followersMutualRiskN(n){
-  const primary=igcMutualReviewOrder(followersMutualRows()
-    .filter(r=>isMutualOpenableForFocus(r)&&['alto','medio'].includes(r.riskLevel)));
+  const primary=igcMutualRecommendedFocusCandidates()
+    .filter(r=>['alto','medio'].includes(r.riskLevel));
   const rows=focusBatchFill(primary,followersMutualAnyFocusCandidates(),n,'mutual');
   if(!rows.length){offerAlternativeFocus('mutual',n,`seguidores mutuos riesgo ${n}`);renderFollowersMutualTab();return;}
   openConfirmedFocusRows(rows,`seguidores mutuos riesgo ${n}`,'mutual',n);
@@ -16031,7 +16038,7 @@ window.igcPrioritizedMainFocusPool=prioritizeMainFocusRows;
 function pool(kind){
   if(kind==='pending')return dedupe([...(pendingCandidateRows?.()||[]),...(pendingAnyFocusCandidates?.()||[])]);
   if(kind==='followers')return dedupe(followersFocusCandidates?.()||[]);
-  if(kind==='mutual')return dedupe([...(followersMutualCandidates?.()||[]),...(followersMutualAnyFocusCandidates?.()||[])]);
+  if(kind==='mutual')return dedupe(followersMutualRecommendedFocusCandidates?.()||[]);
   return prioritizeMainFocusRows();
 
 }
