@@ -1,4 +1,4 @@
-## v120.91 — Mutuals priority correction (authorized stable release)
+## v120.91 — Mutuals priority correction (official stable release, published 2026-12-29)
 
 - Mutuals review order now strictly prioritizes every valid same-account Automations Profile Counts record where Following > Followers.
 - Removed the unintended 3:1 ratio and 100-Following thresholds. Imbalance magnitude and Following volume order profiles only inside the priority group; review history cannot move a balanced/follower-heavy profile ahead of an under-followed account.

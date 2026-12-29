@@ -3983,7 +3983,9 @@ function igcWriteVerifiedFocusCohort(payload,scope=igcFocusStorageScope()){
 }
 function igcFocusStorageReady(){
   try{
-    if(globalThis.igcFocusUnreadableBatch)throw Error('Unreadable saved Focus cohort');
+    // An observed unreadable snapshot permits selection only. A denied read
+    // has no baseline and must remain fail-closed.
+    if(globalThis.igcFocusUnreadableBatch&&!globalThis.igcFocusStorageBaseline)throw Error('Unreadable Focus storage');
     igcAssertFocusStorageCurrent();
     return true;
   }catch(error){
@@ -3994,12 +3996,13 @@ function igcFocusStorageReady(){
 function saveActiveFocusBatch(){
   const batch=arguments.length?arguments[0]:activeFocusBatch;
   if(typeof window!=='undefined')window.igcFocusWriteAttempt=null;
-  // An unreadable persisted batch is NOT an empty queue: never overwrite it
-  // during a new Focus attempt, a backup import or an implicit cleanup.
-  if(globalThis.igcFocusUnreadableBatch){
-    const error=new Error('Hay una tanda guardada ilegible. Exporta respaldo y decide su recuperación explícitamente antes de abrir otra tanda.');
-    error.name='FocusRecoveryRequired';error.focusReason='unreadable_saved_cohort';
-    throw error;
+  // Only a confirmed new Start can replace unreadable bytes. Ordinary save,
+  // cleanup, import and retry paths never obtain this exact baseline receipt.
+  const replacingUnreadable=!!globalThis.igcFocusUnreadableBatch;
+  const observed=globalThis.igcFocusStorageBaseline;
+  if(replacingUnreadable&&(!batch||!observed||observed.raw===null||arguments[1]!==observed)){
+    const error=new Error('Unreadable saved Focus cohort: explicit owner recovery required.');
+    error.name='FocusRecoveryRequired';error.focusReason='unreadable_saved_cohort';throw error;
   }
   igcAssertFocusStorageCurrent();
   if(!batch){igcWriteVerifiedFocusCohort(null);return}
@@ -4022,6 +4025,7 @@ function saveActiveFocusBatch(){
   const publish=payload=>{
     igcAssertFocusStorageCurrent();
     igcWriteVerifiedFocusCohort(payload);
+    if(replacingUnreadable)globalThis.igcFocusUnreadableBatch=false;
     clearAttempt();
   };
   try{publish(usual)}
@@ -4055,7 +4059,7 @@ function loadActiveFocusBatch(){
     globalThis.igcFocusUnreadableBatch=false;
   }catch(e){
     // Preserve every byte of the unconfirmed prior cohort for owner recovery.
-    // A new Start/Retry must never replace this damaged source of evidence.
+    // Only an explicitly confirmed new Start may replace this snapshot.
     console.error('Focus: saved cohort could not be decoded',e);
     activeFocusBatch=null;
     globalThis.igcFocusUnreadableBatch=true;
@@ -4141,6 +4145,19 @@ function setActiveFocusBatch(kind,rows,label){
   if(activeFocusBatch?.rows?.length){
     msg('Conservé la tanda activa en almacenamiento. Confírmala o cancélala antes de iniciar otra.','w');return false;
   }
+  let replacementReceipt=null;
+  if(globalThis.igcFocusUnreadableBatch){
+    try{
+      const observed=globalThis.igcFocusStorageBaseline;
+      if(!observed||observed.raw===null)throw Error('Unreadable Focus storage');
+      igcAssertFocusStorageCurrent();
+      const spanish=typeof document!=='undefined'&&document.documentElement.lang==='es';
+      if(!confirm(spanish?'La tanda sin confirmar anterior es ilegible. ¿Reemplazar solo esa tanda al guardar la nueva? No se borrarán revisiones, protegidos ni historial. Cancela para exportar un respaldo primero.':'The previous unconfirmed batch is unreadable. Replace only that batch when the new one is saved? Reviews, protected profiles and history stay intact. Cancel to export a backup first.'))return false;
+      if(globalThis.igcFocusStorageBaseline!==observed||activeFocusBatch?.rows?.length)throw Error('Saved Focus cohort changed during confirmation');
+      igcAssertFocusStorageCurrent();
+      replacementReceipt=observed;
+    }catch(e){msg('Saved Focus storage changed or could not be read. No batch was replaced. Reload this workspace.','w');return false;}
+  }
   const previous=activeFocusBatch,previousExtra=activeExtraReviewBatch;
   activeFocusBatch={kind,label,rows:(rows||[]).map(safeBatchRow),openedAt:Date.now(),status:'opened_unconfirmed'};
   // Pending Double Check must be on disk from the FIRST cohort write. A
@@ -4157,7 +4174,7 @@ function setActiveFocusBatch(kind,rows,label){
   activeExtraReviewBatch=activeFocusBatch;
   // Persist the unconfirmed cohort FIRST. An exhausted browser storage quota
   // must never silently turn a failed open into a saved 'open' history event.
-  try{saveActiveFocusBatch()}catch(e){
+  try{saveActiveFocusBatch(activeFocusBatch,replacementReceipt)}catch(e){
     console.error('Focus: cannot persist active batch',e);
     try{if(typeof window!=='undefined')window.igcLastFocusStorageError=igcFocusStorageDiagnostic(e,activeFocusBatch)}catch{}
     activeFocusBatch=previous;
@@ -4206,6 +4223,12 @@ function activeBatchRowResolved(row,kind){
     const protectedNow=!!(protectedSet&&protectedSet.has(u));
     const snoozed=!!(snoozeMap&&snoozeMap[u]&&snoozeMap[u]>Date.now());
     return reviewed||protectedNow||snoozed;
+  }
+  if(kind==='automation-active'){
+    const reviewed=isDoneValidForMode(row,'following'),reviewedAt=Number(reviewedMeta?.[u]?.reviewedAt||0);
+    const protectedNow=!!(protectedSet&&protectedSet.has(u)),snoozed=!!(snoozeMap&&snoozeMap[u]&&snoozeMap[u]>Date.now());
+    const cohort=activeFocusBatch?.kind==='automation-active'?activeFocusBatch:null;
+    return protectedNow||snoozed||!!(cohort&&reviewed&&reviewedAt>Number(cohort.openedAt||0)&&reviewedMeta?.[u]?.reviewSource==='automation_active_review');
   }
   if(kind==='main'){
     // Use VALID following-mode review, not raw doneSet.
@@ -7182,7 +7205,7 @@ function igcReadCohortForMutation(expectedBatch){
 }
 function igcCommitSnoozeRows(rows,kind,days,label='',finish=false){
   const scope=igcLocalLedgerScope();
-  if(!['main','mutual','followers','pending'].includes(kind)||!Number.isFinite(days)||days<=0||
+  if(!['main','mutual','followers','pending','automation-active'].includes(kind)||!Number.isFinite(days)||days<=0||
      !Array.isArray(rows)||!rows.length)return false;
   if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   const pending=kind==='pending',key=pending?LS_PENDING_SNOOZE:LS_SNOOZE;
@@ -7232,7 +7255,7 @@ function igcCommitUnconfirmedRecovery(){
   try{
     cohortRaw=igcReadCohortForMutation(active);
     if(active){
-      if(!['main','followers','mutual','pending'].includes(active.kind)||!active.rows?.length)throw Error('Invalid recovery cohort');
+      if(!['main','followers','mutual','pending','automation-active'].includes(active.kind)||!active.rows?.length)throw Error('Invalid recovery cohort');
       for(const row of active.rows){
         if(active.kind==='pending'&&active.reviewMode!=='double'&&pendingReviewedMeta?.[row.username]?.reviewedAt)continue;
         add(row,active.kind,active.label);
@@ -12478,8 +12501,8 @@ function igcCommitFocusDecision(batch,decision,finish=false,singleUser=null){
      (!igcPendingReviewMatches(batch,rows,true)||!igcSavedFocusTargetsEligible(kind,rows))){
     msg('Pending has changed. Recover the current batch before confirming a second review.','w');return false;
   }
-  const protectOnKeep=(single||kind!=='main')&&['keep','suspicious_keep'].includes(decision);
-  if(!['main','followers','mutual','pending'].includes(kind)||!rows.length){
+  const protectOnKeep=(single||!['main','automation-active'].includes(kind))&&['keep','suspicious_keep'].includes(decision);
+  if(!['main','followers','mutual','pending','automation-active'].includes(kind)||!rows.length){
     msg('Tanda de Focus inválida; no se modificaron revisiones.','w');return false;
   }
   const scope=igcLocalLedgerScope(),seen=new Set();
@@ -12514,13 +12537,15 @@ function igcCommitFocusDecision(batch,decision,finish=false,singleUser=null){
     nextMeta={...(reviewedMeta||{})};
     nextDone=new Set(doneSet||[]);
     nextProtected=new Set(protectedSet||[]);
-    const mode=kind==='main'?'following':'followers';
-    const source=single?'focus_session_'+kind:kind==='main'?'session_100_main':
+    const mode=['main','automation-active'].includes(kind)?'following':'followers';
+    const source=kind==='automation-active'?'automation_active_review':single?'focus_session_'+kind:kind==='main'?'session_100_main':
       (kind==='mutual'?'followers_mutual_focus':'followers_focus');
     for(const row of rows){
       const meta=makeReviewMeta(row,decision,source);
       meta.mode=mode;
       meta.iFollow=mode==='following'||!!row.iFollow;
+      const priorActive=Number(nextMeta[row.username]?.automationActiveReviewedAt||0);
+      if(kind==='automation-active'||priorActive>0)meta.automationActiveReviewedAt=kind==='automation-active'?now:priorActive;
       nextMeta[row.username]=meta;
       nextDone.add(row.username);
       if(protectOnKeep)
@@ -12583,7 +12608,7 @@ function igcCommitFocusDecision(batch,decision,finish=false,singleUser=null){
 function igcCommitFocusUnconfirmed(batch,finish=false,reason='not_reviewed'){
   if((globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)&&!igcFocusStorageReady())return false;
   const scope=igcLocalLedgerScope(),kind=batch?.kind,rows=batch?.rows;
-  if(!['main','followers','mutual','pending'].includes(kind)||!Array.isArray(rows)||!rows.length)return false;
+  if(!['main','followers','mutual','pending','automation-active'].includes(kind)||!Array.isArray(rows)||!rows.length)return false;
   const primaryPending=kind==='pending'&&batch.reviewMode!=='double',seen=new Set(),entries=[];
   let next,history;
   try{

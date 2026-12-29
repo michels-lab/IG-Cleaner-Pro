@@ -227,7 +227,7 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
    igcObserveFocusStorage(){},igcFocusStorageReady:()=>true,igcAssertFocusStorageCurrent(){},
    recordProfileHistory(user,event){const h=c.profileHistory[user]||{};c.profileHistory[user]={...h,[event]:(h[event]||0)+1}},
    msg(){},igcQueueStateSync(){sync++},applyFilters(){renders++},logAction(){logs++},
-   currentMode:"following",makeReviewMeta:(row,decision)=>({reviewedAt:3,decision}),moduleLabel19:k=>k,
+   currentMode:"following",makeReviewMeta:(row,decision,source)=>({reviewedAt:3,decision,reviewSource:source}),moduleLabel19:k=>k,
    FS:{active:true,kind:"main",label:"fixture",cohortOpenedAt:5},focusFunnelData:()=>({}),confirm:()=>true,
    renderPendingRequests(){},renderModuleDashboard(){},clearActiveFocusBatch(){c.activeFocusBatch=null;store.delete("cohort")}
   };
@@ -291,6 +291,20 @@ console.log("PASS: 30 Reviewed confirmations survive quota/retry; never inflate 
    c.FS.cohort={...b};assert.equal(c.saveSingleReview(rows[0],"keep"),false);assert.equal(bytes(),sBefore);
    c.FS.cohort=b;assert.equal(c.saveSingleReview(rows[0],"keep"),true);assert(c.doneSet.has("one"));assert(c.protectedSet.has("one"));assert.equal(c.profileHistory.one.review,1);
   }
+  // The new automation lane uses the same durable Following review ledger,
+  // with explicit provenance for single and bulk confirmations.
+  vm.runInContext(part(src,"function igcCommitFocusDecision(","function confirmSafeFocusReviewed("),c);
+  const active={kind:"automation-active",label:"available",openedAt:20,rows:[{username:"autoone"},{username:"autotwo"}]};
+  c.activeFocusBatch=c.activeExtraReviewBatch=active;store.set("cohort",JSON.stringify(c.igcEncodeActiveFocusBatch(active)));
+  const autoBefore=bytes();reject="history";silent=true;
+  assert.equal(c.igcCommitFocusDecision(active,"reviewed",true,"autoone"),false);assert.equal(bytes(),autoBefore);
+  reject=null;assert.equal(c.igcCommitFocusDecision(active,"reviewed",true,"autoone"),true);
+  assert.equal(c.reviewedMeta.autoone.mode,"following");assert.equal(c.reviewedMeta.autoone.reviewSource,"automation_active_review");
+  assert(c.reviewedMeta.autoone.automationActiveReviewedAt>0);
+  const remaining=c.activeFocusBatch;assert.equal(remaining.rows.length,1);assert.equal(remaining.rows[0].username,"autotwo");
+  assert.equal(c.igcCommitFocusDecision(remaining,"reviewed",true),true);
+  assert.equal(c.reviewedMeta.autotwo.mode,"following");assert.equal(c.reviewedMeta.autotwo.reviewSource,"automation_active_review");
+  assert.equal(c.activeFocusBatch,null);
   console.log("PASS "+surface+": durable protection, scoped Pending reset, non-destructive Unlock, individual Focus");
  }
 }
