@@ -26,7 +26,7 @@
     "BROKEN_RELATIVE_LINK": 5
   },
   "finding_total": 5,
-  "inventory_fingerprint": "a76e81c7d1de377025ef2f8da42daa220626636b469e10174514725b40093a20",
+  "inventory_fingerprint": "80041a9b26d64edf9084fc10a6597f5318c042afab3fde1f7274bbfcf3435c8c",
   "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
@@ -209,7 +209,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "4848adff2756f8500de4cac395ad287e2ef3c24a"
+      "blob": "c9a46ac7a388dc1a48cc66e9dc65c36b76301037"
     },
     {
       "path": ".michelslab/project.yml",
@@ -251,7 +251,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "e8de1ca68ab6f5d99e34536b9f85d4330a626ea0"
+      "blob": "3bd9da9ddcdca4ff3ca3406a51d6e7c699faad96"
     },
     {
       "path": "README.md",
@@ -881,7 +881,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "b6bac473dc68187d38ab5bb294a5275e3477004d"
+      "blob": "f6f988638deebf2f52c8178ad1a6b59be9b03535"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -909,7 +909,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "743ccc58eaa7316f171445bcdf97fa2ba1aa16ec"
+      "blob": "2ab02a39cc8b42ee3c24571c7dd1c08e0d27398c"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1588,7 +1588,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "ff894712bcbc367f35981ae93f32dbf2b6fa3974"
+      "blob": "42d58199307f84014b1aa056ed3814cdd14b78b2"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1637,7 +1637,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "4fede5ab17f1d36e8dc1cd3a37061a69794db7b5"
+      "blob": "497066ff14f1a1db5639570819b954f251a06710"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -3058,14 +3058,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4839f083517ab06dd702ce7abaef0ae1a9dc95a7"
+      "blob": "2a9789c7fbdb7135c8a0a25ae83c92b2d9044a66"
     },
     {
       "path": "tests/mutual-focus-ratio.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "7a59f8faa707a48e3cbe4e0f83487f5188bb9888"
+      "blob": "a09ee741819231f89a708b93561424e4576b6690"
     },
     {
       "path": "tests/native-webview-device-sync.test.cjs",
