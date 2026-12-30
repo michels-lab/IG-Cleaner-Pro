@@ -101,3 +101,12 @@ listeners.toggle();assert.equal(calls,0,'An initially open hidden panel must not
 visible=true;panel.open=false;listeners.toggle();assert.equal(calls,0);
 panel.open=true;listeners.toggle();listeners.click();assert.equal(calls,2);
 console.log('PASS: v2 cold recovery, 30-review durable commit, offline sync, two-account isolation, restart, concurrent-write refusal and safe settings binding (Node VM adapters).');
+
+const counts={};
+vm.createContext(counts);
+vm.runInContext(cut('function countsProgressPercentage(', 'window.igcCountsRobotPoll=async function(){'),counts);
+assert.equal(counts.countsProgressPercentage(12324,12329),99.96);
+assert.equal(counts.countsProgressPercentage(999999,1000000),99.99);
+assert.equal(counts.countsProgressPercentage(12329,12329),100);
+assert.equal(counts.countsProgressPercentage(0,0),0);
+console.log('PASS: exact Profile Counts screenshot percentage and no premature 100%.');
