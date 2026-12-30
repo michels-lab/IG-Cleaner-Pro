@@ -1,7 +1,7 @@
 {
   "schema": "ig-cleaner-release-readiness-v1",
   "release_hold": false,
-  "reason": "v120.94 technical FINAL request under permanent owner authority; all exact automated gates mandatory; physical acceptance still pending.",
+  "reason": "v120.95 technical FINAL request under permanent owner authority; exact automated gates mandatory, physical acceptance pending.",
   "owner_final_acceptance": {
     "approved": false,
     "release_tag": null,
@@ -31,17 +31,17 @@
     173,
     176
   ],
-  "next_version": "v120.94",
-  "notes": "Independent Available review action and saved Mutuals recovery fencing; verified confirmation only; no real Instagram actions claimed.",
+  "next_version": "v120.95",
+  "notes": "Counts sync, scoped manual review Chrome isolation, Developer build retirement; no real Instagram actions claimed.",
   "owner_device_review_release_override": {
     "authorized": true,
-    "release_tag": "v120.94",
+    "release_tag": "v120.95",
     "source": "owner-standing-final-publication-2026-12-29",
     "owner_direct_quote": "No me vuelvas a preguntar si quiero publicar una app, si quiero y recuérdalo en el Main repo, nunca se debe bloquear una publicación por qué yo no autoricé",
     "physical_tests_deferred": true,
     "automated_publisher_gates_required": true,
-    "previous_published_release": "v120.93",
-    "disclosure": "PENDING POST-RELEASE OWNER REVIEW; permanent authority applies; exact automated gates mandatory."
+    "previous_published_release": "v120.94",
+    "disclosure": "PENDING POST-RELEASE OWNER REVIEW; exact v120.95 automated publisher gates mandatory."
   },
   "owner_device_review_release_override_history": [
     {
@@ -269,6 +269,19 @@
       "consumed_by_release": "v120.93",
       "consumed_run": 52627740364,
       "consumed_at": "2026-12-29T22:40:27Z"
+    },
+    {
+      "authorized": false,
+      "release_tag": "v120.94",
+      "source": "owner-standing-final-publication-2026-12-29",
+      "owner_direct_quote": "No me vuelvas a preguntar si quiero publicar una app, si quiero y recuérdalo en el Main repo, nunca se debe bloquear una publicación por qué yo no autoricé",
+      "physical_tests_deferred": true,
+      "automated_publisher_gates_required": true,
+      "previous_published_release": "v120.93",
+      "disclosure": "Consumed by verified v120.94 FINAL; physical acceptance remains pending.",
+      "consumed_by_release": "v120.94",
+      "consumed_run": 52643358549,
+      "consumed_at": "2026-12-30T00:21:24Z"
     }
   ]
 }
