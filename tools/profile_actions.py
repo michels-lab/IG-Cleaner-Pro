@@ -2237,13 +2237,53 @@ class ActionRobot:
                     "was preserved; review it without restarting the robot.")
         return pending
 
+    @staticmethod
+    def _manual_login_scope(data):
+        owner, account = data.get("owner"), data.get("account")
+        if (not isinstance(owner, str) or not isinstance(account, str)
+                or not (re.fullmatch(r"u_[a-z0-9]+_[0-9]{1,4}", owner)
+                        or owner == "signed_out" and account == "legacy")
+                or not re.fullmatch(r"(?:legacy|ig_[a-z0-9_-]{8,64})", account)):
+            raise ValueError("Choose a valid Instagram workspace.")
+        return owner, account
+
+    @classmethod
+    def _launch_manual_login(cls, session):
+        """User-driven sign-in only; no Playwright, credentials, or verification bypass."""
+        chrome = cls._manual_profile_chrome()
+        subprocess.Popen([chrome, "--user-data-dir=" + str(session),
+                          "--no-first-run", "--no-default-browser-check",
+                          "--new-tab", "https://www.instagram.com/"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, close_fds=True)
+
+    def open_login(self, data):
+        owner, account = self._manual_login_scope(data)
+        if self._session_for_scope is None:
+            raise ValueError("No account-scoped Automations Chrome profile is configured.")
+        with self.lock:
+            if (self.worker and self.worker.is_alive()
+                    and (self.owner, self.account) == (owner, account)):
+                raise ValueError("Pause the action robot in this Instagram workspace before signing in.")
+            session = self._browser_session_for(owner, account)
+            try:
+                with ChromeLaneLease(session):
+                    if self._browser_session_for(owner, account) != session:
+                        raise ValueError("The selected Chrome workspace changed.")
+                    self._launch_manual_login(session)
+            except OSError as exc:
+                raise ValueError("Unable to open the selected Automations Chrome session.") from exc
+        return {"status": "sign_in_requested", "owner": owner, "account": account,
+                "lane": "actions", "login_verified": False, "relationship_action": False}
+
     def open_manual_profiles(self, data):
         """Navigate only, in the exact normal Automations Chrome workspace.
 
         Unlike open_profile (Automation issue review), manual Focus never
         writes action visits, journals, approvals or clicks any control.
-        Require an already initialized scoped browser; never launch a new
-        default/legacy profile as a fallback or inspect its private cookies.
+        If the scoped browser has never been initialized, open Instagram
+        for manual sign-in instead of falsely acknowledging profile visits.
+        Never fall back to another browser or inspect private cookies.
         """
         owner, account, usernames = (data.get("owner"), data.get("account"),
                                      data.get("usernames"))
@@ -2263,16 +2303,18 @@ class ActionRobot:
                     and (self.owner, self.account) == (owner, account)):
                 raise ValueError("Pause the action robot in this Instagram workspace before manual review.")
             session = self._browser_session_for(owner, account)
-            if not session.is_dir() or not (session / "Local State").is_file():
-                raise ValueError("No saved Automations Chrome session for this workspace. Open Automations in the selected account first; no other browser was opened.")
             chrome = self._manual_profile_chrome()
             try:
                 with ChromeLaneLease(session):
                     # Revalidate the scoped path after acquiring the real OS
                     # lease; another process must not redirect the selected lane.
-                    if (session != self._browser_session_for(owner, account)
-                            or not (session / "Local State").is_file()):
+                    if session != self._browser_session_for(owner, account):
                         raise ValueError("The saved Chrome workspace changed; no profiles opened.")
+                    if not session.is_dir() or not (session / "Local State").is_file():
+                        self._launch_manual_login(session)
+                        return {"status": "sign_in_requested", "owner": owner, "account": account,
+                                "usernames": [], "session": "robot-persistent-chrome",
+                                "relationship_action": False, "login_verified": False}
                     urls = ["https://www.instagram.com/" + u + "/" for u in usernames]
                     subprocess.Popen([chrome, "--user-data-dir=" + str(session),
                                       "--no-first-run", "--no-default-browser-check",
