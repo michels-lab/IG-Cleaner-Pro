@@ -1395,6 +1395,43 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 target.inspect_import(self.OWNER, self.ACCOUNT, raw)
 
+    def test_recovery_requires_real_utc_calendar_timestamp(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = wu.WorkspaceRecovery(root / "app")
+            first = store.capture(self.OWNER, self.ACCOUNT, self.values(), None)
+            doc = store.preview(self.OWNER, self.ACCOUNT)["generation"]
+            def dated(stamp):
+                amended = {**doc, "created": stamp}
+                amended.pop("digest")
+                amended["digest"] = hashlib.sha256(wu._recovery_bytes(amended)).hexdigest()
+                return amended
+            # A valid leap day remains portable. Zero year, invalid dates,
+            # hours and leap seconds must not pass merely by matching a hash.
+            good = dated("20240229010203999999")
+            self.assertEqual(store.inspect_import(self.OWNER, self.ACCOUNT, json.dumps(good))["generation"], good)
+            for stamp in ("00000101000000000000", "20260229000000000000",
+                          "20261301000000000000", "20261230240000000000",
+                          "20261231235960000000", "99999999999999999999"):
+                with self.subTest(stamp=stamp), self.assertRaises(ValueError):
+                    store.inspect_import(self.OWNER, self.ACCOUNT, json.dumps(dated(stamp)))
+            # A self-consistent corrupt/newer local generation must not
+            # masquerade as the latest valid backup or authorize Setup.
+            bad = dated("99999999999999999999")
+            directory = store._directory(wu._recovery_scope(self.OWNER, self.ACCOUNT))
+            path = directory / f"generation-{bad['created']}-{bad['digest']}.json"
+            original = wu._recovery_bytes(bad)
+            path.write_bytes(original)
+            preview = store.preview(self.OWNER, self.ACCOUNT)
+            self.assertEqual(preview["corrupt_newer"], 1)
+            self.assertEqual(preview["generation"]["digest"], first["digest"])
+            with self.assertRaises(ValueError):
+                store.capture(self.OWNER, self.ACCOUNT, self.values(2), first["digest"])
+            with self.assertRaises(ValueError):
+                wu.create_restore_point(root / "backups", root / "app", root / "robots", "120.96")
+            self.assertEqual(path.read_bytes(), original)
+            self.assertEqual(store.list_generations(self.OWNER, self.ACCOUNT)["entries"][0]["status"], "unreadable")
+
     def test_focus_evidence_is_not_an_active_batch_and_audit_history_cannot_shrink(self):
         with TemporaryDirectory() as tmp:
             store = wu.WorkspaceRecovery(Path(tmp))

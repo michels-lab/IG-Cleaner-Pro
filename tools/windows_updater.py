@@ -857,6 +857,16 @@ def _validate_recovery_doc(doc, scope):
         raise ValueError("Recovery belongs to a different account.")
     if not isinstance(doc["created"], str) or not re.fullmatch(r"[0-9]{20}", doc["created"]):
         raise ValueError("Invalid recovery timestamp.")
+    # The timestamp orders generations and guards rotation. A matching
+    # checksum/name does not establish that it represents a real UTC instant.
+    # Validate fixed-width fields without strptime's variable-width parsing.
+    stamp = doc["created"]
+    try:
+        dt.datetime(int(stamp[:4]), int(stamp[4:6]), int(stamp[6:8]),
+                    int(stamp[8:10]), int(stamp[10:12]), int(stamp[12:14]),
+                    int(stamp[14:]), tzinfo=dt.timezone.utc)
+    except ValueError as exc:
+        raise ValueError("Invalid recovery timestamp.") from exc
     parsed = _recovery_values(doc["values"])
     if not _recovery_has_evidence(parsed):
         raise ValueError("Empty recovery is not restorable.")
