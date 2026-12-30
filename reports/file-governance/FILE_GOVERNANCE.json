@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 585,
-  "classified_files_total": 581,
+  "tracked_files_total": 586,
+  "classified_files_total": 582,
   "docs_content_inspected": 205,
   "large_docs_skipped": 4,
   "excluded_reports": 4,
@@ -17,7 +17,7 @@
     "document": 202,
     "index": 6,
     "source": 59,
-    "test": 175,
+    "test": 176,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 12
@@ -26,7 +26,7 @@
     "BROKEN_RELATIVE_LINK": 5
   },
   "finding_total": 5,
-  "inventory_fingerprint": "671e06aa70c1ac703e41aeb395d7fda36f34dac2c7fe2e7bcf2a16ddc2b9a564",
+  "inventory_fingerprint": "e55239a181ce07cb61abe40cdaa8f1cf84fe2390fd6667321e46789317795ea9",
   "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
@@ -97,7 +97,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "5262e6bf228b19396fed795e386dfefb89789a74"
+      "blob": "0c0a3e8b8bde8128b396b660157447db5b5e1bca"
     },
     {
       "path": ".github/workflows/desktop-rendered-ui.yml",
@@ -251,7 +251,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "20092ccd387ec13f13b3aab037a5fba52fa90767"
+      "blob": "042249d8a3f7aee02076b6946ef59945e69c0253"
     },
     {
       "path": "README.md",
@@ -265,7 +265,7 @@
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "e078d95cf6a7e9541216fb899eaeebda4179fca9"
+      "blob": "575b1678e6eea3d78ad0d9a9dfa062f70d6429f0"
     },
     {
       "path": "android/app/build.gradle.kts",
@@ -881,7 +881,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "a47e8db67871e4e8b5828d9501f246a0be126066"
+      "blob": "0af181373828cc3ec0cf5d0a2cb195ae589bdcc9"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -3171,6 +3171,13 @@
       "purpose": "code/test implementation",
       "certainty": "rule",
       "blob": "183ac26eb82bb4e1e4b29d58d5a79f8e2dab4f87"
+    },
+    {
+      "path": "tests/profile_counts_cloud_sync.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "9e4c41c1332260b7ac4da7bf4dd35b1d06b6b22b"
     },
     {
       "path": "tests/release-publisher-contract.py",
