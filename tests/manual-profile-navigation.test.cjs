@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const html=fs.readFileSync(process.argv[2]||path.join(__dirname,'../desktop/ig_cleaner_pro_v120_27_synced_companion.html'),'utf8');
+const html=fs.readFileSync(process.argv[2]||path.join(__dirname,'../desktop/ig_cleaner_pro_v120_27_synced_companion.html'),'utf8').replace(/\r\n/g,'\n');
 const section=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>i,'missing '+a);return html.slice(i,j)};
 const signIn=section("if(actionBridge){\n const loginControl=document.getElementById('igcActionLoginControl')","// Windows manual review uses the already-initialized normal Automations");
 const countsSignIn=section('window.igcOpenCountsLogin=async function(){','function rememberCountsControl(s,state){');
