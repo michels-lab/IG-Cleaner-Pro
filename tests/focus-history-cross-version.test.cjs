@@ -46,7 +46,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
  assert.equal(disk.get("A::history"),guarded);
  // True quota failure and silent refusal both keep the guarded original.
  limit=size()+5;assert.equal(current.igcPrepareHistoryForOlderVersion(),false);
- assert.equal(disk.get("A::history"),guarded);assert(notices.some(s=>s.includes("No hay espacio")));
+ assert.equal(disk.get("A::history"),guarded);assert(notices.some(s=>s.includes("Not enough storage")));
  limit=Infinity;refuse=true;assert.throws(()=>current.igcPrepareLegacyHistory(),/readback differs/);
  assert.equal(disk.get("A::history"),guarded);refuse=false;
  const rival=JSON.stringify(current.igcPackProfileHistoryV4({...records,"rival.fixture":{opened:1}}));

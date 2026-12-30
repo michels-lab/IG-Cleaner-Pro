@@ -4218,7 +4218,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
     </div>
 <div class="btnrow">
 <button class="btn primary" onclick="exportFullBackup()">⬇ Exportar respaldo completo</button>
-<button class="btn" onclick="igcPrepareHistoryForOlderVersion()">Preparar historial para versión anterior</button>
+<button class="btn" onclick="igcPrepareHistoryForOlderVersion()">Prepare history for older version</button>
 <label class="btn purple">⬆ Importar respaldo completo <input accept=".json" onchange="importFullBackup(this)" type="file"/></label>
 <button class="btn red" onclick="clearLocalProgress()">🗑 Delete protected/reviews/settings</button>
 </div>
@@ -5336,16 +5336,16 @@ function igcPrepareLegacyHistory(){
   }
 }
 function igcPrepareHistoryForOlderVersion(){
-  if(!confirm('Exporta primero un respaldo completo. Esta conversión conserva tu historial, pero necesita más espacio. Cierra las demás ventanas de la aplicación y usa una versión anterior solo si la conversión termina correctamente. ¿Continuar?'))return false;
+  if(!confirm('Export a full backup first. This conversion preserves your history but needs more storage. Close other app windows and only open an older version if conversion succeeds. Continue?'))return false;
   try{
     if(typeof window.igcAutoSwitchGuard==='function'&&window.igcAutoSwitchGuard()!==true)
       throw Error('Stop automations before converting history');
     igcPrepareLegacyHistory();
-    msg('Historial compatible guardado. Cierra esta versión antes de abrir la anterior.','s');return true;
+    msg('Compatible history saved. Close this version before opening the older one.','s');return true;
   }catch(error){
     const quota=['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED'].includes(error?.name);
-    msg(quota?'No hay espacio para el formato anterior. Conserva esta versión y el respaldo; no borres datos.':
-      'No se verificó la conversión. No abras la versión anterior; conserva el respaldo y recarga esta cuenta.','e');
+    msg(quota?'Not enough storage for the older format. Keep this version and your backup; do not clear data.':
+      'Conversion could not be verified. Do not open the older version; keep your backup and reload this account.','e');
     return false;
   }
 }
@@ -9302,7 +9302,7 @@ function exportCSV(mode){
 function exportFullBackup(){
   // Never label an unreadable history as a complete portable backup.
   if(igcProfileHistoryLoadError){
-    msg('No se puede exportar un respaldo completo: el historial guardado no se pudo leer. Conserva los datos y recupera el historial primero.','e');return false;
+    msg('Cannot export a full backup: saved history could not be read. Preserve your data and recover the history first.','e');return false;
   }
   const backup={
     version:'v13',
