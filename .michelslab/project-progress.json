@@ -1,4 +1,29 @@
 {
+  "granada_v12097_convergence_20261230": {
+    "date": "2026-12-30",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "latest_verified_stable": "v120.96",
+    "publisher_run": 52731079500,
+    "merged_prs": [
+      543,
+      542,
+      546
+    ],
+    "merge_sha": "d6af29421ec0db9bc754282ac92b884ee6735aee",
+    "exact_candidate": "c2190b5bccfe849c38d9b0699c4724f5c14d3567",
+    "exact_checks": "5/5 SUCCESS including installed Windows",
+    "current_candidate": "v120.97; exact combined publisher gates pending",
+    "local_validation": "9 release-readiness, 10 docs, manifest PASS",
+    "physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED",
+    "master_pr": 329,
+    "master_sha": "0d41816eda25058d89c6328371d47b91aaa95dc9",
+    "master_run": 52776941085,
+    "master_reason": "2 jobs failed without steps; log retrieval 404 BlobNotFound"
+  },
   "granada_windows_vault_calendar_20261230": {
     "date": "2026-12-30",
     "scope": "Windows Vault calendar integrity #448; offline correction candidate",
@@ -33,14 +58,14 @@
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
   "as_of": "2026-12-30",
-  "scope": "P0 12 milestones; v120.95 published; five physical gates pending",
+  "scope": "P0 12 milestones; v120.96 FINAL published; five physical gates pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.96 merged and publisher pending; independent Windows recovery calendar #448 candidate; exact hosted QA pending",
-  "last_source_merge": "985b226bd5008918650b72166c7e510646b8f070",
-  "latest_verified_stable": "v120.95",
+  "phase": "Vault and Focus/Counts/installer merged; v120.97 combined technical candidate not published",
+  "last_source_merge": "d6af29421ec0db9bc754282ac92b884ee6735aee",
+  "latest_verified_stable": "v120.96",
   "release_hold": false,
   "owner_physical_acceptance": false,
   "milestones": [

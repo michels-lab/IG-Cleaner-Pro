@@ -84,7 +84,8 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
         self.assertEqual(prior88[0]['consumed_by_release'], 'v120.88')
         self.assertEqual(prior88[0]['consumed_run'], 51632224084)
         self.assertTrue(override['automated_publisher_gates_required'])
-        self.assertEqual(override['previous_published_release'], 'v120.95')
+        request = json.loads((ROOT/'.michelslab/release-request.json').read_text(encoding='utf-8'))
+        self.assertEqual(override['previous_published_release'], request['previous_stable_release'])
         prior91 = [item for item in history if item.get('release_tag') == 'v120.91']
         self.assertEqual(len(prior91), 1)
         self.assertIs(prior91[0]['authorized'], False)
@@ -108,7 +109,11 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
         self.assertIs(prior95[0]['authorized'], False)
         self.assertEqual(prior95[0]['consumed_by_release'], 'v120.95')
         self.assertEqual(prior95[0]['consumed_run'], 52681602766)
-        request = json.loads((ROOT/'.michelslab/release-request.json').read_text(encoding='utf-8'))
+        prior96 = [item for item in history if item.get('release_tag') == 'v120.96']
+        self.assertEqual(len(prior96), 1)
+        self.assertIs(prior96[0]['authorized'], False)
+        self.assertEqual(prior96[0]['consumed_by_release'], 'v120.96')
+        self.assertEqual(prior96[0]['consumed_run'], 52731079500)
         active = request.get('authorized') is True and request.get('status') in ('requested', 'authorized')
         if active:
             self.assertIs(self.current['release_hold'], False)
@@ -141,7 +146,7 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
             self.assertFalse(override['authorized'])
             with self.assertRaises(ReleaseBlocked):
                 check_readiness(self.current, next_tag, {})
-        for old in ('v120.76', 'v120.77', 'v120.78', 'v120.79', 'v120.80', 'v120.81', 'v120.82', 'v120.83', 'v120.84', 'v120.85', 'v120.86', 'v120.87', 'v120.88', 'v120.89', 'v120.90', 'v120.91', 'v120.92', 'v120.93', 'v120.94', 'v120.95'):
+        for old in ('v120.76', 'v120.77', 'v120.78', 'v120.79', 'v120.80', 'v120.81', 'v120.82', 'v120.83', 'v120.84', 'v120.85', 'v120.86', 'v120.87', 'v120.88', 'v120.89', 'v120.90', 'v120.91', 'v120.92', 'v120.93', 'v120.94', 'v120.95', 'v120.96'):
             if old == next_tag:
                 continue
             with self.subTest(old_tag=old), self.assertRaises(ReleaseBlocked):
