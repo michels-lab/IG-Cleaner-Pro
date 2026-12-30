@@ -1,9 +1,9 @@
 {
   "candidate_android_developer_retirement_20261229": {
     "status": "source candidate; exact CI and installed QA pending",
-    "scope": "Retire separate Developer build type, workflow and emulator entry point; run official identity and legacy write guard in public instrumentation",
+    "scope": "Retire separate Android Developer build type and emulator workflow, and Windows independent Developer installer workflow/recipe; run official tests and retain legacy write protections",
     "progress": "7/12 (58%), unchanged",
-    "local_validation": "original variant rejected; corrected source fixture passes; reintroduced workflow rejected",
+    "local_validation": "original variant and Windows installer path rejected; corrected source fixture and complete Windows installer source contract pass; reintroduced workflows rejected",
     "limitations": "No release, no actual physical acceptance or user data changes; legacy defensive code retained; Counts PR #535 independent"
   },
   "schema": "michels-lab-project-progress-v1",
