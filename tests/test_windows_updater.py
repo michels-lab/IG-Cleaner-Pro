@@ -2029,6 +2029,29 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertFalse(item["current_present"])
             self.assertEqual(item["saved_only"],2)
 
+    def test_sparse_v4_history_is_lossless_and_recovery_comparable(self):
+        # username + reviewed + lastOpened + lastDecision + events; defaults
+        # for username and lastOpened keep original type and field presence.
+        mask = sum(1 << i for i in (0, 3, 6, 8, 10))
+        defaults = (1 << 0) | (1 << 6)
+        row = ["alpha", mask, defaults, 1, "keep", [[0, 123, 0]], {"custom": {"x": 1}}]
+        v4 = {"__igcHistoryCompact": 4, "dictionary": [["review", {"decision": "keep"}]], "rows": [row]}
+        expected = {"alpha": {"username": "alpha", "reviewed": 1, "lastOpened": 0,
+                              "lastDecision": "keep", "events": [{"ts": 123, "event": "review", "details": {"decision": "keep"}}],
+                              "custom": {"x": 1}}}
+        self.assertEqual(wu._history_records(v4), expected)
+        for invalid in ([*row[:2], 1 << 20, *row[3:]], row[:-1], [*row[:-2], [[0, 123, 99]], row[-1]]):
+            with self.assertRaises(ValueError):
+                wu._history_records({**v4, "rows": [invalid]})
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            history = "ig_v69_profile_history"
+            digest = store.capture(self.OWNER, self.ACCOUNT, {history: json.dumps(expected)}, None)["digest"]
+            self._observed(store, "begin_restore", self.OWNER, self.ACCOUNT, digest)
+            report = store.compare_live(self.OWNER, self.ACCOUNT, {history: json.dumps(v4)}, digest)
+            line = next(r for r in report["rows"] if r["ledger"] == history)
+            self.assertEqual((line["same"], line["current_only"], line["saved_only"], line["changed"]), (1, 0, 0, 0))
+
     def test_live_comparison_marks_ambiguous_legacy_and_caps_examples(self):
         with TemporaryDirectory() as tmp:
             store=wu.WorkspaceRecovery(Path(tmp))

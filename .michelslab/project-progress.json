@@ -58,14 +58,14 @@
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
   "as_of": "2026-12-30",
-  "scope": "P0 12 milestones; v120.96 FINAL published; five physical gates pending",
+  "scope": "P0 12 milestones; v120.97 FINAL published; physical gates pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "Vault and Focus/Counts/installer merged; v120.97 combined technical candidate not published",
+  "phase": "v120.97 published; storage-capacity source draft in validation",
   "last_source_merge": "d6af29421ec0db9bc754282ac92b884ee6735aee",
-  "latest_verified_stable": "v120.96",
+  "latest_verified_stable": "v120.97",
   "release_hold": false,
   "owner_physical_acceptance": false,
   "milestones": [
@@ -175,44 +175,27 @@
       ]
     }
   ],
-  "next_step": "Verify v120.96 final publisher and installed Windows QA; validate #448 recovery calendar candidate on exact hosted SHA, reconcile master #329 after provider recovery; five physical gates pending.",
+  "next_step": "Validate cross-version backup and safe downgrade, exact CI and physical account QA; continue transactional capacity migration; reconcile master #329",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
-    "date": "2026-12-29",
-    "scope": "Strict Mutuals count-based cohorts #525/#526 integrated; no real account actions or new release",
+    "date": "2026-12-30",
+    "scope": "Source draft: Focus storage capacity / cloud atomicity #371 #545 #360",
+    "base_sha": "dc3c04c7c7492e25efb922453ff914f887990e42",
     "progress_before": 58,
     "progress_after": 58,
     "verified_milestones": 7,
     "total_milestones": 12,
-    "source_prs_merged": [
-      {
-        "pr": "https://github.com/michels-lab/IG-Cleaner-Pro/pull/526",
-        "exact_head_sha": "e0cc2c1632f6c1409ba49fe56549318fa688c0d2",
-        "merged_commit": "eb5491fef0d74ec8361aeeb35883cfdb380c708d",
-        "checks": "9/9 SUCCESS",
-        "effect": "Strict count-based Mutuals cohorts; no lower-tier/unknown padding; explicit ordinary review; prepared count evidence revalidated before opening."
-      }
-    ],
-    "post_merge_main_runs": {
-      "ci": 52543216131,
-      "file_steward": 52543216042,
-      "windows_preview": 52543216003,
-      "desktop_ui": 52543215997,
-      "android_about": 52543215991,
-      "status": "queued_or_in_progress_at_documentation_checkpoint"
-    },
-    "latest_stable": "v120.92",
-    "next_release": "v120.93_unapproved",
-    "owner_live_qa": "pending",
-    "physical_owner_acceptance": false,
-    "blocker_issues": [
-      "#371",
-      "#360",
-      "#377",
-      "#164",
-      "#172"
-    ],
-    "note": "No milestone added; source merge leaves fixed 7/12 acceptance route unchanged. No Instagram account actions."
+    "latest_verified_stable": "v120.97",
+    "stable_source_sha": "7b4b3a7099dabc6b8da93cce6dbd02157a961d73",
+    "local_validation": "9/9 Node scripts, 97/97 offline Python updater tests; 10k synthetic profile quota repro old fails/new passes both HTML",
+    "hosted_ci": "pending",
+    "owner_physical_acceptance": false,
+    "release_hold": "v4 cross-version recovery, exact hosted/runtime gates pending; no publication",
+    "master_sync": "MASTER_SYNC_BLOCKED",
+    "master_pr": 329,
+    "master_sha": "0d41816eda25058d89c6328371d47b91aaa95dc9",
+    "master_run": 52776941085,
+    "audit": "docs/audits/2026-12-30-focus-storage-capacity.md"
   },
   "last_continuation": {
     "date": "2026-12-22",
@@ -295,6 +278,26 @@
       ],
       "release": "v120.80 public; v120.81 on hold",
       "note": "50% is 6/12 fixed acceptance milestones. PR #399 source merged and 5/5 checks passing; live Chrome popups/account actions remain unverified."
+    },
+    {
+      "date": "2026-12-30",
+      "scope": "Source draft: Focus storage capacity / cloud atomicity #371 #545 #360",
+      "base_sha": "dc3c04c7c7492e25efb922453ff914f887990e42",
+      "progress_before": 58,
+      "progress_after": 58,
+      "verified_milestones": 7,
+      "total_milestones": 12,
+      "latest_verified_stable": "v120.97",
+      "stable_source_sha": "7b4b3a7099dabc6b8da93cce6dbd02157a961d73",
+      "local_validation": "9/9 Node scripts, 97/97 offline Python updater tests; 10k synthetic profile quota repro old fails/new passes both HTML",
+      "hosted_ci": "pending",
+      "owner_physical_acceptance": false,
+      "release_hold": "v4 cross-version recovery, exact hosted/runtime gates pending; no publication",
+      "master_sync": "MASTER_SYNC_BLOCKED",
+      "master_pr": 329,
+      "master_sha": "0d41816eda25058d89c6328371d47b91aaa95dc9",
+      "master_run": 52776941085,
+      "audit": "docs/audits/2026-12-30-focus-storage-capacity.md"
     }
   ],
   "latest_granada": {
@@ -6870,5 +6873,25 @@
     "setup_sha256": "bbd1574aa74dd3023fbc73e6bc8aded631ab285bac0aa6fa71fbe0aa178ea590",
     "physical_acceptance": false,
     "master_sync": "PR #329 pending; not merged at preparation"
+  },
+  "granada_focus_storage_20261230": {
+    "date": "2026-12-30",
+    "scope": "Source draft: Focus storage capacity / cloud atomicity #371 #545 #360",
+    "base_sha": "dc3c04c7c7492e25efb922453ff914f887990e42",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "latest_verified_stable": "v120.97",
+    "stable_source_sha": "7b4b3a7099dabc6b8da93cce6dbd02157a961d73",
+    "local_validation": "9/9 Node scripts, 97/97 offline Python updater tests; 10k synthetic profile quota repro old fails/new passes both HTML",
+    "hosted_ci": "pending",
+    "owner_physical_acceptance": false,
+    "release_hold": "v4 cross-version recovery, exact hosted/runtime gates pending; no publication",
+    "master_sync": "MASTER_SYNC_BLOCKED",
+    "master_pr": 329,
+    "master_sha": "0d41816eda25058d89c6328371d47b91aaa95dc9",
+    "master_run": 52776941085,
+    "audit": "docs/audits/2026-12-30-focus-storage-capacity.md"
   }
 }
