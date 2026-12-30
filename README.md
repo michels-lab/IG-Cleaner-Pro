@@ -1,3 +1,7 @@
+## 2026-12-30 — v120.97 FINAL publication verified; v120.98 candidate
+
+**v120.97 — official stable GitHub release, published December 30, 2026 (UTC).** [Download 9 verified assets](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.97) · [governed publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52780348176) **4/4 SUCCESS**. Exact source `7b4b3a7099dabc6b8da93cce6dbd02157a961d73`, release ID 504137096, published 2026-12-30T15:35:28Z, nine uploaded SHA-256 assets; non-draft/non-prerelease. Setup SHA-256 `f46aea615eb448bf52f0eec1d4daec9ef5b071245602c84053827b7451cb62ae`. Technical v120.97 permission consumed; v120.98 has a new exact, single-use FINAL request under permanent owner mandate. Physical acceptance pending, progress 58% (7/12). No claim that v120.98 is published yet.
+
 ## 2026-12-30 — Granada Focus storage cross-version continuation
 
 **58% (7/12), unchanged.** [v120.97](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.97) remains official stable, 9 assets. [PR #548](https://github.com/michels-lab/IG-Cleaner-Pro/pull/548) continuation: guarded sparse codec rejects accidental old-reader writes, explicit quota-checked legacy conversion, portable backup guard, native Windows recovery recognition and strengthened cloud account hydration regression. Previous head `2baecb5bf42a85a64cc3d34a69f00784fd39e31e`: 4 hosted workflows passed, generic CI skipped (draft), Windows preview run [52788947085](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52788947085) failed on an unhydrated B fixture; corrected test requires no cross-account writes before valid B hydration. [Owning audit](docs/audits/2026-12-30-focus-storage-capacity.md). Local cross-version tests exercise the exact released v120.97 readers, quota and failed conversion, legacy conversion/old write/upgrade, 10k synthetic profiles, Windows recovery and portable history. New exact CI and physical acceptance remain pending; no new release or complete IndexedDB migration. MASTER_SYNC_BLOCKED: master #329 head `0d41816eda25058d89c6328371d47b91aaa95dc9`, run 52776941085 failed; prior product record comment posted. No owner data or real account actions.
@@ -571,7 +575,7 @@ Local-first Instagram export analyzer by **Michel's Lab**. Review Following/Foll
 
 **New in v120.71:** Windows/Desktop has **two independently pinned InstaCleaner account tabs/windows** (open in tab / detach to window) and can request **two isolated persistent Chrome windows** for manual login to different Instagram accounts. Each owner/account Chrome login uses a different user-data folder, separate from exported robot data. The read-only Followers/Following bulk scanner offers owner-bound Recomendado/Más pausado/Personalizado safety controls and mandatory cooldown. **This is NOT two concurrent automated Unfollow/Cancel robots**: relationship-changing workers remain serial, and complete results with the owner's actual Instagram logins still need physical acceptance.
 
-**Current published stable: v120.96. Next reserved version: v120.97, not published.**
+**Current published stable: v120.97. Next reserved version: v120.98, not published.**
 
 v120.92 is published and one-time owner authorization is consumed; v120.93 is authorized under the standing owner mandate, gated by all automated checks. Physical acceptance remains pending.
 
