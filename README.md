@@ -1,3 +1,7 @@
+## 2026-12-30 — v120.96 FINAL publication verified
+
+**v120.96 — official stable GitHub release, published December 30, 2026 (UTC).** [Download 9 verified assets](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.96) · [governed publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52731079500) **4/4 SUCCESS**. Exact source `985b226bd5008918650b72166c7e510646b8f070`, release ID 503775552, published 2026-12-30T10:39:52Z, nine uploaded SHA-256 assets; non-draft/non-prerelease. Setup SHA-256 `0d3677077d840e16351b167cdf29fb3b31689814c9c02b4d195283dc4804c976`. Windows installed preview passed on the same SHA. Technical v120.96 request consumed; v120.97 reserved without an active technical request under permanent owner mandate. Physical owner/account acceptance pending, 58% (7/12). [Independent Windows Vault correction #542](https://github.com/michels-lab/IG-Cleaner-Pro/pull/542) is not included in v120.96.
+
 ## 2026-12-30 — Granada v120.96 combined candidate (not published)
 
 **58% (7/12), unchanged.** [#539](https://github.com/michels-lab/IG-Cleaner-Pro/pull/539) default pacing 8000/20 min, minimum 6 s, rest 6 min after 80, editable existing settings preserved; 5/5 exact CI and merged `92a519a504d3271a74b640327c68ba530e575345`. [#540](https://github.com/michels-lab/IG-Cleaner-Pro/pull/540) adds explicit independent ordinary Chrome manual login controls for selected Action/Counts workspace; first existing session and journals remain untouched. Installed QA exposed missing HTML handlers; source now contains both buttons and handler bodies, executable Node regression and four hosted checks pass; Windows installed preview pending at preparation. Exact combined candidate must pass all hosted/publisher gates before stable publication. Meta verification remains manual; no live account changes, bypass, or physical acceptance. Main Repo progress receipt [#329](https://github.com/michels-lab/Michel-Software-Standards/pull/329) pending canonical validation; not represented as synchronized.
@@ -36,7 +40,7 @@ This published release corrects the ranking contract: every valid same-account A
 
 ## Estado actual — 22-dic-2026
 
-**Última estable publicada: [v120.95](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.95)** · [auditoría](docs/INFRASTRUCTURE_AUDIT.md).
+**Última estable publicada: [v120.96](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.96)** · [auditoría](docs/INFRASTRUCTURE_AUDIT.md).
 
 ## 2026-12-17 — Granada de convergencia y candidato FINAL v120.84
 
@@ -555,7 +559,7 @@ Local-first Instagram export analyzer by **Michel's Lab**. Review Following/Foll
 
 **New in v120.71:** Windows/Desktop has **two independently pinned InstaCleaner account tabs/windows** (open in tab / detach to window) and can request **two isolated persistent Chrome windows** for manual login to different Instagram accounts. Each owner/account Chrome login uses a different user-data folder, separate from exported robot data. The read-only Followers/Following bulk scanner offers owner-bound Recomendado/Más pausado/Personalizado safety controls and mandatory cooldown. **This is NOT two concurrent automated Unfollow/Cancel robots**: relationship-changing workers remain serial, and complete results with the owner's actual Instagram logins still need physical acceptance.
 
-**Current published stable: v120.95. Next reserved version: v120.96, not published.**
+**Current published stable: v120.96. Next reserved version: v120.97, not published.**
 
 v120.92 is published and one-time owner authorization is consumed; v120.93 is authorized under the standing owner mandate, gated by all automated checks. Physical acceptance remains pending.
 

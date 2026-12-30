@@ -1,3 +1,7 @@
+## 2026-12-30 — v120.96 FINAL publication verified
+
+**v120.96 — official stable GitHub release, published December 30, 2026 (UTC).** [Download 9 verified assets](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.96) · [governed publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52731079500) **4/4 SUCCESS**. Exact source `985b226bd5008918650b72166c7e510646b8f070`, release ID 503775552, published 2026-12-30T10:39:52Z, nine uploaded SHA-256 assets; non-draft/non-prerelease. Setup SHA-256 `0d3677077d840e16351b167cdf29fb3b31689814c9c02b4d195283dc4804c976`. Windows installed preview passed on the same SHA. Technical v120.96 request consumed; v120.97 reserved without an active technical request under permanent owner mandate. Physical owner/account acceptance pending, 58% (7/12). [Independent Windows Vault correction #542](https://github.com/michels-lab/IG-Cleaner-Pro/pull/542) is not included in v120.96.
+
 ## 2026-12-30 — Granada v120.96 combined candidate (not published)
 
 **58% (7/12), unchanged.** [#539](https://github.com/michels-lab/IG-Cleaner-Pro/pull/539) default pacing 8000/20 min, minimum 6 s, rest 6 min after 80, editable existing settings preserved; 5/5 exact CI and merged `92a519a504d3271a74b640327c68ba530e575345`. [#540](https://github.com/michels-lab/IG-Cleaner-Pro/pull/540) adds explicit independent ordinary Chrome manual login controls for selected Action/Counts workspace; first existing session and journals remain untouched. Installed QA exposed missing HTML handlers; source now contains both buttons and handler bodies, executable Node regression and four hosted checks pass; Windows installed preview pending at preparation. Exact combined candidate must pass all hosted/publisher gates before stable publication. Meta verification remains manual; no live account changes, bypass, or physical acceptance. Main Repo progress receipt [#329](https://github.com/michels-lab/Michel-Software-Standards/pull/329) pending canonical validation; not represented as synchronized.
@@ -66,7 +70,7 @@ Owner explicitly authorized official stable distribution for subsequent physical
 
 > **Auth email issue (2026-10-11):** Hosted Supabase Auth/Brevo email templates remain a separate unresolved infrastructure check; successful GitHub release does not certify OTP deliverability.
 
-Current published stable: **v120.95**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.95), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52681602766), 9 SHA-256 assets. The next reserved development version **v120.96 is authorized for governed FINAL publication only after exact-source gates pass**. Permanent owner authorization remains active; all exact-source gates are mandatory. Physical startup acceptance remains open.
+Current published stable: **v120.96**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.96), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52731079500), 9 SHA-256 assets. The next reserved development version **v120.97 has no active technical release request**. Permanent owner authorization remains active; all exact-source gates are mandatory. Physical startup acceptance remains open.
 
 ## v120.41 — Safe app-user switch and Desktop Instagram registry refresh
 
@@ -163,7 +167,7 @@ Manual/device validation is still required before calling the Android stable art
 
 ## Release rule
 
-The next reserved release target is **v120.96**, not published. The v120.95 technical request was consumed; standing owner authority remains active. Physical acceptance remains pending.
+The next reserved release target is **v120.97**, not published. The v120.96 technical request was consumed; standing owner authority remains active. Physical acceptance remains pending.
 
 Authority: `release/distribution-manifest.json`.
 
