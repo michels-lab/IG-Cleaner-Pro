@@ -1,4 +1,26 @@
 {
+  "granada_windows_vault_calendar_20261230": {
+    "date": "2026-12-30",
+    "scope": "Windows Vault calendar integrity #448; offline correction candidate",
+    "base_sha": "c6550b7e545416a6aa8776c237659396a3bb809b",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "local_validation": "Original negative regression 7 failures; corrected targeted fixture PASS; full Windows updater suite 96/96 PASS (offline Linux Python)",
+    "latest_verified_stable": "v120.95",
+    "combined_v12096_merge": "985b226bd5008918650b72166c7e510646b8f070",
+    "publisher_run": 52731079500,
+    "windows_preview_run": 52731079529,
+    "hosted_candidate_qa": "pending",
+    "owner_physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED",
+    "master_pr": 329,
+    "master_run": 52728465346,
+    "master_attempt": 3,
+    "master_head": "302008a193e6285fd8df68f7839f1614e4807a9e",
+    "master_reason": "Two required jobs failed with no steps returned on third attempt"
+  },
   "candidate_android_developer_retirement_20261229": {
     "status": "source candidate; exact CI and installed QA pending",
     "scope": "Retire separate Android Developer build type and emulator workflow, and Windows independent Developer installer workflow/recipe; run official tests and retain legacy write protections",
@@ -16,8 +38,8 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.96 combined candidate: default pacing merged, scoped explicit sign-in candidate; exact QA pending",
-  "last_source_merge": "92a519a504d3271a74b640327c68ba530e575345",
+  "phase": "v120.96 merged and publisher pending; independent Windows recovery calendar #448 candidate; exact hosted QA pending",
+  "last_source_merge": "985b226bd5008918650b72166c7e510646b8f070",
   "latest_verified_stable": "v120.95",
   "release_hold": false,
   "owner_physical_acceptance": false,
@@ -128,7 +150,7 @@
       ]
     }
   ],
-  "next_step": "Complete #540 exact installed QA, integrate combined candidate, publish only after mandatory exact automated gates; owner physical review remains post-release.",
+  "next_step": "Verify v120.96 final publisher and installed Windows QA; validate #448 recovery calendar candidate on exact hosted SHA, reconcile master #329 after provider recovery; five physical gates pending.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-12-29",
