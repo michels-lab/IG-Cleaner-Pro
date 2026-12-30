@@ -1,3 +1,11 @@
+## 2026-12-30 — Granada v120.96 combined candidate (not published)
+
+**58% (7/12), unchanged.** [#539](https://github.com/michels-lab/IG-Cleaner-Pro/pull/539) default pacing 8000/20 min, minimum 6 s, rest 6 min after 80, editable existing settings preserved; 5/5 exact CI and merged `92a519a504d3271a74b640327c68ba530e575345`. [#540](https://github.com/michels-lab/IG-Cleaner-Pro/pull/540) adds explicit independent ordinary Chrome manual login controls for selected Action/Counts workspace; first existing session and journals remain untouched. Installed QA exposed missing HTML handlers; source now contains both buttons and handler bodies, executable Node regression and four hosted checks pass; Windows installed preview pending at preparation. Exact combined candidate must pass all hosted/publisher gates before stable publication. Meta verification remains manual; no live account changes, bypass, or physical acceptance. Main Repo progress receipt [#329](https://github.com/michels-lab/Michel-Software-Standards/pull/329) pending canonical validation; not represented as synchronized.
+
+## 2026-12-29 — v120.95 FINAL publication verified
+
+[Official stable v120.95](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.95), [publisher 52681602766](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52681602766) **4/4 SUCCESS**, source `e190b93d0993a956609dfa6de88f0eac7eea91c5`, release ID 503447636, published 2026-12-30T05:00:01Z (UTC), 9 uploaded SHA-256 assets; non-draft/non-prerelease. Setup digest `bbd1574aa74dd3023fbc73e6bc8aded631ab285bac0aa6fa71fbe0aa178ea590`. The v120.95 request is consumed. Physical owner acceptance remains pending.
+
 ## 2026-12-30 — Owner-requested Profile Counts default pacing (candidate)
 
 Default inputs: 8,000 profiles / 20 minutes, 6 s minimum gap, 6 minute rest every 80 profiles. Existing saved pacing remains editable and unchanged; a fresh account or missing preference field uses the corresponding default instead of another account’s visible setting. No changes to actual scheduler, challenge stops, linked accounts, or existing running jobs. Node regression failed on original defaults and passed on candidate; existing synthetic cross-device Counts suite also passed locally. Exact hosted QA and stable publication remain pending; no live Instagram action performed. P0 remains 7/12 (58%).

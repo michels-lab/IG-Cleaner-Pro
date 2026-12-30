@@ -32,8 +32,8 @@ android {
         applicationId = "com.michelslab.igcleaner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12095
-        versionName = "120.95"
+        versionCode = 12096
+        versionName = "120.96"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

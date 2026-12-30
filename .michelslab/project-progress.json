@@ -10,15 +10,15 @@
   "project": "IG Cleaner Pro",
   "repository": "michels-lab/IG-Cleaner-Pro",
   "role": "application",
-  "as_of": "2026-12-29",
-  "scope": "P0 12 milestones; v120.94 published; five physical gates pending",
+  "as_of": "2026-12-30",
+  "scope": "P0 12 milestones; v120.95 published; five physical gates pending",
   "estimate_method": "equal_weight_verified_milestones",
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "Counts sync, Developer retirement and manual navigation integrated; v120.95 exact FINAL gates pending",
-  "last_source_merge": "1b8940798702c31d68fc36d748018ab07b229e0a",
-  "latest_verified_stable": "v120.94",
+  "phase": "v120.96 combined candidate: default pacing merged, scoped explicit sign-in candidate; exact QA pending",
+  "last_source_merge": "92a519a504d3271a74b640327c68ba530e575345",
+  "latest_verified_stable": "v120.95",
   "release_hold": false,
   "owner_physical_acceptance": false,
   "milestones": [
@@ -128,7 +128,7 @@
       ]
     }
   ],
-  "next_step": "Complete v120.95 exact source and governed publisher gates; verify official assets; post-release owner review pending.",
+  "next_step": "Complete #540 exact installed QA, integrate combined candidate, publish only after mandatory exact automated gates; owner physical review remains post-release.",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-12-29",
@@ -6805,5 +6805,23 @@
     "stable_setup_sha256": "274703235be2c0aaf20d23825e0224640c560c0b8a466c03722fa44f26dbc8a7",
     "physical_acceptance": false,
     "status": "source integrated, FINAL pending"
+  },
+  "granada_20261230_pacing_login": {
+    "pacing_pr": 539,
+    "pacing_head": "f8f3f6fd2367593e216e83db5056bb28c7df8235",
+    "pacing_ci": "5/5 SUCCESS",
+    "pacing_merge": "92a519a504d3271a74b640327c68ba530e575345",
+    "login_pr": 540,
+    "login_head": "2cd6fb628d6b6e3cbb1ea849373f1d9f8677a028",
+    "combined_candidate_base": "71e2fb9ec6a2f64816457bcefa3f705f1d152869",
+    "login_qa": "4/5 SUCCESS, installed Windows pending at preparation",
+    "stable": "v120.95",
+    "stable_source": "e190b93d0993a956609dfa6de88f0eac7eea91c5",
+    "stable_run": 52681602766,
+    "published_at": "2026-12-30T05:00:01Z",
+    "asset_count": 9,
+    "setup_sha256": "bbd1574aa74dd3023fbc73e6bc8aded631ab285bac0aa6fa71fbe0aa178ea590",
+    "physical_acceptance": false,
+    "master_sync": "PR #329 pending; not merged at preparation"
   }
 }
