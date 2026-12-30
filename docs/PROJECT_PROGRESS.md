@@ -1,3 +1,11 @@
+## 2026-12-29 — Granada extension: Windows Developer installer retirement (candidate)
+
+The prior normal Windows preview also built, installed and uploaded an independent Developer setup. Remove that CI step, its artifact paths, both build/test scripts and the separate Inno Setup recipe. Official bounded setup, license wizard, migration, two-account persistence and uninstall gates preserved; four-mutex compatibility with existing installs remains, as do offline legacy privacy/cross-process protections. Local stable-only guard rejects original and injected Windows build routes, corrected fixture PASS; complete Windows installer source contract PASS. Actual Windows installation CI pending. No release or user data removal; 7/12 (58%).
+
+## 2026-12-29 — Granada: retire automatic Android Developer build (candidate)
+
+**58% (7/12 P0) unchanged.** Owner rule 21 of Main Repo already cancelled all Developer Editions. The old publication guard missed ordinary PR CI: the separate `.developer` Gradle variant and two-job Android Developer workflow still built and installed a second APK. Retire the build type, dedicated workflow and emulator entry point; replace the two Developer-only instrumentation cases with official target identity and offline legacy write-protection checks. Preserve internal debug QA, signed stable APK, installed native UI, production signing, release checks, old defensive read-only code and all user data. Local negative test fails on original Gradle; corrected fixture passes; a synthetic reintroduced workflow fails. Exact PR CI and real installed Android checks pending; no new release or physical acceptance. Counts sync PR #535 remains independent.
+
 ## 2026-12-29 — Granada v120.94 candidate (not published)
 
 - Mutuals recovery: current tier is revalidated on saved bulk and individual reopen; retain unconfirmed storage; no fallback across tiers, no exclusion for missing counts. [#533](https://github.com/michels-lab/IG-Cleaner-Pro/pull/533).

@@ -128,7 +128,7 @@ guard_tests = (ROOT / "tests/test_installer_process_guard.ps1").read_text(encodi
 assert "WaitForExit(" in guard and "Kill($true)" in guard
 assert "TimeoutSeconds" in guard and "ExitCode -ne 0" in guard
 assert "Start-Sleep -Seconds 25" in guard_tests and "timed out" in guard_tests
-for tester in ("tools/test_windows_installer.ps1", "tools/test_windows_developer_installer.ps1"):
+for tester in ("tools/test_windows_installer.ps1",):
     body = (ROOT / tester).read_text(encoding="utf-8")
     assert "installer_process_guard.ps1" in body
     assert "Invoke-IgcBoundedProcess" in body
