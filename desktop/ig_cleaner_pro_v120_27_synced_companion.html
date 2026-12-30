@@ -5062,6 +5062,11 @@ function igcRequestFocusTabs(targets,authorized){
     try{return authorized()&&(!(globalThis.igcFocusStorageBaseline||globalThis.igcFocusUnreadableBatch)||igcFocusStorageReady())}
     catch{return false}
   };
+  if(typeof window.igcNativeManualProfileRequest==='function'){
+    if(!valid())return null;
+    try{window.igcNativeManualProfileRequest(targets,valid);return {requested:[...targets],rejected:0}}
+    catch(error){msg(error.message+' No default browser was opened.','w');return {requested:[],rejected:targets.length}}
+  }
   for(const row of targets){
     if(!valid())return null;
     try{window.open(row.href,'_blank','noopener,noreferrer');requested.push(row)}
@@ -8326,7 +8331,10 @@ function reopenLastOpenedBatch(){
   if(!igcCommitManualOpenAttempts(events,scope,'reopen',`Recorded ${rows.length} profile-reopen requests`,
     {count:rows.length,source:contextLabel(lastOpenedBatchMeta),originalOpenedAt:lastOpenedBatchMeta?.openedAt||null})||scope!==igcLocalLedgerScope())return false;
   let errors=0;
-  for(const row of rows){try{window.open(row.href,'_blank','noopener,noreferrer')}catch(error){errors++}}
+  if(typeof window.igcNativeManualProfileRequest==='function'){
+    try{window.igcNativeManualProfileRequest(rows,()=>scope===igcLocalLedgerScope())}
+    catch(error){errors=rows.length;msg(error.message+' No default browser was opened.','w')}
+  }else for(const row of rows){try{window.open(row.href,'_blank','noopener,noreferrer')}catch(error){errors++}}
   sessionStats.opened+=rows.length;
   sessionStats.openBatches+=1;
   sessionStats.reopened=(sessionStats.reopened||0)+rows.length;
@@ -8584,7 +8592,11 @@ function openDoubleCheckNoMeSigueN(n=30){
   if(setActiveFocusBatch('main',rows,`double check no me siguen ${n}`)===false)return false;
   rows.forEach(r=>seen.add(r.username));
   saveDoubleCheckSeen(seen);
-  rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
+  if(typeof window.igcNativeManualProfileRequest==='function'){
+    const originalBatch=activeFocusBatch;
+    try{window.igcNativeManualProfileRequest(rows,()=>activeFocusBatch===originalBatch)}
+    catch(error){msg(error.message+' No default browser was opened.','w')}
+  }else rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
   showSafeFocusPopup('main',rows,`double check no me siguen ${n}`);
 
   logAction('focus',`double check no me siguen ${n}: ${rows.length} perfiles abiertos`,{count:rows.length,source:'double_check_not_following',requested:n});
@@ -8652,7 +8664,11 @@ function openRecheckNotFollowingN(n=30){
   }
 
   if(setActiveFocusBatch('main',rows,`revisión nueva no me siguen ${n}`)===false)return false;
-  rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
+  if(typeof window.igcNativeManualProfileRequest==='function'){
+    const originalBatch=activeFocusBatch;
+    try{window.igcNativeManualProfileRequest(rows,()=>activeFocusBatch===originalBatch)}
+    catch(error){msg(error.message+' No default browser was opened.','w')}
+  }else rows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
   showSafeFocusPopup('main',rows,`revisión nueva no me siguen ${n}`);
   logAction('focus',`revisión nueva no me siguen ${n}: ${rows.length} perfiles abiertos`,{count:rows.length,source:'recheck_not_following',requested:n});
   forceLiveRefresh?.(`Revisión nueva NO ME SIGUE: ${rows.length}/${n} perfiles abiertos`);
@@ -9066,7 +9082,10 @@ function igcOpenManualSelection(all){
     {count:current.length,source:contextLabel(ctx),bad:counts.bad,good:counts.good})||scope!==igcLocalLedgerScope())return false;
   nextOpenContext=null;
   let errors=0;
-  for(const row of current){try{window.open(row.href,'_blank','noopener,noreferrer')}catch(error){errors++}}
+  if(typeof window.igcNativeManualProfileRequest==='function'){
+    try{window.igcNativeManualProfileRequest(current,()=>scope===igcLocalLedgerScope())}
+    catch(error){errors=current.length;msg(error.message+' No default browser was opened.','w')}
+  }else for(const row of current){try{window.open(row.href,'_blank','noopener,noreferrer')}catch(error){errors++}}
   sessionStats.opened+=current.length;sessionStats.openBatches+=1;
   lastOpenedBatchMeta={...ctx,count:current.length,openedAt:Date.now(),mode,bad:counts.bad,good:counts.good};
   showVerifyPopup(current);
@@ -13021,7 +13040,11 @@ function launchReopenFocusBatch(rows,label,n=30,source='recheck_not_following'){
   const finalRows=rows.slice(0,target);
 
   if(setActiveFocusBatch('main',finalRows,label)===false)return false;
-  finalRows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
+  if(typeof window.igcNativeManualProfileRequest==='function'){
+    const originalBatch=activeFocusBatch;
+    try{window.igcNativeManualProfileRequest(finalRows,()=>activeFocusBatch===originalBatch)}
+    catch(error){msg(error.message+' No default browser was opened.','w')}
+  }else finalRows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
 
   // Siempre mostrar confirmación después de abrir, incluyendo recheck/double check.
   showSafeFocusPopup('main',finalRows,label);
@@ -13218,7 +13241,11 @@ function launchRecheckFocusBatchV95(rows,label,n=30,source='recheck_not_followin
   // Keep active batch so the confirmation buttons know what to save.
   if(setActiveFocusBatch('main',finalRows,label)===false)return false;
 
-  finalRows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
+  if(typeof window.igcNativeManualProfileRequest==='function'){
+    const originalBatch=activeFocusBatch;
+    try{window.igcNativeManualProfileRequest(finalRows,()=>activeFocusBatch===originalBatch)}
+    catch(error){msg(error.message+' No default browser was opened.','w')}
+  }else finalRows.forEach(r=>window.open(r.href,'_blank','noopener,noreferrer'));
 
   // Dedicated popup: DO NOT remove rows just because they were already reviewed.
   safeFocusPopupRecheck('main',finalRows,label);
@@ -13421,7 +13448,10 @@ function v96OpenNoMeSigueRecheck(n=30,mode='recheck'){
   catch(error){msg('No pude mostrar Reviewed; la tanda permanece guardada.','w');return false;}
   if(igcLocalLedgerScope()!==observed.scope||activeFocusBatch!==batch)return false;
   let rejected=0;
-  for(const row of batch.rows){
+  if(typeof window.igcNativeManualProfileRequest==='function'){
+    try{window.igcNativeManualProfileRequest(batch.rows,()=>igcLocalLedgerScope()===observed.scope&&activeFocusBatch===batch)}
+    catch(error){rejected=batch.rows.length;msg(error.message+' No default browser was opened.','w')}
+  }else for(const row of batch.rows){
     try{window.open(row.href,'_blank','noopener,noreferrer')}catch(error){rejected++;}
   }
   try{recordRowsHistory(batch.rows,'open',{kind:'main',label,mode})}catch{msg('No se guardó el historial de aperturas; conserva un respaldo.','w');}
@@ -13599,7 +13629,11 @@ function igcOpenReviewedFocusMember(batch,scope,frozen,index){
   if(batch.kind==='pending'&&!igcEnsurePendingOpenedBeforeTabs(one))return false;
   if(batch.kind==='main'&&['recheck','double'].includes(batch.reviewMode)&&!igcEnsureRecheckCycleRows(one))return false;
   if(!authorized()||!igcPendingReviewMatches(batch,one.rows,true))return reject();
-  try{window.open(target.href,'_blank','noopener,noreferrer')}
+  try{
+    if(typeof window.igcNativeManualProfileRequest==='function')
+      window.igcNativeManualProfileRequest([target],()=>authorized()&&igcPendingReviewMatches(batch,one.rows,true));
+    else window.open(target.href,'_blank','noopener,noreferrer');
+  }
   catch{msg('Browser rejected the individual profile request. The saved batch is unchanged.','w');return false;}
   // A request is not proof of a visible tab or a completed review.
   if(igcLocalLedgerScope()!==scope)return false;
@@ -20402,6 +20436,85 @@ function actionOwner(){
  const p=window.IGC_INSTAGRAM_PROFILES||{};
  return {owner:String(p.owner||""),account:String(p.active||"")};
 }
+
+// Windows manual review uses the already-initialized normal Automations
+// Chrome profile. The web/Android browser behavior remains unchanged.
+// This route never uses the Automation issue-review action journal.
+if(actionBridge){
+ let manualNavigationTail=Promise.resolve(),manualNavigationTicket=0;
+ const manualProfileFromUrl=href=>{
+  try{
+   const url=new URL(href);
+   if(url.protocol!=='https:'||!['www.instagram.com','instagram.com'].includes(url.hostname)||
+      url.port||url.username||url.password||url.search||url.hash)return '';
+   const m=/^\/([a-z0-9._]{1,30})\/?$/i.exec(url.pathname);
+   const name=m?.[1]?.toLowerCase()||'';
+   return ['accounts','direct','explore','stories','reels','reel','p','about'].includes(name)?'':name;
+  }catch{return ''}
+ };
+ window.igcNativeManualProfileRequest=function(rows,authorized=()=>true){
+  const selection=actionOwner(),identity=igcLocalLedgerScope(),registry=window.IGC_INSTAGRAM_PROFILES;
+  const usernames=(Array.isArray(rows)?rows:[]).map(r=>{
+   const name=manualProfileFromUrl(r?.href);
+   if(!name||name!==String(r?.username||'').toLowerCase())throw Error('Invalid manual profile link.');
+   return name;
+  });
+  const valid=()=>identity===igcLocalLedgerScope()&&selection.owner===igcOwnerFingerprint()&&
+   (!!registry?.verified||selection.account==='legacy')&&authorized();
+  if(!usernames.length||new Set(usernames).size!==usernames.length||!valid())
+   throw Error('The selected Instagram workspace or manual batch changed.');
+  const batch=typeof activeFocusBatch==='undefined'?null:activeFocusBatch;
+  const ticket=++manualNavigationTicket;
+  const modal=document.getElementById('safeFocusPopup'),label=document.getElementById('safeFocusText');
+  const report=(message,failed=false)=>{
+   if(ticket!==manualNavigationTicket||identity!==igcLocalLedgerScope())return;
+   if(batch&&typeof activeFocusBatch!=='undefined'&&activeFocusBatch===batch&&modal?.style?.display==='flex'&&label)
+    label.textContent=message+' Confirm only profiles you actually reviewed.';
+   try{msg(message,failed?'w':'i')}catch{}
+  };
+  const work=async()=>{
+   let sent=0;
+   try{
+    // Serialize batches and re-check the frozen account/batch before each
+    // dispatch. Neither late acknowledgements nor stale A→B→A callbacks
+    // may start new navigation or alter the next workspace's dialog.
+    for(let i=0;i<usernames.length;i+=100){
+     if(!valid())return;
+     const list=usernames.slice(i,i+100);
+     const response=await requestAction('open-manual-profiles',{...selection,usernames:list});
+     if(!valid())return;
+     if(response?.owner!==selection.owner||response?.account!==selection.account||
+        response?.status!=='opening'||response?.relationship_action!==false||
+        JSON.stringify(response.usernames)!==JSON.stringify(list))
+      throw Error('Chrome response does not match the selected workspace and profiles.');
+     sent+=list.length;
+    }
+    report('Requested '+sent+' profiles in the saved Automations Chrome session. Verify that Instagram is signed in and each profile is visible.');
+   }catch(e){
+    report('Manual Chrome request stopped after '+sent+' acknowledged profiles: '+e.message+
+     ' No default browser was opened. The saved review batch is unchanged.',true);
+   }
+  };
+  manualNavigationTail=manualNavigationTail.then(work,work);
+  return true;
+ };
+ // Plain profile links (including manual table/Counts links) use the same
+ // route; existing specialized Automation click handlers keep their own
+ // journal semantics. Author/social links and non-profile URLs stay normal.
+ const manualLink=event=>{
+  if(event.defaultPrevented||event.button!==undefined&&event.button!==0&&event.button!==1)return;
+  const link=event.target?.closest?.('a[href]');
+  if(!link||link.classList?.contains('aboutSocial')||link.target!=='_blank')return;
+  const username=manualProfileFromUrl(link.href);
+  if(!username)return;
+  event.preventDefault();
+  try{window.igcNativeManualProfileRequest([{username,href:link.href}])}
+  catch(e){try{msg(e.message+' No default browser was opened.','w')}catch{}}
+ };
+ document.addEventListener('click',manualLink);
+ document.addEventListener('auxclick',manualLink);
+}
+
 // Owner-authorized on-demand LIVE relationship snapshot. Separate from
 // imported ZIP, Profile Counts, Followback Audit and any mutation robot.
 let igcLiveOffset=0,igcLivePollId=0,igcLivePending=false,igcLiveGeneration=0;
