@@ -120,14 +120,27 @@ WINDOWS_RECOVERY_PANEL = r"""
  // All restore modes accept only a genuinely empty ledger of
  // the expected type. An empty compact history is not populated evidence.
  // Malformed/wrong-type local data is a conflict, not permission to replace.
+ function historyEnvelopeRows(value){
+  if(!value||typeof value!=='object'||Array.isArray(value))return null;
+  const keys=Object.keys(value),version=value.__igcHistoryCompact;
+  const dict=()=>Array.isArray(value.dictionary)&&value.dictionary.every(pair=>Array.isArray(pair)&&pair.length===2);
+  if(Object.hasOwn(value,'__igcHistorySparse')){
+   return version===3&&value.__igcHistorySparse===4&&!Object.hasOwn(value,'rows')&&
+    Array.isArray(value.sparseRows)&&dict()&&keys.every(k=>['__igcHistoryCompact','__igcHistorySparse','sparseRows','dictionary'].includes(k))?value.sparseRows:null;
+  }
+  if(version===2)return Array.isArray(value.rows)&&keys.every(k=>['__igcHistoryCompact','rows'].includes(k))?value.rows:null;
+  if(version===3)return Array.isArray(value.rows)&&dict()&&
+   (!Object.hasOwn(value,'__igcHistoryLegacyMode')||value.__igcHistoryLegacyMode===true)&&
+   keys.every(k=>['__igcHistoryCompact','rows','dictionary','__igcHistoryLegacyMode'].includes(k))?value.rows:null;
+  return null;
+ }
  function emptyOrdinary(key,raw){
   const value=JSON.parse(raw);
   if(['ig_v13_protected','ig_v13_done','ig_v39_action_log','ig_v47_pending_requests','ig_v47_pending_opened','igc_pending_double_check_seen_v1','ig_cleaner_v96_double_check_seen','ig_cleaner_v96_recheck_seen','ig_cleaner_v95_recheck_seen'].includes(key))return Array.isArray(value)&&value.length===0;
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   if(key==='ig_v69_profile_history'&&Object.hasOwn(value,'__igcHistoryCompact')){
-   if(![2,3].includes(value.__igcHistoryCompact)||!Array.isArray(value.rows)||value.rows.length)return false;
-   return value.__igcHistoryCompact===2?Object.keys(value).every(k=>['__igcHistoryCompact','rows'].includes(k)):
-    Array.isArray(value.dictionary)&&value.dictionary.every(pair=>Array.isArray(pair)&&pair.length===2)&&Object.keys(value).every(k=>['__igcHistoryCompact','rows','dictionary'].includes(k));
+   const rows=historyEnvelopeRows(value);
+   return rows!==null&&rows.length===0;
   }
   return Object.keys(value).length===0;
  }
@@ -163,7 +176,7 @@ WINDOWS_RECOVERY_PANEL = r"""
   return chosen.some(key=>{
    const data=JSON.parse(doc.values[key]);
    if(key===countsKey)return Array.isArray(data.latest)&&Array.isArray(data.history)&&!!(data.latest.length||data.history.length);
-   if(key==='ig_v69_profile_history'&&Object.hasOwn(data,'__igcHistoryCompact'))return Array.isArray(data.rows)&&!!data.rows.length;
+   if(key==='ig_v69_profile_history'&&Object.hasOwn(data,'__igcHistoryCompact')){const rows=historyEnvelopeRows(data);return rows!==null&&rows.length>0;}
    return !empty(doc.values[key]);
   });
  }

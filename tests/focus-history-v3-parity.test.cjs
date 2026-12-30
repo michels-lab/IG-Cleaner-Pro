@@ -67,6 +67,10 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   vm.runInContext(source,ctx,{timeout:4000});
   const v2=JSON.stringify(ctx.igcPackProfileHistory(records));
   const v3=JSON.stringify(ctx.igcPackProfileHistoryV3(records));
+  const v4=JSON.stringify(ctx.igcPackProfileHistoryV4(records));
+  assert(v4.length<v3.length,entry+": sparse v4 must improve on v3");
+  assert.equal(JSON.stringify(ctx.igcUnpackProfileHistory(JSON.parse(v4))),exact,
+    entry+": v4 must preserve all fields and events");
   assert(v3.length<v2.length*0.8,entry+": dictionary should save >20% over v2");
   assert(v3.length<exact.length*.70,entry+": v3 should save >30% vs uncompressed");
   assert.equal(JSON.stringify(ctx.igcUnpackProfileHistory(JSON.parse(v3))),exact,
@@ -80,7 +84,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   ctx.loadProfileHistory();
   assert.equal(JSON.stringify(ctx.profileHistory),exact);
   assert.equal(ctx.igcProfileHistoryLoadError,false);
-  assert.equal(JSON.parse(persisted.get("A::history")).__igcHistoryCompact,3);
+  assert.equal(JSON.parse(persisted.get("A::history")).__igcHistorySparse,4);
   assert.equal(persisted.get(extra),savedReviewed);
 
   // Old v2 compact data must be migratable again (the earlier code skipped
@@ -91,7 +95,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   assert.equal(persisted.get("A::history"),v2);
   assert.equal(ctx.igcProfileHistoryLoadError,false);
   denied=false;ctx.loadProfileHistory();
-  assert.equal(JSON.parse(persisted.get("A::history")).__igcHistoryCompact,3);
+  assert.equal(JSON.parse(persisted.get("A::history")).__igcHistorySparse,4);
   assert.equal(JSON.stringify(ctx.profileHistory),exact);
 
   // Existing 789+custom reviews MUST survive rejected open-history writes:
@@ -127,7 +131,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
 
   // Corrupted v3 references must fail closed: never overwrite an unreadable
   // historical account with an empty object or a partial repair.
-  const malformed=JSON.parse(persisted.get("A::history"));
+  const malformed=ctx.igcPackProfileHistoryV3(ctx.profileHistory);
   const eventField=2+ctx.igcHistoryFieldNames().indexOf("events");
   malformed.rows[0][eventField][0]=[0,1234,malformed.dictionary.length+123];
   const corrupted=JSON.stringify(malformed);
@@ -138,6 +142,13 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   assert.throws(()=>ctx.recordRowsHistory([{username:"not.safely.opened"}],"open"),
     /Cannot modify unreadable/);
   assert.equal(persisted.get("A::history"),corrupted);
+  const bad4=JSON.parse(savedA);
+  bad4.sparseRows[0][2]=1<<20;
+  const bad4Raw=JSON.stringify(bad4);
+  persisted.set("A::history",bad4Raw);ctx.loadProfileHistory();
+  assert.equal(ctx.igcProfileHistoryLoadError,true);
+  assert.throws(()=>ctx.saveProfileHistory(),/Cannot overwrite unreadable/);
+  assert.equal(persisted.get("A::history"),bad4Raw);
   persisted.set("A::history",savedA);
   ctx.loadProfileHistory();
   assert.equal(ctx.igcProfileHistoryLoadError,false);
@@ -176,5 +187,5 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
 
   assert(warnings.some(t=>t.includes("compaction deferred")),
     entry+": failed v2 migration needs explicit non-destructive diagnostics");
-  console.log("PASS "+entry+": v3 lossless 789x25 events, prior v2 migration, quota/retry, 30-person Focus, A-B-A and invalid data protection");
+  console.log("PASS "+entry+": v3/v4 lossless 789x25 events, prior v2 migration, quota/retry, 30-person Focus, A-B-A and invalid data protection");
 }

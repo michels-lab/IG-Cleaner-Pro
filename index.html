@@ -3622,6 +3622,7 @@ table{border-collapse:separate!important;border-spacing:0!important}thead th{bac
     </div>
 <div class="btnrow">
 <button class="btn primary" onclick="exportFullBackup()">⬇ Exportar respaldo completo</button>
+<button class="btn" onclick="igcPrepareHistoryForOlderVersion()">Prepare history for older version</button>
 <label class="btn purple">⬆ Importar respaldo completo <input accept=".json" onchange="importFullBackup(this)" type="file"/></label>
 <button class="btn red" onclick="clearLocalProgress()">🗑 Borrar protegidos/revisados/configuración</button>
 </div>
@@ -4515,11 +4516,39 @@ function igcPackProfileHistory(history){
       return field==='events'?igcPackHistoryEvents(entry[field]):entry[field];
     });
     const extras={};
-    for(const [key,value] of Object.entries(entry))if(!fields.includes(key))extras[key]=value;
+    for(const [key,value] of Object.entries(entry))if(!fields.includes(key))Object.defineProperty(extras,key,{value,enumerable:true,writable:true,configurable:true});
     return [user,mask,...values,extras];
   })};
 }
 function igcUnpackProfileHistory(saved){
+  // Old v120.97 readers reject this envelope before interpreting rows as
+  // profile identities. Never publish a naked unknown version on their key.
+  if(saved&&Object.hasOwn(saved,'__igcHistorySparse')){
+    if(saved.__igcHistoryCompact!==3||saved.__igcHistorySparse!==4||
+       Object.keys(saved).some(key=>!['__igcHistoryCompact','__igcHistorySparse','dictionary','sparseRows'].includes(key))||
+       !Array.isArray(saved.sparseRows)||!Array.isArray(saved.dictionary)||
+       saved.dictionary.some(pair=>!Array.isArray(pair)||pair.length!==2))
+      throw Error('Invalid v4 profile history');
+    const fields=igcHistoryFieldNames(),seen=new Set(),limit=1<<fields.length;
+    const rows=saved.sparseRows.map(row=>{
+      if(!Array.isArray(row)||typeof row[0]!=='string'||seen.has(row[0]))throw Error('Invalid v4 history row');
+      const [user,mask,defaults]=row;seen.add(user);
+      if(mask===-1&&row.length===3)return row;
+      if(!Number.isInteger(mask)||mask<0||mask>=limit||!Number.isInteger(defaults)||defaults<0||defaults>=limit||(defaults&mask)!==defaults)
+        throw Error('Invalid v4 history field mask');
+      let next=3;
+      const values=fields.map((field,i)=>{
+        if(!(mask&(1<<i)))return null;
+        if(defaults&(1<<i))return igcHistoryDefault(i,user);
+        if(next>=row.length-1)throw Error('Truncated v4 history row');
+        return row[next++];
+      });
+      if(next!==row.length-1||!row[next]||typeof row[next]!=='object'||Array.isArray(row[next]))
+        throw Error('Invalid v4 history extras');
+      return [user,mask,...values,row[next]];
+    });
+    return igcUnpackProfileHistory({__igcHistoryCompact:3,dictionary:saved.dictionary,rows});
+  }
   // v3 shares v2's exact field-mask decoder. Re-expand only dictionary-backed
   // event details, then reuse its strict row validation and prototype-safe keys.
   if(saved&&saved.__igcHistoryCompact===3){
@@ -4548,7 +4577,7 @@ function igcUnpackProfileHistory(saved){
     });
     return igcUnpackProfileHistory({__igcHistoryCompact:2,rows});
   }
-  if(!saved||saved.__igcHistoryCompact!==2)return saved||{};
+  if(!saved||saved.__igcHistoryCompact!==2){if(saved&&Object.hasOwn(saved,'__igcHistoryCompact'))throw Error('Unknown profile history format');return saved||{};}
   if(!Array.isArray(saved.rows))throw Error('Invalid compact profile history');
   const fields=igcHistoryFieldNames(),result={};
   for(const record of saved.rows){
@@ -4589,13 +4618,40 @@ function igcPackProfileHistoryV3(history){
   });
   return {__igcHistoryCompact:3,dictionary,rows};
 }
+function igcHistoryDefault(index,username){
+  if(index===0)return username;
+  if(index>=1&&index<=7)return 0;
+  if(index===8||index===9)return '';
+  if(index===10)return [];
+  throw Error('Invalid history default');
+}
+function igcPackProfileHistoryV4(history){
+  // Preserve v3 event dictionary, but omit absent fields and exact defaults.
+  // No timestamps, identities, counters or events are dropped.
+  const packed=igcPackProfileHistoryV3(history),fields=igcHistoryFieldNames();
+  const rows=packed.rows.map(row=>{
+    if(row[1]===-1)return row;
+    const [username,mask]=row,values=[];let defaults=0;
+    fields.forEach((field,i)=>{
+      if(!(mask&(1<<i)))return;
+      const value=row[i+2],fallback=igcHistoryDefault(i,username);
+      if(value===fallback||(i===10&&Array.isArray(value)&&value.length===0))defaults|=1<<i;
+      else values.push(value);
+    });
+    return [username,mask,defaults,...values,row[fields.length+2]];
+  });
+  return {__igcHistoryCompact:3,__igcHistorySparse:4,dictionary:packed.dictionary,sparseRows:rows};
+}
 function igcCompactHistoryText(history){
-  // Keep the smallest exact representation. Plain and v2 remain readable;
-  // v3 never increases storage or changes exported in-memory history.
+  // A deliberate downgrade pins the workspace to the old-reader contract.
+  if(globalThis.igcHistoryLegacyModeScope===igcHistoryStorageScope())
+    return JSON.stringify({...igcPackProfileHistoryV3(history||{}),__igcHistoryLegacyMode:true});
+  // Choose the smallest exact encoding; all four formats remain readable.
   const plain=JSON.stringify(history||{});
   const compact2=JSON.stringify(igcPackProfileHistory(history||{}));
   const compact3=JSON.stringify(igcPackProfileHistoryV3(history||{}));
-  return [plain,compact2,compact3].reduce((best,text)=>text.length<best.length?text:best);
+  const compact4=JSON.stringify(igcPackProfileHistoryV4(history||{}));
+  return [plain,compact2,compact3,compact4].reduce((best,text)=>text.length<best.length?text:best);
 }
 function igcHistoryStorageScope(){
   const p=typeof window==='undefined'?null:window.IGC_INSTAGRAM_PROFILES;
@@ -4603,6 +4659,52 @@ function igcHistoryStorageScope(){
 }
 function igcObserveProfileHistory(raw,scope=igcHistoryStorageScope()){
   globalThis.igcProfileHistoryBaseline={raw,scope};
+}
+function igcPrepareLegacyHistory(){
+  // Explicit downgrade only: no deletion, no lossy conversion, no change
+  // to any other scoped ledger. A v3 representation may not fit the quota.
+  const scope=igcHistoryStorageScope(),priorMode=globalThis.igcHistoryLegacyModeScope;
+  if(igcProfileHistoryLoadError)throw Error('Cannot convert unreadable profile history');
+  const saved=localStorage.getItem(LS_PROFILE_HISTORY),observed=globalThis.igcProfileHistoryBaseline;
+  if(!observed||observed.scope!==scope||observed.raw!==saved||igcHistoryStorageScope()!==scope)
+    throw Error('Saved profile history changed; reload before converting');
+  const decoded=igcUnpackProfileHistory(JSON.parse(saved??'{}'));
+  const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?
+    Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+  if(JSON.stringify(canonical(decoded))!==JSON.stringify(canonical(profileHistory)))
+    throw Error('Saved profile history differs from memory');
+  const pinned={...igcPackProfileHistoryV3(decoded),__igcHistoryLegacyMode:true};
+  const raw=JSON.stringify(pinned);
+  if(JSON.stringify(canonical(igcUnpackProfileHistory(JSON.parse(raw))))!==JSON.stringify(canonical(decoded)))
+    throw Error('Compatible history readback differs');
+  try{
+    if(igcHistoryStorageScope()!==scope||localStorage.getItem(LS_PROFILE_HISTORY)!==saved||igcHistoryStorageScope()!==scope)
+      throw Error('Saved profile history changed before conversion');
+    localStorage.setItem(LS_PROFILE_HISTORY,raw);
+    if(igcHistoryStorageScope()!==scope||localStorage.getItem(LS_PROFILE_HISTORY)!==raw||igcHistoryStorageScope()!==scope)
+      throw Error('Compatible history storage readback differs');
+    globalThis.igcHistoryLegacyModeScope=scope;
+    igcObserveProfileHistory(raw,scope);
+    try{if(typeof window!=='undefined')window.igcScheduleWindowsRecovery?.()}catch{}
+    return true;
+  }catch(error){
+    globalThis.igcHistoryLegacyModeScope=priorMode;
+    throw error;
+  }
+}
+function igcPrepareHistoryForOlderVersion(){
+  if(!confirm('Export a full backup first. This conversion preserves your history but needs more storage. Close other app windows and only open an older version if conversion succeeds. Continue?'))return false;
+  try{
+    if(typeof window.igcAutoSwitchGuard==='function'&&window.igcAutoSwitchGuard()!==true)
+      throw Error('Stop automations before converting history');
+    igcPrepareLegacyHistory();
+    msg('Compatible history saved. Close this version before opening the older one.','s');return true;
+  }catch(error){
+    const quota=['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED'].includes(error?.name);
+    msg(quota?'Not enough storage for the older format. Keep this version and your backup; do not clear data.':
+      'Conversion could not be verified. Do not open the older version; keep your backup and reload this account.','e');
+    return false;
+  }
 }
 function saveProfileHistory(){
   if(igcProfileHistoryLoadError)throw Error('Cannot overwrite unreadable saved profile history; restore a backup first');
@@ -4625,6 +4727,8 @@ function loadProfileHistory(){
     const decoded=igcUnpackProfileHistory(persisted);
     if(igcHistoryStorageScope()!==scope)throw Error('History workspace changed while loading');
     profileHistory=decoded;
+    globalThis.igcHistoryLegacyModeScope=persisted?.__igcHistoryCompact===3&&
+      persisted.__igcHistoryLegacyMode===true&&!Object.hasOwn(persisted,'__igcHistorySparse')?scope:null;
     igcProfileHistoryLoadError=false;
     igcObserveProfileHistory(saved,scope);
     // Compaction follows the same stale-writer and exact readback contract.
@@ -4636,6 +4740,7 @@ function loadProfileHistory(){
     }
   }catch(e){
     igcProfileHistoryLoadError=true;
+    globalThis.igcHistoryLegacyModeScope=null;
     console.error('Focus: history storage could not be loaded; writes blocked to prevent losing confirmed history',e);
     profileHistory={};
   }
@@ -5815,7 +5920,7 @@ function igcCommitLedgerPlan(entries,scope=igcLocalLedgerScope()){
     return saved&&typeof saved==='object'&&!Array.isArray(saved)&&
       JSON.stringify(canonical(saved))===JSON.stringify(canonical(entry.memory||{}));
   };
-  const before=new Map(),attempted=[];
+  const before=new Map(),attempted=[];let currentWrite=null;
   try{
     guard();
     for(const entry of entries){
@@ -5830,7 +5935,7 @@ function igcCommitLedgerPlan(entries,scope=igcLocalLedgerScope()){
       if(localStorage.getItem(key)!==before.get(key))throw Error('Ledger changed before write');
       guard();
       if(raw===before.get(key))continue;
-      attempted.push({key,raw});
+      currentWrite={key,raw};attempted.push({key,raw});
       if(raw===null)localStorage.removeItem(key);else localStorage.setItem(key,raw);
       guard();
       if(localStorage.getItem(key)!==raw)throw Error('Ledger readback differs');
@@ -5852,8 +5957,15 @@ function igcCommitLedgerPlan(entries,scope=igcLocalLedgerScope()){
         guard();if(localStorage.getItem(key)!==previous)incomplete=true;
       }catch(_){incomplete=true}
     }
-    msg(incomplete?'Almacenamiento inconsistente: conserva el respaldo y recarga antes de continuar.':
-      'No se guardó el cambio; historial anterior conservado. Recarga esta cuenta si cambió otra ventana.','w');
+    const quota=['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED'].includes(error?.name);
+    const label=currentWrite?.key===(typeof LS_PROFILE_HISTORY==='undefined'?null:LS_PROFILE_HISTORY)?'profile history':
+      currentWrite?.key===(typeof LS_ACTIVE_FOCUS_BATCH==='undefined'?null:LS_ACTIVE_FOCUS_BATCH)?'active batch':
+      currentWrite?.key===(typeof LS_REVIEW_META==='undefined'?null:LS_REVIEW_META)?'review metadata':
+      currentWrite?.key===(typeof LS_DONE==='undefined'?null:LS_DONE)?'reviewed IDs':
+      currentWrite?.key===(typeof LS_PENDING_REVIEW_META==='undefined'?null:LS_PENDING_REVIEW_META)?'pending metadata':'local ledger';
+    const detail=quota?' QuotaExceededError · '+label+(typeof currentWrite?.raw==='string'?' · '+(currentWrite.raw.length*2)+' UTF-16 bytes attempted.':'')+' Conserva los datos; no borres el almacenamiento.':'';
+    msg((incomplete?'Almacenamiento inconsistente: conserva el respaldo y recarga antes de continuar.':
+      'No se guardó el cambio; historial anterior conservado. Recarga esta cuenta si cambió otra ventana.')+detail,'w');
     return false;
   }
 }
@@ -8526,6 +8638,10 @@ function exportCSV(mode){
 }
 
 function exportFullBackup(){
+  // Never label an unreadable history as a complete portable backup.
+  if(igcProfileHistoryLoadError){
+    msg('Cannot export a full backup: saved history could not be read. Preserve your data and recover the history first.','e');return false;
+  }
   const backup={
     version:'v13',
     exportedAt:new Date().toISOString(),

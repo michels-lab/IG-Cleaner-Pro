@@ -473,7 +473,7 @@ HISTORY_FIELDS = ("username", "opened", "reopened", "reviewed", "unconfirmed",
 
 
 def _history_records(value):
-    """Inspect actual profile identities across the existing plain/v2/v3 codecs.
+    """Inspect actual profile identities across the existing plain/v2/v3/v4 codecs.
 
     Do not use envelope keys as profile identities. Reject unknown formats,
     duplicate users and bad dictionary references without rewriting evidence.
@@ -481,13 +481,24 @@ def _history_records(value):
     if not isinstance(value, dict):
         raise ValueError("Invalid profile history.")
     version = value.get("__igcHistoryCompact")
+    if "__igcHistorySparse" in value:
+        # The released v120.97 reader rejects this legacy-recognized but
+        # intentionally non-v3 envelope before touching profile identities.
+        if (version != 3 or type(value["__igcHistorySparse"]) is not int or value["__igcHistorySparse"] != 4
+                or set(value) != {"__igcHistoryCompact", "__igcHistorySparse", "dictionary", "sparseRows"}
+                or not isinstance(value.get("sparseRows"), list)):
+            raise ValueError("Invalid guarded v4 profile history.")
+        value = {"__igcHistoryCompact": 4, "dictionary": value.get("dictionary"), "rows": value["sparseRows"]}
+        version = 4
+    elif version == 4:
+        raise ValueError("Unguarded v4 profile history.")
     if "__igcHistoryCompact" not in value:
         result = value
     else:
-        if type(version) is not int or version not in (2, 3) or not isinstance(value.get("rows"), list):
+        if type(version) is not int or version not in (2, 3, 4) or not isinstance(value.get("rows"), list):
             raise ValueError("Unknown or malformed profile history codec.")
         dictionary = value.get("dictionary", [])
-        if version == 3 and (not isinstance(dictionary, list) or any(not isinstance(pair, list) or len(pair) != 2 for pair in dictionary)):
+        if version in (3, 4) and (not isinstance(dictionary, list) or any(not isinstance(pair, list) or len(pair) != 2 for pair in dictionary)):
             raise ValueError("Invalid profile history dictionary.")
         result = {}
         for row in value["rows"]:
@@ -497,6 +508,27 @@ def _history_records(value):
             if mask == -1 and len(row) == 3:
                 result[user] = row[2]
                 continue
+            if version == 4:
+                if not 0 <= mask < 1 << len(HISTORY_FIELDS) or len(row) < 4 or type(row[2]) is not int:
+                    raise ValueError("Invalid v4 history field mask.")
+                defaults = row[2]
+                if not 0 <= defaults < 1 << len(HISTORY_FIELDS) or defaults & mask != defaults:
+                    raise ValueError("Invalid v4 history defaults.")
+                pos = 3
+                values = []
+                for i in range(len(HISTORY_FIELDS)):
+                    if not mask & (1 << i):
+                        values.append(None)
+                    elif defaults & (1 << i):
+                        values.append(user if i == 0 else 0 if i <= 7 else "" if i <= 9 else [])
+                    else:
+                        if pos >= len(row) - 1:
+                            raise ValueError("Truncated v4 history row.")
+                        values.append(row[pos])
+                        pos += 1
+                if pos != len(row) - 1:
+                    raise ValueError("Invalid v4 history extras.")
+                row = [user, mask, *values, row[pos]]
             if not 0 <= mask < 1 << len(HISTORY_FIELDS) or len(row) != len(HISTORY_FIELDS) + 3 or not isinstance(row[-1], dict):
                 raise ValueError("Invalid profile history field mask.")
             entry = {}
@@ -513,7 +545,7 @@ def _history_records(value):
                             events.append(ev[1])
                         elif ev[0] == 0 and version == 2 and len(ev) == 4:
                             events.append({"ts": ev[1], "event": ev[2], "details": ev[3]})
-                        elif ev[0] == 0 and version == 3 and len(ev) == 3 and type(ev[2]) is int and 0 <= ev[2] < len(dictionary):
+                        elif ev[0] == 0 and version in (3, 4) and len(ev) == 3 and type(ev[2]) is int and 0 <= ev[2] < len(dictionary):
                             pair = dictionary[ev[2]]
                             events.append({"ts": ev[1], "event": pair[0], "details": pair[1]})
                         else:

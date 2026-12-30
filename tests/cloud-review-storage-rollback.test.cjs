@@ -17,7 +17,7 @@ const saved=new Map([
  [keys.opened,'["pendingold"]']
 ]);
 const initial=Object.fromEntries(saved);
-let writes=0,failAt=3,rendered=0;
+let writes=0,failAt=3,rendered=0,silentKey=null;const writtenKeys=[];
 const ctx={
  Date,Set,Map,JSON,String,Number,Object,Error,console,
  LS_DONE:keys.done,LS_PROT:keys.protected,
@@ -31,7 +31,8 @@ const ctx={
  localStorage:{
    getItem:k=>saved.has(k)?saved.get(k):null,
    setItem(k,v){
-     writes++;
+     writes++;writtenKeys.push(k);
+     if(silentKey===k)return;
      if(failAt===writes){const e=Error("QuotaExceededError");e.name="QuotaExceededError";throw e;}
      saved.set(k,v)
    },
@@ -81,5 +82,28 @@ vm.runInContext(script.slice(begin,end),ctx);
   assert.equal(JSON.parse(saved.get(keys.pending)).newpending.reviewedAt,1000);
   assert.equal(ctx.S.stats.statesDown,2);
   assert.equal(rendered,1);
-  console.log("PASS: cloud review storage failure rolls back RAM and disk; success persists both");
+  // Unchanged keys and absent empty keys must not be written. A synthetic
+  // large remote page still changes only its actual decision ledgers.
+  ctx.readCompleteProfileState=async()=>Array.from({length:40000},(_,i)=>({username:"fixture."+i,module:"main"}));
+  ctx.applyOneState=r=>{
+    if(!r.username.endsWith(".0"))return false;
+    ctx.doneSet.add(r.username);ctx.reviewedMeta[r.username]={reviewedAt:2000};return true;
+  };
+  writtenKeys.length=0;
+  await ctx.pullProfileState();
+  assert.deepEqual([...writtenKeys].sort(),[keys.done,keys.reviewed].sort());
+  const preserved=Object.fromEntries(saved),beforeRam=JSON.stringify(ctx.reviewedMeta);
+  ctx.readCompleteProfileState=async()=>[{username:"silent.0",module:"main"}];
+  silentKey=keys.reviewed;
+  await assert.rejects(ctx.pullProfileState(),/No se guardaron las revisiones sincronizadas/);
+  assert.deepEqual(Object.fromEntries(saved),preserved);
+  assert.equal(JSON.stringify(ctx.reviewedMeta),beforeRam);
+  silentKey=null;
+  // Another window has confirmed a decision since our RAM was hydrated.
+  saved.set(keys.reviewed,JSON.stringify({...ctx.reviewedMeta,rival:{reviewedAt:3000}}));
+  const rival=Object.fromEntries(saved);writtenKeys.length=0;
+  await assert.rejects(ctx.pullProfileState(),/changed in another window/);
+  assert.deepEqual(Object.fromEntries(saved),rival);
+  assert.equal(writtenKeys.length,0);
+  console.log("PASS: cloud review rollback, unchanged-key avoidance, large-page selective writes, silent refusal and stale-window fence");
 })().catch(e=>{console.error(e);process.exitCode=1});

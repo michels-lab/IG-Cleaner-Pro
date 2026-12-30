@@ -338,3 +338,21 @@ console.log("PASS: staged manual backup writes, ten quota boundaries, silent rea
   console.log("PASS "+surface+": one backup engine, scope/stale/malformed ingress, quota and silent refusal rollback, deferred reader conflict and successful retry");
  }
 }
+
+
+// Full backup is portable, not a copy of the compact on-disk envelope.
+{
+ const records={"portable.fixture":{username:"portable.fixture",opened:1,reviewed:1,events:[{ts:123,event:"review",details:{decision:"keep"}}]}};
+ const guarded=JSON.stringify(ctx.igcPackProfileHistoryV4(records));
+ ctx.localStorage.setItem("ig_v69_profile_history",guarded);
+ ctx.profileHistory=ctx.igcUnpackProfileHistory(JSON.parse(guarded));
+ ctx.igcProfileHistoryLoadError=false;ctx.exportFullBackup();
+ assert.equal(JSON.stringify(savedBackup.profileHistory),JSON.stringify(records));
+ assert(!Object.hasOwn(savedBackup.profileHistory,"__igcHistorySparse"));
+ const good=savedBackup;
+ ctx.igcProfileHistoryLoadError=true;ctx.profileHistory={};
+ assert.equal(ctx.exportFullBackup(),false);assert.equal(savedBackup,good);
+ assert.equal(ctx.localStorage.getItem("ig_v69_profile_history"),guarded);
+ ctx.igcProfileHistoryLoadError=false;
+ console.log("PASS: guarded v4 exports plain portable history; unreadable history cannot produce a misleading complete backup");
+}

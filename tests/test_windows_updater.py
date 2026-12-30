@@ -2029,6 +2029,44 @@ class WorkspaceRecoveryTests(unittest.TestCase):
             self.assertFalse(item["current_present"])
             self.assertEqual(item["saved_only"],2)
 
+    def test_sparse_v4_history_is_lossless_and_recovery_comparable(self):
+        # username + reviewed + lastOpened + lastDecision + events; defaults
+        # for username and lastOpened keep original type and field presence.
+        mask = sum(1 << i for i in (0, 3, 6, 8, 10))
+        defaults = (1 << 0) | (1 << 6)
+        row = ["alpha", mask, defaults, 1, "keep", [[0, 123, 0]], {"custom": {"x": 1}}]
+        v4 = {"__igcHistoryCompact": 3, "__igcHistorySparse": 4, "dictionary": [["review", {"decision": "keep"}]], "sparseRows": [row]}
+        expected = {"alpha": {"username": "alpha", "reviewed": 1, "lastOpened": 0,
+                              "lastDecision": "keep", "events": [{"ts": 123, "event": "review", "details": {"decision": "keep"}}],
+                              "custom": {"x": 1}}}
+        self.assertEqual(wu._history_records(v4), expected)
+        import runpy
+        legacy_reader = runpy.run_path(str(Path(__file__).parent / "fixtures" / "v12097-history-recovery.py"))["_history_records"]
+        with self.assertRaises(ValueError):
+            legacy_reader(v4)
+        fields = [None] * len(wu.HISTORY_FIELDS)
+        for index, data in ((0, "alpha"), (3, 1), (6, 0), (8, "keep"), (10, [[0, 123, 0]])):
+            fields[index] = data
+        legacy = {"__igcHistoryCompact": 3, "dictionary": v4["dictionary"],
+                  "rows": [["alpha", mask, *fields, {"custom": {"x": 1}}]], "__igcHistoryLegacyMode": True}
+        self.assertEqual(legacy_reader(legacy), expected)
+        self.assertEqual(wu._history_records(legacy), expected)
+        for invalid in ({"__igcHistoryCompact": 4, "rows": [row], "dictionary": v4["dictionary"]},
+                        {**v4, "rows": []}, {**v4, "__igcHistorySparse": True}):
+            with self.assertRaises(ValueError):
+                wu._history_records(invalid)
+        for invalid in ([*row[:2], 1 << 20, *row[3:]], row[:-1], [*row[:-2], [[0, 123, 99]], row[-1]]):
+            with self.assertRaises(ValueError):
+                wu._history_records({**v4, "sparseRows": [invalid]})
+        with TemporaryDirectory() as tmp:
+            store = wu.WorkspaceRecovery(Path(tmp))
+            history = "ig_v69_profile_history"
+            digest = store.capture(self.OWNER, self.ACCOUNT, {history: json.dumps(expected)}, None)["digest"]
+            self._observed(store, "begin_restore", self.OWNER, self.ACCOUNT, digest)
+            report = store.compare_live(self.OWNER, self.ACCOUNT, {history: json.dumps(v4)}, digest)
+            line = next(r for r in report["rows"] if r["ledger"] == history)
+            self.assertEqual((line["same"], line["current_only"], line["saved_only"], line["changed"]), (1, 0, 0, 0))
+
     def test_live_comparison_marks_ambiguous_legacy_and_caps_examples(self):
         with TemporaryDirectory() as tmp:
             store=wu.WorkspaceRecovery(Path(tmp))
