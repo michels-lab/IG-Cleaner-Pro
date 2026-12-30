@@ -20511,8 +20511,8 @@ if(actionBridge){
   try{window.igcNativeManualProfileRequest([{username,href:link.href}])}
   catch(e){try{msg(e.message+' No default browser was opened.','w')}catch{}}
  };
- document.addEventListener('click',manualLink);
- document.addEventListener('auxclick',manualLink);
+ document.addEventListener?.('click',manualLink);
+ document.addEventListener?.('auxclick',manualLink);
 }
 
 // Owner-authorized on-demand LIVE relationship snapshot. Separate from
