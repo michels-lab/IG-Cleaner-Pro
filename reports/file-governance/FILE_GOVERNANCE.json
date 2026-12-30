@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 581,
-  "classified_files_total": 577,
+  "tracked_files_total": 584,
+  "classified_files_total": 580,
   "docs_content_inspected": 205,
   "large_docs_skipped": 4,
   "excluded_reports": 4,
@@ -17,17 +17,18 @@
     "document": 202,
     "index": 6,
     "source": 57,
-    "test": 175,
+    "test": 178,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 11
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "008dc00aa1e4310eca89548e813d0ec94213cfd4a9b89e74e64dbc4beba4c0b3",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "6fca5c802dd92816b8abf12919abdb7934047ee3ac0622a506c453f400be188e",
+  "evidence_fingerprint": "dec0c3840628d3098d8900e923a67dfb9464b0c5a3d524c09034e2c7f58c4dc8",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -90,7 +91,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "8e7469b108a63a0bb89d82436ff6ce0fa02ce609"
+      "blob": "a5723857a63331a9a64d39b47a6dcfd79fbd7633"
     },
     {
       "path": ".github/workflows/desktop-rendered-ui.yml",
@@ -118,7 +119,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "e01dcd83077d8e9e2d8ff9c825d44b440b449039"
+      "blob": "0e61b2200d5c59a2c3ee579817b707e53a5bf02e"
     },
     {
       "path": ".github/workflows/release-docs-contract.yml",
@@ -874,7 +875,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "0af181373828cc3ec0cf5d0a2cb195ae589bdcc9"
+      "blob": "663a8f0df10d0e5dff609977fad7e75d25e2290e"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -2540,7 +2541,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "aa1dd1f200cff4068687ae6774ba7a4b2877b70d"
+      "blob": "f5ba674f2ba1a37a5601b054ddb8c1921d91be03"
     },
     {
       "path": "tests/automation-active-review-queue.test.cjs",
@@ -3031,6 +3032,20 @@
       "purpose": "code/test implementation",
       "certainty": "rule",
       "blob": "285ff9848af4399ec90a32ec8219cbf7076d9686"
+    },
+    {
+      "path": "tests/manual-profile-navigation-browser.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "c2e390e998490c2acac90653f1d25887b8d6820e"
+    },
+    {
+      "path": "tests/manual-profile-navigation.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a8d7fb7aac415faf50605b6e751688033cc0c4c5"
     },
     {
       "path": "tests/manual-review-receipt.test.cjs",
@@ -3572,6 +3587,13 @@
       "blob": "d1a639fdc71193e59429f6b47f4348c1f15b0d49"
     },
     {
+      "path": "tests/test_manual_profile_navigation.py",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "db3e4274cc462f872dca90600940c3b9e866a176"
+    },
+    {
       "path": "tests/test_master_visual_manifest.py",
       "role": "test",
       "purpose": "code/test implementation",
@@ -3919,7 +3941,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "01bb33b8a09b63991753a27d3381765c12ba819f"
+      "blob": "51510f5f7c89e1395cfa40e1061bad02026de3bf"
     },
     {
       "path": "tools/profile_counts_audit.py",
@@ -3933,7 +3955,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "35fbe0f81bd528d26b8321c5cc2d3bb6abea464c"
+      "blob": "2a98cdea7ca147e976c836eba5e456323374b511"
     },
     {
       "path": "tools/profile_counts_instagram.py",
@@ -4113,6 +4135,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "a1d24af81d449ecd",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "9 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, .github/workflows/profile-counts-windows-preview.yml, desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/automation-active-review-browser.test.cjs, tests/manual-profile-navigation-browser.test.cjs, tests/manual-profile-navigation.test.cjs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
