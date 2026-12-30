@@ -23,12 +23,11 @@
     "workflow": 11
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 5
   },
-  "finding_total": 6,
-  "inventory_fingerprint": "9f6349d69631ce2490069dbc009e8250a20caeb48d5a923d0dd59f8663533bcd",
-  "evidence_fingerprint": "01dec576d350a25b115f80498b56a4dac96bc6b46e5554203183a6f2a994a49a",
+  "finding_total": 5,
+  "inventory_fingerprint": "935a8ddeb00ed454950a1042927cede7bd721667a61a67c97c9203b5613b30b4",
+  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -245,7 +244,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "b15fad7499e63d6a9b354cff33b5e7ec1ec100f6"
+      "blob": "b20ca42e639ffb39b3f937eb3ae7401010a1b926"
     },
     {
       "path": "README.md",
@@ -875,7 +874,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "76f7c04e957fec48ec06a9830b0be9e10decfc0a"
+      "blob": "63baa05a66624853c348d090873abd56d2946f9b"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -3038,14 +3037,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c2e390e998490c2acac90653f1d25887b8d6820e"
+      "blob": "300a2a9e7d5808a975c81fea8ac4f375b91dea77"
     },
     {
       "path": "tests/manual-profile-navigation.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a8d7fb7aac415faf50605b6e751688033cc0c4c5"
+      "blob": "e321fe64114dabd0eb85475092b4d9fe8a7762ce"
     },
     {
       "path": "tests/manual-review-receipt.test.cjs",
@@ -3591,7 +3590,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "db3e4274cc462f872dca90600940c3b9e866a176"
+      "blob": "466ec287d78b46c9b83a24f7ba503a2a5dfc7470"
     },
     {
       "path": "tests/test_master_visual_manifest.py",
@@ -3941,7 +3940,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "51510f5f7c89e1395cfa40e1061bad02026de3bf"
+      "blob": "2459aea3d16653c9608b5a9629d7461b6b35298d"
     },
     {
       "path": "tools/profile_counts_audit.py",
@@ -3955,7 +3954,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "2a98cdea7ca147e976c836eba5e456323374b511"
+      "blob": "1cd110366f6103c1022fa68041f60ee620e42cca"
     },
     {
       "path": "tools/profile_counts_instagram.py",
@@ -4135,15 +4134,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "bd9a48a9d9e8b85d",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "2 implementation/config paths changed since this log's last commit; examples: tests/profile-counts-browser-e2e.cjs, tests/profile-counts-ui.test.cjs",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
