@@ -1,3 +1,11 @@
+## 2026-12-29 — Granada v120.95 integrated source, pending FINAL publication
+
+**58% (7/12), unchanged.** #535 synchronized successful immutable dated Profile Counts observations through the account-scoped HTML workspace (7/7 exact CI; merge `3d8392461e24ce0604cbe84149cf7663c43ecaf9`). #536 retired independent Android/Windows Developer builds, retained stable QA and legacy data protection (5/5; merge `c67d8648d1da79bc479efd8e83a30440f556ff5a`). #537 routes native manual review and profile links to the saved account-specific ActionRobot Chrome, never to the separate Profile Counts browser or default browser; no robot action or false login/review assertion (6/6 exact CI, head `5a6e842768f820fb3148e3a4112ea3011a5822e5`, merge `1b8940798702c31d68fc36d748018ab07b229e0a`). Actual signed-in physical account acceptance and native Android count display remain pending; older native measurements require existing dated-history import before cloud sync. No raw exports or credentials are synchronized. All exact-source and final artifact gates remain mandatory.
+
+## 2026-12-29 — v120.94 FINAL publication verified
+
+[Official stable v120.94](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.94), [publisher 52643358549](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52643358549) **4/4 SUCCESS**, source `37bae4373ea95b4b1b8fd941dba2e7f142b807d4`, release ID 503217464, published 2026-12-30T00:21:24Z (UTC), 9 uploaded SHA-256 assets; non-draft/non-prerelease. Setup digest `274703235be2c0aaf20d23825e0224640c560c0b8a466c03722fa44f26dbc8a7`. The v120.94 request is consumed and must never be replayed. This older stable does not include #535–537.
+
 ## Granada — Profile Counts cloud roundtrip candidate (not published)
 
 - Add immutable, SHA-256-keyed successful observations in existing scoped `workspace_state` / `instagram_workspace_state` (separate keys; no changes to `primary`, no raw exports or authentication cookies). Manual full sync and periodic full sync reconcile dated history and latest successful counts; automatic measurement reconciliation is limited to once every two minutes per selected workspace.
@@ -50,7 +58,7 @@ Owner explicitly authorized official stable distribution for subsequent physical
 
 > **Auth email issue (2026-10-11):** Hosted Supabase Auth/Brevo email templates remain a separate unresolved infrastructure check; successful GitHub release does not certify OTP deliverability.
 
-Current published stable: **v120.93**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.93), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52627740364), 9 SHA-256 assets. The next reserved development version **v120.94 is authorized for governed FINAL publication only after exact-source gates pass**. Permanent owner authorization remains active; all exact-source gates are mandatory. Physical startup acceptance remains open.
+Current published stable: **v120.94**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.94), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52643358549), 9 SHA-256 assets. The next reserved development version **v120.95 is authorized for governed FINAL publication only after exact-source gates pass**. Permanent owner authorization remains active; all exact-source gates are mandatory. Physical startup acceptance remains open.
 
 ## v120.41 — Safe app-user switch and Desktop Instagram registry refresh
 
@@ -147,7 +155,7 @@ Manual/device validation is still required before calling the Android stable art
 
 ## Release rule
 
-The next reserved release target is **v120.94**, not published. The v120.93 technical request was consumed; standing owner authority remains active. Physical acceptance remains pending.
+The next reserved release target is **v120.95**, not published. The v120.94 technical request was consumed; standing owner authority remains active. Physical acceptance remains pending.
 
 Authority: `release/distribution-manifest.json`.
 
