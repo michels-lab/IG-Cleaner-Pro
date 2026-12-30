@@ -29,6 +29,22 @@ for path in (root/".github/workflows").glob("*"):
                   "run_android_developer_ui.sh", "IGC_ANDROID_SIGNED_DEVELOPER_REQUIRED",
                   "igcAndroidTestBuildType=developer"):
         assert token.lower() not in content.lower(), f"Retired Android build route: {path.name}: {token}"
+# Windows preview had the same independent installer bypass.
+for retired in ("tools/build_windows_developer_installer.ps1",
+                "tools/test_windows_developer_installer.ps1",
+                "packaging/windows-installer/InstaCleanerProDeveloper.iss"):
+    assert not (root/retired).exists(), "Retired Windows Developer build path: "+retired
+for path in (root/".github/workflows").glob("*"):
+    if path.suffix not in (".yaml",".yml"):
+        continue
+    for token in ("build_windows_developer_installer.ps1", "test_windows_developer_installer.ps1",
+                  "IG-Cleaner-Pro-Windows-Developer-Setup", "InstaCleanerProDeveloper.iss"):
+        assert token.lower() not in path.read_text(encoding="utf-8").lower(), f"Retired Windows build route: {path.name}: {token}"
+windows=read(".github/workflows/profile-counts-windows-preview.yml")
+for token in ("tools/build_windows_installer.ps1", "tools/test_windows_installer_wizard.ps1",
+              "tools/test_windows_installer.ps1", "-VerifyPublishedUpgrade",
+              "Retain Windows installer diagnostics even on failed QA"):
+    assert token in windows, "Official Windows installer validation missing: "+token
 # The public signing, installed UI and stable release checks must remain.
 ci=read(".github/workflows/ci.yml")
 for token in ("gradle :app:assembleRelease", "gradle :app:assembleDebug",
