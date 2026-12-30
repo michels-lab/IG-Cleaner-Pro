@@ -19631,6 +19631,11 @@ window.igcCountsRobotLoad=async function(){
   await window.igcCountsRobotPoll();
  }catch(e){scopedCountsFailure(ctx,'Could not restore saved results: '+e.message)}
 };
+function countsProgressPercentage(done,total){
+ if(!total)return 0;
+ if(done>=total)return 100;
+ return Math.min(99.99,Math.round(Math.max(0,done)/total*10000)/100);
+}
 window.igcCountsRobotPoll=async function(){
  if(!robot)return;
  let ctx;
@@ -19661,7 +19666,7 @@ window.igcCountsRobotPoll=async function(){
   const isReaudit=['oldest_first','double_check_availability'].includes(state.audit_mode),
    auditDone=Number(state.audit_completed||0),
    effectiveDone=isReaudit?auditDone:analyzed;
-  const percentage=total?Math.round(Math.min(total,effectiveDone)/total*100):0;
+  const percentage=countsProgressPercentage(effectiveDone,total);
   rememberCountsControl(ctx,state);
   const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=percentage;
   for(const [id,value] of [
@@ -19677,6 +19682,7 @@ window.igcCountsRobotPoll=async function(){
   const current=document.getElementById('igcCountsRobotCurrent');
   if(current)current.textContent=(isReaudit?(state.audit_mode==='double_check_availability'?'Double Check availability ':'Oldest-first cycle ')+auditDone+'/'+(state.audit_total||total)+' · ':'')+
    (state.current_profile?'Checking @'+state.current_profile+' · ':'')+
+   (state.attempt_count?'Attempt '+state.attempt_count+' ('+({pending:'initial scan',error:'error retry',unavailable:'unavailable revalidation',audit:'re-audit'}[state.attempt_stage]||'collection')+') · ':'')+
    (state.wait_seconds?'Next visit in '+state.wait_seconds+' s · ':'')+
    'Status: '+state.status+(state.detected_handle?' · @'+state.detected_handle:'');
   const pause=document.getElementById('igcCountsPause'),resume=document.getElementById('igcCountsResume');
@@ -19758,7 +19764,7 @@ window.igcCountsRobotStart=async function(){
   ctx=captureCountsScope();const pacing=robotConfig();
   const result=await scopedCountsBridge(ctx,'start',{usernames:users,owner:ctx.owner,account:ctx.account,...pacing});
   rememberCountsControl(ctx,result);
-  const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=result.total?Math.round(result.progress/result.total*100):0;
+  const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=countsProgressPercentage(Number(result.analyzed??result.progress??0),Number(result.total||0));
   robotStatus((result.message||'Robot starting')+' · '+result.progress+'/'+result.total);
  }catch(e){scopedCountsFailure(ctx,'Could not start: '+e.message)}
 };
