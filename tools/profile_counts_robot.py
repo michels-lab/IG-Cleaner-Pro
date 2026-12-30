@@ -33,9 +33,9 @@ except ImportError:
 # Reuse the dated-history evidence contract. Never treat a stale CSV row as
 # successfully measured merely because its string status happens to equal "ok".
 try:
-    from .profile_counts_audit import _valid_reading as valid_saved_measurement
+    from .profile_counts_audit import _valid_reading as valid_saved_measurement, count_target_priority
 except ImportError:
-    from profile_counts_audit import _valid_reading as valid_saved_measurement
+    from profile_counts_audit import _valid_reading as valid_saved_measurement, count_target_priority
 
 
 FIELDS = ("username", "followers", "following", "checked_at", "source", "status", "approximate")
@@ -284,13 +284,19 @@ def collect_visible_counts(page, username: str, *, strict_availability=False):
         return "error", None
 
 
+def unresolved_count_targets(usernames: list[str], results: dict) -> list[str]:
+    """Stable cohort order; preserve list order within each cohort."""
+    return sorted((u for u in usernames if not valid_saved_measurement(results.get(u))),
+                  key=lambda u: count_target_priority(results.get(u)))
+
+
 def pending_count_targets(usernames: list[str], results: dict, retry_unavailable=False) -> list[str]:
     """A prior 'ok' is only complete with verifiable counts and a valid date.
 
     Failed probes keep the established opt-in retry policy; corrupt success
     records must always be retried, otherwise false proof persists forever.
     """
-    return [u for u in usernames if u not in results or
+    return [u for u in unresolved_count_targets(usernames, results) if u not in results or
             (not valid_saved_measurement(results[u]) and (
                 results[u].get("status") == "ok" or
                 (retry_unavailable and results[u].get("status") in
