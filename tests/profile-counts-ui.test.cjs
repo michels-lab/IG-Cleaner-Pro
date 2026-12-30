@@ -211,7 +211,7 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
  assert.equal(ctx.window.igcCountsGetRecord('second.user').followers,'33','Microsecond precision selects actual latest');
  assert.equal(JSON.parse(store.get(initialHistoryKey)).filter(row=>row.username==='second.user'&&row.checked_at.includes('.123')).length,3,'Distinct sub-millisecond measurements preserved');
  // Simulate the actual local control protocol, including account-scoped sync.
- const bridgeStore=new Map(),requests=[];
+ const bridgeStore=new Map([['igc_robot_pacing_v1__owner_A__ig_A',JSON.stringify({max_per_window:200,window_minutes:5,min_delay_seconds:5,pause_every:10,pause_minutes:2})]]),requests=[];
  let staged=null;
  const robotElements={
   igcCountsRows:{innerHTML:''},
@@ -224,11 +224,11 @@ assert(robotStart<countsStart && countsStart<insightsStart &&
   igcCountsManualCSV:{style:{display:'none'}},
   igcCountsManualHelp:{style:{display:'none'}},
   igcCountsAuthFallback:{style:{display:'none'}},
-  igcCountsRobotMax:{value:'200'},
-  igcCountsRobotWindow:{value:'5'},
-  igcCountsRobotGap:{value:'5'},
-  igcCountsRobotRestEvery:{value:'10'},
-  igcCountsRobotRestMinutes:{value:'2'},
+  igcCountsRobotMax:{value:'8000',defaultValue:'8000'},
+  igcCountsRobotWindow:{value:'20',defaultValue:'20'},
+  igcCountsRobotGap:{value:'6',defaultValue:'6'},
+  igcCountsRobotRestEvery:{value:'80',defaultValue:'80'},
+  igcCountsRobotRestMinutes:{value:'6',defaultValue:'6'},
   igcCountsRobotPaceNote:{textContent:'',style:{}},
   igcCountsMetricAnalyzed:{textContent:''},igcCountsMetricSuccess:{textContent:''},
   igcCountsMetricPending:{textContent:''},igcCountsMetricErrors:{textContent:''},
