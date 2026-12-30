@@ -3010,3 +3010,8 @@ Automatic evidence deltas, pending human triage. No deletion authority.
 
 - All tracked 586; findings 5; inventory e55239a181ce; evidence a01e608263df. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
 - Finding changes: 0 NEW; 0 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 1 new paths, 0 removed paths, 0 reclassified paths.
+
+## 2026-12-30 04:03 UTC
+
+- All tracked 581; findings 5; inventory 008dc00aa1e4; evidence a01e608263df. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+- Finding changes: 0 NEW; 0 NO_LONGER_DETECTED (not necessarily resolved). Inventory: 1 new paths, 6 removed paths, 0 reclassified paths.
