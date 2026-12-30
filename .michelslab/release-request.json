@@ -1,22 +1,22 @@
 {
-  "version": "120.95",
-  "tag": "v120.95",
+  "version": "120.96",
+  "tag": "v120.96",
   "authorized": true,
-  "authorization_source": "Permanent owner publication authority 2026-12-29; exact v120.95 FINAL conditional on all automated gates",
+  "authorization_source": "Permanent owner publication authority 2026-12-29; exact v120.96 FINAL conditional on all automated gates",
   "requested_channel": "stable",
   "github_prerelease": false,
   "android_stable_artifact": "signed-production-keystore",
   "status": "requested",
-  "previous_stable_release": "v120.94",
-  "requested_at": "2026-12-29",
+  "previous_stable_release": "v120.95",
+  "requested_at": "2026-12-30",
   "owner_acceptance_note": "PENDING POST-RELEASE OWNER REVIEW; no live Instagram or physical acceptance asserted.",
-  "release_note": "Account-scoped Profile Counts cloud sync; manual review reuses existing ActionRobot Chrome, separate Counts lane; retire Developer builds.",
+  "release_note": "Editable owner-requested Profile Counts defaults; explicit scoped ordinary Chrome manual sign-in for Action and Counts lanes; preserve existing browser workspaces and journals.",
   "previous_publication": {
-    "tag": "v120.94",
-    "run": 52643358549,
-    "commit": "37bae4373ea95b4b1b8fd941dba2e7f142b807d4",
-    "published_at": "2026-12-30T00:21:24Z",
-    "release_url": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.94",
+    "tag": "v120.95",
+    "run": 52681602766,
+    "commit": "e190b93d0993a956609dfa6de88f0eac7eea91c5",
+    "published_at": "2026-12-30T05:00:01Z",
+    "release_url": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.95",
     "asset_count": 9
   }
 }
