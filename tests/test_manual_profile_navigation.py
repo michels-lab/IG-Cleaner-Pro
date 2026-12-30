@@ -32,6 +32,8 @@ class ManualProfileNavigationTest(unittest.TestCase):
         for folder in (self.first,self.second):
             folder.mkdir(parents=True)
             (folder/"Local State").write_text("opaque marker; never parsed")
+        self.legacy.mkdir()
+        (self.legacy/"Local State").write_text("separate Profile Counts session")
         self.data.mkdir()
         self.wal=self.robot._base_for(OWNER,A,"unfollow")
         self.wal.write_bytes(b"{}")
@@ -58,6 +60,7 @@ class ManualProfileNavigationTest(unittest.TestCase):
     def test_missing_session_invalid_targets_and_worker_fail_closed(self):
         (self.second/"Local State").unlink()
         with patch("profile_actions.shutil.which",return_value=str(self.chrome)), patch("profile_actions.subprocess.Popen") as launch:
+            # A fully initialized Counts session must NOT be used to replace B's missing action session.
             with self.assertRaisesRegex(ValueError,"No saved Automations Chrome session"):
                 self.robot.open_manual_profiles(self.request(B))
             for bad in ([],["first.target","first.target"],["https://www.instagram.com/target/"],["--new-tab"],[object()],["target"]*101):
