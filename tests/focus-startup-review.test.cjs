@@ -93,9 +93,11 @@ assert(html.indexOf('window.igcLiveConfigLoad=async function')<html.indexOf('con
 let calls=0;const listeners={};
 const panel={open:true,addEventListener:(name,fn)=>{listeners[name]=fn}};
 const reload={addEventListener:(name,fn)=>{listeners[name]=fn}};
-const settingsContext={actionBridge:true,document:{getElementById:id=>id==='igcLiveSettingsPanel'?panel:reload},window:{igcLiveConfigLoad:()=>{calls++}}};
+let visible=false;
+const settingsContext={actionBridge:true,document:{getElementById:id=>id==='igcLiveSettingsPanel'?panel:id==='page-automations'?{classList:{contains:()=>visible}}:reload},window:{igcLiveConfigLoad:()=>{calls++}}};
 vm.runInNewContext(cut('const liveSettingsPanel=document.getElementById','if(actionBridge&&typeof setInterval==="function")'),settingsContext);
-assert.equal(calls,1,'Initially open panel loads after registration');
-panel.open=false;listeners.toggle();assert.equal(calls,1);
-panel.open=true;listeners.toggle();listeners.click();assert.equal(calls,3);
+assert.equal(calls,0,'Registration must not load an unselected workspace');
+listeners.toggle();assert.equal(calls,0,'An initially open hidden panel must not trigger a request');
+visible=true;panel.open=false;listeners.toggle();assert.equal(calls,0);
+panel.open=true;listeners.toggle();listeners.click();assert.equal(calls,2);
 console.log('PASS: v2 cold recovery, 30-review durable commit, offline sync, two-account isolation, restart, concurrent-write refusal and safe settings binding (Node VM adapters).');
