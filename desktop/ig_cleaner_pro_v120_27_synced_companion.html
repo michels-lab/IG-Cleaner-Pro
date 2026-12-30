@@ -20483,6 +20483,12 @@ if(actionBridge){
      const list=usernames.slice(i,i+100);
      const response=await requestAction('open-manual-profiles',{...selection,usernames:list});
      if(!valid())return;
+     if(response?.owner===selection.owner&&response?.account===selection.account&&
+        response?.status==='sign_in_requested'&&response?.relationship_action===false&&
+        response?.login_verified===false&&Array.isArray(response.usernames)&&!response.usernames.length){
+      report('Chrome sign-in requested for this account. Complete Instagram verification manually, then reopen the saved batch. No target profiles were opened.');
+      return;
+     }
      if(response?.owner!==selection.owner||response?.account!==selection.account||
         response?.status!=='opening'||response?.relationship_action!==false||
         JSON.stringify(response.usernames)!==JSON.stringify(list))
