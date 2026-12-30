@@ -30,6 +30,16 @@ for value in (
     "VersionInfoCompany=Michel's Lab",
 ):
     assert value in installer, f"Installer required contract missing: {value}"
+# FINAL has one optional desktop shortcut, no public Developer entry point.
+tasks = installer.split("[Tasks]", 1)[1].split("[Run]", 1)[0]
+icons = installer.split("[Icons]", 1)[1].split("[InstallDelete]", 1)[0]
+assert not re.search(r"developer|--developer", tasks + icons, re.I)
+cleanup = installer.split("[InstallDelete]", 1)[1].split("[Tasks]", 1)[0]
+expected_cleanup = {
+    r'Type: files; Name: "{userprograms}\Insta Cleaner Pro - Developer Edition.lnk"',
+    r'Type: files; Name: "{autodesktop}\Insta Cleaner Pro - Developer Edition.lnk"',
+}
+assert {line.strip() for line in cleanup.splitlines() if line.strip().startswith("Type:")} == expected_cleanup
 assert "UninstallDelete" not in installer
 assert re.search(r"^Source:\s+\"{#PayloadDir}\\InstaCleanerPro.exe\"", installer, re.M)
 # Setup must neither fake pinning nor close an active account slot.
@@ -99,6 +109,9 @@ assert 'Path(home) / filename if workspace == "primary"' in picker
 assert 'Path(home) / "second-window" / filename' in picker
 assert 'legacy = Path.home() / ".ig-cleaner-pro"' in launcher
 smoke = (ROOT / "tools/test_windows_installer.ps1").read_text(encoding="utf-8")
+assert "Retired Developer shortcut still exists" in smoke
+assert "Reinstall recreated retired Developer shortcut" in smoke
+assert "Uninstall erased retired Developer user data" in smoke
 for token in ("--healthcheck", "--smoke-startup", "unins000.exe",
               "installer-test-user-data-do-not-delete.txt", "Start menu",
               "Legacy", "/VERYSILENT"):
