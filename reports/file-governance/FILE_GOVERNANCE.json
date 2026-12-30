@@ -27,8 +27,8 @@
     "POTENTIAL_UNLOGGED_CHANGES": 1
   },
   "finding_total": 6,
-  "inventory_fingerprint": "2135911b8c91b095c844437c9b831e42938840aab525ea35178508eb1dca38a7",
-  "evidence_fingerprint": "f6ab4fd8c5ec9cbe64a5b1b538afb6705b0f6c4d43e9ea89d294dad593f94f7d",
+  "inventory_fingerprint": "429f0d2b2aec7bbb56ca22acecb9c1741acdfb37566cab39723437b387c647d4",
+  "evidence_fingerprint": "e2458c200fec8e52032e0096964261d041116b414f0f243f5e8fd2fa59da0d4e",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -217,7 +217,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "00e9d9c17da608bd4b6bd6a931cdd52222887806"
+      "blob": "15b789085cd9d2f61e1317eafc78c01190fc7c37"
     },
     {
       "path": "AGENTS.md",
@@ -252,14 +252,14 @@
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "68593f86c286268b547f2a25ba7b3419cacf55e3"
+      "blob": "e5762ecf62b924f359e03a679b7b961bd8945e76"
     },
     {
       "path": "README_SYNC.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "3e28530323b1339fb996dba2afeed86ee450e5bb"
+      "blob": "402a09646381aa66f65943d0b60922412d22b5f9"
     },
     {
       "path": "android/app/build.gradle.kts",
@@ -1645,7 +1645,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "ced913e492107a42e6efcce93950fdb0760cbc18"
+      "blob": "ccc1001a72a57ebfd823c3463697a3b9ecbb5e78"
     },
     {
       "path": "docs/audits/2026-11-17-automation-history-casefold-reconciliation.md",
@@ -2380,14 +2380,14 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "9184e4dc560c3e5b68ca78ca5110f37a6190a4d1"
+      "blob": "2c1e8ff15bbad8fa5ad14d1b18ff3ddc6cae4d5c"
     },
     {
       "path": "release/release-readiness.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "316797819b23a2337f2b8b04cfbeed6069c93f30"
+      "blob": "e29100be2e2c59a11394f959aef07e06c95535a3"
     },
     {
       "path": "supabase/email-templates/confirmation.html",
@@ -4138,11 +4138,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "9fc407b1fedf5e89",
+      "id": "51e72840065c0ed3",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "PROJECT_LOG.md",
-      "observation": "1 implementation/config paths changed since this log's last commit; examples: tests/manual-profile-navigation.test.cjs",
+      "observation": "4 implementation/config paths changed since this log's last commit; examples: .michelslab/release-request.json, release/distribution-manifest.json, release/release-readiness.json, tests/manual-profile-navigation.test.cjs",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
