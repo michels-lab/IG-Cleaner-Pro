@@ -4,7 +4,7 @@
   "repository": "michels-lab/IG-Cleaner-Pro",
   "channels": {
     "desktop": {
-      "artifact": "IG-Cleaner-Pro-Desktop-v120.94.zip",
+      "artifact": "IG-Cleaner-Pro-Desktop-v120.95.zip",
       "entrypoint": "IG-Cleaner-Pro.html",
       "includes": [
         "assets/michel_duarte_avatar.jpg",
@@ -18,7 +18,7 @@
       "primaryFormat": "html",
       "standaloneOffline": true,
       "primaryArtifactTemplate": "IG-Cleaner-Pro-Desktop-v{version}.html",
-      "primaryArtifact": "IG-Cleaner-Pro-Desktop-v120.94.html",
+      "primaryArtifact": "IG-Cleaner-Pro-Desktop-v120.95.html",
       "zipSecondary": true,
       "standaloneEmbeds": [
         "assets/michel_duarte_avatar.jpg",
@@ -27,7 +27,7 @@
       ]
     },
     "android": {
-      "artifact": "IG-Cleaner-Pro-Android-v120.94.apk",
+      "artifact": "IG-Cleaner-Pro-Android-v120.95.apk",
       "transport": "github-release",
       "signingMetadata": "release/android-signing.json",
       "stableArtifactRequiresPersistentSigning": true,
@@ -36,7 +36,7 @@
       "activeProductIcon": "android/app/src/main/res/drawable-nodpi/ig_official_app_icon.png"
     },
     "windowsRobot": {
-      "artifact": "IG-Cleaner-Pro-Windows-Setup-v120.94.exe",
+      "artifact": "IG-Cleaner-Pro-Windows-Setup-v120.95.exe",
       "artifactTemplate": "IG-Cleaner-Pro-Windows-Setup-v{version}.exe",
       "transport": "github-release",
       "runtime": "local-windows-chrome",
@@ -83,7 +83,7 @@
     "checksumsRequired": true,
     "deviceValidationRequiredForAndroidProduction": true,
     "stableGithubReleaseIncludesLatestValidatedAndroidApk": true,
-    "nextRelease": "v120.94",
+    "nextRelease": "v120.95",
     "githubPrerelease": false,
     "minimumPreviousNormalRelease": "v120.29",
     "retiredAutomaticOrVersionSpecificTargets": [
@@ -95,17 +95,17 @@
       "v120.32",
       "v120.33"
     ],
-    "currentStableRelease": "v120.93",
-    "lastPublishedRun": 52627740364,
-    "lastPublishedCommit": "9e0f6891ebd02c837ab0c87c20075a41bec67998",
+    "currentStableRelease": "v120.94",
+    "lastPublishedRun": 52643358549,
+    "lastPublishedCommit": "37bae4373ea95b4b1b8fd941dba2e7f142b807d4",
     "genericPublisher": ".github/workflows/release.yml",
     "exactCanonicalLogoSha256": "f913686282731c0a076ec6167989ca05c60c25cea18d51e964343f444284d7a8",
-    "lastPublishedAt": "2026-12-29T22:40:27Z",
-    "lastPublishedReleaseUrl": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.93",
+    "lastPublishedAt": "2026-12-30T00:21:24Z",
+    "lastPublishedReleaseUrl": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.94",
     "requireDeveloperTwinAssets": false,
     "requireDeveloperAndroidProductionSigning": false,
     "requireDeveloperWindowsIndependentInstallTest": false,
     "developerEditions": "cancelled-by-owner-2026-11-12; production releases contain public stable only",
-    "lastPublishedSetupSha256": "f61f40a1202c37ea3ce1df1a883e65b3bcf98fe102da71d79a3c36f4428967f9"
+    "lastPublishedSetupSha256": "274703235be2c0aaf20d23825e0224640c560c0b8a466c03722fa44f26dbc8a7"
   }
 }

@@ -238,6 +238,12 @@ jobs:
           New-Item -ItemType Directory -Force "artifacts\profile-counts-preview" | Out-Null
           python tools/build_standalone_desktop_html.py --source desktop/ig_cleaner_pro_v120_27_synced_companion.html --assets-root desktop --output artifacts/profile-counts-preview/IG-Cleaner-Pro.html --version ((Get-Content release/android-signing.json -Raw | ConvertFrom-Json).versionName)
           if ($LASTEXITCODE -ne 0) { throw "The Desktop HTML failed to build." }
+          python -m unittest discover -s tests -p 'test_manual_profile_navigation.py' -v
+          if ($LASTEXITCODE -ne 0) { throw "Manual native Chrome navigation contract failed." }
+          node tests/manual-profile-navigation.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw "Manual scoped UI navigation contract failed." }
+          node tests/manual-profile-navigation-browser.test.cjs "artifacts/profile-counts-preview/IG-Cleaner-Pro.html"
+          if ($LASTEXITCODE -ne 0) { throw "Actual packaged manual navigation browser regression failed." }
           node tests/desktop-standalone-smoke.cjs "artifacts/profile-counts-preview/IG-Cleaner-Pro.html"
           if ($LASTEXITCODE -ne 0) { throw "The packaged Desktop HTML failed its smoke test." }
           node tests/profile-counts-indexeddb-browser.cjs "artifacts/profile-counts-preview/IG-Cleaner-Pro.html"
@@ -583,7 +589,7 @@ jobs:
 
           **Optional legacy portable archive:** `IG-Cleaner-Pro-Automatic-Robot-Windows-v${{ steps.release.outputs.version }}.zip` remains available for compatibility, but Setup is the normal Windows download. Robots still require explicit batch approval and Instagram identity verification; Mutuals is Focus-only.
 
-          **Acceptance limitation:** automated browser flows passed offline Chromium UI simulations; live Instagram signed-in DOM, action clicks on the owner's account, and real Windows/Android account data were not validated. Instagram can block browsing or change controls. Stop on challenge/account mismatch, back up data, and test with a small deliberately selected batch. Android cannot run the Windows robot or automatically synchronize new Profile Counts results.
+          **Acceptance limitation:** automated browser flows passed offline Chromium UI simulations; live Instagram signed-in DOM, action clicks on the owner's account, and real Windows/Android account data were not validated. Instagram can block browsing or change controls. Stop on challenge/account mismatch, back up data, and test with a small deliberately selected batch. Android cannot run the Windows robot. The embedded HTML workspace supports account-scoped synchronization of successful dated observations; native Android counts presentation and physical cross-device roundtrip remain unverified. Existing native history not yet imported into the HTML workspace requires the existing dated-history import.
           ## Android
           Use **${{ steps.release.outputs.android_artifact }}**. It is the stable package **com.michelslab.igcleaner**, signed with the persistent IG Cleaner Pro production identity.
 
