@@ -4377,9 +4377,6 @@ const LS_GUIDED_SESSION_100='ig_v69_guided_session_100';
 
 const SPAM_WORDS=['crypto','forex','trader','invest','investment','bonus','giveaway','promo','casino','bet','loan','cash','sugar','escort','onlyfans','airdrop','nft','profit','binary','wallet','signals','mentor','rich','income','earn','deal','discount','shop','store','sales','support','helpdesk','customer','official','oficial','real','backup','verify','verification','free','nude','xxx','adult','dating','single','money','biz','click','link','follow','gain','boost','prize','winner','fans','vip'];
 
-// The v2 cohort decoder is used during startup; initialize its schema first.
-const IGC_FOCUS_ROW_FIELDS=['username','href','name','relation','riskScore','riskLevel','riskReasons','timestamp','dateMain','dateOther','iFollow','isFollower','followsBack','relationGood'];
-
 loadLocalState();
 // Pending decisions and attempts must be hydrated before Focus recovery,
 // even when the initial page is Vault. Boot is read-only; expiry cleanup
@@ -4418,10 +4415,12 @@ function safeBatchRow(row){
 // Compact only the active, unconfirmed cohort. The reviewed/pending ledgers
 // stay untouched. Arrays retain every safeBatchRow field without repeated keys.
 // Older plain-object cohorts remain readable for non-destructive upgrades.
+// A hoisted schema accessor is available during startup and travels with the codec.
+function igcFocusRowFields(){return ['username','href','name','relation','riskScore','riskLevel','riskReasons','timestamp','dateMain','dateOther','iFollow','isFollower','followsBack','relationGood'];}
 function igcEncodeActiveFocusBatch(batch){
   if(!batch)return null;
   return {...batch,storageFormat:2,
-    rows:(batch.rows||[]).map(row=>IGC_FOCUS_ROW_FIELDS.map(field=>
+    rows:(batch.rows||[]).map(row=>igcFocusRowFields().map(field=>
       row[field]===undefined?null:(field==='href'&&row[field]===null?{_igcExplicitNullHref:1}:row[field])))};
 }
 // A second lossless encoding is attempted ONLY after the normal v2 save is
@@ -4551,9 +4550,9 @@ function igcDecodeActiveFocusBatch(saved){
   if(saved.storageFormat!==2)return saved;
   const {storageFormat,...cohort}=saved;
   return {...cohort,rows:saved.rows.map(values=>{
-    if(!Array.isArray(values)||values.length!==IGC_FOCUS_ROW_FIELDS.length)throw Error('Invalid compact Focus row');
+    if(!Array.isArray(values)||values.length!==igcFocusRowFields().length)throw Error('Invalid compact Focus row');
     const row={};
-    IGC_FOCUS_ROW_FIELDS.forEach((field,index)=>{
+    igcFocusRowFields().forEach((field,index)=>{
       const value=values[index];
       // Legacy v2 null meant absent. Newly saved explicit-null href has its
       // own tagged value so old v2 records still decode unchanged.
@@ -21973,14 +21972,13 @@ for(const id of ["igcAutoBatch","igcAutoRest","igcAutoGap","igcAutoTabFlow"]){
 // executes. Bind only after all settings functions and their state exist.
 const liveSettingsPanel=document.getElementById("igcLiveSettingsPanel");
 liveSettingsPanel?.addEventListener("toggle",()=>{
- if(liveSettingsPanel.open)void window.igcLiveConfigLoad();
+ if(liveSettingsPanel.open&&document.getElementById("page-automations")?.classList.contains("active"))void window.igcLiveConfigLoad();
 });
 document.getElementById("igcLiveConfigReload")?.addEventListener("click",()=>{
  void window.igcLiveConfigLoad();
 });
-// A toggle dispatched before registration must not leave visible settings
-// unloaded. The normal account-scoped loader guards duplicates and dirty edits.
-if(actionBridge&&liveSettingsPanel?.open)void window.igcLiveConfigLoad();
+// Initial settings load belongs to showPage("automations") / live polling.
+// Registration alone must not request a signed-out or pre-selection workspace.
 if(actionBridge&&typeof setInterval==="function")
  setInterval(()=>{if(!document.hidden)window.igcAutoPoll()},5000);
 })();
