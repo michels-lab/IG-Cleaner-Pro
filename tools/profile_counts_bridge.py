@@ -703,6 +703,23 @@ class Collector:
                 except Exception:
                     pass
 
+    def open_login(self, data):
+        """Open this installed slot's existing Counts browser for manual sign-in."""
+        owner, account = ActionRobot._manual_login_scope(data)
+        with self.browser_admission, self.lock:
+            if self.worker and self.worker.is_alive():
+                raise ValueError("Pause Profile Counts in this app window before signing in.")
+            session = self.session_dir.resolve()
+            try:
+                with ChromeLaneLease(session):
+                    if self.session_dir.resolve() != session:
+                        raise ValueError("The selected Counts Chrome workspace changed.")
+                    ActionRobot._launch_manual_login(session)
+            except OSError as exc:
+                raise ValueError("Unable to open this Profile Counts Chrome session.") from exc
+        return {"status": "sign_in_requested", "owner": owner, "account": account,
+                "lane": "counts", "login_verified": False, "relationship_action": False}
+
     def control(self, command, request):
         """Bind every public control to the exact admitted job, under admission.
         A delayed A command cannot act on B or on a newer job for A.
@@ -1086,7 +1103,7 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
         def do_POST(self):
             if not self._authorized():
                 return
-            if self.path not in ("/api/double-check/availability", "/api/start", "/api/load", "/api/stop", "/api/resume", "/api/auto", "/api/queue/init", "/api/queue/append", "/api/continue", "/api/config", "/api/actions/start", "/api/actions/history", "/api/actions/pause", "/api/actions/cancel-batch", "/api/actions/continue", "/api/actions/protect", "/api/actions/skip", "/api/actions/review-batch", "/api/actions/approve-batch", "/api/actions/defer-protected-batch", "/api/actions/replan-batch", "/api/actions/new-batch", "/api/actions/deferred-batches", "/api/actions/recheck-batch", "/api/actions/recheck-history", "/api/actions/history-recheck-status", "/api/actions/open-profile", "/api/actions/open-manual-profiles", "/api/actions/open-dual-chrome", "/api/actions/dual-robots/start", "/api/actions/dual-robots/stop", "/api/actions/dual-robots/stop-one", "/api/actions/dual-robots/restart-one", "/api/actions/dual-robots/preflight", "/api/actions/dual-action-workspaces/configure", "/api/actions/dual-action-workspaces/preflight-new-one", "/api/actions/dual-action-workspaces/start-one", "/api/actions/dual-action-workspaces/pause-one", "/api/actions/dual-action-workspaces/cancel-batch-one", "/api/actions/dual-action-workspaces/review-one", "/api/actions/dual-action-workspaces/archived-one", "/api/actions/dual-action-workspaces/archived-detail-one", "/api/actions/dual-action-workspaces/open-review-one", "/api/actions/dual-action-workspaces/approve-one", "/api/actions/live-start", "/api/actions/live-stop", "/api/actions/live-results", "/api/developer/audit", "/api/developer/live-start", "/api/developer/live-stop", "/api/developer/action-start", "/api/developer/action-stop", "/api/update/check", "/api/update/download", "/api/update/cancel", "/api/update/install", "/api/recovery/preview", "/api/recovery/generations", "/api/recovery/export-generation", "/api/recovery/export-live", "/api/recovery/compare-live", "/api/recovery/capture-status", "/api/recovery/capture", "/api/recovery/inspect-import", "/api/recovery/adopt-import", "/api/recovery/begin-restore", "/api/recovery/finish-restore", "/api/recovery/abandon-restore"):
+            if self.path not in ("/api/double-check/availability", "/api/start", "/api/load", "/api/stop", "/api/resume", "/api/auto", "/api/queue/init", "/api/queue/append", "/api/continue", "/api/config", "/api/actions/start", "/api/actions/history", "/api/actions/pause", "/api/actions/cancel-batch", "/api/actions/continue", "/api/actions/protect", "/api/actions/skip", "/api/actions/review-batch", "/api/actions/approve-batch", "/api/actions/defer-protected-batch", "/api/actions/replan-batch", "/api/actions/new-batch", "/api/actions/deferred-batches", "/api/actions/recheck-batch", "/api/actions/recheck-history", "/api/actions/history-recheck-status", "/api/actions/open-profile", "/api/actions/open-manual-profiles", "/api/actions/open-login", "/api/open-login", "/api/actions/open-dual-chrome", "/api/actions/dual-robots/start", "/api/actions/dual-robots/stop", "/api/actions/dual-robots/stop-one", "/api/actions/dual-robots/restart-one", "/api/actions/dual-robots/preflight", "/api/actions/dual-action-workspaces/configure", "/api/actions/dual-action-workspaces/preflight-new-one", "/api/actions/dual-action-workspaces/start-one", "/api/actions/dual-action-workspaces/pause-one", "/api/actions/dual-action-workspaces/cancel-batch-one", "/api/actions/dual-action-workspaces/review-one", "/api/actions/dual-action-workspaces/archived-one", "/api/actions/dual-action-workspaces/archived-detail-one", "/api/actions/dual-action-workspaces/open-review-one", "/api/actions/dual-action-workspaces/approve-one", "/api/actions/live-start", "/api/actions/live-stop", "/api/actions/live-results", "/api/developer/audit", "/api/developer/live-start", "/api/developer/live-stop", "/api/developer/action-start", "/api/developer/action-stop", "/api/update/check", "/api/update/download", "/api/update/cancel", "/api/update/install", "/api/recovery/preview", "/api/recovery/generations", "/api/recovery/export-generation", "/api/recovery/export-live", "/api/recovery/compare-live", "/api/recovery/capture-status", "/api/recovery/capture", "/api/recovery/inspect-import", "/api/recovery/adopt-import", "/api/recovery/begin-restore", "/api/recovery/finish-restore", "/api/recovery/abandon-restore"):
                 self._send(404, {"error": "Ruta desconocida."})
                 return
             is_recovery = self.path.startswith("/api/recovery/")
@@ -1303,6 +1320,10 @@ def build_server(collector: Collector, token: str, port: int = 0, updater=None,
                     result = actions.set_aside_incomplete_batch(data)
                 elif self.path == "/api/actions/deferred-batches":
                     result = actions.deferred_batch_history(data)
+                elif self.path == "/api/actions/open-login":
+                    result = actions.open_login(data)
+                elif self.path == "/api/open-login":
+                    result = collector.open_login(data)
                 elif self.path == "/api/actions/open-manual-profiles":
                     result = actions.open_manual_profiles(data)
                 elif self.path == "/api/actions/open-profile":

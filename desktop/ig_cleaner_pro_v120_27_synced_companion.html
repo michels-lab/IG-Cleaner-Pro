@@ -3797,6 +3797,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <section class="igc-robot-section" id="igcActionRobotSection" aria-labelledby="igcActionLaneTitle">
 <div class="panel" id="igcAutoPanel">
 <div class="title" id="igcActionLaneTitle">Account Action Robots · Local Chrome</div>
+<div id="igcActionLoginControl" style="display:none"><button type="button" class="btn" onclick="igcOpenActionLogin()">Open Instagram sign-in (Actions &amp; manual review)</button><p id="igcActionLoginNote" class="note" role="status" aria-live="polite">Sign in manually, close that Chrome window, then start the robot or reopen your saved review batch.</p></div>
 <details id="igcAutoHelp" class="igc-auto-help"><summary>How Automation works · safety</summary><p>Prepare a batch and check protected profiles. Instagram opens in its own Chrome session; sign in there. Relationship-changing actions need approval and verified outcomes. Keep your PC on. Instagram restrictions can interrupt a job. Uncertain clicks are never replayed automatically.</p></details>
 <div class="btnrow igc-auto-mode-picker" id="igcAutoModePicker" role="group" aria-label="Select an automation task"><button type="button" class="btn igc-auto-mode" id="igcAutoModeUnfollow" data-robot-mode="unfollow" aria-pressed="true" onclick="igcAutoChoose('unfollow')">↗ Unfollow <small>Not following back</small></button><button type="button" class="btn igc-auto-mode" id="igcAutoModeCancel" data-robot-mode="cancel" aria-pressed="false" onclick="igcAutoChoose('cancel')">✕ Cancel requests <small>Outgoing pending</small></button><button type="button" class="btn igc-auto-mode" id="igcAutoModeProtected" data-robot-mode="protected" aria-pressed="false" onclick="igcAutoChoose('protected')">★ Protected <small>Do not action</small></button><button type="button" class="btn igc-auto-mode" id="igcAutoModeAudit" data-robot-mode="audit" aria-pressed="false" onclick="igcAutoChoose('audit')">◎ Followback audit <small>Read-only</small></button></div>
 <div id="igcAutoCurrentJob" class="igc-auto-current-job" data-state="idle" role="status" aria-live="polite">
@@ -3993,6 +3994,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <div id="igcDoubleAvailabilityRows" style="max-height:320px;overflow:auto"></div>
 </div>
 <p id="igcCountsRobotStatus" class="note" aria-live="polite">Uses your imported Following profiles to read visible Instagram counts. Optional browser discovery is separate. Starting a robot opens a separate Chrome profile and may require its own Instagram verification.</p>
+<div id="igcCountsLoginControl" style="display:none"><button class="btn" type="button" onclick="igcOpenCountsLogin()">Open Instagram sign-in (Profile Counts)</button><p id="igcCountsLoginNote" class="note" role="status" aria-live="polite">Sign in manually in this window's separate Counts browser, close it, then start Profile Counts.</p></div>
 <div class="btnrow" id="igcCountsRobotConnect" style="margin:8px 0">
 <button class="btn primary" type="button" onclick="igcCountsRobotConnect()">▶ Start Profile Counts in separate Chrome</button>
 <button class="btn" type="button" onclick="igcCountsRobotDiscover()" title="Optional: refresh the Following list from visible Instagram, not required for imported profiles">Refresh Following from Instagram (optional)</button>
@@ -19536,6 +19538,16 @@ async function scopedCountsBridge(s,endpoint,body){
  countsScopeCheck(s);
  return result;
 }
+window.igcOpenCountsLogin=async function(){
+ let s;const note=document.getElementById('igcCountsLoginNote');
+ try{
+  s=captureCountsScope();const result=await scopedCountsBridge(s,'open-login',{owner:s.owner,account:s.account});
+  countsEvidenceScope(s,result);
+  if(result.status!=='sign_in_requested'||result.lane!=='counts'||result.relationship_action!==false||result.login_verified!==false)
+   throw Error('Unexpected sign-in response.');
+  if(note)note.textContent='Chrome sign-in requested. Complete any Instagram verification manually, then close that Chrome window before starting Counts.';
+ }catch(e){if(note&&(!s||countsScopeCurrent(s)))note.textContent=e.message}
+};
 function rememberCountsControl(s,state){
  const body=countsControlBody(s,state);
  robotControlObservation={scope:s.identity,body};
@@ -20069,6 +20081,7 @@ window.igcCountsRobotAuto=async function(force=false,discoverFollowing=false,rea
  }catch(e){scopedCountsFailure(ctx,'Could not start automatic collection: '+e.message)}
 };
 if(robot&&robot.port>0&&robot.port<=65535){
+ const loginControl=document.getElementById('igcCountsLoginControl');if(loginControl?.style)loginControl.style.display='block';
  window.igcCountsRobotRestoreConfig();
  const controls=document.getElementById('igcCountsRobotActions');
  if(controls)controls.style.display='flex';
@@ -20436,6 +20449,22 @@ function actionOwner(){
  return {owner:String(p.owner||""),account:String(p.active||"")};
 }
 
+if(actionBridge){
+ const loginControl=document.getElementById('igcActionLoginControl');if(loginControl?.style)loginControl.style.display='block';
+ window.igcOpenActionLogin=async function(){
+  const selection=actionOwner(),identity=igcLocalLedgerScope(),note=document.getElementById('igcActionLoginNote');
+  const current=()=>identity===igcLocalLedgerScope()&&selection.owner===igcOwnerFingerprint()&&
+   selection.owner===actionOwner().owner&&selection.account===actionOwner().account;
+  try{
+   if(!current())throw Error('Selected Instagram workspace changed.');
+   const result=await requestAction('open-login',selection);
+   if(!current())return;
+   if(result.owner!==selection.owner||result.account!==selection.account||result.status!=='sign_in_requested'||
+     result.lane!=='actions'||result.relationship_action!==false||result.login_verified!==false)throw Error('Unexpected sign-in response.');
+   if(note)note.textContent='Chrome sign-in requested. Complete any Instagram verification manually, then close that Chrome window before starting Actions or reopening your review batch.';
+  }catch(e){if(note&&current())note.textContent=e.message}
+ };
+}
 // Windows manual review uses the already-initialized normal Automations
 // Chrome profile. The web/Android browser behavior remains unchanged.
 // This route never uses the Automation issue-review action journal.
@@ -20482,6 +20511,12 @@ if(actionBridge){
      const list=usernames.slice(i,i+100);
      const response=await requestAction('open-manual-profiles',{...selection,usernames:list});
      if(!valid())return;
+     if(response?.owner===selection.owner&&response?.account===selection.account&&
+        response?.status==='sign_in_requested'&&response?.relationship_action===false&&
+        response?.login_verified===false&&Array.isArray(response.usernames)&&!response.usernames.length){
+      report('Chrome sign-in requested for this account. Complete Instagram verification manually, then reopen the saved batch. No target profiles were opened.');
+      return;
+     }
      if(response?.owner!==selection.owner||response?.account!==selection.account||
         response?.status!=='opening'||response?.relationship_action!==false||
         JSON.stringify(response.usernames)!==JSON.stringify(list))
