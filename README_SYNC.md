@@ -1,3 +1,9 @@
+## 2026-12-29 — Granada v120.94 candidate (not published)
+
+- Mutuals recovery: current tier is revalidated on saved bulk and individual reopen; retain unconfirmed storage; no fallback across tiers, no exclusion for missing counts. [#533](https://github.com/michels-lab/IG-Cleaner-Pro/pull/533).
+- Review: replace the filter card with Open 30 active profiles from the independent Automations Available queue; no inferred status or cross-account evidence. Confirm before advancing; refresh immediately after durable review, cancel or pause. [#532](https://github.com/michels-lab/IG-Cleaner-Pro/pull/532).
+- Both source heads passed 6/6 exact workflows including installed Windows and merged (#532 `f2b5fd28d3b7e194b5fba9d755cfd855875b1c67`, #533 `673d527d7bea2523f486801b205d295026d0b644`). Exact combined Chromium 390/1280 fixture passed 30→5→3; candidate release documentation gate caught stale wording, corrected below without weakening any gate. Combined candidate requires its own exact gates and real Chromium synthetic 30→5→3 fixture. v120.93 remains official stable; 58% (7/12), physical acceptance pending. No live IG relationship action performed.
+
 ## 2026-12-29 — v120.93 FINAL published
 
 [Official stable v120.93](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.93) published 2026-12-29T22:40:27Z, release ID 503125660, exact source `9e0f6891ebd02c837ab0c87c20075a41bec67998`, [publisher 52627740364](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52627740364) **4/4 SUCCESS**; API latest confirms non-draft/non-prerelease and 9 uploaded SHA-256 assets. Setup SHA-256 `f61f40a1202c37ea3ce1df1a883e65b3bcf98fe102da71d79a3c36f4428967f9`. Mutuals #529 source 6/6, #530 exact release QA 8/8; Windows installed and signed Android emulator verified. Physical Instagram/device acceptance still pending (7/12, 58%). Technical request consumed; future FINAL releases are permanently authorized by Main Repo #325, no fresh owner approval. Next version v120.94 has no active technical request, not published.
@@ -38,7 +44,7 @@ Owner explicitly authorized official stable distribution for subsequent physical
 
 > **Auth email issue (2026-10-11):** Hosted Supabase Auth/Brevo email templates remain a separate unresolved infrastructure check; successful GitHub release does not certify OTP deliverability.
 
-Current published stable: **v120.93**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.93), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52627740364), 9 SHA-256 assets. The next reserved development version **v120.94 has no active technical release request**. Permanent owner authorization remains active; all exact-source gates are mandatory. Physical startup acceptance remains open.
+Current published stable: **v120.93**, [official GitHub release](https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.93), [publisher](https://github.com/michels-lab/IG-Cleaner-Pro/actions/runs/52627740364), 9 SHA-256 assets. The next reserved development version **v120.94 is authorized for governed FINAL publication only after exact-source gates pass**. Permanent owner authorization remains active; all exact-source gates are mandatory. Physical startup acceptance remains open.
 
 ## v120.41 — Safe app-user switch and Desktop Instagram registry refresh
 

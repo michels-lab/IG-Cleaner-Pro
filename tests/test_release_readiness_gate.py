@@ -84,7 +84,7 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
         self.assertEqual(prior88[0]['consumed_by_release'], 'v120.88')
         self.assertEqual(prior88[0]['consumed_run'], 51632224084)
         self.assertTrue(override['automated_publisher_gates_required'])
-        self.assertEqual(override['previous_published_release'], 'v120.92')
+        self.assertEqual(override['previous_published_release'], 'v120.93')
         prior91 = [item for item in history if item.get('release_tag') == 'v120.91']
         self.assertEqual(len(prior91), 1)
         self.assertIs(prior91[0]['authorized'], False)
@@ -94,6 +94,10 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
         self.assertEqual(len(prior92), 1)
         self.assertIs(prior92[0]['authorized'], False)
         self.assertEqual(prior92[0]['consumed_run'], 52530683988)
+        prior93 = [item for item in history if item.get('release_tag') == 'v120.93']
+        self.assertEqual(len(prior93), 1)
+        self.assertIs(prior93[0]['authorized'], False)
+        self.assertEqual(prior93[0]['consumed_run'], 52627740364)
         request = json.loads((ROOT/'.michelslab/release-request.json').read_text(encoding='utf-8'))
         active = request.get('authorized') is True and request.get('status') in ('requested', 'authorized')
         if active:
