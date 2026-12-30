@@ -481,6 +481,17 @@ def _history_records(value):
     if not isinstance(value, dict):
         raise ValueError("Invalid profile history.")
     version = value.get("__igcHistoryCompact")
+    if "__igcHistorySparse" in value:
+        # The released v120.97 reader rejects this legacy-recognized but
+        # intentionally non-v3 envelope before touching profile identities.
+        if (version != 3 or type(value["__igcHistorySparse"]) is not int or value["__igcHistorySparse"] != 4
+                or set(value) != {"__igcHistoryCompact", "__igcHistorySparse", "dictionary", "sparseRows"}
+                or not isinstance(value.get("sparseRows"), list)):
+            raise ValueError("Invalid guarded v4 profile history.")
+        value = {"__igcHistoryCompact": 4, "dictionary": value.get("dictionary"), "rows": value["sparseRows"]}
+        version = 4
+    elif version == 4:
+        raise ValueError("Unguarded v4 profile history.")
     if "__igcHistoryCompact" not in value:
         result = value
     else:

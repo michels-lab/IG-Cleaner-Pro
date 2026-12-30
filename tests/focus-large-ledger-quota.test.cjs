@@ -61,7 +61,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
  // Same original bytes and quota, new production lossless compaction.
  c.igcCompactHistoryText=compact;c.loadProfileHistory();
  const smaller=storage.get(key("history"));
- assert.equal(JSON.parse(smaller).__igcHistoryCompact,4);
+ assert.equal(JSON.parse(smaller).__igcHistorySparse,4);
  assert(smaller.length<old.length*.90,"meaningful headroom on sparse large history");
  assert.equal(JSON.stringify(c.profileHistory),exact);
  assert.equal(c.igcCommitFocusDecision(batch,"reviewed",true),true,"new compaction permits normal completion");

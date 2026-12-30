@@ -82,8 +82,25 @@ const base=baseline();
   assert.equal(applyCount,0);assert.equal(saved.size,0);
   assert.equal(baseline(),base);
 
-  // Fresh B task applies only B and commits its entire local snapshot.
+  // Even a fresh B request must not write account A's not-yet-rehydrated
+  // RAM to B merely because the network request carries B's generation.
   account.active="B";account.generation++;S.session.user.id="user-2";
+  const unhydrated=ctx.pullProfileState();
+  deferred([{username:"freshB",module:"main"}]);
+  await assert.rejects(unhydrated,/Saved review state changed/);
+  assert.equal(baseline(),base);assert.equal(saved.size,0);
+  assert.equal(applyCount,0);assert.equal(writeCount,0);
+  // Simulate actual account B hydration from its independent durable ledgers.
+  doneSet.clear();doneSet.add("oldB");
+  protectedSet.clear();protectedSet.add("protectB");
+  for(const k of Object.keys(reviewedMeta))delete reviewedMeta[k];
+  reviewedMeta.oldB={reviewedAt:101};
+  for(const k of Object.keys(pendingReviewedMeta))delete pendingReviewedMeta[k];
+  pendingReviewedMeta.pendingB={reviewedAt:201};
+  pendingOpenedSet.clear();pendingOpenedSet.add("pendingB");
+  for(const [key,value] of [["done",[...doneSet]],["protected",[...protectedSet]],["reviewed",reviewedMeta],
+    ["pending",pendingReviewedMeta],["opened",[...pendingOpenedSet]]])saved.set("B::"+key,JSON.stringify(value));
+  // Fresh, hydrated B commits only its own decisions.
   const success=ctx.pullProfileState();
   deferred([{username:"freshB",module:"main"}]);
   assert.deepEqual(JSON.parse(JSON.stringify(await success)),{rows:1,changed:1});
@@ -91,7 +108,10 @@ const base=baseline();
   assert.equal(S.stats.statesDown,1);
   assert.equal(saved.has("B::done"),true);
   assert.equal(saved.has("A::done"),false);
-  assert.equal(JSON.parse(saved.get("B::done")).includes("freshB"),true);
-  assert.equal(readCount,4);
+  assert.deepEqual(JSON.parse(saved.get("B::done")).sort(),["freshB","oldB"]);
+  assert.deepEqual(Object.keys(JSON.parse(saved.get("B::reviewed"))).sort(),["freshB","oldB"]);
+  assert.deepEqual(JSON.parse(saved.get("B::protected")),["protectB"]);
+  assert.equal([...saved.values()].some(v=>/oldA|protectA|pendingA/.test(v)),false);
+  assert.equal(readCount,5);
   console.log("PASS: production pull rejects A->B, A->B->A and owner switch before any review write; fresh B persists normally");
 })().catch(e=>{console.error(e);process.exitCode=1});

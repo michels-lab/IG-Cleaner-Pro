@@ -84,7 +84,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   ctx.loadProfileHistory();
   assert.equal(JSON.stringify(ctx.profileHistory),exact);
   assert.equal(ctx.igcProfileHistoryLoadError,false);
-  assert.equal(JSON.parse(persisted.get("A::history")).__igcHistoryCompact,4);
+  assert.equal(JSON.parse(persisted.get("A::history")).__igcHistorySparse,4);
   assert.equal(persisted.get(extra),savedReviewed);
 
   // Old v2 compact data must be migratable again (the earlier code skipped
@@ -95,7 +95,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
   assert.equal(persisted.get("A::history"),v2);
   assert.equal(ctx.igcProfileHistoryLoadError,false);
   denied=false;ctx.loadProfileHistory();
-  assert.equal(JSON.parse(persisted.get("A::history")).__igcHistoryCompact,4);
+  assert.equal(JSON.parse(persisted.get("A::history")).__igcHistorySparse,4);
   assert.equal(JSON.stringify(ctx.profileHistory),exact);
 
   // Existing 789+custom reviews MUST survive rejected open-history writes:
@@ -143,7 +143,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
     /Cannot modify unreadable/);
   assert.equal(persisted.get("A::history"),corrupted);
   const bad4=JSON.parse(savedA);
-  bad4.rows[0][2]=1<<20;
+  bad4.sparseRows[0][2]=1<<20;
   const bad4Raw=JSON.stringify(bad4);
   persisted.set("A::history",bad4Raw);ctx.loadProfileHistory();
   assert.equal(ctx.igcProfileHistoryLoadError,true);

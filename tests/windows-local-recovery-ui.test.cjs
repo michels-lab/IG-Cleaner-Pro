@@ -614,6 +614,28 @@ const doc={schema:1,scope:{owner:scope.owner,account:scope.active},created:'2026
  const compactEmpty=harness({}, {...doc,values:{...doc.values,[profileHistory]:'{"__igcHistoryCompact":3,"rows":[],"dictionary":[]}' }});
  await compactEmpty.nodes.preview.onclick();compactEmpty.nodes['restore-mode'].value='profile-history-only';await compactEmpty.nodes.restore.onclick();
  assert.equal(compactEmpty.state.confirm,0);
+ const v4=JSON.stringify({__igcHistoryCompact:3,__igcHistorySparse:4,dictionary:[],sparseRows:[["fixture_b",2,0,2,{}]]});
+ const v4Doc={...ordinaryDoc,values:{...ordinaryDoc.values,[profileHistory]:v4}};
+ const v4Restore=harness({},v4Doc);
+ await v4Restore.nodes.preview.onclick();v4Restore.nodes['restore-mode'].value='profile-history-only';await v4Restore.nodes.restore.onclick();
+ assert.equal(v4Restore.state.reload,1,v4Restore.nodes.status.textContent);
+ assert.equal(v4Restore.data.get(profileHistory),v4);
+ const v4Conflict=harness({[profileHistory]:v4},ordinaryDoc);
+ await v4Conflict.nodes.preview.onclick();v4Conflict.nodes['restore-mode'].value='profile-history-only';await v4Conflict.nodes.restore.onclick();
+ assert.equal(v4Conflict.state.confirm,0);assert.equal(v4Conflict.data.get(profileHistory),v4);
+ for(const raw of [
+  JSON.stringify({__igcHistoryCompact:3,__igcHistorySparse:4,sparseRows:[],dictionary:[]}),
+  JSON.stringify({__igcHistoryCompact:3,rows:[],dictionary:[],__igcHistoryLegacyMode:true})
+ ]){
+  const candidate=harness({[profileHistory]:raw},ordinaryDoc);
+  await candidate.nodes.preview.onclick();candidate.nodes['restore-mode'].value='profile-history-only';await candidate.nodes.restore.onclick();
+  assert.equal(candidate.state.reload,1,candidate.nodes.status.textContent);
+  assert.equal(candidate.data.get(profileHistory),ordinaryDoc.values[profileHistory]);
+ }
+ const ambiguous=JSON.stringify({__igcHistoryCompact:3,__igcHistorySparse:4,sparseRows:[],rows:[],dictionary:[]});
+ const v4Malformed=harness({[profileHistory]:ambiguous},ordinaryDoc);
+ await v4Malformed.nodes.preview.onclick();v4Malformed.nodes['restore-mode'].value='profile-history-only';await v4Malformed.nodes.restore.onclick();
+ assert.equal(v4Malformed.state.confirm,0);assert.equal(v4Malformed.data.get(profileHistory),ambiguous);
  const close=harness(doc.values,doc);
  await close.nodes.preview.onclick();assert.equal(close.nodes['close-preview'].disabled,false);
  const requestsAtPreview=close.state.requests.length;
