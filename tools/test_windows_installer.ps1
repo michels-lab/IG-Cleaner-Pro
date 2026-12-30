@@ -38,6 +38,10 @@ function CheckBrowserFixture($mode) {
 }
 $browserManifest = Join-Path $env:RUNNER_TEMP ("igc-browser-migration-fixture-" + [guid]::NewGuid().ToString('N') + ".json")
 $previousDigest = $null
+$devMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Insta Cleaner Pro - Developer Edition.lnk"
+$devDesktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) "Insta Cleaner Pro - Developer Edition.lnk"
+$devState = Join-Path $state "developer-edition"
+$devMarker = Join-Path $devState "installer-test-retired-developer-data.txt"
 try {
   if ($VerifyPublishedUpgrade -or $PreviousInstaller) {
     if (!$recoveryFixture) { throw "Published-artifact migration fixture is GitHub Actions only." }
@@ -70,6 +74,18 @@ try {
     CheckBrowserFixture 'browser-check'
   }
   CheckRecoveryFixture 'seed'
+  if ($recoveryFixture) {
+    # Model a previous installer that created both public Developer launchers.
+    # Only CI creates these synthetic legacy files. Its data is not a shortcut.
+    foreach ($obsolete in @($devMenu,$devDesktop)) {
+      New-Item -ItemType Directory -Force (Split-Path -Parent $obsolete) | Out-Null
+      if (!(Test-Path -LiteralPath $obsolete)) {
+        'retired shortcut fixture' | Set-Content -LiteralPath $obsolete
+      }
+    }
+    New-Item -ItemType Directory -Force $devState | Out-Null
+    'keep-retired-developer-data' | Set-Content -LiteralPath $devMarker
+  }
   # Actual Windows named mutexes simulate each old account launcher independently.
   # A silent update must fail, not replace the existing executable or user data.
   if ($recoveryFixture) {
@@ -109,20 +125,17 @@ try {
   }
   $startMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Insta Cleaner Pro.lnk"
   if (!(Test-Path $startMenu)) { throw "Windows Start menu shortcut missing" }
-  $devMenu = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Insta Cleaner Pro - Developer Edition.lnk"
-  if (!(Test-Path $devMenu)) { throw "Developer Edition Start menu shortcut missing" }
-  $devShortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($devMenu)
-  if ($devShortcut.Arguments -ne '--developer') { throw "Developer shortcut must launch --developer." }
+  foreach ($obsolete in @($devMenu,$devDesktop)) {
+    if (Test-Path -LiteralPath $obsolete) { throw "Retired Developer shortcut still exists: $obsolete" }
+  }
+  if ($recoveryFixture -and !(Test-Path -LiteralPath $devMarker)) {
+    throw "Setup erased retired Developer user data"
+  }
   # Real installed binary, not a copied portable EXE.
   RunBounded $exe @('--healthcheck') 'Installed app binary' 75
   RunBounded $exe @('--smoke-chooser') 'Installed native account chooser (real Win32 Cancel)' 45
   RunBounded $exe @('--smoke-startup') 'Installed primary startup path' 100
   RunBounded $exe @('--smoke-startup','--workspace','secondary') 'Installed second-window startup path' 100
-  RunBounded $exe @('--smoke-startup','--developer') 'Installed Developer Edition startup path' 100
-  $devState = Join-Path $state "developer-edition"
-  if (!(Test-Path (Join-Path $devState "IG-Cleaner-Pro.html"))) {
-    throw "Developer Edition did not create isolated HTML origin."
-  }
   $ui = Join-Path $state "IG-Cleaner-Pro.html"
   if (!(Test-Path $ui)) { throw "Installed runtime did not prepare its persistent UI" }
   if ((Get-Item $ui).Length -lt 100000) { throw "Installed UI was incomplete" }
@@ -161,6 +174,9 @@ try {
   }
   CheckRecoveryFixture 'check'
   CheckBrowserFixture 'browser-check'
+  foreach ($obsolete in @($devMenu,$devDesktop)) {
+    if (Test-Path -LiteralPath $obsolete) { throw "Reinstall recreated retired Developer shortcut: $obsolete" }
+  }
   RunBounded $uninstaller @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') 'Uninstall' 120
   if (Test-Path $exe) { throw "Installed executable remained after uninstall" }
   if (!(Test-Path $marker)) { throw "Uninstall deleted local review/import data" }
@@ -168,12 +184,16 @@ try {
       !(Test-Path $firstMarker) -or !(Test-Path $secondMarker)) {
     throw 'Uninstall must not erase either account or its Chrome data.'
   }
+  if ($recoveryFixture -and !(Test-Path -LiteralPath $devMarker)) {
+    throw "Uninstall erased retired Developer user data"
+  }
   if ($legacyWasPresent -and !(Test-Path $legacy)) { throw "Uninstall deleted legacy robot data" }
   CheckRecoveryFixture 'check'
   CheckBrowserFixture 'browser-check'
   Write-Host "PASS: installed public app, BOTH account slots, unchanged profile data across upgrade/uninstall and isolated UI origins. Physical two-window Instagram acceptance is still open."
 }
 finally {
+  if ($recoveryFixture -and (Test-Path -LiteralPath $devMarker)) { Remove-Item -LiteralPath $devMarker -Force }
   if (Test-Path $marker) { Remove-Item $marker -Force }
   # Only remove synthetic CI markers. Never clear Chrome profiles/history.
   if (Get-Variable -Name firstMarker -ErrorAction SilentlyContinue) {
