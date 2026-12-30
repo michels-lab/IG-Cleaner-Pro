@@ -59,6 +59,8 @@ jobs:
         run: python3 tests/developer-release-contract.py
       - name: Verify multi-Instagram isolated account storage and scoped REST behavior
         run: node tests/multi-instagram-contract.test.cjs
+      - name: Verify immutable Profile Counts cross-device cloud roundtrip
+        run: node tests/profile_counts_cloud_sync.test.cjs
       - name: Keep main navigation above secondary-account controls
         run: node tests/dual-workspace-sidebar-contract.test.cjs
       - name: Verify JWT expiry, proactive refresh and cross-owner session safety
