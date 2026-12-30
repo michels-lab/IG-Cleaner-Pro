@@ -34,6 +34,9 @@ on:
       - 'tests/windows-local-recovery-ui.test.cjs'
       - 'tests/windows-local-recovery-browser.py'
       - 'tools/profile_actions.py'
+      - 'tests/test_manual_profile_navigation.py'
+      - 'tests/manual-profile-navigation.test.cjs'
+      - 'tests/manual-profile-navigation-browser.test.cjs'
       - 'tools/profile_lists_live.py'
       - 'tools/live_relationship_snapshot.py'
       - 'tests/test_live_relationship_snapshot.py'
@@ -134,6 +137,9 @@ on:
       - 'tests/windows-local-recovery-ui.test.cjs'
       - 'tests/windows-local-recovery-browser.py'
       - 'tools/profile_actions.py'
+      - 'tests/test_manual_profile_navigation.py'
+      - 'tests/manual-profile-navigation.test.cjs'
+      - 'tests/manual-profile-navigation-browser.test.cjs'
       - 'tools/profile_lists_live.py'
       - 'tools/live_relationship_snapshot.py'
       - 'tests/test_live_relationship_snapshot.py'
@@ -428,6 +434,12 @@ jobs:
           New-Item -ItemType Directory -Force "artifacts\profile-counts-preview" | Out-Null
           python tools/build_standalone_desktop_html.py --source desktop/ig_cleaner_pro_v120_27_synced_companion.html --assets-root desktop --output artifacts/profile-counts-preview/IG-Cleaner-Pro.html --version ((Get-Content release/android-signing.json -Raw | ConvertFrom-Json).versionName)
           if ($LASTEXITCODE -ne 0) { throw "The Desktop HTML failed to build." }
+          python -m unittest discover -s tests -p 'test_manual_profile_navigation.py' -v
+          if ($LASTEXITCODE -ne 0) { throw "Manual native Chrome navigation contract failed." }
+          node tests/manual-profile-navigation.test.cjs
+          if ($LASTEXITCODE -ne 0) { throw "Manual scoped UI navigation contract failed." }
+          node tests/manual-profile-navigation-browser.test.cjs "artifacts/profile-counts-preview/IG-Cleaner-Pro.html"
+          if ($LASTEXITCODE -ne 0) { throw "Actual packaged manual navigation browser regression failed." }
           node tests/desktop-standalone-smoke.cjs "artifacts/profile-counts-preview/IG-Cleaner-Pro.html"
           if ($LASTEXITCODE -ne 0) { throw "The packaged Desktop HTML failed its smoke test." }
           node tests/profile-counts-indexeddb-browser.cjs "artifacts/profile-counts-preview/IG-Cleaner-Pro.html"
