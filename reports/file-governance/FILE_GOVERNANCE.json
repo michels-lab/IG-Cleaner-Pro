@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 584,
-  "classified_files_total": 580,
-  "docs_content_inspected": 205,
+  "tracked_files_total": 586,
+  "classified_files_total": 582,
+  "docs_content_inspected": 206,
   "large_docs_skipped": 4,
   "excluded_reports": 4,
   "roles": {
@@ -14,20 +14,21 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 202,
+    "document": 203,
     "index": 6,
     "source": 57,
-    "test": 178,
+    "test": 179,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 11
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "a50c0fb312246a0ca6d2dd1ed186dad4df67ec3826d167e3702d0cdafaacc717",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "802e2a52104847d851d596f672796235155d6181d58ae5b58005b2495f5b450f",
+  "evidence_fingerprint": "02bf6acec7bae2541d8cc449bf67bb0f3606dc3aa443e03cab4aa76df931d4c7",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -90,7 +91,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "a5723857a63331a9a64d39b47a6dcfd79fbd7633"
+      "blob": "dfe498e187977e4b8b7e2d56ca0da89026f4d7e6"
     },
     {
       "path": ".github/workflows/desktop-rendered-ui.yml",
@@ -874,7 +875,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "aff21d22db7caec2f59d1facd6665dcb25bf2e94"
+      "blob": "c9c34071e1600213432ffed91b0d8e001a8549ff"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -2130,6 +2131,13 @@
       "blob": "a4340f39040584ccae1af3f007469907d09e446c"
     },
     {
+      "path": "docs/audits/2026-12-30-focus-startup-review-545.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "c51edd6f1ea4134d2abeffb74287dc23c9aa0e60"
+    },
+    {
       "path": "docs/audits/OWNER_V12087_WINDOWS_FORWARDING_2026-12-23.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -2358,7 +2366,7 @@
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "459888d6fbfa94295113a8a7bf706ca7d9a0b6e6"
+      "blob": "da2ac5c2b166857a61f4dbf1695f41544dcd3f59"
     },
     {
       "path": "release/RELEASE_NOTES.md",
@@ -2970,6 +2978,13 @@
       "blob": "7ef531160d74681ec032488204eaf2d08d181979"
     },
     {
+      "path": "tests/focus-startup-review.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "3e282c2bbd8c7f4380d3f4f11424d4b995cf7b4d"
+    },
+    {
       "path": "tests/focus-storage-all-modes.test.cjs",
       "role": "test",
       "purpose": "code/test implementation",
@@ -3520,7 +3535,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e60f70df985d7c45635275152e1d7655be10ac0c"
+      "blob": "d9e98f8c0a436ec10a1e3b641aa6afa8b6e232c0"
     },
     {
       "path": "tests/test_granada_pacing_integrity.py",
@@ -3625,7 +3640,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "2df6910b93072ac208eeba7b33ded393f59108c5"
+      "blob": "7561e819aba800e9a8b509be4e65e208732f5e5b"
     },
     {
       "path": "tests/test_profile_counts_bridge.py",
@@ -3744,7 +3759,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a5f61c8aafd1f70c85ce7b0e454029651988db35"
+      "blob": "7eb439ca40861a727ad77361d07f7c32856dc36b"
     },
     {
       "path": "tests/windows-local-recovery-browser.py",
@@ -3947,14 +3962,14 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "d1274f14f1c6c32f9f04dad650f6889a0d72bbe2"
+      "blob": "4b3f8f8b3abc238f8ab22ac9d2699d9b341f7605"
     },
     {
       "path": "tools/profile_counts_bridge.py",
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "1cd110366f6103c1022fa68041f60ee620e42cca"
+      "blob": "ffb760dfc840813b660bb8ed69352416fa602e23"
     },
     {
       "path": "tools/profile_counts_instagram.py",
@@ -3975,7 +3990,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "deafc4587b972e3ced7cd802789be52e720ccb34"
+      "blob": "a1bac2d847fc91db2d263e78fe543c56aeb00e76"
     },
     {
       "path": "tools/profile_lists_live.py",
@@ -4038,7 +4053,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c3f4a0fbd0874919070e33748aa071c1da16971e"
+      "blob": "da0b9a93a34492c89f15cd8d649528bab49e2227"
     },
     {
       "path": "tools/test_windows_installer_wizard.ps1",
@@ -4134,6 +4149,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "a549e845b0d52afa",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "11 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, desktop/ig_cleaner_pro_v120_27_synced_companion.html, packaging/windows-installer/InstaCleanerPro.iss, tests/focus-startup-review.test.cjs, tests/test_granada_false_success_resume.py, tests/test_profile_counts_audit.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
