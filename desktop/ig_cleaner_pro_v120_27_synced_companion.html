@@ -18536,11 +18536,12 @@ async function syncNow(manual=true){
   await pushWorkspaceState();assertSameWorkspace();
   await pushDoubleCheckCycle();assertSameWorkspace();
   const batches=await pushPreparedBatches();assertSameWorkspace();
+  const countsCloud=await window.igcCountsCloudSync(rest,assertSameWorkspace,manual,currentDevice().type);assertSameWorkspace();
   S.lastSync=Date.now();S.lastError='';
   const currentReviews=withTempMode('following',()=>
     buildRowsForMode('following').filter(r=>isDoneValidForMode(r,'following')).length);
   const historyLabel=st.rows.toLocaleString('es-MX'),currentLabel=currentReviews.toLocaleString('es-MX');
-  status(`Sync completo · ${lists.profiles} registros en listas · ${historyLabel} revisiones históricas descargadas (todas las secciones) · ${currentLabel} revisiones vigentes en Following · ${batches} Focus publicados.`,'ok');
+  status(`Sync completo · ${lists.profiles} registros en listas · ${historyLabel} revisiones históricas descargadas (todas las secciones) · ${currentLabel} revisiones vigentes en Following · ${batches} Focus publicados.${countsCloud?' · Profile Counts: '+countsCloud.downloaded+' en nube, '+countsCloud.uploaded+' nuevos.':''}`,'ok');
   window.IGC_INSTAGRAM_PROFILES.setCloudStatus('Historial de nube: '+historyLabel+
    ' registros de revisión entre Review, Followers y Pending; Following actual: '+
    currentLabel+' revisiones vigentes. Los totales históricos NO son personas actualmente revisadas.','success');
@@ -19166,6 +19167,82 @@ function countsCompleteHistory(rows,latest,s){
  const additional=latest.filter(historyValid).map(r=>countsDatedRow(s,r));
  return [...countsHistoryIndex([...rows,...additional],s).values()];
 }
+
+// Immutable, account-scoped cloud measurements. The primary workspace snapshot
+// remains untouched; old devices and local archives cannot erase observations.
+const COUNTS_CLOUD_PREFIX='profile-counts-v1-';
+const countsCloudCompleted=new Map();
+function countsCloudRecord(r){
+ if(!historyValid(r))throw Error('Invalid cloud Profile Counts measurement.');
+ return {username:r.username,followers:String(r.followers),following:String(r.following),
+  checked_at:r.checked_at,status:'ok',source:countsSource(r),
+  approximate:r.approximate===true||r.approximate==='true'};
+}
+async function countsCloudKey(r){
+ const bytes=new TextEncoder().encode(countsHistoryEvidence(r));
+ const digest=await crypto.subtle.digest('SHA-256',bytes);
+ return COUNTS_CLOUD_PREFIX+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
+window.igcCountsCloudSync=async function(rest,assertSync,manual,device){
+ const s=captureCountsScope(),guard=()=>{assertSync();countsScopeCheck(s)};
+ guard();
+ if(!manual&&Date.now()-(countsCloudCompleted.get(s.identity)||0)<120000)return null;
+ const remote=new Map(),pageSize=200;
+ let last='';
+ for(;;){
+  guard();
+  const page=await rest('workspace_state?select=state_key,payload&state_key=like.'+COUNTS_CLOUD_PREFIX+
+   '*&order=state_key.asc&limit='+pageSize+(last?'&state_key=gt.'+encodeURIComponent(last):''));
+  guard();
+  if(!Array.isArray(page)||page.length>pageSize)throw Error('Invalid cloud Profile Counts page.');
+  for(const item of page){
+   if(item?.payload?.schema!=='igc-count-measurement-v1'||typeof item.state_key!=='string'||
+      item.state_key<=last||remote.has(item.state_key))throw Error('Invalid cloud measurement envelope.');
+   const record=countsCloudRecord(item.payload.record);
+   if(await countsCloudKey(record)!==item.state_key)throw Error('Cloud measurement identity mismatch.');
+   guard();remote.set(item.state_key,record);last=item.state_key;
+  }
+  if(page.length<pageSize)break;
+ }
+ // Do not hold the local ingest lock over network calls. Re-read durable
+ // history before merging; native/CSV ingestion shares this lock.
+ await countsReload(s);guard();
+ const local=await countsIngest(s,async()=>{
+  guard();const current=Object.assign(Object.create(null),read()),updates=new Map();
+  const archive=countsCompleteHistory(await historyRead(undefined,s),Object.values(current),s);
+  guard();
+  const incoming=Array.from(remote.values(),r=>countsDatedRow(s,r));
+  // Validate conflicts before any local write, then persist only missing observations.
+  countsCompleteHistory([...archive,...incoming],[],s);
+  const known=new Set(archive.map(r=>r.id));
+  const missingHistory=incoming.filter(r=>!known.has(r.id));
+  const arbitration=countsLatestArbiter(current,updates);
+  for(const r of remote.values())arbitration.offer(r);
+  arbitration.assert();
+  const archived=await historyPersist(missingHistory,s,{guard});guard();
+  if(archived)countsCommitHint(s);
+  const changes=[...updates];
+  for(const [u,r] of changes)current[u]=r;
+  if(changes.length)await write(current,changes,s);
+  guard();window.igcCountsRender();
+  return archive.map(countsCloudRecord);
+ });
+ guard();
+ const missing=[];
+ for(const record of local){
+  const state_key=await countsCloudKey(record);guard();
+  if(!remote.has(state_key))missing.push({state_key,payload:{schema:'igc-count-measurement-v1',record},
+   source_device:device,updated_at:new Date().toISOString()});
+ }
+ for(let i=0;i<missing.length;i+=pageSize){
+  guard();await rest('workspace_state?on_conflict=user_id,state_key',{
+   method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},
+   body:JSON.stringify(missing.slice(i,i+pageSize))});guard();
+ }
+ countsCloudCompleted.set(s.identity,Date.now());
+ return {downloaded:remote.size,uploaded:missing.length};
+};
+
 async function profileTimeline(u,s=captureCountsScope()){
  const rows=await historyRead(u,s);countsScopeCheck(s);
  return countsCompleteHistory(rows,[read()[u]],s).sort((a,b)=>countsTimeCompare(a.checked_at,b.checked_at));

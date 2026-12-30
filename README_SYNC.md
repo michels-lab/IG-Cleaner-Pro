@@ -1,3 +1,9 @@
+## Granada — Profile Counts cloud roundtrip candidate (not published)
+
+- Add immutable, SHA-256-keyed successful observations in existing scoped `workspace_state` / `instagram_workspace_state` (separate keys; no changes to `primary`, no raw exports or authentication cookies). Manual full sync and periodic full sync reconcile dated history and latest successful counts; automatic measurement reconciliation is limited to once every two minutes per selected workspace.
+- Existing device-local successful observations are eligible for upload, including dated measurements of former Following members; native history not yet imported into the HTML engine still requires its existing Windows history import. The packaged Android HTML engine receives the same sync path; native Android display and real two-device cloud roundtrip are not yet verified.
+- Local synthetic fixture fails on base and passes candidate: cross-device history and latest precedence, independent workspace, 205-row pagination, idempotence, account change and corrupt key. Exact CI, installed runtime and physical acceptance pending. P0 stays 7/12 (58%). No production cloud mutation or real Instagram actions during testing.
+
 ## 2026-12-29 — Granada v120.94 candidate (not published)
 
 - Mutuals recovery: current tier is revalidated on saved bulk and individual reopen; retain unconfirmed storage; no fallback across tiers, no exclusion for missing counts. [#533](https://github.com/michels-lab/IG-Cleaner-Pro/pull/533).
