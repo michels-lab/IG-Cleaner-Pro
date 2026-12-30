@@ -3844,7 +3844,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
     <button type="button" class="btn" onclick="igcAutoLivePoll()">Show last verified snapshot</button>
   </div>
   <p id="igcLiveSafetySummary" class="note" role="status" aria-live="polite" style="margin:10px 0 3px">⚙ Scan safety profile: Recommended (default) · Loading account settings…</p>
-  <details id="igcLiveSettingsPanel" open style="margin:12px 0;border:1px solid var(--line,#405166);border-radius:12px;padding:12px" ontoggle="if(this.open)igcLiveConfigLoad()">
+  <details id="igcLiveSettingsPanel" open style="margin:12px 0;border:1px solid var(--line,#405166);border-radius:12px;padding:12px">
   <summary style="cursor:pointer;font-weight:700">⚙ Configurable verification settings · Recommended (default)</summary>
   <p class="note">Choose <strong>Recommended (default)</strong>, <strong>More cautious</strong>, or <strong>Custom</strong>. These values only control bulk list reads, <strong>not the Unfollow robot</strong>. They are app suggestions, not official Instagram quotas or a guarantee against restrictions.</p>
   <label style="display:block;margin:8px 0">Safety profile
@@ -3867,7 +3867,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
   <div class="btnrow">
     <button type="button" class="btn primary" id="igcLiveSaveSettings" onclick="igcLiveConfigSave()">Save and apply</button>
     <button type="button" class="btn" onclick="igcLiveConfigReset()">Restore recommended</button>
-    <button type="button" class="btn" onclick="igcLiveConfigLoad()">Reload settings for this account</button>
+    <button type="button" class="btn" id="igcLiveConfigReload">Reload settings for this account</button>
     <small id="igcLiveSettingsState" aria-live="polite">Settings are saved per account and apply to the next scan.</small>
   </div>
   <small>A restricted response stops the reader and starts a minimum 30-minute shared-browser cooldown. This mandatory protection cannot be disabled.</small>
@@ -4415,11 +4415,12 @@ function safeBatchRow(row){
 // Compact only the active, unconfirmed cohort. The reviewed/pending ledgers
 // stay untouched. Arrays retain every safeBatchRow field without repeated keys.
 // Older plain-object cohorts remain readable for non-destructive upgrades.
-const IGC_FOCUS_ROW_FIELDS=['username','href','name','relation','riskScore','riskLevel','riskReasons','timestamp','dateMain','dateOther','iFollow','isFollower','followsBack','relationGood'];
+// A hoisted schema accessor is available during startup and travels with the codec.
+function igcFocusRowFields(){return ['username','href','name','relation','riskScore','riskLevel','riskReasons','timestamp','dateMain','dateOther','iFollow','isFollower','followsBack','relationGood'];}
 function igcEncodeActiveFocusBatch(batch){
   if(!batch)return null;
   return {...batch,storageFormat:2,
-    rows:(batch.rows||[]).map(row=>IGC_FOCUS_ROW_FIELDS.map(field=>
+    rows:(batch.rows||[]).map(row=>igcFocusRowFields().map(field=>
       row[field]===undefined?null:(field==='href'&&row[field]===null?{_igcExplicitNullHref:1}:row[field])))};
 }
 // A second lossless encoding is attempted ONLY after the normal v2 save is
@@ -4549,9 +4550,9 @@ function igcDecodeActiveFocusBatch(saved){
   if(saved.storageFormat!==2)return saved;
   const {storageFormat,...cohort}=saved;
   return {...cohort,rows:saved.rows.map(values=>{
-    if(!Array.isArray(values)||values.length!==IGC_FOCUS_ROW_FIELDS.length)throw Error('Invalid compact Focus row');
+    if(!Array.isArray(values)||values.length!==igcFocusRowFields().length)throw Error('Invalid compact Focus row');
     const row={};
-    IGC_FOCUS_ROW_FIELDS.forEach((field,index)=>{
+    igcFocusRowFields().forEach((field,index)=>{
       const value=values[index];
       // Legacy v2 null meant absent. Newly saved explicit-null href has its
       // own tagged value so old v2 records still decode unchanged.
@@ -19630,6 +19631,11 @@ window.igcCountsRobotLoad=async function(){
   await window.igcCountsRobotPoll();
  }catch(e){scopedCountsFailure(ctx,'Could not restore saved results: '+e.message)}
 };
+function countsProgressPercentage(done,total){
+ if(!total)return 0;
+ if(done>=total)return 100;
+ return Math.min(99.99,Math.round(Math.max(0,done)/total*10000)/100);
+}
 window.igcCountsRobotPoll=async function(){
  if(!robot)return;
  let ctx;
@@ -19660,7 +19666,7 @@ window.igcCountsRobotPoll=async function(){
   const isReaudit=['oldest_first','double_check_availability'].includes(state.audit_mode),
    auditDone=Number(state.audit_completed||0),
    effectiveDone=isReaudit?auditDone:analyzed;
-  const percentage=total?Math.round(Math.min(total,effectiveDone)/total*100):0;
+  const percentage=countsProgressPercentage(effectiveDone,total);
   rememberCountsControl(ctx,state);
   const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=percentage;
   for(const [id,value] of [
@@ -19676,6 +19682,7 @@ window.igcCountsRobotPoll=async function(){
   const current=document.getElementById('igcCountsRobotCurrent');
   if(current)current.textContent=(isReaudit?(state.audit_mode==='double_check_availability'?'Double Check availability ':'Oldest-first cycle ')+auditDone+'/'+(state.audit_total||total)+' · ':'')+
    (state.current_profile?'Checking @'+state.current_profile+' · ':'')+
+   (state.attempt_count?'Attempt '+state.attempt_count+' ('+({pending:'initial scan',error:'error retry',unavailable:'unavailable revalidation',audit:'re-audit'}[state.attempt_stage]||'collection')+') · ':'')+
    (state.wait_seconds?'Next visit in '+state.wait_seconds+' s · ':'')+
    'Status: '+state.status+(state.detected_handle?' · @'+state.detected_handle:'');
   const pause=document.getElementById('igcCountsPause'),resume=document.getElementById('igcCountsResume');
@@ -19757,7 +19764,7 @@ window.igcCountsRobotStart=async function(){
   ctx=captureCountsScope();const pacing=robotConfig();
   const result=await scopedCountsBridge(ctx,'start',{usernames:users,owner:ctx.owner,account:ctx.account,...pacing});
   rememberCountsControl(ctx,result);
-  const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=result.total?Math.round(result.progress/result.total*100):0;
+  const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=countsProgressPercentage(Number(result.analyzed??result.progress??0),Number(result.total||0));
   robotStatus((result.message||'Robot starting')+' · '+result.progress+'/'+result.total);
  }catch(e){scopedCountsFailure(ctx,'Could not start: '+e.message)}
 };
@@ -21967,6 +21974,17 @@ for(const id of ["igcAutoBatch","igcAutoRest","igcAutoGap","igcAutoTabFlow"]){
  if(control&&typeof control.addEventListener==="function")
   control.addEventListener("input",igcAutoPersistTiming);
 }
+// The initially open details element can dispatch toggle before this module
+// executes. Bind only after all settings functions and their state exist.
+const liveSettingsPanel=document.getElementById("igcLiveSettingsPanel");
+liveSettingsPanel?.addEventListener("toggle",()=>{
+ if(liveSettingsPanel.open&&document.getElementById("page-automations")?.classList.contains("active"))void window.igcLiveConfigLoad();
+});
+document.getElementById("igcLiveConfigReload")?.addEventListener("click",()=>{
+ void window.igcLiveConfigLoad();
+});
+// Initial settings load belongs to showPage("automations") / live polling.
+// Registration alone must not request a signed-out or pre-selection workspace.
 if(actionBridge&&typeof setInterval==="function")
  setInterval(()=>{if(!document.hidden)window.igcAutoPoll()},5000);
 })();

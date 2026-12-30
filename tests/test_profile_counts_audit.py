@@ -32,9 +32,40 @@ class ProfileCountsReauditTests(unittest.TestCase):
         }
         actual = ordered_audit_targets(
             ["recent", "old", "new", "error", "unavailable", "new"], saved)
-        self.assertEqual(actual, ["new", "unavailable", "error", "old", "recent"])
+        self.assertEqual(actual, ["new", "error", "unavailable", "old", "recent"])
         # Never-successful are prioritized even if their last failed attempt is recent.
         self.assertEqual(len(actual), len(set(actual)))
+
+    def test_screenshot_pending_first_and_account_isolation(self):
+        from profile_counts_robot import unresolved_count_targets, pending_count_targets
+        stamp = "2023-01-01T00:00:00Z"
+        good = [f"verified{i}" for i in range(11835)]
+        unavailable = [f"unavailable{i}" for i in range(489)]
+        pending = [f"pending{i}" for i in range(5)]
+        users = unavailable + good + pending
+        saved = {u: row(u, 10, 20, stamp) for u in good}
+        saved.update({u: row(u, "", "", stamp, "unavailable") for u in unavailable})
+        original = dict(saved)
+        self.assertEqual(unresolved_count_targets(users, saved), pending + unavailable)
+        self.assertEqual(pending_count_targets(users, saved, True), pending + unavailable)
+        self.assertEqual(pending_count_targets(users, saved, False), pending)
+        with TemporaryDirectory() as temp:
+            collector = Collector(Path(temp), Path(temp) / "session")
+            collector.usernames, collector.total = users, len(users)
+            state = collector.snapshot(saved=saved)
+            self.assertEqual(tuple(state[k] for k in
+                ("total", "analyzed", "successful", "pending", "errors", "unavailable", "remaining")),
+                (12329, 12324, 11835, 5, 0, 489, 494))
+            self.assertEqual(state["attempt_count"], 0)
+        # Resume after one pending success and one transient failure. Remaining
+        # new users outrank earlier failed probes, and no other workspace changes.
+        other_saved = dict(saved)
+        saved[pending[0]] = row(pending[0], 1, 2, stamp)
+        saved[pending[1]] = row(pending[1], "", "", stamp, "error")
+        self.assertEqual(unresolved_count_targets(users, saved),
+                         pending[2:] + [pending[1]] + unavailable)
+        self.assertEqual(unresolved_count_targets(users, other_saved), pending + unavailable)
+        self.assertEqual(other_saved, original)
 
     def test_cycle_journal_resumes_without_repeat(self):
         with TemporaryDirectory() as temp:

@@ -60,12 +60,18 @@ def _stamp(row: dict) -> dt.datetime:
         return dt.datetime.min.replace(tzinfo=dt.timezone.utc)
 
 
+def count_target_priority(row: dict | None) -> int:
+    """Unresolved work: initial/invalid evidence, transient error, unavailable."""
+    status = (row or {}).get("status")
+    return 2 if status == "unavailable" else 1 if status == "error" else 0
+
+
 def ordered_audit_targets(usernames: list[str], saved: dict) -> list[str]:
     """Whole imported queue, prioritizing never-successful; oldest successful last."""
     unique = list(dict.fromkeys(usernames))
     original = {u: i for i, u in enumerate(unique)}
     return sorted(unique, key=lambda u: (
-        0 if not _valid_reading(saved.get(u, {})) else 1,
+        count_target_priority(saved.get(u)) if not _valid_reading(saved.get(u, {})) else 3,
         _stamp(saved.get(u, {})), original[u]
     ))
 

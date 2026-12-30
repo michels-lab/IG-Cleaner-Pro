@@ -55,6 +55,8 @@ jobs:
           python-version: '3.12'
       - name: Validate Desktop HTML and persistent-state contract
         run: node tests/desktop-contract.test.cjs
+      - name: Recover persisted Focus cohort and confirm account-scoped reviews
+        run: node tests/focus-startup-review.test.cjs
       - name: Enforce single official Android build and retained stable release gates
         run: python3 tests/developer-release-contract.py
       - name: Verify multi-Instagram isolated account storage and scoped REST behavior

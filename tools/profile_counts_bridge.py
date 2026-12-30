@@ -31,7 +31,8 @@ from dual_action_preflight import DualActionPreflight
 from dual_action_workspaces import DualActionWorkspaces
 
 from profile_counts_robot import (collect_visible_counts, iso_now, read_results, save_results,
-                                  valid_username, valid_saved_measurement, assert_results_unchanged)
+                                  valid_username, valid_saved_measurement, assert_results_unchanged,
+                                  unresolved_count_targets, count_target_priority)
 from profile_counts_audit import (audit_cycle_path, dated_history_path, new_cycle,
                                   resume_cycle, mark_attempt, append_dated_reading,
                                   seed_latest_readings, read_dated_page, assert_cycle_current)
@@ -99,6 +100,8 @@ class Collector:
         self.discover_following = False
         self.queue_source = ""
         self.current_profile = ""
+        self.attempt_count = 0
+        self.attempt_stage = ""
         self.actions = None
         self.live_relationships = None
         self.import_stages = {}  # ephemeral transfers keyed by exact (owner, account)
@@ -182,7 +185,8 @@ class Collector:
         an additive migration or newly frozen cycle remains recoverable if a
         later thread start fails. The caller's staged import remains retryable.
         """
-        prepared = {**prepared, "job_id": secrets.token_urlsafe(24)}
+        prepared = {**prepared, "job_id": secrets.token_urlsafe(24),
+                    "attempt_count": 0, "attempt_stage": ""}
         previous = {name: getattr(self, name) for name in prepared}
         prior_worker = self.worker
         prior_stop, prior_login = self.stop_signal.is_set(), self.login_ready.is_set()
@@ -572,7 +576,7 @@ class Collector:
                                 done = set(self.audit_cycle["done"])
                                 remaining = [u for u in self.audit_cycle["targets"] if u not in done]
                             else:
-                                remaining = [u for u in self.usernames if not valid_saved_measurement(saved.get(u))]
+                                remaining = unresolved_count_targets(self.usernames, saved)
                             self._update("running", "Auditing Double Check availability..." if self.audit_mode == AVAILABILITY_MODE else "Re-auditing oldest measurements..."
                                          if self.audit_mode in AUDIT_MODES else
                                          "Checking visible Instagram profiles...")
@@ -603,6 +607,10 @@ class Collector:
                                 # Persist a budget event BEFORE navigating. Crashes and
                                 # blocked/login pages cannot silently reset the cooldown.
                                 visits = register_visit(visits_file, visits)
+                                with self.lock:
+                                    self.attempt_count += 1
+                                    self.attempt_stage = ("audit" if self.audit_mode in AUDIT_MODES else
+                                                          ("pending", "error", "unavailable")[count_target_priority(saved.get(username))])
                                 try:
                                     if self.audit_mode == AVAILABILITY_MODE:
                                         status, counts = collect_visible_counts(page, username, strict_availability=True)
@@ -815,6 +823,8 @@ class Collector:
                 "pending": max(0, self.total - analyzed),
                 "remaining": max(0, self.total - good),
                 "current_profile": self.current_profile,
+                "attempt_count": self.attempt_count,
+                "attempt_stage": self.attempt_stage,
                 "status": self.status,
                 "message": self.message,
                 "progress": self.progress,

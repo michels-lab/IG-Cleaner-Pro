@@ -34,16 +34,21 @@ class FalseSuccessfulCountsTests(unittest.TestCase):
             "missing": reading("missing", following=""),
             "failed": reading("failed", followers="", following="",
                               status="unavailable"),
+            "transient": reading("transient", followers="", following="",
+                                 status="error"),
             "zero": reading("zero", followers="0", following="0",
                             approximate="true"),
         }
         expected = ["rounded", "undated", "future", "missing", "new"]
         queue = list(rows) + ["new"]
         self.assertEqual(pending_count_targets(queue, rows), expected)
-        self.assertEqual(pending_count_targets(queue, rows, True), expected[:-1]+["failed", "new"])
+        # Owner #544: even when retries are enabled, initial/unverified
+        # work precedes transient errors and then unavailable revalidation.
+        self.assertEqual(pending_count_targets(queue, rows, True),
+                         expected + ["transient", "failed"])
         self.assertTrue(valid_saved_measurement(rows["good"]))
         self.assertTrue(valid_saved_measurement(rows["zero"]))
-        for name in ("rounded", "undated", "future", "missing", "failed"):
+        for name in ("rounded", "undated", "future", "missing", "failed", "transient"):
             self.assertFalse(valid_saved_measurement(rows[name]))
 
     def test_owner_read_only_load_and_resume_metrics_do_not_claim_corrupt_row_complete(self):
