@@ -1,7 +1,7 @@
 {
   "schema": "ig-cleaner-release-readiness-v1",
   "release_hold": false,
-  "reason": "v120.97 technical FINAL request under permanent owner authority; exact automated gates mandatory, physical acceptance pending.",
+  "reason": "v120.98 technical FINAL request under permanent owner authority; exact automated gates mandatory, physical acceptance pending.",
   "owner_final_acceptance": {
     "approved": false,
     "release_tag": null,
@@ -31,17 +31,17 @@
     173,
     176
   ],
-  "next_version": "v120.97",
-  "notes": "Fix account-scoped Focus cold recovery and Live settings initialization; Pending-first Profile Counts with truthful progress and attempt cohorts; remove legacy public Developer shortcuts while preserving data; validate Vault recovery generation calendar. No live Instagram actions claimed.",
+  "next_version": "v120.98",
+  "notes": "Lossless Focus history headroom for near-full browser storage; verified completion/cancellation and scoped cloud writes; guarded compatibility with v120.97, explicit downgrade when enough space, portable backup and Windows Vault parity. Physical owner acceptance and unbounded capacity are not claimed.",
   "owner_device_review_release_override": {
     "authorized": true,
-    "release_tag": "v120.97",
+    "release_tag": "v120.98",
     "source": "owner-standing-final-publication-2026-12-29",
     "owner_direct_quote": "No me vuelvas a preguntar si quiero publicar una app, si quiero y recuérdalo en el Main repo, nunca se debe bloquear una publicación por qué yo no autoricé",
     "physical_tests_deferred": true,
     "automated_publisher_gates_required": true,
-    "previous_published_release": "v120.96",
-    "disclosure": "PENDING POST-RELEASE OWNER REVIEW; exact v120.97 automated publisher gates mandatory."
+    "previous_published_release": "v120.97",
+    "disclosure": "PENDING POST-RELEASE OWNER REVIEW; exact v120.98 automated publisher gates mandatory."
   },
   "owner_device_review_release_override_history": [
     {
@@ -308,6 +308,19 @@
       "consumed_by_release": "v120.96",
       "consumed_run": 52731079500,
       "consumed_at": "2026-12-30T10:39:52Z"
+    },
+    {
+      "authorized": false,
+      "release_tag": "v120.97",
+      "source": "owner-standing-final-publication-2026-12-29",
+      "owner_direct_quote": "No me vuelvas a preguntar si quiero publicar una app, si quiero y recuérdalo en el Main repo, nunca se debe bloquear una publicación por qué yo no autoricé",
+      "physical_tests_deferred": true,
+      "automated_publisher_gates_required": true,
+      "previous_published_release": "v120.96",
+      "disclosure": "Consumed by verified v120.97 FINAL; permanent owner mandate remains active, physical acceptance pending.",
+      "consumed_by_release": "v120.97",
+      "consumed_run": 52780348176,
+      "consumed_at": "2026-12-30T15:35:28Z"
     }
   ]
 }

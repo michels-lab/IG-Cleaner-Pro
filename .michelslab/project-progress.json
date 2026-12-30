@@ -63,7 +63,7 @@
   "progress_percent": 58,
   "verified_milestones": 7,
   "total_milestones": 12,
-  "phase": "v120.97 stable; guarded capacity and cross-version candidate awaiting new exact hosted gates",
+  "phase": "v120.97 publisher verified; v120.98 exact technical candidate",
   "last_source_merge": "d6af29421ec0db9bc754282ac92b884ee6735aee",
   "latest_verified_stable": "v120.97",
   "release_hold": false,
@@ -175,25 +175,24 @@
       ]
     }
   ],
-  "next_step": "Verify current exact hosted CI/installed Windows, Android, portable backup runtime and owner physical QA; continue durable capacity migration; reconcile master",
+  "next_step": "Verify #548 source, combined PR and exact main governed publisher before v120.98; physical acceptance and capacity migration remain open",
   "limitations": "58% = round(100*7/12) fixed P0 milestone route. Stable publication IS verified through official tagged source and 4/4 exact-SHA jobs with 9 assets; it does NOT certify owner real signed-in Instagram, physical device/account actions or total historical project completeness.",
   "last_granada": {
     "date": "2026-12-30",
-    "scope": "PR #548 guarded history format and compatible downgrade / native recovery UI; A-B-A fixture repaired",
-    "parent_candidate": "2baecb5bf42a85a64cc3d34a69f00784fd39e31e",
+    "scope": "v120.98 exact technical candidate, v120.97 receipt",
+    "parent_candidate": "2fa0c78d6fbe0c481026460f7ce8ec9248bc5eca",
     "progress_before": 58,
     "progress_after": 58,
     "verified_milestones": 7,
     "total_milestones": 12,
     "latest_verified_stable": "v120.97",
-    "prior_windows_run": 52788947085,
-    "prior_windows_conclusion": "failure: unhydrated B fixture; stronger rejection + hydrated B success test",
-    "hosted_current": "pending",
-    "physical_acceptance": false,
+    "published_run": 52780348176,
+    "stable_source": "7b4b3a7099dabc6b8da93cce6dbd02157a961d73",
+    "release_pending": "v120.98; exact source/combined/publisher gates required",
+    "local": "23 JS suites, 97 updater, 9 readiness, 10 docs plus desktop and manifest",
+    "owner_physical_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED",
-    "master_pr": 329,
-    "master_head": "0d41816eda25058d89c6328371d47b91aaa95dc9",
-    "audit": "docs/audits/2026-12-30-focus-storage-capacity.md"
+    "master_pr": 329
   },
   "last_continuation": {
     "date": "2026-12-22",
@@ -314,6 +313,23 @@
       "master_pr": 329,
       "master_head": "0d41816eda25058d89c6328371d47b91aaa95dc9",
       "audit": "docs/audits/2026-12-30-focus-storage-capacity.md"
+    },
+    {
+      "date": "2026-12-30",
+      "scope": "v120.98 exact technical candidate, v120.97 receipt",
+      "parent_candidate": "2fa0c78d6fbe0c481026460f7ce8ec9248bc5eca",
+      "progress_before": 58,
+      "progress_after": 58,
+      "verified_milestones": 7,
+      "total_milestones": 12,
+      "latest_verified_stable": "v120.97",
+      "published_run": 52780348176,
+      "stable_source": "7b4b3a7099dabc6b8da93cce6dbd02157a961d73",
+      "release_pending": "v120.98; exact source/combined/publisher gates required",
+      "local": "23 JS suites, 97 updater, 9 readiness, 10 docs plus desktop and manifest",
+      "owner_physical_acceptance": false,
+      "master_sync": "MASTER_SYNC_BLOCKED",
+      "master_pr": 329
     }
   ],
   "latest_granada": {
@@ -6927,5 +6943,22 @@
     "master_pr": 329,
     "master_head": "0d41816eda25058d89c6328371d47b91aaa95dc9",
     "audit": "docs/audits/2026-12-30-focus-storage-capacity.md"
+  },
+  "granada_v12098_candidate_20261230": {
+    "date": "2026-12-30",
+    "scope": "v120.98 exact technical candidate, v120.97 receipt",
+    "parent_candidate": "2fa0c78d6fbe0c481026460f7ce8ec9248bc5eca",
+    "progress_before": 58,
+    "progress_after": 58,
+    "verified_milestones": 7,
+    "total_milestones": 12,
+    "latest_verified_stable": "v120.97",
+    "published_run": 52780348176,
+    "stable_source": "7b4b3a7099dabc6b8da93cce6dbd02157a961d73",
+    "release_pending": "v120.98; exact source/combined/publisher gates required",
+    "local": "23 JS suites, 97 updater, 9 readiness, 10 docs plus desktop and manifest",
+    "owner_physical_acceptance": false,
+    "master_sync": "MASTER_SYNC_BLOCKED",
+    "master_pr": 329
   }
 }

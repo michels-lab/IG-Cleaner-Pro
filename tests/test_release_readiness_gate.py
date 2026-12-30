@@ -114,6 +114,11 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
         self.assertIs(prior96[0]['authorized'], False)
         self.assertEqual(prior96[0]['consumed_by_release'], 'v120.96')
         self.assertEqual(prior96[0]['consumed_run'], 52731079500)
+        prior97 = [item for item in history if item.get('release_tag') == 'v120.97']
+        self.assertEqual(len(prior97), 1)
+        self.assertIs(prior97[0]['authorized'], False)
+        self.assertEqual(prior97[0]['consumed_by_release'], 'v120.97')
+        self.assertEqual(prior97[0]['consumed_run'], 52780348176)
         active = request.get('authorized') is True and request.get('status') in ('requested', 'authorized')
         if active:
             self.assertIs(self.current['release_hold'], False)
@@ -146,7 +151,7 @@ class OwnerCompletionReleaseGateTests(unittest.TestCase):
             self.assertFalse(override['authorized'])
             with self.assertRaises(ReleaseBlocked):
                 check_readiness(self.current, next_tag, {})
-        for old in ('v120.76', 'v120.77', 'v120.78', 'v120.79', 'v120.80', 'v120.81', 'v120.82', 'v120.83', 'v120.84', 'v120.85', 'v120.86', 'v120.87', 'v120.88', 'v120.89', 'v120.90', 'v120.91', 'v120.92', 'v120.93', 'v120.94', 'v120.95', 'v120.96'):
+        for old in ('v120.76', 'v120.77', 'v120.78', 'v120.79', 'v120.80', 'v120.81', 'v120.82', 'v120.83', 'v120.84', 'v120.85', 'v120.86', 'v120.87', 'v120.88', 'v120.89', 'v120.90', 'v120.91', 'v120.92', 'v120.93', 'v120.94', 'v120.95', 'v120.96', 'v120.97'):
             if old == next_tag:
                 continue
             with self.subTest(old_tag=old), self.assertRaises(ReleaseBlocked):

@@ -1,22 +1,22 @@
 {
-  "version": "120.97",
-  "tag": "v120.97",
+  "version": "120.98",
+  "tag": "v120.98",
   "authorized": true,
-  "authorization_source": "Permanent owner publication authority 2026-12-29; exact v120.97 FINAL conditional on all automated gates",
+  "authorization_source": "Permanent owner publication authority 2026-12-29; exact v120.98 FINAL conditional on all automated gates",
   "requested_channel": "stable",
   "github_prerelease": false,
   "android_stable_artifact": "signed-production-keystore",
   "status": "requested",
-  "previous_stable_release": "v120.96",
+  "previous_stable_release": "v120.97",
   "requested_at": "2026-12-30",
   "owner_acceptance_note": "PENDING POST-RELEASE OWNER REVIEW; no live Instagram or physical acceptance asserted.",
-  "release_note": "Fix account-scoped Focus cold recovery and Live settings initialization; Pending-first Profile Counts with truthful progress and attempt cohorts; remove legacy public Developer shortcuts while preserving data; validate Vault recovery generation calendar. No live Instagram actions claimed.",
+  "release_note": "Lossless Focus history headroom for near-full browser storage; verified completion/cancellation and scoped cloud writes; guarded compatibility with v120.97, explicit downgrade when enough space, portable backup and Windows Vault parity. Physical owner acceptance and unbounded capacity are not claimed.",
   "previous_publication": {
-    "tag": "v120.96",
-    "run": 52731079500,
-    "commit": "985b226bd5008918650b72166c7e510646b8f070",
-    "published_at": "2026-12-30T10:39:52Z",
-    "release_url": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.96",
+    "tag": "v120.97",
+    "run": 52780348176,
+    "commit": "7b4b3a7099dabc6b8da93cce6dbd02157a961d73",
+    "published_at": "2026-12-30T15:35:28Z",
+    "release_url": "https://github.com/michels-lab/IG-Cleaner-Pro/releases/tag/v120.97",
     "asset_count": 9
   }
 }
