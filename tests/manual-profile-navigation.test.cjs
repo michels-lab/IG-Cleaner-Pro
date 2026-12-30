@@ -1,6 +1,9 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const html=fs.readFileSync(process.argv[2]||path.join(__dirname,'../desktop/ig_cleaner_pro_v120_27_synced_companion.html'),'utf8');
 const section=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>i,'missing '+a);return html.slice(i,j)};
+const signIn=section("if(actionBridge){\n const loginControl=document.getElementById('igcActionLoginControl')","// Windows manual review uses the already-initialized normal Automations");
+const countsSignIn=section('window.igcOpenCountsLogin=async function(){','function rememberCountsControl(s,state){');
+assert.match(html,/id="igcActionLoginControl"/);assert.match(html,/id="igcCountsLoginControl"/);
 const hook=section('// Windows manual review uses the already-initialized normal Automations','// Owner-authorized on-demand LIVE relationship snapshot.');
 const router=section('function igcRequestFocusTabs(','function igcPendingReviewMatches(');
 const row=u=>({username:u,href:'https://www.instagram.com/'+u+'/'});
@@ -14,11 +17,21 @@ function fixture(native=true){
   actionBridge:native?{port:1}:null,activeFocusBatch:batch,actionOwner:()=>({owner,account}),igcOwnerFingerprint:()=>owner,
   igcLocalLedgerScope:()=>JSON.stringify([owner,account,generation]),msg:(m)=>messages.push(m),
   requestAction:async(endpoint,body)=>{requests.push({endpoint,body});if(gate)await gate;return reply(body)}});
- vm.runInContext(hook+'\n'+router,c);
+ vm.runInContext(signIn+'\n'+hook+'\n'+router,c);
  return {window,requests,tabs,messages,handlers,label,c,switch:()=>{generation++;account=account==='ig_accounta'?'ig_accountb':'ig_accounta'},reply:fn=>reply=fn,hold:p=>gate=p};
 }
 const tick=()=>new Promise(r=>setImmediate(r));
 (async()=>{
+ const login=fixture();login.reply(body=>({...body,status:'sign_in_requested',lane:'actions',relationship_action:false,login_verified:false}));
+ await login.window.igcOpenActionLogin();assert.equal(login.requests[0].endpoint,'open-login');
+ assert.match(login.label.textContent,/Chrome sign-in requested/);
+ const countsNote={textContent:''},countRequests=[],countScope={owner:'u_ab_8',account:'ig_accountb'};
+ const countContext=vm.createContext({window:{},document:{getElementById:()=>countsNote},captureCountsScope:()=>countScope,
+  scopedCountsBridge:async(s,endpoint,body)=>{countRequests.push({endpoint,body});return {...body,status:'sign_in_requested',lane:'counts',relationship_action:false,login_verified:false}},
+  countsEvidenceScope:(s,r)=>assert.equal(s.account,r.account),countsScopeCurrent:()=>true});
+ vm.runInContext(countsSignIn,countContext);await countContext.window.igcOpenCountsLogin();
+ assert.deepEqual(JSON.parse(JSON.stringify(countRequests)),[{endpoint:'open-login',body:countScope}]);
+ assert.match(countsNote.textContent,/Chrome sign-in requested/);
  const a=fixture();
  let result=a.c.igcRequestFocusTabs([row('one'),row('two')],()=>true);
  assert.equal(result.requested.length,2);await tick();
