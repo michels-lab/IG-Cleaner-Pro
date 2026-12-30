@@ -57,3 +57,41 @@ function device(scope,seed=[]){
  await assert.rejects(corrupt.sync(),/identity mismatch/);assert.equal(Object.keys(corrupt.latest()).length,0);
  console.log('PASS: cross-device history/precedence, idempotence, isolation, 205-row pagination, scope switch, corrupted key');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+{
+// Profile Counts pacing defaults and account-local overrides; synthetic only.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const html=fs.readFileSync(process.argv[2]||path.join(__dirname,'../desktop/ig_cleaner_pro_v120_27_synced_companion.html'),'utf8');
+const expected={max_per_window:8000,window_minutes:20,min_delay_seconds:6,pause_every:80,pause_minutes:6};
+const ids=['igcCountsRobotMax','igcCountsRobotWindow','igcCountsRobotGap','igcCountsRobotRestEvery','igcCountsRobotRestMinutes'];
+const elements=Object.fromEntries(ids.map(id=>{
+ const tag=html.match(new RegExp('<input id="'+id+'"[^>]*>'))?.[0];
+ assert.ok(tag,id);
+ const value=tag.match(/value="([^"]*)"/)[1];
+ return [id,{value,defaultValue:value}];
+}));
+elements.igcCountsRobotPaceNote={style:{}};
+const storage=new Map();
+let account='A',owner='owner1';
+const window={localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}};
+const ctx=vm.createContext({window,document:{getElementById:id=>elements[id]},context:()=>({owner,account})});
+const start=html.indexOf('function robotPaceKey(){'),end=html.indexOf('window.igcCountsRobotStart=async function(){',start);
+assert.ok(start>=0&&end>start);
+vm.runInContext(html.slice(start,end),ctx);
+const current=()=>JSON.parse(JSON.stringify(vm.runInContext('robotConfig()',ctx)));
+const restore=()=>window.igcCountsRobotRestoreConfig();
+restore();assert.deepEqual(current(),expected,'fresh account must use new defaults');
+const custom={max_per_window:100,window_minutes:45,min_delay_seconds:15,pause_every:0,pause_minutes:0};
+ids.forEach((id,i)=>elements[id].value=String(Object.values(custom)[i]));
+window.igcCountsRobotPreview();
+account='B';restore();assert.deepEqual(current(),expected,'new account must not inherit A settings');
+account='A';restore();assert.deepEqual(current(),custom,'saved custom settings must survive');
+owner='owner2';restore();assert.deepEqual(current(),expected,'new owner must not inherit previous owner settings');
+storage.set('igc_robot_pacing_v1__owner2__A',JSON.stringify({max_per_window:321}));restore();
+assert.deepEqual(current(),{...expected,max_per_window:321},'partial prefs use defaults for missing values');
+console.log('Profile Counts defaults, custom persistence, partial prefs and owner/account isolation PASS');
+
+}
