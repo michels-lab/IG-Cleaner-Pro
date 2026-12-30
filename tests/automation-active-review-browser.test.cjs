@@ -12,7 +12,7 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
  const users=[...positive,...other,unavailable],stamp=new Date().toISOString();
  const rec=(username,followers,following,status='ok')=>({username,followers:String(followers),following:String(following),status,checked_at:stamp,source:'instagram_visible_profile_browser',approximate:false});
  const rows=[...positive.map((u,i)=>rec(u,100,5000-i*50)),rec(other[0],5377,4160),rec(other[1],100,100),rec(other[2],4000,1000),rec(unavailable,'','','unavailable')];
- let auditRequests=0;
+ let auditRequests=0;const manualRequests=[];
  const server=http.createServer(async(req,res)=>{
   const headers={'Access-Control-Allow-Origin':'null','Access-Control-Allow-Headers':'Content-Type, X-IGC-Bridge-Token','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Private-Network':'true','Cache-Control':'no-store','Content-Type':'application/json'};
   const send=(status,obj)=>{res.writeHead(status,headers);res.end(JSON.stringify(obj))};
@@ -21,6 +21,11 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   if(req.url==='/api/double-check/availability'&&req.method==='POST'){
    let raw='';for await(const chunk of req)raw+=chunk;
    const b=JSON.parse(raw);auditRequests++;return send(200,{owner:b.owner,account:b.account,rows});
+  }
+  if(req.url==='/api/actions/open-manual-profiles'&&req.method==='POST'){
+   let raw='';for await(const chunk of req)raw+=chunk;
+   const b=JSON.parse(raw);manualRequests.push(b);
+   return send(200,{...b,status:'opening',relationship_action:false,login_verified:false,session:'robot-persistent-chrome'});
   }
   if(req.url==='/api/status')return send(200,{status:'idle',message:'Synthetic fixture',owner:'',account:'',progress:0,total:0});
   return send(404,{error:'This read-only fixture does not implement the requested endpoint'});
@@ -54,10 +59,12 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
    const before=await page.evaluate(()=>window.igcAutomationActiveReviewState().rows.map(r=>r.username));
    assert.equal(before.length,35);assert(before.every(u=>u.startsWith('fixture.high')));
    await card.screenshot({path:path.join(out,'active-profiles-card-'+width+'.png'),animations:'disabled'});
+   const manualBefore=manualRequests.length;
    await card.click();
+   await page.waitForFunction(()=>document.getElementById('safeFocusText').textContent.includes('Requested 30 profiles'));
    const saved=await page.evaluate(()=>({kind:activeFocusBatch?.kind,rows:activeFocusBatch?.rows.map(r=>r.username),urls:window.igcTestRequestedProfiles,confirmed:Object.values(reviewedMeta).filter(r=>r.automationActiveReviewedAt).length}));
-   assert.equal(saved.kind,'automation-active');assert.equal(saved.rows.length,30);assert.equal(saved.urls.length,30);assert.equal(saved.confirmed,0);
-   assert(saved.rows.every(u=>u.startsWith('fixture.high')));assert.equal(new Set(saved.urls).size,30);
+   assert.equal(saved.kind,'automation-active');assert.equal(saved.rows.length,30);assert.equal(saved.urls.length,0,'native manual review must never open the default browser');assert.equal(manualRequests.length,manualBefore+1);assert.deepEqual(manualRequests[manualBefore].usernames,saved.rows);assert.equal(saved.confirmed,0);
+   assert(saved.rows.every(u=>u.startsWith('fixture.high')));assert.equal(new Set(manualRequests[manualBefore].usernames).size,30);
    assert(await card.isDisabled());
    await page.locator('#safeFocusDecision').selectOption('reviewed');
    await page.locator('#safeFocusConfirmBtn').click();
@@ -65,12 +72,14 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
    assert(await card.isEnabled(),'Next batch must be immediately available after confirming saved reviews');
    assert.equal(await page.evaluate(()=>Object.values(reviewedMeta).filter(r=>r.automationActiveReviewedAt).length),30);
    await card.click();
+   await page.waitForFunction(()=>document.getElementById('safeFocusText').textContent.includes('Requested 5 profiles'));
    const next=await page.evaluate(()=>activeFocusBatch?.rows.map(r=>r.username));
    assert.equal(next.length,5);assert(next.every(u=>u.startsWith('fixture.high')&&!saved.rows.includes(u)));
    await page.locator('#safeFocusDecision').selectOption('reviewed');
    await page.locator('#safeFocusConfirmBtn').click();
    assert(await card.isEnabled());
    await card.click();
+   await page.waitForFunction(()=>document.getElementById('safeFocusText').textContent.includes('Requested 3 profiles'));
    const last=await page.evaluate(()=>activeFocusBatch?.rows.map(r=>r.username));
    assert.deepEqual(new Set(last),new Set(other));assert(!last.includes(unavailable));
    await page.evaluate(()=>cancelActiveFocusBatch());
