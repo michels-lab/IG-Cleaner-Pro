@@ -59,8 +59,6 @@ on:
       - 'tests/test_explicit_parallel_action_workspaces.py'
       - 'tools/developer_live_probe.py'
       - 'tests/test_developer_live_probe.py'
-      - 'tools/build_windows_developer_installer.ps1'
-      - 'tools/test_windows_developer_installer.ps1'
       - 'tools/ig_cleaner_desktop.py'
       - 'tools/windows_workspace_picker.py'
       - 'tests/test_windows_single_window_layout.py'
@@ -161,8 +159,6 @@ on:
       - 'tests/test_explicit_parallel_action_workspaces.py'
       - 'tools/developer_live_probe.py'
       - 'tests/test_developer_live_probe.py'
-      - 'tools/build_windows_developer_installer.ps1'
-      - 'tools/test_windows_developer_installer.ps1'
       - 'tools/ig_cleaner_desktop.py'
       - 'tools/windows_workspace_picker.py'
       - 'tests/test_windows_single_window_layout.py'
@@ -509,13 +505,6 @@ jobs:
             '-NoProfile','-NonInteractive','-File','tools/test_windows_installer.ps1',
             '-Installer',$installer,'-Version',$version,'-VerifyPublishedUpgrade'
           ) -Label 'Published Windows artifact migration, installed runtime, reinstall and uninstall' -TimeoutSeconds 900
-      - name: Build and smoke independent Developer Windows Setup
-        shell: pwsh
-        run: |
-          $version = (Get-Content release/android-signing.json -Raw | ConvertFrom-Json).versionName
-          ./tools/build_windows_developer_installer.ps1 -PayloadDir artifacts/profile-counts-preview -Version $version -AllowCurrentStablePreview
-          ./tools/test_windows_developer_installer.ps1 -Installer "artifacts/IG-Cleaner-Pro-Windows-Developer-Setup-v$version.exe" -Version $version
-          if ($LASTEXITCODE -ne 0) { throw "Independent Developer Windows Setup/install/launch/uninstall QA failed." }
       - name: Retain Windows installer diagnostics even on failed QA
         if: always()
         uses: actions/upload-artifact@v4
@@ -523,7 +512,6 @@ jobs:
           name: ig-cleaner-installer-diagnostics-${{ github.sha }}
           path: |
             artifacts/IG-Cleaner-Pro-Installer-InstallLog.txt
-            artifacts/IG-Cleaner-Pro-Developer-Installer-InstallLog.txt
           retention-days: 14
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
@@ -532,9 +520,6 @@ jobs:
           path: |
             artifacts/IG-Cleaner-Pro-Windows-Setup-v*.exe
             artifacts/IG-Cleaner-Pro-Windows-Setup-v*.exe.sha256
-            artifacts/IG-Cleaner-Pro-Windows-Developer-Setup-v*.exe
-            artifacts/IG-Cleaner-Pro-Windows-Developer-Setup-v*.exe.sha256
-            artifacts/IG-Cleaner-Pro-Developer-Installer-InstallLog.txt
             artifacts/Insta-Cleaner-Pro-Windows-Integrated-PREVIEW.zip
             artifacts/IG-Cleaner-Pro-Installer-InstallLog.txt
             artifacts/IG-Cleaner-Pro-Installer-EULA.png
