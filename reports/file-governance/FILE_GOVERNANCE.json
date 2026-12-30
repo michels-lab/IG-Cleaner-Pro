@@ -23,12 +23,11 @@
     "workflow": 11
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 5
   },
-  "finding_total": 6,
-  "inventory_fingerprint": "8eab43017170183c9abad97d669ed1488166ce70ce1fe7e70cbcbaaa548de740",
-  "evidence_fingerprint": "f291b04c41b3c1201ec6a04c3841097c7a604792d128b44f776da773b892c4a8",
+  "finding_total": 5,
+  "inventory_fingerprint": "e6e620d7333c8714179b495c3990dbf453389596aee42546c7e2753b012c93c4",
+  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -203,7 +202,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "72cb1fe6a3e16ed69a9aff9a2958e7d137633ad0"
+      "blob": "796b1afec1059c0ce29419e587a97a26efa4656a"
     },
     {
       "path": ".michelslab/project.yml",
@@ -217,7 +216,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "67cf1129b109d442cb41e7376270d9d16ed3819b"
+      "blob": "fc5a0a9c85fbed4feeded38bfcff380369505c96"
     },
     {
       "path": "AGENTS.md",
@@ -245,28 +244,28 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "2584a83845802f2a4815b581dfadac1d5e006ad1"
+      "blob": "f0507f248c22ea9d3d01edba8804678f52941106"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "9c3fbb4055da2215d3bdfa57fdf01fe839bf1f4a"
+      "blob": "9f46064251787fbdb49079b32c95de52f216a001"
     },
     {
       "path": "README_SYNC.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "41e2f11c183371f0515d0e18dcd8b1c98535fc87"
+      "blob": "4b01027cf0cad88a18df94bbf83ea85d5cd3da32"
     },
     {
       "path": "android/app/build.gradle.kts",
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "d851fad7f64c985299c5f32be95100a34288f7c6"
+      "blob": "cd92e448049531d86b84a04ce910835327d7f7a6"
     },
     {
       "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java",
@@ -875,7 +874,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "eefe650d15ae5c6752a18b7c6690da9ac287088c"
+      "blob": "13ebfb8b2be2300d432be4d0d289bf7850799b2e"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -903,7 +902,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "773062b89bc4c891fc4b907e1fc6585fc38dd182"
+      "blob": "00903ea51f92dddc7091d1c4c83aa0647fc60141"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1582,7 +1581,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "e7dcb67f7379a8e9a71a1570746739b3782afc47"
+      "blob": "4fd9582697a7b0ead4f85102f73301120997c4d2"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1638,14 +1637,14 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "56485750ba2cbfce890164ced2b0596182bfcd24"
+      "blob": "07236ec37dbe318027ecd555d0e82231cb94d26d"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "bf903540b6393f522606991645ba6c2cc8f6b92f"
+      "blob": "883ca8eb95d9cb03af527e597a1142c4c1117f1e"
     },
     {
       "path": "docs/audits/2026-11-17-automation-history-casefold-reconciliation.md",
@@ -2380,28 +2379,28 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "761049a6b7b21b91f3e9fd2ef65a2f25f36c419f"
+      "blob": "0f0cc1a5422893a38d44b856c92d9a35a8cc78a8"
     },
     {
       "path": "release/android-signing.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "e285838fc4d953342327cc0ee0f420c1791dccdc"
+      "blob": "581c379a89f489a78cab02a681d073641ec52006"
     },
     {
       "path": "release/distribution-manifest.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "c3a0e14f472c5b673090632b80c2c8eac62a4ceb"
+      "blob": "0596387351ce6304c592adac8baa2a5edb3ccbde"
     },
     {
       "path": "release/release-readiness.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "6d2ecad91fe3c1a8b26c983e69f9d1f6b4d11625"
+      "blob": "5741b9e6dc7fe74abeeb807ed6e0ba07a2946f95"
     },
     {
       "path": "supabase/email-templates/confirmation.html",
@@ -3731,7 +3730,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6f03f9f63ebb61d4f910c79e68a77f06ea3e6c5d"
+      "blob": "6b58f3281115ad6da619e43aa6816493529992ea"
     },
     {
       "path": "tests/test_robot_interlock.py",
@@ -4184,15 +4183,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "8294c4ea5ce3f8b5",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "3 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, index.html, tests/focus-history-cross-version.test.cjs",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
