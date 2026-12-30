@@ -4005,11 +4005,11 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <progress id="igcCountsRobotProgress" max="100" value="0" style="width:100%;height:12px;accent-color:var(--accent)" aria-label="Percent analyzed"></progress>
 <div id="igcCountsRobotPercent" class="note" role="status">0% · Discovering profiles</div>
 <div class="btnrow" id="igcCountsRobotActions" style="display:flex;align-items:center;flex-wrap:wrap">
-<label>Maximum profiles <input id="igcCountsRobotMax" type="number" min="1" max="10000" step="1" value="50" style="width:85px" oninput="igcCountsRobotPreview()"></label>
-<label>Per (minutes) <input id="igcCountsRobotWindow" type="number" min="1" max="1440" step="1" value="60" style="width:75px" oninput="igcCountsRobotPreview()"></label>
-<label>Delay per profile (seconds) <input id="igcCountsRobotGap" type="number" min="0" max="3600" step="0.5" value="72" style="width:75px" oninput="igcCountsRobotPreview()"></label>
-<label>Rest after N profiles <input id="igcCountsRobotRestEvery" type="number" min="0" max="10000" step="1" value="0" style="width:85px" oninput="igcCountsRobotPreview()"></label>
-<label>Minutes of rest <input id="igcCountsRobotRestMinutes" type="number" min="0" max="1440" step="0.5" value="0" style="width:75px" oninput="igcCountsRobotPreview()"></label>
+<label>Maximum profiles <input id="igcCountsRobotMax" type="number" min="1" max="10000" step="1" value="8000" style="width:85px" oninput="igcCountsRobotPreview()"></label>
+<label>Per (minutes) <input id="igcCountsRobotWindow" type="number" min="1" max="1440" step="1" value="20" style="width:75px" oninput="igcCountsRobotPreview()"></label>
+<label>Delay per profile (seconds) <input id="igcCountsRobotGap" type="number" min="0" max="3600" step="0.5" value="6" style="width:75px" oninput="igcCountsRobotPreview()"></label>
+<label>Rest after N profiles <input id="igcCountsRobotRestEvery" type="number" min="0" max="10000" step="1" value="80" style="width:85px" oninput="igcCountsRobotPreview()"></label>
+<label>Minutes of rest <input id="igcCountsRobotRestMinutes" type="number" min="0" max="1440" step="0.5" value="6" style="width:75px" oninput="igcCountsRobotPreview()"></label>
 <button class="btn primary" type="button" onclick="igcCountsRobotSaveConfig()">Save pacing</button>
 <button class="btn orange" id="igcCountsPause" type="button" onclick="igcCountsRobotStop()">⏸ Pause</button>
 <button class="btn" id="igcCountsResume" type="button" onclick="igcCountsRobotContinue()">▶ Resume</button>
@@ -19692,15 +19692,14 @@ window.igcCountsRobotPoll=async function(){
 };
 function robotPaceKey(){const ctx=context();return 'igc_robot_pacing_v1__'+encodeURIComponent(ctx.owner)+'__'+encodeURIComponent(ctx.account)}
 window.igcCountsRobotRestoreConfig=function(){
- try{
-  const saved=JSON.parse(window.localStorage.getItem(robotPaceKey())||'null');
-  if(!saved)return;
-  for(const [name,id] of [['max_per_window','igcCountsRobotMax'],['window_minutes','igcCountsRobotWindow'],
-   ['min_delay_seconds','igcCountsRobotGap'],['pause_every','igcCountsRobotRestEvery'],
-   ['pause_minutes','igcCountsRobotRestMinutes']]){
-   if(saved[name]!==undefined){const el=document.getElementById(id);if(el)el.value=String(saved[name]);}
-  }
- }catch(e){}
+ let saved=null;
+ try{saved=JSON.parse(window.localStorage.getItem(robotPaceKey())||'null')}catch(e){}
+ for(const [name,id] of [['max_per_window','igcCountsRobotMax'],['window_minutes','igcCountsRobotWindow'],
+  ['min_delay_seconds','igcCountsRobotGap'],['pause_every','igcCountsRobotRestEvery'],
+  ['pause_minutes','igcCountsRobotRestMinutes']]){
+  const el=document.getElementById(id);
+  if(el)el.value=saved?.[name]!==undefined?String(saved[name]):el.defaultValue;
+ }
 };
 function robotConfig(){
  const max_per_window=Number(document.getElementById('igcCountsRobotMax')?.value);
