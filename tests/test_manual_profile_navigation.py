@@ -61,8 +61,14 @@ class ManualProfileNavigationTest(unittest.TestCase):
         (self.second/"Local State").unlink()
         with patch("profile_actions.shutil.which",return_value=str(self.chrome)), patch("profile_actions.subprocess.Popen") as launch:
             # A fully initialized Counts session must NOT be used to replace B's missing action session.
-            with self.assertRaisesRegex(ValueError,"No saved Automations Chrome session"):
-                self.robot.open_manual_profiles(self.request(B))
+            result=self.robot.open_manual_profiles(self.request(B))
+            self.assertEqual(result["status"],"sign_in_requested")
+            self.assertEqual(result["usernames"],[])
+            self.assertFalse(result["login_verified"])
+            self.assertIn("--user-data-dir="+str(self.second),launch.call_args.args[0])
+            self.assertNotIn("--user-data-dir="+str(self.legacy),launch.call_args.args[0])
+            self.assertEqual(launch.call_args.args[0][-1],"https://www.instagram.com/")
+            launch.reset_mock()
             for bad in ([],["first.target","first.target"],["https://www.instagram.com/target/"],["--new-tab"],[object()],["target"]*101):
                 with self.assertRaises(ValueError):
                     self.robot.open_manual_profiles(self.request(users=bad))
@@ -78,6 +84,35 @@ class ManualProfileNavigationTest(unittest.TestCase):
                 self.robot.open_manual_profiles(self.request())
             launch.assert_not_called()
         self.assertEqual(list(self.data.iterdir()),[self.wal])
+
+    def test_explicit_sign_in_keeps_primary_and_counts_independent(self):
+        from profile_counts_bridge import Collector
+        secondary_counts=self.root/"instagram-browser-secondary"
+        collector=Collector(self.root/"counts-data",secondary_counts)
+        before={p.name:p.read_bytes() for p in self.data.iterdir()}
+        first_marker=(self.first/"Local State").read_bytes()
+        with patch("profile_actions.shutil.which",return_value=str(self.chrome)), patch("profile_actions.subprocess.Popen") as launch:
+            result=self.robot.open_login(self.request(B))
+            self.assertEqual(result["lane"],"actions")
+            self.assertEqual(result["status"],"sign_in_requested")
+            self.assertIn("--user-data-dir="+str(self.second),launch.call_args.args[0])
+            result=collector.open_login(self.request(B))
+            self.assertEqual(result["lane"],"counts")
+            self.assertFalse(result["login_verified"])
+            self.assertIn("--user-data-dir="+str(secondary_counts.resolve()),launch.call_args.args[0])
+            self.assertEqual(launch.call_count,2)
+            for call in launch.call_args_list:
+                self.assertNotIn("--user-data-dir="+str(self.first),call.args[0])
+                self.assertEqual(call.args[0][-1],"https://www.instagram.com/")
+            with ChromeLaneLease(self.second):
+                with self.assertRaises(ChromeLaneBusy):
+                    self.robot.open_login(self.request(B))
+            with ChromeLaneLease(secondary_counts):
+                with self.assertRaises(ChromeLaneBusy):
+                    collector.open_login(self.request(B))
+            self.assertEqual(launch.call_count,2)
+        self.assertEqual((self.first/"Local State").read_bytes(),first_marker)
+        self.assertEqual({p.name:p.read_bytes() for p in self.data.iterdir()},before)
 
     def test_failed_spawn_releases_lane_no_action_visits(self):
         with patch("profile_actions.shutil.which",return_value=str(self.chrome)), patch("profile_actions.subprocess.Popen",side_effect=OSError("fixture fail")):
@@ -96,10 +131,10 @@ class ManualProfileNavigationTest(unittest.TestCase):
         server=build_server(collector,"fixture-token",0)
         worker=threading.Thread(target=server.serve_forever,daemon=True)
         worker.start()
-        def post(token,account=A):
+        def post(token,account=A,endpoint="/api/actions/open-manual-profiles"):
             conn=http.client.HTTPConnection("127.0.0.1",server.server_address[1],timeout=5)
             try:
-                conn.request("POST","/api/actions/open-manual-profiles",
+                conn.request("POST",endpoint,
                              body=json.dumps(self.request(account)),
                              headers={"Origin":"null","Content-Type":"application/json",
                                       "X-IGC-Bridge-Token":token})
@@ -113,13 +148,26 @@ class ManualProfileNavigationTest(unittest.TestCase):
             (folder/"Local State").write_text("fixture")
             with patch("profile_actions.shutil.which",return_value=str(self.chrome)), patch("profile_actions.subprocess.Popen") as launch:
                 self.assertEqual(post("wrong-token")[0],403)
-                self.assertEqual(post("fixture-token",B)[0],400)
-                launch.assert_not_called()
+                status,pending=post("fixture-token",B)
+                self.assertEqual(status,200)
+                self.assertEqual(pending["status"],"sign_in_requested")
+                self.assertEqual(pending["usernames"],[])
+                self.assertIn("--user-data-dir="+str(server.actions._browser_session_for(OWNER,B)),launch.call_args.args[0])
+                launch.reset_mock()
                 status,response=post("fixture-token")
                 self.assertEqual(status,200)
                 self.assertFalse(response["relationship_action"])
                 self.assertEqual(response["account"],A)
                 launch.assert_called_once()
+                for endpoint,lane in (("/api/actions/open-login","actions"),("/api/open-login","counts")):
+                    self.assertEqual(post("wrong-token",B,endpoint)[0],403)
+                    code,opened=post("fixture-token",B,endpoint)
+                    self.assertEqual(code,200)
+                    self.assertEqual(opened["lane"],lane)
+                    self.assertEqual(opened["status"],"sign_in_requested")
+                    self.assertFalse(opened["login_verified"])
+                    self.assertFalse(opened["relationship_action"])
+                self.assertEqual(launch.call_count,3)
             self.assertFalse(server.actions._base_for(OWNER,A,"unfollow").exists())
             self.assertFalse(server.actions._manual_review_visits_file_for(OWNER,A,"unfollow").exists())
         finally:
