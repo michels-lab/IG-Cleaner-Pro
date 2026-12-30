@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 584,
-  "classified_files_total": 580,
+  "tracked_files_total": 585,
+  "classified_files_total": 581,
   "docs_content_inspected": 205,
   "large_docs_skipped": 4,
   "excluded_reports": 4,
@@ -17,18 +17,17 @@
     "document": 202,
     "index": 6,
     "source": 59,
-    "test": 174,
+    "test": 175,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 12
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 5
   },
-  "finding_total": 6,
-  "inventory_fingerprint": "7a93c278de03909c8e6ea46dbd3e83f70f09bacc440b590b7a98f3d26ebbf154",
-  "evidence_fingerprint": "038536b88f2acdf9d353ff3553429f98e9dab4e055c522186b54bdb7b7db7208",
+  "finding_total": 5,
+  "inventory_fingerprint": "671e06aa70c1ac703e41aeb395d7fda36f34dac2c7fe2e7bcf2a16ddc2b9a564",
+  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -105,7 +104,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "1ab027a9d295e8421dd3f068c6c079ef66acfbf3"
+      "blob": "77829eb48834115e2ef115d0eed5e52754cb3bfb"
     },
     {
       "path": ".github/workflows/file-governance-audit.yml",
@@ -210,7 +209,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "921d767a4d603a04ad73ce98a364c193472215a4"
+      "blob": "46b8e0f56076f30a26c027232a0d9e81765553d7"
     },
     {
       "path": ".michelslab/project.yml",
@@ -224,7 +223,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "ee6b2278eb0cfd55e5c9e7814633a8e21a7f4d9d"
+      "blob": "ffc23af626961bc6b04a356557e44640508a8a37"
     },
     {
       "path": "AGENTS.md",
@@ -252,28 +251,28 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "e5256b8a548e5062eb6c2866eb231a3d87945c16"
+      "blob": "20092ccd387ec13f13b3aab037a5fba52fa90767"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "a7e37a103c38b837f194cfe6204297038650644d"
+      "blob": "6336ff45cb7b32b83c8069fd2f4af9b079692a9f"
     },
     {
       "path": "README_SYNC.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "47ba978ea9758d6cfa1abad6ef603e5b86e7cc64"
+      "blob": "e078d95cf6a7e9541216fb899eaeebda4179fca9"
     },
     {
       "path": "android/app/build.gradle.kts",
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "ac539f06b4fe2b1102af1b1a1719b9c98fae5160"
+      "blob": "2ffb8380c98ce0f548ac33b73b23ef2367476324"
     },
     {
       "path": "android/app/src/androidTest/java/com/michelslab/igcleaner/AboutRenderTest.java",
@@ -882,7 +881,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "a13c746c6ee5b190016de1f2400a7239daa1d9b8"
+      "blob": "a47e8db67871e4e8b5828d9501f246a0be126066"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -910,7 +909,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "aee844294cc31120bf2b1bb7c4808460936e24fd"
+      "blob": "bb5be24095eed768942c1d83ee3348fb9d21212b"
     },
     {
       "path": "docs/DEVELOPER_EDITION.md",
@@ -1589,7 +1588,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "90563b0be1d93daff88bb5056ba2c5844326ddd2"
+      "blob": "ae8ddf0c427032541515056f617a87339cf62eeb"
     },
     {
       "path": "docs/INSTACLEANER_V12070_LIVE_SCAN_QUICKSTART.md",
@@ -1645,7 +1644,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "f66817ac617b52d90bb69399e3d1b73b4d384842"
+      "blob": "f0bae4442ca2c1e7235d1a9d1b7478b51e2315df"
     },
     {
       "path": "docs/UPDATE_AND_STATE_MIGRATION.md",
@@ -2380,28 +2379,28 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "075f6f4a165f606fe24d9a894691d4a89346c8d5"
+      "blob": "6fd6715a0b72e6ef05472be1c56ae93e1792d315"
     },
     {
       "path": "release/android-signing.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "2d44e7f222e19f1a1411d567ea6f379db631552c"
+      "blob": "cc2907ece3308837324f7152752b9768b73bf516"
     },
     {
       "path": "release/distribution-manifest.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "d9ba09a4dde1d8ad0039003223f8459b185d2072"
+      "blob": "76ca83b409a472ab8a8f834fa168c2c54f904f4b"
     },
     {
       "path": "release/release-readiness.json",
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "425d996c62e56df246b5cfc4268df1c9ef44a73b"
+      "blob": "0d65a58fe960476f180c31b642980fe2cf190e6f"
     },
     {
       "path": "supabase/email-templates/confirmation.html",
@@ -2549,6 +2548,13 @@
       "purpose": "code/test implementation",
       "certainty": "rule",
       "blob": "020ea8f63b8ac4617eeb738c0dff1e00bc0e0b46"
+    },
+    {
+      "path": "tests/automation-active-review-browser.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "aa1dd1f200cff4068687ae6774ba7a4b2877b70d"
     },
     {
       "path": "tests/automation-active-review-queue.test.cjs",
@@ -3661,7 +3667,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3723cdb7201514fbf6a626401f2219bd02a0ad35"
+      "blob": "20f6ca361c8f2cb2f711c129bc11cf6e5a56fd8e"
     },
     {
       "path": "tests/test_robot_interlock.py",
@@ -4135,15 +4141,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "cadddb2066e4c716",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "4 implementation/config paths changed since this log's last commit; examples: desktop/ig_cleaner_pro_v120_27_synced_companion.html, tests/automation-active-review-queue.test.cjs, tests/mutual-counts-priority.test.cjs, tests/pending-zip-shards-runtime.test.cjs",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
