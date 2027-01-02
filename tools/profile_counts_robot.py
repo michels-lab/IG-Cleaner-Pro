@@ -33,9 +33,11 @@ except ImportError:
 # Reuse the dated-history evidence contract. Never treat a stale CSV row as
 # successfully measured merely because its string status happens to equal "ok".
 try:
-    from .profile_counts_audit import _valid_reading as valid_saved_measurement, count_target_priority
+    from .profile_counts_audit import (_valid_reading as valid_saved_measurement, count_target_priority,
+                                       dated_history_path, recover_unindexed_successes)
 except ImportError:
-    from profile_counts_audit import _valid_reading as valid_saved_measurement, count_target_priority
+    from profile_counts_audit import (_valid_reading as valid_saved_measurement, count_target_priority,
+                                      dated_history_path, recover_unindexed_successes)
 
 
 FIELDS = ("username", "followers", "following", "checked_at", "source", "status", "approximate")
@@ -261,6 +263,16 @@ def save_results(path: Path, results: dict, *, expected=None):
     finally:
         if temp is not None:
             temp.unlink(missing_ok=True)
+
+
+def recover_first_pass_results(path: Path, usernames, *, saved=None):
+    """Reconcile selected durable observations before scheduling browser visits."""
+    if saved is None:
+        saved = read_results(path)
+    updated = recover_unindexed_successes(dated_history_path(path), saved, usernames)
+    if updated is not saved:
+        save_results(path, updated, expected=saved)
+    return updated
 
 
 def iso_now():

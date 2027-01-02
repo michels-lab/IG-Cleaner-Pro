@@ -31,7 +31,7 @@ from dual_action_preflight import DualActionPreflight
 from dual_action_workspaces import DualActionWorkspaces
 
 from profile_counts_robot import (collect_visible_counts, iso_now, read_results, save_results, ResultsStorageError,
-                                  valid_username, valid_saved_measurement, assert_results_unchanged,
+                                  valid_username, valid_saved_measurement, assert_results_unchanged, recover_first_pass_results,
                                   unresolved_count_targets, count_target_priority)
 from profile_counts_audit import (audit_cycle_path, dated_history_path, new_cycle,
                                   resume_cycle, mark_attempt, append_dated_reading,
@@ -565,6 +565,12 @@ class Collector:
                                     return
 
                             saved = read_results(self.result_path())
+                            if self.audit_mode == "first_pass":
+                                # The selected owner and cohort are established.
+                                # Recover durable observations before visiting
+                                # any unresolved profile after a failed index write.
+                                saved = recover_first_pass_results(
+                                    self.result_path(), self.usernames, saved=saved)
                             visits_file = history_path(self.result_path())
                             visits = load_history(visits_file, saved)
                             rests_file = batch_path(self.result_path())

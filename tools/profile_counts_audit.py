@@ -349,6 +349,43 @@ def seed_latest_readings(path: Path, saved: dict) -> int:
     return len(additions)
 
 
+def recover_unindexed_successes(path: Path, saved: dict, usernames) -> dict:
+    """Recover durable first-pass observations only for the selected cohort.
+
+    The worker appends dated evidence before replacing its latest CSV. A
+    failed replacement can therefore leave a valid observation in history
+    but not in the index. Do not use history to overwrite a verified index,
+    infer an audit-cycle receipt, or resurrect unselected profiles.
+    """
+    targets = set(usernames)
+    if not targets or not path.exists():
+        return saved
+    token = _file_token(path)
+    _check_archive_tail(path)
+    recovered = {}
+    with path.open("r", encoding="utf-8-sig", newline="") as source:
+        for reading in _validated_archive_rows(_dated_reader(source)):
+            name = reading.get("username")
+            if name not in targets or not _valid_reading(reading):
+                continue
+            previous = saved.get(name)
+            if _valid_reading(previous or {}):
+                continue
+            stamp = _stamp(reading)
+            # A later or equally dated index entry is not this interrupted
+            # commit. Preserve it, even if its evidence requires rechecking.
+            if previous and stamp <= _stamp(previous):
+                continue
+            candidate = recovered.get(name)
+            if candidate is None or stamp > _stamp(candidate):
+                recovered[name] = reading
+            elif stamp == _stamp(candidate) and reading != candidate:
+                raise ValueError("Conflicting dated Profile Counts evidence; original index preserved.")
+    if token != _file_token(path):
+        raise ValueError("Dated Profile Counts history changed during recovery; reload the workspace.")
+    return {**saved, **recovered} if recovered else saved
+
+
 def read_dated_page(path: Path, offset: int, size: int) -> dict:
     if type(offset) is not int or type(size) is not int or offset < 0 or not 1 <= size <= 2000:
         raise ValueError("History pagination must use a nonnegative offset and size 1–2,000.")
