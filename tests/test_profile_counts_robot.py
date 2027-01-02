@@ -157,7 +157,15 @@ class ProfileCountsRobotTests(unittest.TestCase):
                     save_results(path, {"two": self._record("two")})
             self.assertEqual(path.read_bytes(), before)
             self.assertEqual(foreign.read_bytes(), b"another writer")
-            self.assertEqual(set(path.parent.iterdir()), {path, foreign})
+            # The persistent OS lock namespace is expected, not a leaked
+            # staging file. Never delete a lockfile while another process
+            # may hold it, and still reject every unexpected artifact.
+            leases = path.parent / ".igc-profile-counts-leases"
+            self.assertEqual(set(path.parent.iterdir()), {path, foreign, leases})
+            entries = list(leases.iterdir())
+            self.assertEqual(len(entries), 1)
+            self.assertTrue(entries[0].is_file())
+            self.assertRegex(entries[0].name, r"^\.instagram-action-counts-[0-9a-f]{64}\.lock$")
 
     @staticmethod
     def _windows_lock(code=5):
