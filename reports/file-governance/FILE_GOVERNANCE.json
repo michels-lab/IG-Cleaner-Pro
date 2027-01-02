@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 592,
-  "classified_files_total": 588,
-  "docs_content_inspected": 208,
+  "tracked_files_total": 594,
+  "classified_files_total": 590,
+  "docs_content_inspected": 209,
   "large_docs_skipped": 4,
   "excluded_reports": 4,
   "roles": {
@@ -14,21 +14,20 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 205,
+    "document": 206,
     "index": 6,
     "source": 57,
-    "test": 183,
+    "test": 184,
     "text_metadata": 2,
     "web_ui": 7,
     "workflow": 11
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5,
-    "POTENTIAL_UNLOGGED_CHANGES": 1
+    "BROKEN_RELATIVE_LINK": 5
   },
-  "finding_total": 6,
-  "inventory_fingerprint": "b6f4ac43bcd843ee1d313dc4d81763b4b15788fc0eca274c977456c8f4b07979",
-  "evidence_fingerprint": "65118b02400b4a84469d5e644e7ae4d569ee3c970c2ff3f8d26ee3d300190ec9",
+  "finding_total": 5,
+  "inventory_fingerprint": "0da8467dbe5205ef13c7bb53ad915fa38ba8ab81880dca014217158811c68b77",
+  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -91,7 +90,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "df6e0565fa96c187474ad968c9c55a93f2e4529b"
+      "blob": "515a8d99bcf6d3c08cd21fcd9756bf8b17073e6b"
     },
     {
       "path": ".github/workflows/desktop-rendered-ui.yml",
@@ -245,14 +244,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "f0507f248c22ea9d3d01edba8804678f52941106"
+      "blob": "2e5708e7f082c666b1345d3b1edd988c46cc386e"
     },
     {
       "path": "README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "9f46064251787fbdb49079b32c95de52f216a001"
+      "blob": "49259046c8ca2d1575c6d56b18d5c90a095aac1f"
     },
     {
       "path": "README_SYNC.md",
@@ -875,7 +874,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "13ebfb8b2be2300d432be4d0d289bf7850799b2e"
+      "blob": "e53ba31437ee0152231b3881cb10110d78f136bd"
     },
     {
       "path": "docs/ANDROID_SIGNING.md",
@@ -896,7 +895,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "6f1e389ab6056cd5b0ba06e773b068b0dec83338"
+      "blob": "a58e3a83bf6fc0bb9e1a4ff3de611774bf1149fe"
     },
     {
       "path": "docs/CURRENT_HANDOFF.md",
@@ -2152,6 +2151,13 @@
       "blob": "1ade093ef078ffb8cf53055ac550811bdcebe58d"
     },
     {
+      "path": "docs/audits/2027-01-02-profile-counts-first-pass-recovery.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "fd4a4fbc39f8cfd131202f7360be07269ce4bb32"
+    },
+    {
       "path": "docs/audits/OWNER_V12087_WINDOWS_FORWARDING_2026-12-23.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -2584,6 +2590,13 @@
       "purpose": "code/test implementation",
       "certainty": "rule",
       "blob": "a163ca9aa708112761cc90975f82e77b8c5a4cf2"
+    },
+    {
+      "path": "tests/automation-eta.test.cjs",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "91e356ae9adde5900e8aa5b8c846bbd7e50a80b1"
     },
     {
       "path": "tests/automation-warning-events.test.cjs",
@@ -3213,7 +3226,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4d8f16ce10f107027a67a16d6b61939a8e588e91"
+      "blob": "61df00650a41458f38df3e894baf94befd17d745"
     },
     {
       "path": "tests/profile-counts-indexeddb-browser.cjs",
@@ -3682,7 +3695,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "7561e819aba800e9a8b509be4e65e208732f5e5b"
+      "blob": "d45a38f53b98c5cf833668b23e7581be52c50f96"
     },
     {
       "path": "tests/test_profile_counts_bridge.py",
@@ -4004,14 +4017,14 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4b3f8f8b3abc238f8ab22ac9d2699d9b341f7605"
+      "blob": "176122f9a4d4ad9af367567a42a3641e95a65a40"
     },
     {
       "path": "tools/profile_counts_bridge.py",
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a510e54a696b4b5a1bd3228176b8b2544b980307"
+      "blob": "7f4f556bcbd1c5ab6f9a64831b66eb9cc283ebba"
     },
     {
       "path": "tools/profile_counts_instagram.py",
@@ -4032,7 +4045,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "8352bd0414e2971ccd9b802cbde0f4b4037c5504"
+      "blob": "d0d8ea5a5479cd8abc658f012969d642ca81b2bc"
     },
     {
       "path": "tools/profile_lists_live.py",
@@ -4191,15 +4204,6 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "b28370568ea2749e",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "PROJECT_LOG.md",
-      "observation": "3 implementation/config paths changed since this log's last commit; examples: tests/test_profile_counts_robot.py, tools/profile_counts_bridge.py, tools/profile_counts_robot.py",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
