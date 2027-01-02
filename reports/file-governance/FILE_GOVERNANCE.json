@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 591,
-  "classified_files_total": 587,
-  "docs_content_inspected": 207,
+  "tracked_files_total": 592,
+  "classified_files_total": 588,
+  "docs_content_inspected": 208,
   "large_docs_skipped": 4,
   "excluded_reports": 4,
   "roles": {
@@ -14,7 +14,7 @@
     "config": 74,
     "database_migration": 7,
     "database_schema": 1,
-    "document": 204,
+    "document": 205,
     "index": 6,
     "source": 57,
     "test": 183,
@@ -23,11 +23,12 @@
     "workflow": 11
   },
   "finding_counts": {
-    "BROKEN_RELATIVE_LINK": 5
+    "BROKEN_RELATIVE_LINK": 5,
+    "POTENTIAL_UNLOGGED_CHANGES": 1
   },
-  "finding_total": 5,
-  "inventory_fingerprint": "e6e620d7333c8714179b495c3990dbf453389596aee42546c7e2753b012c93c4",
-  "evidence_fingerprint": "a01e608263dff5ae986eaa5c1760d789a7e1a78fd9d01f184049a105f9552771",
+  "finding_total": 6,
+  "inventory_fingerprint": "b6f4ac43bcd843ee1d313dc4d81763b4b15788fc0eca274c977456c8f4b07979",
+  "evidence_fingerprint": "65118b02400b4a84469d5e644e7ae4d569ee3c970c2ff3f8d26ee3d300190ec9",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -2144,6 +2145,13 @@
       "blob": "bae386d74e66b34dc7aa70b035a7825aafdbff47"
     },
     {
+      "path": "docs/audits/2027-01-02-profile-counts-csv-retry.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "1ade093ef078ffb8cf53055ac550811bdcebe58d"
+    },
+    {
       "path": "docs/audits/OWNER_V12087_WINDOWS_FORWARDING_2026-12-23.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -3709,7 +3717,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "7940c44214db84d3d81a5f9614312723b710d014"
+      "blob": "dbe60a3446992591ead3926da39272f621e48b50"
     },
     {
       "path": "tests/test_profile_lists_live.py",
@@ -4003,7 +4011,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "ffb760dfc840813b660bb8ed69352416fa602e23"
+      "blob": "a510e54a696b4b5a1bd3228176b8b2544b980307"
     },
     {
       "path": "tools/profile_counts_instagram.py",
@@ -4024,7 +4032,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a1bac2d847fc91db2d263e78fe543c56aeb00e76"
+      "blob": "8352bd0414e2971ccd9b802cbde0f4b4037c5504"
     },
     {
       "path": "tools/profile_lists_live.py",
@@ -4183,6 +4191,15 @@
       "path": "release/RELEASE_NOTES.md",
       "observation": "Missing: release/docs/GRANADA_V12070_FINAL_RECEIPT_2026-10-27.md",
       "recommendation": "Fix link or restore target",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "b28370568ea2749e",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "PROJECT_LOG.md",
+      "observation": "3 implementation/config paths changed since this log's last commit; examples: tests/test_profile_counts_robot.py, tools/profile_counts_bridge.py, tools/profile_counts_robot.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     }
   ],
