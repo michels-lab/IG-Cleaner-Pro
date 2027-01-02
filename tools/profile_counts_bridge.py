@@ -23,7 +23,7 @@ from profile_counts_instagram import (signed_in_handle, challenge_detected, safe
 from profile_actions import ActionRobot, ProtectedBatchCollision
 from action_chrome_profiles import ActionChromeProfiles
 from live_relationship_snapshot import LiveRelationships
-from robot_interlock import ActionSessionBusy
+from robot_interlock import ActionSessionBusy, ProfileCountsStorageBusy
 from chrome_lane_interlock import ChromeLaneLease, ChromeLaneBusy
 from dual_chrome_sessions import DualChromeSessions
 from dual_robot_lanes import DualRobotLanes
@@ -705,7 +705,7 @@ class Collector:
                     "This Instagram Chrome workspace is already in use or could not be reserved. "
                     "Close the other Chrome robot and retry.",
                 )
-        except ResultsStorageError as exc:
+        except (ResultsStorageError, ProfileCountsStorageBusy) as exc:
             self._update("error", "Storage error: " + str(exc))
         except Exception as exc:
             self._update("error", "Browser error: " + str(exc)[:240])

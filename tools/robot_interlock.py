@@ -9,6 +9,8 @@ import hashlib
 import os
 from pathlib import Path
 import sys
+import time
+from contextlib import contextmanager
 
 
 class ActionSessionBusy(ValueError):
@@ -129,3 +131,39 @@ class ScopedActionLease:
             self.workspace_lease.release()
         finally:
             self.global_lease.release()
+
+
+class ProfileCountsStorageBusy(OSError):
+    """A cooperating writer holds the same Profile Counts file lease."""
+
+
+@contextmanager
+def profile_counts_file_lease(path, *, backoff=(0.05, 0.1, 0.2, 0.4, 0.8, 1.6)):
+    """Serialize one canonical evidence file, never an entire account or robot.
+
+    Use the existing kernel lease primitive, with an independent namespace.
+    Lockfiles remain outside exported CSVs and must never be deleted while
+    processes may hold them. Different files/accounts can write concurrently.
+    Legacy writers and external programs that ignore this lease still require
+    the existing stale-snapshot and atomic-replacement guards.
+    """
+    target = Path(path).resolve()
+    identity = os.path.normcase(str(target))
+    digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+    lease = ActionLease(target.parent / ".igc-profile-counts-leases",
+                        lock_name=".instagram-action-counts-" + digest + ".lock")
+    for attempt in range(len(backoff) + 1):
+        try:
+            lease.acquire()
+            break
+        except ActionSessionBusy as exc:
+            if attempt == len(backoff):
+                raise ProfileCountsStorageBusy(
+                    "Profile Counts evidence file is busy or its storage cannot be locked; "
+                    "previous evidence retained. Retry after the current write."
+                ) from exc
+            time.sleep(backoff[attempt])
+    try:
+        yield
+    finally:
+        lease.release()

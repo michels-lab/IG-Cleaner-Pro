@@ -15,6 +15,11 @@ import secrets
 import tempfile
 from pathlib import Path
 
+try:
+    from .robot_interlock import profile_counts_file_lease
+except ImportError:
+    from robot_interlock import profile_counts_file_lease
+
 COLUMNS = ("username", "followers", "following", "checked_at", "source", "status", "approximate")
 USERNAME = re.compile(r"[A-Za-z0-9._]{1,30}")
 INTEGER_COUNT = re.compile(r"[0-9]+")
@@ -298,6 +303,11 @@ def append_dated_reading(path: Path, row: dict) -> None:
     """Append successes only. Preserve historical data; never wipe old readings."""
     if not _valid_reading(row):
         return
+    with profile_counts_file_lease(path):
+        _append_dated_reading_locked(path, row)
+
+
+def _append_dated_reading_locked(path: Path, row: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     is_new = not path.exists()
     if not is_new:
@@ -319,6 +329,11 @@ def seed_latest_readings(path: Path, saved: dict) -> int:
     Safe to repeat after interruptions: append only missing dated successes.
     The old latest-results CSV stays unmodified.
     """
+    with profile_counts_file_lease(path):
+        return _seed_latest_readings_locked(path, saved)
+
+
+def _seed_latest_readings_locked(path: Path, saved: dict) -> int:
     seen = set()
     if path.exists():
         _check_archive_tail(path)

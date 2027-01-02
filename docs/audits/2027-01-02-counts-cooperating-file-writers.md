@@ -1,0 +1,5 @@
+# Granada G02 — cooperating Profile Counts file writers (2027-01-02)
+
+Base 56d64166133e8e42df293b695c60aca04fc4e892. Reuse kernel file locking to serialize each canonical latest CSV replacement and dated archive append/seed. Lock identity is the resolved normalized path; same file contenders wait a bounded 3.15 seconds and return a storage error if unavailable. Different files/accounts do not share a lock. Existing stale-index guards, atomic replacement, fsync and Windows rename retries remain unchanged. The action and Chrome admission policies are untouched.
+
+Added cross-process exclusion, independent path and crash-release regression. Exact hosted validation pending. This is per-file coordination among updated writers, not a whole-workspace transaction, legacy-writer exclusion, portable restore admission, durable non-success journal or audit receipt recovery. G02 partial; G03-G06 remain open. No real account actions or physical acceptance. No release; global milestones unchanged at 7/12.

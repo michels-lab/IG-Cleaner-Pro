@@ -8,7 +8,8 @@ import threading
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from robot_interlock import ActionLease, ActionSessionBusy
+from robot_interlock import (ActionLease, ActionSessionBusy, profile_counts_file_lease,
+                             ProfileCountsStorageBusy)
 from profile_actions import ActionRobot
 from profile_counts_bridge import Collector
 
@@ -75,6 +76,34 @@ class JournalInterlockTests(unittest.TestCase):
             self.assertEqual(child.returncode, 0)
             lease = ActionLease(Path(directory)).acquire()
             lease.release()
+
+    def test_counts_file_lease_cross_process_crash_and_independent_accounts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            a = Path(directory) / "a.csv"
+            b = Path(directory) / "b.csv"
+            a.write_bytes(b"unchanged evidence")
+            tools = str(Path(__file__).resolve().parents[1] / "tools")
+            code = ("import sys;from pathlib import Path;"
+                    "sys.path.insert(0,sys.argv[2]);"
+                    "from robot_interlock import profile_counts_file_lease;"
+                    "lease=profile_counts_file_lease(Path(sys.argv[1]));"
+                    "lease.__enter__();print('LOCKED',flush=True);input()")
+            with subprocess.Popen([sys.executable, "-u", "-c", code, str(a), tools],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True) as child:
+                try:
+                    self.assertEqual(child.stdout.readline().strip(), "LOCKED")
+                    with self.assertRaises(ProfileCountsStorageBusy):
+                        with profile_counts_file_lease(a, backoff=()):
+                            self.fail("same file admitted")
+                    with profile_counts_file_lease(b, backoff=()):
+                        b.write_bytes(b"other account")
+                    self.assertEqual(a.read_bytes(), b"unchanged evidence")
+                finally:
+                    child.kill()
+                    child.wait(timeout=8)
+            with profile_counts_file_lease(a, backoff=()):
+                self.assertEqual(a.read_bytes(), b"unchanged evidence")
 
     def test_worker_owns_lease_until_entire_job_finishes(self):
         with tempfile.TemporaryDirectory() as directory:

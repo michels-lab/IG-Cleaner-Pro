@@ -40,6 +40,12 @@ except ImportError:
                                       dated_history_path, recover_unindexed_successes)
 
 
+try:
+    from .robot_interlock import profile_counts_file_lease
+except ImportError:
+    from robot_interlock import profile_counts_file_lease
+
+
 FIELDS = ("username", "followers", "following", "checked_at", "source", "status", "approximate")
 USERNAME = re.compile(r"^[A-Za-z0-9._]{1,30}$")
 LABEL = {
@@ -234,6 +240,13 @@ def _replace_results(temp: Path, path: Path, token):
 
 
 def save_results(path: Path, results: dict, *, expected=None):
+    # The stale-snapshot comparison must occur INSIDE the kernel lease.
+    # All cooperating bridge/CLI writers share this exact path identity.
+    with profile_counts_file_lease(path):
+        return _save_results_locked(path, results, expected=expected)
+
+
+def _save_results_locked(path: Path, results: dict, *, expected=None):
     # Always validate existing storage before replacement, even for the
     # initial/explicit writer. Active collectors supply their previous map.
     token = assert_results_unchanged(path, expected)
