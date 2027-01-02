@@ -14,7 +14,7 @@ from profile_counts_audit import (
     seed_latest_readings, read_dated_page, assert_cycle_current,
 )
 from profile_counts_bridge import Collector
-from profile_counts_robot import save_results
+from profile_counts_robot import save_results, read_results, recover_first_pass_results, unresolved_count_targets
 
 
 def row(user, followers, following, stamp, status="ok"):
@@ -66,6 +66,62 @@ class ProfileCountsReauditTests(unittest.TestCase):
                          pending[2:] + [pending[1]] + unavailable)
         self.assertEqual(unresolved_count_targets(users, other_saved), pending + unavailable)
         self.assertEqual(other_saved, original)
+
+    def test_first_pass_restart_recovers_durable_reading_without_repeat(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "account-a.csv"
+            other = Path(temp) / "account-b.csv"
+            original = row("verified", 1, 2, "2026-01-01T00:00:00Z")
+            observed = row("interrupted", 3, 4, "2026-01-02T00:00:00Z")
+            save_results(path, {"verified": original})
+            save_results(other, {"interrupted": row("interrupted", 99, 99, "2026-01-01T00:00:00Z")})
+            other_bytes = other.read_bytes()
+            history = dated_history_path(path)
+            append_dated_reading(history, observed)
+            append_dated_reading(history, row("notselected", 10, 10, "2026-01-02T00:00:00Z"))
+            append_dated_reading(history, row("verified", 88, 88, "2026-01-02T00:00:00Z"))
+            before_history = history.read_bytes()
+            users = ["verified", "interrupted", "stillpending"]
+            recovered = recover_first_pass_results(path, users)
+            self.assertEqual(recovered, {"verified": original, "interrupted": observed})
+            self.assertEqual(read_results(path), recovered)
+            self.assertEqual(unresolved_count_targets(users, recovered), ["stillpending"])
+            before_index = path.read_bytes()
+            self.assertEqual(recover_first_pass_results(path, users), recovered)
+            self.assertEqual(path.read_bytes(), before_index)
+            self.assertEqual(history.read_bytes(), before_history)
+            self.assertEqual(other.read_bytes(), other_bytes)
+
+    def test_first_pass_recovery_preserves_newer_failed_index_and_conflict(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "a.csv"
+            history = dated_history_path(path)
+            failed = row("one", "", "", "2026-01-03T00:00:00Z", "error")
+            save_results(path, {"one": failed})
+            append_dated_reading(history, row("one", 1, 2, "2026-01-01T00:00:00Z"))
+            before = path.read_bytes()
+            self.assertEqual(recover_first_pass_results(path, ["one"]), {"one": failed})
+            append_dated_reading(history, row("two", 1, 2, "2026-01-02T00:00:00Z"))
+            append_dated_reading(history, row("two", 9, 2, "2026-01-02T00:00:00Z"))
+            with self.assertRaisesRegex(ValueError, "Conflicting dated"):
+                recover_first_pass_results(path, ["two"])
+            self.assertEqual(path.read_bytes(), before)
+
+    def test_first_pass_recovery_does_not_publish_on_failed_index_write(self):
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "a.csv"
+            save_results(path, {})
+            reading = row("one", 1, 2, "2026-01-01T00:00:00Z")
+            history = dated_history_path(path)
+            append_dated_reading(history, reading)
+            before = path.read_bytes()
+            dated = history.read_bytes()
+            with patch("profile_counts_robot.os.replace", side_effect=OSError("fixture")):
+                with self.assertRaises(OSError):
+                    recover_first_pass_results(path, ["one"])
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual(history.read_bytes(), dated)
+            self.assertEqual(recover_first_pass_results(path, ["one"]), {"one": reading})
 
     def test_cycle_journal_resumes_without_repeat(self):
         with TemporaryDirectory() as temp:
