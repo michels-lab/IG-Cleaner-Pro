@@ -3873,6 +3873,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
   <small>A restricted response stops the reader and starts a minimum 30-minute shared-browser cooldown. This mandatory protection cannot be disabled.</small>
 </details>
 <p id="igcLiveScanProgress" class="note" aria-live="polite">No hay escaneo activo.</p>
+<div id="igcLiveEta" class="note" role="status">Estimated time remaining: —</div>
 <p id="igcRelLiveStatus" class="note" role="status" aria-live="polite">No new live scan. A previous snapshot is not proof of the current account state.</p>
   <div id="igcAutoLiveTotals" class="note"></div>
   <div class="btnrow">
@@ -3951,6 +3952,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <div class="btnrow"><button type="button" class="btn" onclick="showPage('pendingRequests')">Review Pending manually</button>
 <button type="button" class="btn" onclick="showPage('list')">Review Following manually</button></div></div>
 <progress id="igcAutoProgress" max="100" value="0" style="width:100%;height:12px;accent-color:var(--accent)" aria-label="Batch progress"></progress>
+<div id="igcActionsEta" class="note" role="status">Estimated time remaining: —</div>
 <details class="igc-robot-review" id="igcAutoReviewDrawer"><summary>Issue Review · <span id="igcAutoReviewCaption">Expand to inspect saved exceptions</span></summary>
 <div class="panel" id="igcAutoIssuesPanel" aria-label="Issue Review">
 <div class="title">Issue Review <span id="igcAutoIssueTotal" class="note" aria-live="polite">0</span></div>
@@ -4006,6 +4008,7 @@ document.addEventListener('DOMContentLoaded',()=>window.IGC_INSTAGRAM_PROFILES.r
 <p id="igcCountsRobotCurrent" class="note" aria-live="polite">Waiting for Instagram connection…</p>
 <progress id="igcCountsRobotProgress" max="100" value="0" style="width:100%;height:12px;accent-color:var(--accent)" aria-label="Percent analyzed"></progress>
 <div id="igcCountsRobotPercent" class="note" role="status">0% · Discovering profiles</div>
+<div id="igcCountsEta" class="note" role="status">Estimated time remaining: —</div>
 <div class="btnrow" id="igcCountsRobotActions" style="display:flex;align-items:center;flex-wrap:wrap">
 <label>Maximum profiles <input id="igcCountsRobotMax" type="number" min="1" max="10000" step="1" value="8000" style="width:85px" oninput="igcCountsRobotPreview()"></label>
 <label>Per (minutes) <input id="igcCountsRobotWindow" type="number" min="1" max="1440" step="1" value="20" style="width:75px" oninput="igcCountsRobotPreview()"></label>
@@ -19054,6 +19057,103 @@ setTimeout(install,0);
 :is(#igcProfileCountsPanel,#igcAutomationsProfileCountsPanel) .igc-counts-table td:nth-child(2),:is(#igcProfileCountsPanel,#igcAutomationsProfileCountsPanel) .igc-counts-table td:nth-child(3){text-align:right}
 @media(max-width:620px){:is(#igcProfileCountsPanel,#igcAutomationsProfileCountsPanel) .igc-counts-table th,:is(#igcProfileCountsPanel,#igcAutomationsProfileCountsPanel) .igc-counts-table td{padding:8px 5px;font-size:11px}}
 </style>
+<script id="igc-automation-eta">
+(function(){
+'use strict';
+// Read-only UI estimate. Never changes a robot's pacing, queue, or admission.
+const observations=new Map();
+const ids={counts:'igcCountsEta',actions:'igcActionsEta',live:'igcLiveEta'};
+const valid=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
+const integer=n=>valid(n)&&Number.isSafeInteger(n);
+const active=new Set(['running','waiting']);
+function reset(lane){
+ observations.delete(lane);
+ const el=document.getElementById(ids[lane]);if(el)el.textContent='Estimated time remaining: —';
+}
+function duration(seconds){
+ const minutes=Math.max(1,Math.ceil(seconds/60)),days=Math.floor(minutes/1440),hours=Math.floor(minutes%1440/60),mins=minutes%60;
+ if(days)return days+'d '+hours+'h';
+ if(hours)return hours+'h '+mins+'m';
+ return minutes+' min';
+}
+function pacing(s){
+ if(!valid(s.min_delay_seconds)||!valid(s.max_per_window)||s.max_per_window<=0||!valid(s.window_minutes)||s.window_minutes<=0)return null;
+ const rest=valid(s.pause_every)&&s.pause_every>0&&valid(s.pause_minutes)?60*s.pause_minutes/s.pause_every:0;
+ // Rest and rate windows may overlap; this is an approximation, not a promise.
+ return Math.max(s.min_delay_seconds+rest,60*s.window_minutes/s.max_per_window);
+}
+function estimate(lane,key,options,now=Date.now()){
+ const {status,running,remaining,counter,configured,wait=0,label='',provisional=false}=options;
+ if(!key||!running||!active.has(status)){
+  observations.delete(lane);
+  if(status==='paused'||status==='pausing')return 'Estimated time remaining: paused · resumes when you continue';
+  if(status==='complete')return 'Estimated time remaining: complete';
+  if(running&&['starting','discovering'].includes(status))return 'Estimated time remaining: estimating · preparing total';
+  if(['blocked','needs_verification','needs_attention','account_mismatch','login','review','error','partial','cancelled','cancelling'].includes(status))
+   return 'Estimated time remaining: — · '+status.replaceAll('_',' ');
+  return 'Estimated time remaining: —';
+ }
+ if(!integer(remaining)||provisional){
+  observations.delete(lane);
+  return 'Estimated time remaining: estimating · total not yet verified';
+ }
+ if(remaining===0){observations.delete(lane);return 'Estimated time remaining: finishing current pass';}
+ let observed=null;
+ if(integer(counter)&&valid(now)){
+  let sample=observations.get(lane);
+  if(!sample||sample.key!==key||counter<sample.counter||now<sample.last||now-sample.last>120000){
+   sample={key,counter,last:now,points:[{counter,at:now}]};observations.set(lane,sample);
+  }else{
+   sample.last=now;
+   if(counter>sample.counter){sample.counter=counter;sample.points.push({counter,at:now});}
+   while(sample.points.length>2&&(sample.points.length>32||sample.points[1].at<now-1800000))sample.points.shift();
+   const first=sample.points[0],last=sample.points[sample.points.length-1];
+   if(last.counter-first.counter>=3&&last.at-first.at>=15000)
+    observed=(last.at-first.at)/1000/(last.counter-first.counter);
+  }
+ }
+ const baseline=valid(configured)&&configured>0?configured:null;
+ const rate=Math.max(observed||0,baseline||0);
+ if(!rate)return 'Estimated time remaining: estimating · measuring actual pace';
+ const waitSeconds=valid(wait)?wait:0;
+ // Current known wait replaces the first average interval instead of counting a rest twice.
+ const seconds=(remaining-1)*rate+Math.max(rate,waitSeconds);
+ if(!Number.isFinite(seconds)||seconds<=0||seconds>366*86400)return 'Estimated time remaining: estimating · insufficient reliable pace';
+ return 'Estimated time remaining: ~'+duration(seconds)+' · '+(observed?'observed pace':'configured pace')+(label?' · '+label:'');
+}
+function counts(key,s,now){
+ const audit=['oldest_first','double_check_availability'].includes(s.audit_mode);
+ const remaining=audit?(integer(s.audit_total)&&integer(s.audit_completed)&&s.audit_completed<=s.audit_total?s.audit_total-s.audit_completed:null):s.remaining;
+ return estimate('counts',key&&s.job_id?JSON.stringify([key,s.job_id,s.audit_mode||'',s.total,s.max_per_window,s.window_minutes,s.min_delay_seconds,s.pause_every,s.pause_minutes]):null,
+  {status:s.status,running:s.running,remaining,counter:audit?s.audit_completed:s.attempt_count,configured:pacing(s),wait:s.wait_seconds,
+   provisional:s.queue_source==='instagram'&&s.discovery_complete!==true,label:audit?'audit cycle':'current pass, including unresolved profiles'},now);
+}
+function actions(key,s,now){
+ const historical=s.history_recheck===true;
+ const remaining=historical?(integer(s.total)&&integer(s.historical_checked)&&s.historical_checked<=s.total?s.total-s.historical_checked:null):s.remaining;
+ return estimate('actions',key&&s.task?JSON.stringify([key,s.task,s.total,historical]):null,
+  {status:s.status,running:s.running,remaining,counter:historical?s.historical_checked:s.processed,wait:s.wait_seconds,label:'current batch'},now);
+}
+function live(key,s,verified,now){
+ // Earlier complete snapshot is only a provisional size reference; never claim its totals are current.
+ const t=s.totals,m=s.members_loaded;
+ const known=verified&&s.scope_provenance==='bound'&&m&&t&&['followers','following'].every(k=>integer(t[k])&&integer(m[k])&&m[k]<=t[k]);
+ const remaining=known?(t.followers-m.followers)+(t.following-m.following):null;
+ if(s.running&&remaining===0){observations.delete('live');return 'Estimated time remaining: previous list size reached · awaiting current scan completion';}
+ const counter=known?m.followers+m.following:null;
+ return estimate('live',key,{status:s.status,running:s.running,remaining,counter,wait:s.cooldown_seconds_remaining,
+  label:'based on previous verified list size'},now);
+}
+function render(lane,key,state,verified=false){
+ const el=document.getElementById(ids[lane]);if(!el)return;
+ if(!key||!state){reset(lane);return;}
+ const value=lane==='counts'?counts(key,state):lane==='actions'?actions(key,state):live(key,state,verified);
+ if(el.textContent!==value)el.textContent=value;
+}
+window.igcAutomationEta={counts,actions,live,render,reset};
+})();
+</script>
+
 <script id="igc-profile-counts-ui">
 (function(){
 'use strict';
@@ -19660,6 +19760,7 @@ const robot=bridgeMatch?{port:Number(bridgeMatch[1]),token:bridgeMatch[2]}:null;
 if(robot){const download=document.getElementById('igcCountsGetWindowsApp');if(download){download.hidden=true;download.style.display='none';}}
 let robotBusy=false,robotVisibleIdentity=null,robotControlObservation=null;
 function clearRobotMetrics(){
+ window.igcAutomationEta?.reset("counts");
  robotControlObservation=null;
  const bar=document.getElementById('igcCountsRobotProgress');if(bar)bar.value=0;
  for(const id of ['igcCountsMetricAnalyzed','igcCountsMetricSuccess','igcCountsMetricPending','igcCountsMetricErrors','igcCountsMetricUnavailable','igcCountsMetricRemaining','igcCountsRobotCurrent','igcCountsRobotPercent']){
@@ -19831,6 +19932,7 @@ window.igcCountsRobotPoll=async function(){
   ]){const e=document.getElementById(id);if(e)e.textContent=value}
   const percent=document.getElementById('igcCountsRobotPercent');if(percent)percent.textContent=percentage+(isReaudit?'% re-audited':'% analyzed')+
    (!state.discovery_complete&&state.queue_source==='instagram'?' · Following provisional':'');
+  window.igcAutomationEta?.render("counts",ctx.identity,state);
   const current=document.getElementById('igcCountsRobotCurrent');
   if(current)current.textContent=(isReaudit?(state.audit_mode==='double_check_availability'?'Double Check availability ':'Oldest-first cycle ')+auditDone+'/'+(state.audit_total||total)+' · ':'')+
    (state.current_profile?'Checking @'+state.current_profile+' · ':'')+
@@ -20390,6 +20492,10 @@ function inputs(){
 }
 function refreshScope(){
  const active=scope();
+ if(typeof window!=='undefined'&&window.igcAutomationEta){
+  const etaActive=JSON.stringify([active,window.IGC_INSTAGRAM_PROFILES?.generation??0]);
+  if(refreshScope.etaVisibleScope!==etaActive){refreshScope.etaVisibleScope=etaActive;window.igcAutomationEta.reset("actions");window.igcAutomationEta.reset("live");}
+ }
  if(identity!==active){identity=active;actionPage=1;skips={unfollow:new Set(),cancel:new Set(),audit:new Set()}}
 }
 function actionAttemptedKey(task){return "igc_actions_attempted_v1__"+scope()+"__"+task}
@@ -20925,7 +21031,7 @@ window.igcAutoLivePoll=async function(){
      igcLiveConfigScope!==igcLiveSettingsKey() && !igcLiveConfigLoading){
   void window.igcLiveConfigLoad();
  }
- const gen=igcLiveGeneration;
+ const gen=igcLiveGeneration,etaGen=window.IGC_INSTAGRAM_PROFILES?.generation??0;
  const kind=document.getElementById("igcAutoLiveKind")?.value||"not_following_back";
  igcLivePending=true;
  try{
@@ -20949,6 +21055,9 @@ window.igcAutoLivePoll=async function(){
     (answer.cooldown_seconds_remaining?(" · Enfriamiento: "+
       Math.ceil(answer.cooldown_seconds_remaining/60)+" min"):"")+
     " · Solo lectura, sin visitar perfiles individuales.";
+  if(etaGen===(window.IGC_INSTAGRAM_PROFILES?.generation??0)&&answer.owner===selected.owner&&answer.account===selected.account&&answer.expected_handle===selected.expected_handle)
+   window.igcAutomationEta?.render("live",JSON.stringify([selected.owner,selected.account,etaGen,gen]),answer,verified);
+  else window.igcAutomationEta?.reset("live");
   igcLiveConfigLocked(answer.running===true);
   const totals=document.getElementById("igcAutoLiveTotals");
   if(totals)totals.textContent=verified?
@@ -20971,7 +21080,7 @@ window.igcAutoLivePoll=async function(){
   if(next)next.disabled=!verified||!answer.has_next;
   if(answer.running===true)igcLivePollId=setTimeout(()=>window.igcAutoLivePoll(),2500);
  }catch(e){
-  if(gen===igcLiveGeneration)igcLiveMessage("Could not read local robot: "+e.message);
+  if(gen===igcLiveGeneration&&etaGen===(window.IGC_INSTAGRAM_PROFILES?.generation??0)){window.igcAutomationEta?.reset("live");igcLiveMessage("Could not read local robot: "+e.message);}
  }finally{igcLivePending=false}
 };
 window.igcAutoOpenProfile=async function(username,task=mode){
@@ -21220,6 +21329,7 @@ window.igcAutoContinue=async function(){
 window.igcAutoPoll=async function(){
  if(!actionBridge||actionBusy)return;
  actionBusy=true;
+ const etaStart=JSON.stringify([scope(),window.IGC_INSTAGRAM_PROFILES?.generation??0]);
  try{
   const state=await requestAction("status"),ctx=actionOwner();
   // Keep the worker's running/paused signal even across account scopes.
@@ -21239,6 +21349,7 @@ window.igcAutoPoll=async function(){
   if(state.owner&&(state.owner!==ctx.owner||state.account!==ctx.account)){
    // Never show a previous Instagram workspace's pending batch after switch.
    actionBatchReview=null;
+   window.igcAutomationEta?.reset("actions");
    window.igcAutoRenderBatchApproval();
    const fallback=document.getElementById("igcActionAuthFallback");
    if(fallback)fallback.style.display="none";
@@ -21336,6 +21447,9 @@ window.igcAutoPoll=async function(){
   const bar=document.getElementById("igcAutoProgress");
   if(bar)bar.value=state.total?Math.round(100*(state.history_recheck?
     (state.historical_checked||0):(state.total-state.remaining))/state.total):0;
+  if(etaStart===JSON.stringify([scope(),window.IGC_INSTAGRAM_PROFILES?.generation??0])&&state.owner===ctx.owner&&state.account===ctx.account)
+   window.igcAutomationEta?.render("actions",etaStart,state);
+  else window.igcAutomationEta?.reset("actions");
   const authBlocked=state.status==="blocked"&&/recaptcha|security check|verification/i.test(state.message||"");
   const authHelp=document.getElementById("igcActionAuthFallback");
   if(authHelp)authHelp.style.display=authBlocked?"block":"none";
@@ -21373,6 +21487,7 @@ window.igcAutoPoll=async function(){
  }catch(e){
   const el=document.getElementById("igcAutoLiveStatus");
   if(el)el.textContent="Robot unavailable: "+e.message;
+  if(etaStart===JSON.stringify([scope(),window.IGC_INSTAGRAM_PROFILES?.generation??0]))window.igcAutomationEta?.reset("actions");
  }finally{actionBusy=false}
 };
 

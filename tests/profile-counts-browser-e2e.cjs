@@ -28,9 +28,9 @@ const {chromium}=require("playwright");
   if(req.method==="OPTIONS"){res.writeHead(204,h);res.end();return}
   if(req.headers.origin && req.headers.origin!=="null"){send(403,{error:"Non-local Origin"});return}
   if(req.headers["x-igc-bridge-token"]!==token){send(403,{error:"Invalid token"});return}
-  if(req.url==="/api/status"){send(200,identity?{status:"running",message:"Running fixture",
-   owner:identity.owner,account:identity.account,job_id:identity.job_id,progress:1,total:1,per_hour:50}:
-   {status:"idle",message:"Ready",owner:"",account:"",progress:0,total:0,per_hour:50});return}
+  if(req.url==="/api/status"){send(200,identity?{status:"running",running:true,message:"Running fixture",
+   owner:identity.owner,account:identity.account,job_id:identity.job_id,progress:1,total:1,remaining:0,attempt_count:1,queue_source:"imported",max_per_window:8000,window_minutes:20,min_delay_seconds:6,pause_every:80,pause_minutes:6,per_hour:50}:
+   {status:"idle",running:false,message:"Ready",owner:"",account:"",progress:0,total:0,per_hour:50});return}
   if(req.url==="/api/results"){send(200,{...identity,rows:results});return}
   if(req.url==="/api/following"){send(200,{...identity,handle:"fixture.owner",complete:false,usernames:[]});return}
   if(req.url==="/api/queue/init"&&req.method==="POST"){
@@ -135,6 +135,8 @@ const {chromium}=require("playwright");
   await page.evaluate(()=>{showPage("automations");return window.igcCountsRobotPoll()});
   await page.waitForFunction(()=>document.querySelector("#igcCountsRows")?.textContent.includes("8,765"),
    {timeout:10000});
+  assert(await page.locator("#igcCountsEta").isVisible(),"Time remaining must be visible next to Profile Counts progress");
+  assert.match(await page.locator("#igcCountsEta").innerText(),/finishing current pass/);
   const row=await page.locator("#igcCountsRows").innerText();
   assert(row.includes("public.user")&&row.includes("8,765")&&row.includes("432"),
    "Actual rendered profile counts missing: "+row);
