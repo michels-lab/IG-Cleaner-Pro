@@ -1,6 +1,7 @@
 "use strict";
 // #371, #545: actual production codecs and transactions, synthetic records.
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+for(const count of [10000,25000,50000]){
 for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companion.html"]){
  const html=fs.readFileSync(path.join(__dirname,"..",entry),"utf8");
  const take=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+a.length);assert(i>=0&&j>i,a);return html.slice(i,j)};
@@ -9,7 +10,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
    take("function igcStageHistoryEvents(","function igcCommitSnoozeRows(")+
    take("function igcHistoryFieldNames(","function profileHistoryOf(")+
    take("function igcCommitFocusDecision(","function confirmSafeFocusReviewed(){");
- const past=Object.fromEntries(Array.from({length:10000},(_,i)=>{
+ const past=Object.fromEntries(Array.from({length:count},(_,i)=>{
    const username="fixture."+i;
    return [username,{username,opened:1,reopened:0,reviewed:1,unconfirmed:0,snoozed:0,
      lastOpened:1700000000000+i,lastReviewed:1700000001000+i,lastDecision:"reviewed",lastSection:"main",
@@ -67,7 +68,7 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
  assert.equal(c.igcCommitFocusDecision(batch,"reviewed",true),true,"new compaction permits normal completion");
  assert.equal(c.activeFocusBatch,null);assert(!storage.has(key("cohort")));assert.equal(c.doneSet.size,31);
  assert.equal(c.profileHistory["target.0"].reviewed,1);
- assert.equal(JSON.stringify(c.profileHistory["fixture.9999"]),JSON.stringify(past["fixture.9999"]));
+ assert.equal(JSON.stringify(c.profileHistory["fixture."+(count-1)]),JSON.stringify(past["fixture."+(count-1)]));
  const confirmed=storage.get(key("history"));c.profileHistory={};c.loadProfileHistory();
  assert.equal(storage.get(key("history")),confirmed);assert.equal(c.profileHistory["target.0"].reviewed,1);
  // A newly active batch can now be cancelled without overwriting prior confirmed decisions.
@@ -80,5 +81,8 @@ for(const entry of ["index.html","desktop/ig_cleaner_pro_v120_27_synced_companio
  const saved=storage.get("A::history");scope="B";generation++;c.loadProfileHistory();assert(c.profileHistory["other.fixture"]);
  scope="A";generation++;c.loadProfileHistory();assert.equal(storage.get("A::history"),saved);
  assert(c.profileHistory["target.0"].reviewed===1);
- console.log("PASS "+entry+": 10k synthetic profiles; v3 quota blocks, v4 completion/cancel/reload and A-B-A recover; history chars "+old.length+" -> "+smaller.length);
+ // Measure actual encoded length without asserting a universal browser quota.
+ console.log("PASS "+entry+": "+count+" synthetic profiles; v3 quota blocks, v4 completion/cancel/reload and A-B-A recover; history chars "+old.length+" -> "+smaller.length+"; simulated shared quota, not physical acceptance");
+}
+
 }
