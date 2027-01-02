@@ -4368,14 +4368,14 @@ function igcReopenSavedFocusBatch(batch){
   if(batch.kind==='main'&&['recheck','double'].includes(batch.reviewMode)&&
      !igcEnsureRecheckCycleRows({...batch,rows:unresolved}))return false;
   if(!authorized()){
-    msg('La cuenta o la tanda cambió durante el guardado. No solicité pestañas.','w');return false;
+    msg('The account or batch changed while saving. No browser tabs were requested.','w');return false;
   }
   // Render the existing recoverable Reviewed modal, with direct per-profile
   // Open links, before asking Chrome to open any tabs. If persistence fails
   // during the modal's recovery, do not request profiles.
   try{
     if(showSafeFocusPopup(batch.kind,unresolved,batch.label)===false){
-      msg('No se pudo guardar la recuperación. Ninguna pestaña fue solicitada.','w');
+      msg('Could not save recovery. No browser tabs were requested.','w');
       return false;
     }
   }catch(error){
@@ -4389,7 +4389,7 @@ function igcReopenSavedFocusBatch(batch){
     // A rejected recovery must not leave a stale clickable Reviewed view.
     if(typeof activeExtraReviewBatch!=='undefined')activeExtraReviewBatch=null;
     if(typeof closeSafeFocusPopup==='function')closeSafeFocusPopup();
-    msg('La cuenta o los perfiles cambiaron durante la recuperación. No solicité pestañas.','w');return false;
+    msg('The account or profiles changed during recovery. No browser tabs were requested.','w');return false;
   }
   const result=igcRequestFocusTabs(expected,authorized);
   if(!result){msg('Focus changed. Further requests stopped. Recover the current batch.','w');return false;}
@@ -4470,7 +4470,7 @@ function cancelActiveFocusBatch(){
   if(!activeFocusBatch||!activeFocusBatch.rows?.length){forceClearStuckFocusBatch();return;}
   const b=activeFocusBatch,scope=igcLocalLedgerScope();
   if(!confirm('¿Cancelar esta tanda activa? No se marcará nada como revisado y esos perfiles volverán a salir en focos futuros.'))return;
-  if(scope!==igcLocalLedgerScope()||b!==activeFocusBatch){msg('La cuenta o la tanda cambió; no cancelé nada.','w');return false;}
+  if(scope!==igcLocalLedgerScope()||b!==activeFocusBatch){msg('The account or batch changed. Nothing was cancelled.','w');return false;}
   const kind=b.kind, count=b.rows.length;
   if(!igcCommitFocusUnconfirmed(b,true,'cancelled'))return false;
   closeSafeFocusPopup?.();closeExtraFocusModal?.();
@@ -14936,7 +14936,7 @@ function fsReopenTargets(rows){
   cycleRequired=true;
   if(kind==='main'&&['recheck','double'].includes(mode)&&!igcEnsureRecheckCycleRows({...batch,rows:expected}))return false;
   if(!authorized()){
-    msg('La cuenta o la tanda cambió durante el guardado. No solicité pestañas.','w');return false;
+    msg('The account or batch changed while saving. No browser tabs were requested.','w');return false;
   }
   const result=igcRequestFocusTabs(expected,authorized);
   if(!result){msg('Focus changed. Further requests stopped. Recover the current batch.','w');return false;}

@@ -81,6 +81,24 @@ class GranadaRuntimeLanguageTests(unittest.TestCase):
             for stable in ("pendingRequestsRaw", "reviewedMeta", "protectedSet"):
                 self.assertIn(stable, ui)
 
+    def test_focus_recovery_account_fences_use_english(self):
+        for path in (ROOT / "index.html", DESKTOP):
+            ui = path.read_text(encoding="utf-8")
+            for phrase in (
+                "The account or batch changed while saving. No browser tabs were requested.",
+                "Could not save recovery. No browser tabs were requested.",
+                "The account or profiles changed during recovery. No browser tabs were requested.",
+                "The account or batch changed. Nothing was cancelled.",
+            ):
+                self.assertIn(phrase, ui)
+            for obsolete in (
+                "La cuenta o la tanda cambió durante el guardado. No solicité pestañas.",
+                "No se pudo guardar la recuperación. Ninguna pestaña fue solicitada.",
+                "La cuenta o los perfiles cambiaron durante la recuperación. No solicité pestañas.",
+                "La cuenta o la tanda cambió; no cancelé nada.",
+            ):
+                self.assertNotIn(obsolete, ui)
+
     def test_native_history_labels_and_unknown_semantics(self):
         panel = (ROOT / "tools/automation_activity_ui.py").read_text(encoding="utf-8")
         for label in ("This session", "Last 7 days", "Refresh statistics",
