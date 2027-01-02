@@ -153,6 +153,7 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_windows_updater.py' -v
       - name: Verify Pending second/third batches and imports in offline browser controller
         run: |
+          node tests/automation-eta.test.cjs
           node tests/automations-next-batch.test.cjs
           node tests/automations-cold-start.test.cjs
           node tests/developer-annotations-contract.test.cjs
