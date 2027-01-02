@@ -159,6 +159,71 @@ class ProfileCountsRobotTests(unittest.TestCase):
             self.assertEqual(foreign.read_bytes(), b"another writer")
             self.assertEqual(set(path.parent.iterdir()), {path, foreign})
 
+    @staticmethod
+    def _windows_lock(code=5):
+        error = PermissionError("simulated Windows sharing violation")
+        error.winerror = code
+        return error
+
+    def test_windows_transient_replace_retries_same_staged_csv(self):
+        import os
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "results.csv"
+            save_results(path, {"one": self._record("one")})
+            old = read_results(path)
+            updated = {**old, "two": self._record("two")}
+            replace = os.replace
+            attempts = []
+
+            def transient(source, dest):
+                attempts.append(source)
+                if len(attempts) <= 2:
+                    raise self._windows_lock(5 if len(attempts) == 1 else 32)
+                replace(source, dest)
+
+            with patch("tools.profile_counts_robot.os.replace", side_effect=transient), \
+                    patch("tools.profile_counts_robot.time.sleep") as sleep:
+                save_results(path, updated, expected=old)
+            self.assertEqual(read_results(path), updated)
+            self.assertEqual(len(attempts), 3)
+            self.assertEqual(len(set(attempts)), 1)
+            self.assertEqual(sleep.call_count, 2)
+            self.assertFalse(list(path.parent.glob("*.tmp")))
+
+    def test_windows_persistent_lock_stops_without_overwriting(self):
+        from tools.profile_counts_robot import ResultsStorageError, _RESULT_REPLACE_BACKOFF
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "results.csv"
+            save_results(path, {"one": self._record("one")})
+            old = read_results(path)
+            before = path.read_bytes()
+            with patch("tools.profile_counts_robot.os.replace", side_effect=self._windows_lock()) as replace, \
+                    patch("tools.profile_counts_robot.time.sleep") as sleep:
+                with self.assertRaisesRegex(ResultsStorageError, "local storage"):
+                    save_results(path, {**old, "two": self._record("two")}, expected=old)
+            self.assertEqual(replace.call_count, len(_RESULT_REPLACE_BACKOFF) + 1)
+            self.assertEqual(sleep.call_count, len(_RESULT_REPLACE_BACKOFF))
+            self.assertEqual(path.read_bytes(), before)
+            self.assertFalse(list(path.parent.glob("*.tmp")))
+
+    def test_windows_retry_cannot_overwrite_restore_during_backoff(self):
+        import os
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "results.csv"
+            restore = Path(folder) / "restore.csv"
+            save_results(path, {"one": self._record("one")})
+            old = read_results(path)
+            save_results(restore, {"three": self._record("three")})
+            newer = restore.read_bytes()
+            replace = os.replace
+            with patch("tools.profile_counts_robot.os.replace", side_effect=self._windows_lock()) as blocked, \
+                    patch("tools.profile_counts_robot.time.sleep", side_effect=lambda _: replace(restore, path)):
+                with self.assertRaisesRegex(ValueError, "changed during staging"):
+                    save_results(path, {**old, "two": self._record("two")}, expected=old)
+            self.assertEqual(blocked.call_count, 1)
+            self.assertEqual(path.read_bytes(), newer)
+            self.assertFalse(list(path.parent.glob("*.tmp")))
+
     def test_corrupt_existing_index_cannot_be_replaced_by_seed(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "results.csv"
