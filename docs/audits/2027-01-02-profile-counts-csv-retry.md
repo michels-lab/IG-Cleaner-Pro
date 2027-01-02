@@ -1,0 +1,7 @@
+# 2027-01-02 — Profile Counts transient CSV replacement (#551)
+
+Scope: Windows Profile Counts latest-index atomic replacement and truthful error classification. Base 9ce29ac527c1745624c5b714befec87a76b46caf. The owner reported WinError 5 replacing a temporary CSV. Source confirms a single unretried os.replace and a catch-all Browser error. Actual external handle/permission cause is not established.
+
+Candidate: retry Win32 access/sharing/lock violations (5/32/33) with bounded backoff (7.85 seconds total), recheck the original target token on every retry, reuse the same fsynced staging file, never repeat the browser visit or archive append during retry. Permanent replacement failure is reported as storage error; prior index is retained. Existing stale-index and malformed-data guards remain. Added three deterministic regression cases: transient success, exhausted retries, competing restore while waiting.
+
+Limits: this is not a full cross-process CAS, durable pending WAL, or restart reconciliation. Persistent failure after a successful dated archive append can still leave the index behind the archive. Those are separate #551 follow-up criteria; do not close the issue or claim exactly-once crash recovery. No live account actions. QA pending exact hosted source and Windows artifact checks. Existing PR #550 has Desktop rendered UI failure and is untouched. Global 7/12 (58%), unchanged; latest published stable v120.98; no release request. Owner restricted operation to this repo; no Standards writes.

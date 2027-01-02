@@ -203,6 +203,34 @@ def assert_results_unchanged(path: Path, expected):
     return token
 
 
+class ResultsStorageError(OSError):
+    """The latest-results CSV could not be committed; not a browser failure."""
+
+
+# Windows readers (including external tools) can temporarily deny rename/delete.
+# Retry only the atomic replacement, never the browser visit or archive append.
+_RESULT_REPLACE_BACKOFF = (0.1, 0.25, 0.5, 1.0, 2.0, 4.0)
+
+
+def _replace_results(temp: Path, path: Path, token):
+    for attempt in range(len(_RESULT_REPLACE_BACKOFF) + 1):
+        # A restore or competing writer may have changed the target while we
+        # waited. Never retry against that newer snapshot.
+        if token != _result_token(path):
+            raise ValueError("Saved Profile Counts results changed during staging; original evidence preserved. Reload the workspace.")
+        try:
+            os.replace(temp, path)
+            return
+        except OSError as exc:
+            if (getattr(exc, "winerror", None) not in (5, 32, 33)
+                    or attempt == len(_RESULT_REPLACE_BACKOFF)):
+                raise ResultsStorageError(
+                    "Could not commit Profile Counts results to local storage. "
+                    "Previous CSV retained; reload the workspace before continuing."
+                ) from exc
+            time.sleep(_RESULT_REPLACE_BACKOFF[attempt])
+
+
 def save_results(path: Path, results: dict, *, expected=None):
     # Always validate existing storage before replacement, even for the
     # initial/explicit writer. Active collectors supply their previous map.
@@ -229,9 +257,7 @@ def save_results(path: Path, results: dict, *, expected=None):
             os.fsync(f.fileno())
         # A restore or another window may have replaced the current index
         # while the new CSV was being staged. Keep its bytes in that case.
-        if token != _result_token(path):
-            raise ValueError("Saved Profile Counts results changed during staging; original evidence preserved. Reload the workspace.")
-        os.replace(temp, path)
+        _replace_results(temp, path, token)
     finally:
         if temp is not None:
             temp.unlink(missing_ok=True)

@@ -30,7 +30,7 @@ from dual_robot_lanes import DualRobotLanes
 from dual_action_preflight import DualActionPreflight
 from dual_action_workspaces import DualActionWorkspaces
 
-from profile_counts_robot import (collect_visible_counts, iso_now, read_results, save_results,
+from profile_counts_robot import (collect_visible_counts, iso_now, read_results, save_results, ResultsStorageError,
                                   valid_username, valid_saved_measurement, assert_results_unchanged,
                                   unresolved_count_targets, count_target_priority)
 from profile_counts_audit import (audit_cycle_path, dated_history_path, new_cycle,
@@ -699,6 +699,8 @@ class Collector:
                     "This Instagram Chrome workspace is already in use or could not be reserved. "
                     "Close the other Chrome robot and retry.",
                 )
+        except ResultsStorageError as exc:
+            self._update("error", "Storage error: " + str(exc))
         except Exception as exc:
             self._update("error", "Browser error: " + str(exc)[:240])
         finally:
